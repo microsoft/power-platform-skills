@@ -499,7 +499,7 @@ function createTeardownApply(ports) {
           // error, because what failed after the delete cannot be known from here. A 404 is left to
           // deleteStep, which asks the same question and treats a confirmed absence as a clean delete.
           if (saysNotFound(err) || !(await KIND_HANDLERS.app.confirmAbsent(sdk, item))) throw err;
-          const e = new Error(`app "${item.name}" was deleted, but the delete call then failed: ${errMsg(err)} \u2014 its dependents are torn down anyway`);
+          const e = new Error(`app "${item.name}" was deleted, but the delete call then failed: ${require('./lines.js').appDeleteFailure(err, { gone: true })} \u2014 its dependents are torn down anyway`);
           e.cause = err;
           e.appDeleted = true;
           throw e;
@@ -1579,7 +1579,7 @@ function createTeardownApply(ports) {
         const stopped = guard.stopped;
         const shown = stopped && !(err && err.keptRows) ? stepFailedError(step, err) : err;
         result.ok = false;
-        const message = errMsg(err);
+        const message = step.kind === 'app' ? require('./lines.js').appDeleteFailure(err) : errMsg(err);
         const entry = { step: step.label, message };
         result.errors.push(entry);
         if (stopped) result.survivors = guard.survivors();

@@ -41,6 +41,30 @@ function summaryLines(spec, r, counts) {
   return lines;
 }
 
+// What is said of an app's delete that failed with `err`. The app goes with its navigation in one change set, and the SDK's error for a refused one holds the raw answer:
+//   HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: --batchresponse_<id>
+//   ...
+//   HTTP/1.1 500 Internal Server Error
+//   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
+// It is said in Dataverse's own code and words, and that the same command goes on from there where a run again can get past it: a deadlock, a throttle, a failure of the
+// service. `gone`: the app is gone all the same. Any other failure is said as it is.
+function appDeleteFailure(err, { gone = false } = {}) {
+  const { batchResults, SQL_DEADLOCK_VICTIM } = require('../transport/http-client.js'); // only a failed delete asks for them
+  const raw = require('../support/err-msg.js').errMsg(err);
+  const answer = err && !err.appDeleted ? /^HTTP (\d{3}) from \S+?: ([\s\S]*)$/.exec(raw) : null;
+  if (!answer) return raw;
+  const batch = /^\s*--/.test(answer[2]);
+  const refused = (batch ? batchResults({ body: answer[2] }) || [] : [{ status: answer[1], text: answer[2] }]).find((part) => Number(part.status) >= 400) || { status: answer[1], text: '' };
+  const deadlock = SQL_DEADLOCK_VICTIM.test(refused.text);
+  if (!batch && !deadlock) return raw;
+  let error = {};
+  try { const body = JSON.parse(refused.text.slice(refused.text.indexOf('{'))); error = body.error || body.Error || {}; } catch { /* no error record in it: the status alone is said */ }
+  const status = `(HTTP ${refused.status}${typeof error.code === 'string' ? `, error ${error.code}` : ''})`;
+  const again = !gone && (Number(refused.status) === 429 || Number(refused.status) >= 500) ? '. Run the same command again' : '';
+  if (deadlock) return `Dataverse ended the delete in a database deadlock ${status} each time it was sent${again}`;
+  return `Dataverse refused the delete ${status}${typeof error.message === 'string' ? `: ${error.message.trim().replace(/\.$/, '')}` : ''}${again}`;
+}
+
 // The refusal of an apply that was not authorized (--allow-destructive): the log line, and the result's errors.
 function destructiveRefusal(destructive) {
   const preview = destructive.slice(0, 8).map((o) => `  \u2022 ${o.label}`);
@@ -66,4 +90,4 @@ function configurationRefusal(check, log) {
   }
 }
 
-module.exports = { cliEmit, summaryLines, destructiveRefusal, configurationRefusal };
+module.exports = { cliEmit, summaryLines, appDeleteFailure, destructiveRefusal, configurationRefusal };

@@ -3216,6 +3216,28 @@ test('an app delete that fails AFTER the app is gone still tears down its depend
   assert.ok(!r.skipped.some((s) => /not attempted/.test(s)), 'nothing may be reported as abandoned for an app that was deleted');
 });
 
+// The app and its navigation go in one change set, and the SDK's error for a refused one holds the raw multipart answer. A maker is told what it says, and to run the
+// command again where that can help.
+const refusedBatch = (status, error) => ['--batchresponse_x', 'Content-Type: multipart/mixed; boundary=changesetresponse_x', '', '--changesetresponse_x', 'Content-Type: application/http', 'Content-ID: 1', '', `HTTP/1.1 ${status} Refused`, 'OData-Version: 4.0', '', JSON.stringify({ error }), '--changesetresponse_x--', '--batchresponse_x--', ''].join('\r\n');
+const SQL_1205 = { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' };
+const DEADLOCKED = 'Dataverse ended the delete in a database deadlock (HTTP 500, error 0x80044150) each time it was sent';
+for (const [what, text, gone, said] of [
+  ['lost every deadlock', `HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: ${refusedBatch(500, SQL_1205)}`, false, `${DEADLOCKED}. Run the same command again`],
+  ['lost every deadlock, without its navigation', `HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(app-1): ${SQL_1205.message}`, false, `${DEADLOCKED.replace(', error 0x80044150', '')}. Run the same command again`],
+  ['lost every deadlock and is gone all the same', `HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: ${refusedBatch(500, SQL_1205)}`, true, `app "Support Desk" was deleted, but the delete call then failed: ${DEADLOCKED} \u2014 its dependents are torn down anyway`],
+  ['was refused for good', `HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: ${refusedBatch(400, { code: '0x80048d21', message: 'It is referenced by another row.' })}`, false, 'Dataverse refused the delete (HTTP 400, error 0x80048d21): It is referenced by another row'],
+  ['was answered with a text cut short', 'HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: --batchresponse_x\r\nContent-Type: multi', false, 'Dataverse refused the delete (HTTP 503). Run the same command again'],
+]) {
+  test(`an app delete that ${what} is said in words, not as the raw answer`, async () => {
+    const base = mockSdk({ appmodules: { [appUniqueName(desk)]: { appmoduleid: 'app-1', name: 'Support Desk' } }, tables: ['new_customer', 'new_ticket', 'new_comment'], solutions: { ContosoSupportDesk: { solutionid: 'sol-1', uniquename: 'ContosoSupportDesk' } } });
+    const sdk = { ...base, deleteAppCascade: async (id, unique) => { if (gone) await base.deleteAppCascade(id, unique); throw Object.assign(new Error(text), { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: Number(/\d{3}/.exec(text)[0]) }); } };
+    const r = await runTeardown(desk, { apply: true }, { sdk, emit: () => {} });
+    assert.strictEqual(r.ok, false);
+    assert.strictEqual(r.errors[0].message, said);
+    assert.strictEqual(base.db.tables.size, gone ? 0 : 3);
+  });
+}
+
 // What Dataverse answers the delete of an app that is not there (measured), as the SDK hands it on: for the change set of the app and its
 // sitemap the cause is the multipart text, for the app's own row the parsed body.
 const APP_GONE = { error: { code: '0x80040216', message: 'There should be at least one entity returned for EntityName: AppModule, Id: 729160a1-8106-f211-b015-000d3a343dd7' } };
