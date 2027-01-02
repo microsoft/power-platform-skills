@@ -102,7 +102,8 @@ const elide = (text) => String(text).replace(GUID, 'G');
 // The lookup of a chart by its name also asks for the chart's published description, which the builds the recordings were made on did not
 // (engine/build/writer/charts.js findDescribedChart): the same one request, so it is compared as they sent it.
 const CHART_LOOKUP = '/savedqueryvisualizations?$select=savedqueryvisualizationid';
-const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`);
+// The probe of a table also asks for the state of each alternate key's index, of which a build warns (engine/features/tables/entity-provision.js): the same one request again.
+const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`).replace('&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)', () => '&$expand=Keys($select=SchemaName,KeyAttributes)');
 // A build that gives roles access to tables reads those tables' ids once when the grants end (engine/build/writer/grant-recreated.js), which the
 // builds the recordings were made on did not: that one read is left out, and a second would be compared.
 const TABLE_IDS = /^\/EntityDefinitions\?\$select=LogicalName,MetadataId&\$filter=/;

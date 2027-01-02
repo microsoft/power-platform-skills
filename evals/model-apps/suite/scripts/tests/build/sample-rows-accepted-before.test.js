@@ -92,6 +92,9 @@ test('no option of a build switches the sample-row check of a build that loads t
 });
 
 const authoringRun = (id) => (spec) => operation(id).run({ input: { spec }, facts, copy: { owned: (value) => value } });
+// Lint refused every alternate key over a lookup that a relationship of the spec makes, as an unknown column, and the build made such a key before the lookup, which Dataverse refuses. The build makes it after the
+// relationship now, so lint takes it; a second key over a column nothing makes is refused still.
+const takenNow = (name) => name.startsWith('key lookup ') && !name.endsWith('second key undeclared repeats');
 for (const [gate, run, lint] of [
   ['lint-app-spec', lintSpec, true],
   ['spec.lint', authoringRun('spec-lint'), true],
@@ -102,7 +105,7 @@ for (const [gate, run, lint] of [
     for (const { name, spec, accepted, linted } of SHAPES) {
       const strict = validateAppSpec(spec, { profile: 'deploy' });
       const report = await run(spec);
-      assert.equal(report.ok, lint ? linted : accepted || !ofKeys(strict.errors).length, gate + ': ' + name);
+      assert.equal(report.ok, lint && !takenNow(name) ? linted : accepted || !ofKeys(strict.errors).length, gate + ': ' + name);
       if (accepted) for (const error of strict.errors) {
         assert.ok(report.warnings.includes(prefix + 'Sample rows were not checked for loading. A full build that loads these rows would stop: ' + error), gate + ': ' + name + ': ' + error);
       }

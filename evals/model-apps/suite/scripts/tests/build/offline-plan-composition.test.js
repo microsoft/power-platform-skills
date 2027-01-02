@@ -136,7 +136,14 @@ const embedSpec = () => ({
   ],
   appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'overview', title: 'Overview' }, { page: 'details', title: 'Details' }, { entity: 'contoso_item', title: 'Items' }] }] }] },
 });
+const lookupKeySpec = () => {
+  const { schemaVersion, solution, app, entities: [item] } = embedSpec();
+  const part = { ...item, schemaName: 'contoso_part', displayName: 'Part', pluralName: 'Parts', alternateKeys: [{ schemaName: 'contoso_partkey', displayName: 'Part key', columns: ['contoso_itemid', 'contoso_name'] }] };
+  return { schemaVersion, solution, app, entities: [item, part], relationships: [{ type: 'OneToMany', referenced: 'contoso_item', referencing: 'contoso_part', lookup: { schemaName: 'contoso_ItemId', displayName: 'Item' } }],
+    appShell: { areas: [{ label: 'Main', groups: [{ label: 'Items', subAreas: [{ entity: 'contoso_item', title: 'Items' }] }] }] } };
+};
 const SPECS = {
+  'an alternate key over a lookup the spec makes': { spec: lookupKeySpec, says: /relationship 1:N contoso_item->contoso_part\n[^\n]*alt key contoso_part\.contoso_partkey\n/ },
   'a small app': { spec: () => generated('small'), says: /table contoso_project/ },
   'an app whose persona needs a grant approval': { spec: grantSpec, says: /needs: --authorize grant:role:/ },
   'the project tracker sample': { spec: () => sample('app-spec.project-tracker.json'), says: /dry run/ },
