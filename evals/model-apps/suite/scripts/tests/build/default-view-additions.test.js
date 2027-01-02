@@ -321,6 +321,16 @@ for (const [what, stop] of [
   });
 }
 
+// A publish is the whole table's: one for each view put the same table live twice, and read a view again after each. Off (one a view): 'publish' twice.
+test('without --publish, a new column goes into both default views with one publish of their table', async () => {
+  const w = await fresh();
+  const run = ok(await build(w, withColumn('later'), { publish: false }));
+  const writes = run.sent.filter((r) => r.method !== 'GET');
+  const kinds = writes.slice(writes.findIndex(savesDefaultView(w))).map((r) => (/<entity>/.test(r.xml || '') ? 'publish' : r.where.slice(1).split(/[(?]/)[0]));
+  assert.deepEqual(kinds.slice(0, kinds.indexOf('systemforms')), ['savedqueries', 'savedqueries', 'publish'], 'the next publish is the one of the form, which has the column too');
+  for (const columns of Object.values(shown(w, 'published'))) assert.equal(columns.at(-1), 'contoso_later 150');
+});
+
 test('a default view that is saved and not published, on a table nothing else of the spec publishes, is published by the next build', async () => {
   const bare = () => specOf((spec) => { spec.views = []; spec.forms = []; });
   const w = world();

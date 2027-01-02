@@ -112,7 +112,10 @@ const NO_CONFLICTS = Object.freeze({ isJudged: () => false, defaultView: () => O
 const LEFT = 'a build only adds to this view what is new in the spec. What the view does not have of that edit was dropped';
 
 // What this needs is loaded here and below: the module itself comes along with every build and teardown.
-const unreadHalt = (logical, id, why) => new (require('../../transport/halt.js').BuildHalt)(`Run the same command again: the default view ${id} of ${logical} could not be read (${why}), so it is not known whether somebody's unpublished change of it would go live with this build. The view was not changed.`, { phase: 'views', code: 'default-view-held', recoverable: true, retry: RETRY.NEVER });
+function unreadHalt(logical, id, why) {
+  const { BuildHalt } = require('../../transport/halt.js');
+  return new BuildHalt(`Run the same command again: the default view ${id} of ${logical} could not be read (${why}), so it is not known whether somebody's unpublished change of it would go live with this build. The view was not changed.`, { phase: 'views', code: 'default-view-held', recoverable: true, retry: RETRY.NEVER });
+}
 const tableOf = (copy) => String((copy || {}).entityLogicalName).toLowerCase();
 const isSet = (columns, cols) => (columns || []).length === cols.length && cols.every((c, at) => String(columns[at].name).toLowerCase() === c.name && Number(columns[at].width) === Number(c.width));
 
@@ -275,8 +278,8 @@ async function enrichOnce(sdk, logical, cols, run) {
   }
   // A view in doubt holds its table for the whole invocation: nothing more is sent for it.
   if (again.length && heldUnsettled(barrier, logical)) return again;
-  // Only now: a publish after the first save would put live what the question about the second one is for.
-  if (!defer && !managed) for (const id of again) if (barrier.allow(logical, label)) await publishOne('view', id, label);
+  // Only now: a publish after the first save would put live what the question about the second one is for. And once: the SDK publishes a view's whole table, and reads the view again after it.
+  if (!defer && !managed && again.length && barrier.allow(logical, label)) await publishOne('view', again[0], label);
   if (plan) {
     if (run.holds && run.holds.paid) run.holds.paid(logical, cols.map((c) => c.name));
     if (!defer && managed && again.length) await managed();
