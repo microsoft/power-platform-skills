@@ -51,7 +51,7 @@ const SCOPE_OF_DEPTH = Object.freeze(Object.fromEntries(Object.entries(DEPTH_OF_
 const ACCESS_OF_TYPE = Object.freeze({ Read: 'read', Create: 'create', Write: 'write', Delete: 'delete', Append: 'append', AppendTo: 'appendTo', Assign: 'assign', Share: 'share' });
 
 // The SDK's own words for each refusal of the same-name role check, so a refusal made here reads as the one the build would have halted with.
-const PERSONA_REFUSAL = Object.freeze({ copy: (n) => copyRefusal(n),
+const PERSONA_REFUSAL = Object.freeze({
   foreign: (n) => `A role named '${n}' already exists in this business unit and was not created by the SDK; refusing to modify or assign it. Choose a different persona/role name.`,
   otherCreator: (n) => `A role named '${n}' in this business unit carries the SDK marker but was created by another identity; refusing to modify or assign it. Delete or rename that role, or run as the identity that created it.`,
   otherModifier: (n) => `A role named '${n}' in this business unit carries the SDK marker but was last modified by another identity; refusing to modify or assign it. Check the role and its members, then delete or rename it.`,
@@ -117,6 +117,7 @@ async function readGrantFacts(spec, { read, callerId, alone, keyed = true, rows 
     }
     const kinds = rows.map((r) => classifyPersonaRow(r, facts.caller));
     const refused = isBelow(p) && rows.every((r) => isCopy(r)) ? 'copy' : ['foreign', 'otherCreator', 'otherModifier', 'unreadable'].find((k) => kinds.includes(k));
+    if (refused === 'copy') return { name, state: 'refused', reason: copyRefusal(name, rows.length === 1 ? await require('./role-owner.js').ownOriginalUnit(read, rows[0], facts.caller, spec) : null), businessUnitId: bu };
     if (refused) return { name, state: 'refused', reason: PERSONA_REFUSAL[refused](name), businessUnitId: bu };
     if (rows.length > 1) return { name, state: 'refused', reason: PERSONA_REFUSAL.several(name, rows.length), businessUnitId: bu };
     return { name, state: 'reuse', roleId: lower(rows[0].roleid), businessUnitId: bu };

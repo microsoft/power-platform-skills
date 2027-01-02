@@ -58,8 +58,10 @@ function isCopy(row) {
   const original = String((row && row._parentrootroleid_value) || '');
   return FORM_GUID_RE.test(original) && original.toLowerCase() !== String(row.roleid).toLowerCase();
 }
-const copyRefusal = (name) => `The role '${name}' in that business unit is Dataverse's copy of the role of that name in a business unit above, and nobody can change a copy. Its people get what the original gives. `
-  + "To build the original, take 'businessUnitId' out of this persona, or give it the business unit the original is in. For a role of its own there, give this persona another name.";
+// `original`: the business unit of the role it is a copy of, given only where a build of this app may change that role (build/role-owner.js ownOriginalUnit). Of a role made by hand or by another app's build, building the original
+// would stop too, or take the other app's rights away, so only another name is offered.
+const copyRefusal = (name, original) => `The role '${name}' in that business unit is Dataverse's copy of the role of that name in a business unit above, and nobody can change a copy. Its people get what the original gives. `
+  + `For a role of its own there, give this persona another name.${original ? ` To change the original, which a build of this app made, give this persona the 'businessUnitId' ${original} instead.` : ''}`;
 /** What a build says of such a role it made or changed: it is not in the app's solution, so an export does not carry it. */
 const notInSolutionLine = (name, businessUnitId, solution) => `persona role '${name}' is in business unit ${businessUnitId}, so it is not in the solution '${solution}': Dataverse takes only roles of the root business unit into a solution. It works here. In another environment, build the app there to get it.`;
 

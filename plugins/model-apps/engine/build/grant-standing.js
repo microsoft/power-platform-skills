@@ -214,4 +214,4 @@ function grantsNothingNew(spec, facts, grants) {
   });
 }
 
-module.exports = { APP_READ, query, rowsOf, readPersonaRoles, readSameNameRoles, personaRowsSay, businessUnitState, roleIdOfGrant, readRolePrivileges, holdsExactly, grantStanding, wholePersonas, grantsNothingNew };
+module.exports = { APP_READ, PERSONA_ROW, query, rowsOf, readPersonaRoles, readSameNameRoles, personaRowsSay, businessUnitState, roleIdOfGrant, readRolePrivileges, holdsExactly, grantStanding, wholePersonas, grantsNothingNew };

@@ -87,12 +87,23 @@ test('a copy of a role above is refused before anything is written, with what to
   assert.equal((await build(spec(persona('Agent')))).ok, true);
   const [{ roleid }] = roles('Agent');
   assert.equal((await call('POST', 'roles', { name: 'Agent', description: MARKER, 'businessunitid@odata.bind': `/businessunits(${BELOW})`, 'parentrootroleid@odata.bind': `/roles(${roleid})` })).statusCode, 204);
+  const OWN = ` To change the original, which a build of this app made, give this persona the 'businessUnitId' ${ROOT} instead.`;
+  const COPY = "The role 'Agent' in that business unit is Dataverse's copy of the role of that name in a business unit above, and nobody can change a copy. Its people get what the original gives. For a role of its own there, give this persona another name.";
   for (const others of [[], [persona('Clerk')]]) {
     const r = await build(spec(...others, persona('Agent', BELOW)));
     assert.deepEqual([r.ok, r.writes], [false, []]);
     assert.match(r.message, /This build stopped before it changed anything/);
-    assert.match(r.message, /The role 'Agent' in that business unit is Dataverse's copy of the role of that name in a business unit above, and nobody can change a copy\. Its people get what the original gives\. To build the original, take 'businessUnitId' out of this persona, or give it the business unit the original is in\. For a role of its own there, give this persona another name\./);
+    assert.ok(r.message.includes(COPY + OWN), r.message);
   }
+  // Both ways out, as they are printed.
+  for (const way of [persona('Agent', ROOT), persona('Field Agent', BELOW)]) { const r = await build(spec(way), way.persona === 'Agent' ? {} : { authorize: [key('field%20agent', BELOW, ['read'])] }); assert.equal(r.ok, true, r.message); }
+  // An original that is not this app's: another app's build made it, or somebody by hand, or it can not be read. Only another name helps there.
+  const other = { ...spec(persona('Agent', BELOW)), app: { name: 'Visits' }, solution: { uniqueName: 'visits', displayName: 'Visits', publisherPrefix: 'contoso' } };
+  const no = (req) => (req.method === 'GET' && pathOf(req).startsWith(`/roles(${roleid})`) ? { statusCode: 403, headers: {}, body: '{}' } : null);
+  for (const [s, answer] of [[other], [spec(persona('Agent', BELOW)), no]]) { const r = await build(s, answer && { answer }); assert.deepEqual([r.ok, r.writes, r.message.includes(COPY), /original, which/.test(r.message)], [false, [], true, false], r.message); }
+  assert.equal((await call('PATCH', `roles(${roleid})`, { description: 'Made by hand' })).statusCode, 204);
+  const hand = await build(spec(persona('Agent', BELOW)));
+  assert.deepEqual([hand.ok, hand.writes, hand.message.includes(COPY), /original, which/.test(hand.message)], [false, [], true, false], hand.message);
 });
 
 test('a persona of the root business unit asks and sends what it did, also where its id is written out', LIMIT, async () => {
