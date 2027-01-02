@@ -123,7 +123,7 @@ async function verifyManagedDashboard(d, g, read, { add, unverified }) {
 // One committed rule group the spec still declares, held to its last proof and its declaration (verifyDeclaredRule) over a fresh read of
 // the bound rule. `read.declaredRule(id)` answers { artifact }. A group that keeps no declaration state or no proof proves nothing verify
 // can check, so it is listed as unverified, never passed.
-async function verifyManagedRule(rule, g, read, { add, unverified }) {
+async function verifyManagedRule(rule, g, read, { add, checks, unverified }, values) {
   const name = `${g.key} (${g.root.id})`;
   if (!read || typeof read.declaredRule !== 'function') { unverified.push(`managed:rule ${g.key} (this reader cannot read a business rule by id)`); return; }
   if (!g.declaration || !g.declaration.rule || !g.declaration.nodes || !g.proof) { unverified.push(`managed:rule ${g.key} (the managed group keeps no declaration or proof to check)`); return; }
@@ -135,6 +135,9 @@ async function verifyManagedRule(rule, g, read, { add, unverified }) {
     return;
   }
   const issues = verifyDeclaredRule({ rule, group: g, art: live && live.artifact });
+  // Its content is read already: what its values do is told from that, with no request more.
+  const at = { rule, kind: 'managed-rule', name, isActive: live.artifact.status === 'Active', wantActive: (rule.status || 'Active') === 'Active', fail: (why) => add('managed-rule', name, false, why) };
+  if (!issues.length && await values.checkReadValues(at, live.artifact, { checks, unverified })) return;
   add('managed-rule', name, issues.length === 0, issues.map((i) => `${i.code}: ${i.message}`).join('; '));
 }
 // One committed process flow group the spec still declares, held to its last proof and its declaration (verifyDeclaredBpf) over a fresh
@@ -210,7 +213,7 @@ function registerManaged(ctx) {
   // applied. One the spec no longer declares is held to its bound workflow id.
   const managedManifest = opts.managedManifest;
   if (managedManifest && (managedManifest.groups.length || managedManifest.pending.length || managedManifest.invalid.length)) {
-    plan.section(async ({ add, unverified }) => {
+    plan.section(async ({ add, checks, unverified }) => {
       for (const p of managedManifest.pending) unverified.push(`managed:${p.family} ${p.key} (${p.code})`);
       for (const p of managedManifest.invalid) unverified.push(`managed:${p.family} ${p.key} (${p.code || 'managed-binding-group-invalid'})`);
       const tables = { view: ['savedquery', 'savedqueryid'], chart: ['savedqueryvisualization', 'savedqueryvisualizationid'], form: ['systemform', 'formid'], dashboard: ['systemform', 'formid'], rule: ['workflow', 'workflowid'], bpf: ['workflow', 'workflowid'] };
@@ -232,7 +235,7 @@ function registerManaged(ctx) {
           continue;
         }
         if (g.family === 'rule' && declaredRules.has(g.key)) {
-          await verifyManagedRule(declaredRules.get(g.key), g, read, { add, unverified });
+          await verifyManagedRule(declaredRules.get(g.key), g, read, { add, checks, unverified }, require('./rule-value-checks.js').ruleValueChecks(ctx));
           continue;
         }
         if (g.family === 'bpf' && declaredBpfs.has(g.key)) {

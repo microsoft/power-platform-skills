@@ -7,7 +7,7 @@
 //       anything is written; an unreadable language list does not stop the run;
 //     checkSampleRows(spec) - which tables' sample rows without a key this run adds (engine/features/tables/unkeyed-sample-rows.js),
 //       asked before anything is written; answers what provisionSampleData takes as `unkeyed`. Needed only by a run whose sample rows
-//       include some without a key (ENTITIES_PROVISION_ROW_CHECK, apart): a host that lacks it does every other run;
+//       include some without a key, or two that state one id (ENTITIES_PROVISION_ROW_CHECK, apart): a host that lacks it does every other run;
 //     provisionSolution({ runner, solution }) - the publisher and the solution;
 //     provisionDataModel({ runner, spec, apply, languageCode, localizedLabelsChecked }) - tables, columns, choices, keys and
 //       relationships; answers the data model ({ entities, columns, relationships }) the result is assembled from;

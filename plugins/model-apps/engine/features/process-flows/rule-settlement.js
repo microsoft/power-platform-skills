@@ -44,44 +44,30 @@
 const { canonicalJson, intentSha256, normalizeGuid, isApproved } = require('../../contract/declared-reconcile.js');
 const { identityFor } = require('../../contract/creates-catalog.js');
 const { CODES, rootCreateAcknowledged } = require('../../managed/binding-facts.js');
-const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
-const { takeUnbound, urlPort, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, isTypedFinal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
+const { takeUnbound, urlPort, createCopyGuard, answeredRefusal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
+const { isRefusedAvailability } = require('./rule-availability.js');
 const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
 const { businessRuleFilter } = require('./business-rule-filter.js');
-const { LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
+const { asAuthored, literalProps, recordOfLookup, unfitValue, comparableDate, hasTime, LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
-// `valueWorkflowType` in SDK terms: the platform's WorkflowAttributeType as a numeric string. Moved here from
-// sdk-build so the one compiler owns it. A condition literal keeps the type it is sent with (measured: an
-// Integer comparison reads back '5'); an action literal reads back String ('14') whatever is sent, so it is sent
-// for symmetry and never compared.
-const WORKFLOW_ATTRIBUTE_TYPE = {
-  boolean: '0', customer: '1', datetime: '2', decimal: '3', float: '4', double: '4', integer: '5',
-  lookup: '6', money: '7', owner: '8', partylist: '9', picklist: '10', key: '11', state: '12',
-  status: '13', string: '14', memo: '14', uniqueidentifier: '15', entitynamereference: '16',
-  entity: '17', entitycollection: '18', multiselectpicklist: '23',
-};
-// Unknown tokens fall back to String rather than being forwarded. The spec gate already restricts `dataType` to
-// BUSINESS_RULE_DATA_TYPES, so this is unreachable from a valid spec; forwarding an unmapped token would reopen
-// exactly the out-of-domain write this mapping exists to close.
-function workflowAttributeType(dataType) {
-  return WORKFLOW_ATTRIBUTE_TYPE[String(dataType || 'String').toLowerCase()] || '14';
-}
-
+// A literal is sent with its column's value type (contract/rule-settlement.js: the caller hands them as `literalOf`, ruleValues). A
+// condition literal keeps the type it is sent with (measured: an Integer comparison reads back '5'); an action literal reads back
+// String ('14') whatever is sent, so it is sent for symmetry and never compared.
 // The engine's App Spec contract requires nothing of the features, so it is required at the top (the library's app-spec.js was
 // required lazily: it requires this module's binding for the shape checks).
 const isValueless = (op) => BUSINESS_RULE_VALUELESS_OPERATORS.has(op);
 const isNotFound = (err) => !!err && (err.statusCode === 404 || err.status === 404 || (err.cause && (err.cause.statusCode === 404 || err.cause.status === 404)));
 
 /** One compiled action node. Legacy shapes compile byte-identically to the earlier businessRuleDef. */
-function compileAction(a, id) {
+function compileAction(a, id, literalOf = asAuthored) {
   const node = { id, type: a.type, displayName: a.label || `${a.type} ${a.field}`, field: lc(a.field) };
   if (a.type === 'SetVisibility') node.visible = a.visible;
   else if (a.type === 'LockUnlock') node.lock = a.lock;
   else if (a.type === 'SetBusinessRequired') node.required = a.required;
-  else if (a.type === 'SetFieldValue' || a.type === 'SetDefaultValue') { node.value = String(a.value); node.valueType = 'Value'; node.valueWorkflowType = workflowAttributeType(a.dataType); }
+  else if (a.type === 'SetFieldValue' || a.type === 'SetDefaultValue') Object.assign(node, literalProps(literalOf(a)));
   else if (a.type === 'ShowErrorMessage') node.errorMessage = a.errorMessage;
   else if (a.type === 'Recommendation') {
     // The SDK replaces a recommendation's displayName with its title, so the title is what is sent (validation
@@ -90,22 +76,21 @@ function compileAction(a, id) {
     node.recommendationTitle = a.recommendationTitle;
     node.messageText = a.messageText;
     if (a.acceptanceText !== undefined) node.acceptanceText = a.acceptanceText;
-    node.applyActions = (a.applyActions || []).map((p, j) => compileApplyAction(p, `p${j + 1}`));
+    node.applyActions = (a.applyActions || []).map((p, j) => compileApplyAction(p, `p${j + 1}`, literalOf));
   }
   return node;
 }
 
-function compileApplyAction(p, id) {
-  return { id, field: lc(p.field), valueType: 'Value', value: String(p.value), valueWorkflowType: workflowAttributeType(p.dataType) };
+function compileApplyAction(p, id, literalOf) {
+  return { id, field: lc(p.field), ...literalProps(literalOf(p)) };
 }
 
-function compileClause(c, id) {
+function compileClause(c, id, literalOf) {
   return {
     id,
     field: lc(c.field),
     operator: c.operator,
-    valueType: 'Value',
-    ...(isValueless(c.operator) ? {} : { value: String(c.value), valueWorkflowType: workflowAttributeType(c.dataType) }),
+    ...(isValueless(c.operator) ? { valueType: 'Value' } : literalProps(literalOf(c))),
   };
 }
 
@@ -114,7 +99,7 @@ function compileClause(c, id) {
  * its own businessRuleDef for undeclared rules (it does not load this module, so a legacy build never loads the
  * creation catalog); the two compile a legacy rule to the same definition. Takes the rule alone - never (spec, rule).
  */
-function compileRuleIntent(rule) {
+function compileRuleIntent(rule, literalOf = asAuthored) {
   const ids = (prefix) => { let n = 0; return () => `${prefix}${++n}`; };
   const clauseId = ids('c');
   const actionId = ids('a');
@@ -131,8 +116,8 @@ function compileRuleIntent(rule) {
       id: 'r1',
       displayName: rule.name,
       logic: rule.conditionLogic || 'AND',
-      clauses: (rule.conditions || []).map((c) => compileClause(c, clauseId())),
-      trueBranch: (rule.actions || []).map((a) => compileAction(a, actionId())),
+      clauses: (rule.conditions || []).map((c) => compileClause(c, clauseId(), literalOf)),
+      trueBranch: (rule.actions || []).map((a) => compileAction(a, actionId(), literalOf)),
       falseBranch: [],
     },
   };
@@ -153,7 +138,8 @@ function compileRuleIntent(rule) {
 // keep their order).
 const VOLATILE = new Set(['id', 'kind', 'bag', 'fieldDisplayName', 'stepLabels', 'stepName', 'recommendationActionStepMeta', 'applyActions']);
 
-function semOf(list, node) {
+// `dates`: a date in the one form two are compared in (comparableDate).
+function semOf(list, node, dates = false) {
   const out = {};
   for (const k of Object.keys(node || {}).sort()) {
     if (VOLATILE.has(k)) continue;
@@ -162,6 +148,8 @@ function semOf(list, node) {
     out[k] = node[k];
   }
   if ('field' in out) out.field = lc(out.field);
+  if (dates && node.valueWorkflowType === '2' && typeof out.value === 'string') out.value = comparableDate(out.value);
+  if (out.lookupValue) out.lookupValue = recordOfLookup(out.lookupValue);
   if (list === 'clauses' && isValueless(out.operator)) { delete out.value; delete out.valueWorkflowType; }
   return out;
 }
@@ -196,33 +184,39 @@ function observeRule(art) {
   return { root, logic, description: art.description == null ? '' : String(art.description), status: art.status || null, entity: lc(art.entityLogicalName) };
 }
 /** Every semantic property the spec declares for a node, in the projection semOf compares. */
-function declaredProps(list, d) {
+function declaredProps(list, d, literalOf) {
   if (list === 'clauses') {
-    const c = compileClause(d, null);
+    const c = compileClause(d, null, literalOf);
     delete c.id;
+    if (c.valueWorkflowType === '2') c.value = comparableDate(c.value);
+    if (c.lookupValue) c.lookupValue = recordOfLookup(c.lookupValue);
     return c;
   }
-  if (list === 'applyActions') return { field: lc(d.field), valueType: 'Value', value: String(d.value) };
-  const node = compileAction(d, null);
+  const node = list === 'applyActions' ? compileApplyAction(d, null, literalOf) : compileAction(d, null, literalOf);
   delete node.id;
   delete node.applyActions;
+  if (node.valueWorkflowType === '2') node.value = comparableDate(node.value);
   delete node.valueWorkflowType;
+  if (node.lookupValue) node.lookupValue = recordOfLookup(node.lookupValue);
+  if (list === 'applyActions') return node;
   // An omitted label keeps the live display name (only a recommendation's is its title).
   if (d.label === undefined && d.type !== 'Recommendation') delete node.displayName;
   return node;
 }
 
-function matchesDeclared(list, live, d) {
-  const sem = semOf(list, live);
-  const props = declaredProps(list, d);
-  return Object.keys(props).every((k) => canonicalJson(sem[k] === undefined ? null : sem[k]) === canonicalJson(props[k]));
+// The live node is the declared one with its value typed by the column, or as the declaration alone types it: an earlier version
+// created rules that way, and adopting one is no change of it.
+function matchesDeclared(list, live, d, literalOf) {
+  const sem = semOf(list, live, true);
+  const same = (props) => Object.keys(props).every((k) => canonicalJson(sem[k] === undefined ? null : sem[k]) === canonicalJson(props[k]));
+  return same(declaredProps(list, d, literalOf)) || same(declaredProps(list, d, asAuthored));
 }
 
 /** The live node with the declared properties laid over it; everything else the node carries is kept. */
-function overlay(list, live, d) {
-  const out = { ...JSON.parse(JSON.stringify(live)), ...declaredProps(list, d) };
+function overlay(list, live, d, literalOf) {
+  const out = { ...JSON.parse(JSON.stringify(live)), ...declaredProps(list, d, literalOf) };
   if (list === 'clauses' && isValueless(d.operator)) delete out.value;
-  if (list === 'applyActions' || d.type === 'SetFieldValue' || d.type === 'SetDefaultValue') out.valueWorkflowType = workflowAttributeType(d.dataType);
+  else if (list !== 'trueBranch' || d.type === 'SetFieldValue' || d.type === 'SetDefaultValue') Object.assign(out, literalProps(literalOf(d)));
   return out;
 }
 
@@ -248,8 +242,6 @@ const EDIT_REFUSED_REMEDY = 'A declared rule can be created and adopted read-onl
   + 'conditional writes are enabled, because a local lock cannot stop another session changing the rule between the read and the write. '
   + 'Change the rule in the maker, then re-adopt it with a declaration that names its whole body.';
 const SKIP = Symbol('rule-settlement.skip');
-const BUSINESS_RULE_MEMBER = 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
-const SWITCHED_OFF_CODE = '0x80040216';
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const tableOf = (rule) => lc(rule && rule.entity);
@@ -258,28 +250,39 @@ const approvalIdOf = (rule) => `${tableOf(rule)}/${String((rule && rule.name) ||
 /**
  * The rule as this module compares it: everything the platform keeps that the spec can state, without the per-read
  * ids, bags and labels semOf drops. The status is kept apart (`savedShaOf`) because a state change is its own write.
+ * `comparable` is the same with its dates in one form: what was sent is recorded and recognised by it, what is proved by `projection`.
  */
 function projectRule(art) {
   const obs = observeRule(art);
   if (obs.unsupported) return { unsupported: obs.unsupported };
-  const projection = {
+  const project = (dates) => ({
     name: String(art.name == null ? '' : art.name),
     entity: obs.entity,
     scope: art.scope || 'Entity',
     description: obs.description,
     logic: obs.logic,
-    clauses: obs.root.clauses.map((c) => semOf('clauses', c)),
+    clauses: obs.root.clauses.map((c) => semOf('clauses', c, dates)),
     trueBranch: obs.root.trueBranch.map((a) => {
-      const out = semOf('trueBranch', a);
-      if (Array.isArray(a.applyActions)) out.applyActions = a.applyActions.map((p) => semOf('applyActions', p));
+      const out = semOf('trueBranch', a, dates);
+      if (Array.isArray(a.applyActions)) out.applyActions = a.applyActions.map((p) => semOf('applyActions', p, dates));
       return out;
     }),
-  };
-  return { root: obs.root, projection, status: obs.status === ACTIVE ? ACTIVE : DRAFT };
+  });
+  return { root: obs.root, projection: project(false), comparable: project(true), status: obs.status === ACTIVE ? ACTIVE : DRAFT };
 }
 
 const savedShaOf = (projection, status) => intentSha256({ projection, status });
+// An attempt recorded before dates were compared in one form holds the hash of the projection as it was.
+const isSent = (expected, view, status) => [view.comparable, view.projection].some((p) => savedShaOf(p, status) === expected.sentProjectionSha256);
 
+/** What was sent of a rule, `comparable` being what is there now: on a date-only column the platform keeps the day, and an earlier build sent the time. Nothing is taken for the other while the column is not read. */
+function withTimes(comparable, rule, literalOf) {
+  const clauses = comparable.clauses.map((c, i) => {
+    const { text, timed, unread } = (rule.conditions || [])[i] ? literalOf(rule.conditions[i]) : {};
+    return timed && !unread && c.value === comparableDate(text) ? { ...c, value: comparableDate(timed) } : c;
+  });
+  return { ...comparable, clauses };
+}
 /** The slots of a declaration laid out in its own order: a create, or a complete adoption. */
 function positionalSlots(rule) {
   const slots = {};
@@ -322,18 +325,24 @@ function nodeDeclaration(n) {
   return { list: n.list, parent: n.parent ? n.parent.nodeKey : null, decl };
 }
 
+// A recommendation bound without an acceptanceText, now declared with one: no edit when it is the text this very node has (`root`, once it is read, at the place `slots` keeps for it).
+function namesAcceptance(before, n, root, slots) {
+  const { acceptanceText, ...rest } = n.decl;
+  return acceptanceText !== undefined && (!root || (nodeAt(root, (slots || {})[n.nodeKey]) || {}).acceptanceText === acceptanceText) && !!before.decl && before.decl.acceptanceText === undefined && canonicalJson(before) === canonicalJson(nodeDeclaration({ ...n, decl: rest }));
+}
+
 /**
  * Why the declaration changes the body or state of the rule the group holds; [] when it does not. A new key, a
  * changed node, a moved node, and a changed description, logic, scope or status are edits; an omitted key, an
  * omitted description and an omitted conditionLogic are not.
  */
-function editsOf(prev, rule) {
+function editsOf(prev, rule, root = null, slots = null) {
   if (!prev || !prev.rule || !prev.nodes) return ['the group records no declaration'];
   const out = [];
   for (const n of declaredNodes(rule)) {
     const before = prev.nodes[n.nodeKey];
     if (!before) out.push(`adds '${n.nodeKey}'`);
-    else if (canonicalJson(before) !== canonicalJson(nodeDeclaration(n))) out.push(`changes '${n.nodeKey}'`);
+    else if (canonicalJson(before) !== canonicalJson(nodeDeclaration(n)) && !namesAcceptance(before, n, root, slots)) out.push(`changes '${n.nodeKey}'`);
   }
   const p = prev.rule;
   if (rule.description !== undefined && rule.description !== p.description) out.push('changes the description');
@@ -344,22 +353,22 @@ function editsOf(prev, rule) {
 }
 
 /** Why the declaration does not name the whole live rule, in order; [] when it does (a complete adoption). */
-function wholeBodyErrors(rule, view) {
+function wholeBodyErrors(rule, view, literalOf = asAuthored) {
   const { root } = view;
   const errs = [];
   const conds = rule.conditions || [];
   const acts = rule.actions || [];
   if (conds.length !== root.clauses.length) errs.push(`it declares ${conds.length} condition(s) and the rule has ${root.clauses.length}`);
-  else conds.forEach((c, i) => { if (!matchesDeclared('clauses', root.clauses[i], c)) errs.push(`condition '${c.key}' is not the rule's condition ${i + 1}`); });
+  else conds.forEach((c, i) => { if (!matchesDeclared('clauses', root.clauses[i], c, literalOf)) errs.push(`condition '${c.key}' is not the rule's condition ${i + 1}`); });
   if (acts.length !== root.trueBranch.length) errs.push(`it declares ${acts.length} action(s) and the rule has ${root.trueBranch.length}`);
   else {
     acts.forEach((a, i) => {
       const live = root.trueBranch[i];
-      if (live.type !== a.type || !matchesDeclared('trueBranch', live, a)) { errs.push(`action '${a.key}' is not the rule's action ${i + 1}`); return; }
+      if (live.type !== a.type || !matchesDeclared('trueBranch', live, a, literalOf)) { errs.push(`action '${a.key}' is not the rule's action ${i + 1}`); return; }
       const lp = Array.isArray(live.applyActions) ? live.applyActions : [];
       const dp = a.type === 'Recommendation' ? a.applyActions || [] : [];
       if (lp.length !== dp.length) errs.push(`action '${a.key}' declares ${dp.length} apply-action(s) and the rule's has ${lp.length}`);
-      else dp.forEach((p, j) => { if (!matchesDeclared('applyActions', lp[j], p)) errs.push(`apply-action '${p.key}' is not apply-action ${j + 1} of '${a.key}'`); });
+      else dp.forEach((p, j) => { if (!matchesDeclared('applyActions', lp[j], p, literalOf)) errs.push(`apply-action '${p.key}' is not apply-action ${j + 1} of '${a.key}'`); });
     });
   }
   if (rule.conditionLogic !== undefined && rule.conditionLogic !== view.projection.logic) errs.push(`it declares ${rule.conditionLogic} and the rule joins its conditions with ${view.projection.logic}`);
@@ -384,7 +393,7 @@ function replaceAt(root, locator, node) {
  * A slot that names no node, a node of another list or another action type, or an apply-action under another parent
  * is `rule-key-map-stale`.
  */
-function layoutEdit(liveRoot, slotsBefore, rule, base) {
+function layoutEdit(liveRoot, slotsBefore, rule, base, literalOf) {
   const root = clone(liveRoot);
   const slots = { ...slotsBefore };
   const lengths = { clauses: base.clauses, trueBranch: base.trueBranch, apply: { ...base.apply } };
@@ -400,15 +409,15 @@ function layoutEdit(liveRoot, slotsBefore, rule, base) {
         || (n.list === 'applyActions' && at.replace(/\/applyActions\/\d+$/, '') !== parentAt)) {
         throw coded('rule-key-map-stale', `the slot of '${n.nodeKey}' (${at}) no longer names that ${n.list === 'clauses' ? 'condition' : 'action'}; re-adopt the rule with a declaration that names its whole body`);
       }
-      replaceAt(root, at, overlay(n.list, node, n.decl));
+      replaceAt(root, at, overlay(n.list, node, n.decl, literalOf));
       continue;
     }
     if (n.list === 'clauses') {
-      root.clauses.push(compileClause(n.decl, `c${lengths.clauses + 1}`));
+      root.clauses.push(compileClause(n.decl, `c${lengths.clauses + 1}`, literalOf));
       slots[n.nodeKey] = `clauses/${lengths.clauses}`;
       lengths.clauses += 1;
     } else if (n.list === 'trueBranch') {
-      const node = compileAction(n.decl, `a${lengths.trueBranch + 1}`);
+      const node = compileAction(n.decl, `a${lengths.trueBranch + 1}`, literalOf);
       root.trueBranch.push(node);
       const at2 = `trueBranch/${lengths.trueBranch}`;
       slots[n.nodeKey] = at2;
@@ -420,7 +429,7 @@ function layoutEdit(liveRoot, slotsBefore, rule, base) {
       const parent = parentAt && nodeAt(root, parentAt);
       if (!parent || !Array.isArray(parent.applyActions)) throw coded('rule-key-map-stale', `the recommendation '${n.parent.nodeKey}' of '${n.nodeKey}' is not where its slot says`);
       const count = lengths.apply[parentAt] !== undefined ? lengths.apply[parentAt] : parent.applyActions.length;
-      parent.applyActions.push(compileApplyAction(n.decl, `p${count + 1}`));
+      parent.applyActions.push(compileApplyAction(n.decl, `p${count + 1}`, literalOf));
       slots[n.nodeKey] = `${parentAt}/applyActions/${count}`;
       lengths.apply[parentAt] = count + 1;
     }
@@ -453,41 +462,6 @@ function lengthsBefore(editedRoot, slotsBefore, rule) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The availability answers. Ported from sdk-build (isConfirmedBusinessRuleRefusal, isBusinessRuleMemberUrl), which
-// does not export them; the comments there explain each condition. The SDK throws the answer as
-//   Error 'HTTP 400 from <url>: ...' { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
-// and the plugin's client marks that body with HTTP_SEND_HISTORY ({ sends, earlierAmbiguous }).
-
-// `url` is the host's URL port (engine/ports/url.js): null where `new URL(text, base)` threw before. The `try` covers the string
-// conversion as the released one did: a `url` no conversion reads (no prototype, a throwing toString) answers false, and on a failed
-// create that keeps the create's own failure rather than replacing it with the conversion's.
-function isBusinessRuleMemberUrl(url, { parse }) {
-  let parsed;
-  try { parsed = parse(String(url), 'https://placeholder.invalid'); } catch { return false; }
-  if (!parsed) return false;
-  return parsed.pathname.endsWith(`/${BUSINESS_RULE_MEMBER}`);
-}
-
-function isConfirmedBusinessRuleRefusal(err, url) {
-  const chain = causeChain(err);
-  if (leavesOutcomeOpen(chain)) return false;
-  const answered = chain.find((e) => (e.statusCode != null ? e.statusCode : e.status) === 400 && isBusinessRuleMemberUrl(e.url, url));
-  const body = answered && answered.cause;
-  if (!body || typeof body !== 'object') return false;
-  const code = body.error && body.error.code;
-  if (typeof code !== 'string' || code.toLowerCase() !== SWITCHED_OFF_CODE) return false;
-  const history = body[HTTP_SEND_HISTORY];
-  return Boolean(history) && history.earlierAmbiguous === false;
-}
-
-/** The missing-member answer (BUSINESS_RULE_API_UNAVAILABLE), or the confirmed switched-off 400 - never on a typed final error (isTypedFinal: the rule may stand). */
-function isRefusedAvailability(err, url) {
-  const chain = causeChain(err);
-  if (chain.some((e) => e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED') || isTypedFinal(chain)) return false;
-  return chain.some((e) => e.code === 'BUSINESS_RULE_API_UNAVAILABLE') || isConfirmedBusinessRuleRefusal(err, url);
-}
-
-// ---------------------------------------------------------------------------------------------------------------
 // Settlement.
 
 /**
@@ -512,6 +486,8 @@ function isRefusedAvailability(err, url) {
 async function settleRule(hands, input, runFeature = null) {
   const { rule, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-rules', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, workflowEffect = null } = input || {};
   const ensureMembership = (input && input.ensureMembership) || (async () => {});
+  // Asked only where the rule is compiled or compared, so after every check that refuses without a read.
+  let literalOf = asAuthored; const typed = async () => (literalOf = input.literalsOf ? await input.literalsOf() : asAuthored);
   if (!isDeclaredRule(rule)) throw coded(CODES.notSettled, 'settleDeclaredRule takes a rule with reconcile: "declared"');
   if (!store || typeof store.snapshot !== 'function') throw coded(CODES.notSettled, 'settleDeclaredRule needs the managed binding store');
   const key = ruleKey(rule);
@@ -541,6 +517,7 @@ async function settleRule(hands, input, runFeature = null) {
       const art = privately ? await privately() : (await familiesOf(sdk).session.fetchArtifact(ARTIFACT, id, { overwrite: true }), await familiesOf(sdk).session.getArtifact(ARTIFACT, id));
       if (!art) return { missing: true };
       const view = projectRule(art);
+      [run.root, run.view] = [view.root, view];
       if (view.unsupported) throw coded('rule-shape-unsupported', `${label}: ${view.unsupported}; this shape is not managed (nothing is changed)`);
       return view;
     } catch (err) {
@@ -562,7 +539,18 @@ async function settleRule(hands, input, runFeature = null) {
   async function stageCreate(id, privately) {
     await guard.assertClean(id);
     if (!privately) guard.noteStaged(id);
-    const def = compileRuleIntent(rule);
+    const now = compileRuleIntent(rule, await typed());
+    // An attempt may be sent only as it was recorded (the store holds its expected proof). One an earlier version typed by the declaration alone is not: its rule
+    // would stay a Draft, and an attempt that sent something and is not committed refuses every later send of the run. Nothing of it left; the caller plans it anew.
+    const [sent, unfit] = [run.pending && run.pending.expected, unfitValue(rule, literalOf)];
+    if (!sent && unfit) throw coded('rule-value-unfit', `${label}: ${unfit}`);
+    // A reclaimed activation's create was carried out and is not sent again: it is planned as the row was read.
+    if (privately) return layOut(id, privately, wholeBodyErrors(rule, { ...run.view, status: ACTIVE }).length ? now : compileRuleIntent(rule));
+    const staged = unfit ? null : await layOut(id, privately, now);
+    if (!sent || (staged && isSent(sent, staged.sent, staged.desiredStatus)) || canonicalJson(compileRuleIntent(rule)) === canonicalJson(now)) return staged || layOut(id, privately, now);
+    throw Object.assign(new Error(`${label}: its recorded create has values of another type`), { [SKIP]: 'recorded-otherwise' });
+  }
+  async function layOut(id, privately, def) {
     if (privately) return prepared(id, def.status, await privateDraft(privately.prepareDraft, { ...def, status: DRAFT }, () => coded(CODES.notSettled, `${label}: a reclaimed activation is replanned in its private workspace only`)));
     try { await sdk.deleteArtifact(ARTIFACT, id); } catch { /* no local copy */ }
     await sdk.createArtifact(ARTIFACT, { ...def, id, status: DRAFT });
@@ -595,7 +583,7 @@ async function settleRule(hands, input, runFeature = null) {
       proofSchema: PROOF_SCHEMA,
       rootId: id,
       baseProofSha256: run.committed ? intentSha256(run.committed.proof) : null,
-      sentProjectionSha256: savedShaOf(sent.projection, desiredStatus),
+      sentProjectionSha256: savedShaOf(sent.comparable, desiredStatus),
       preservationSha256: preservationOf(sent.root, slots),
       baseObservation: live ? { rowVersion: live.version || null, savedSha256: savedShaOf(live.view.projection, live.view.status) } : null,
       children: [],
@@ -629,6 +617,12 @@ async function settleRule(hands, input, runFeature = null) {
     return finishCreate(token, id, failure);
   }
 
+  const ifOff = async (live) => { if (!live.missing && live.view.status !== ACTIVE) await mayBeOn(); };
+  // Never on with values that would stop records from being saved, whoever made the row last read: the Draft and the attempt stay as they are.
+  async function mayBeOn() {
+    const why = input.keepOff ? await input.keepOff(run.root) : ''; if (why) throw Object.assign(new Error(why), { [SKIP]: 'kept-off' });
+  }
+
   /**
    * Prove this attempt's own create by reading (never by sending it again), then complete its own activation. The
    * activation needs no edit switch - the row is the one this exact attempt created - and is held to the version of the
@@ -643,12 +637,17 @@ async function settleRule(hands, input, runFeature = null) {
       if (live.missing) {
         if (failure && answeredRefusal(failure)) {
           throw coded('create-completion-required', `${label}: the create was refused (${failure.message}) and no row is there now. That answer does not prove the `
-            + `create never started, so it is not sent again from this attempt; a later run reads ${id} again`, { cause: failure });
+            + `create never started, so this run does not send it again; the next run reads ${id} and sends the same create once more when it is still not there`, { cause: failure });
         }
-        throw coded(CODES.pending, `${label}: the create of ${id} has not appeared; it is not sent again, and a later run reads the row again`, { cause: failure });
+        throw coded(CODES.pending, `${label}: the create of ${id} has not appeared. This run does not send it again; run the build again: it reads ${id} and sends the same create once more when it is still not there`, { cause: failure });
       }
-      const expected = attemptOf(token).attempt.expected;
-      if (statusFor(expected, live.view.projection) === null) {
+      if (await statusSent(attemptOf(token).attempt.expected, live.view) === null) {
+        // Its id is taken: a create an earlier build sent under it has arrived since, and this one was not carried out. The SDK says so of the service's 412
+        // 0x80040237 (ARTIFACT_ALREADY_EXISTS). Judged by the next run, before it claims the attempt: this one's claim would refuse every later send.
+        if (failure && failure.code === 'ARTIFACT_ALREADY_EXISTS') {
+          noteNoStart(create);
+          throw coded(CODES.pending, `${label}: a create of it that an earlier build sent has arrived just now, under the same id ${id}, so this one was refused and nothing more was sent. Run the build again: it reads the rule that is there and goes on`, { cause: failure });
+        }
         throw coded('create-completion-required', `${label}: the workflow ${id} is not the rule this build sent; nothing is bound to it`);
       }
       writer().confirmEffect(create.token, { observedSha256: create.desiredSha256 });
@@ -659,16 +658,17 @@ async function settleRule(hands, input, runFeature = null) {
     const acknowledged = rootCreateAcknowledged(attempt);
     const live = await readLive(id);
     if (live.missing) throw coded(CODES.pending, `${label}: the workflow ${id} could not be read back`);
-    const desired = statusFor(attempt.expected, live.view.projection);
+    const desired = await statusSent(attempt.expected, live.view);
     if (desired === null) throw coded('create-completion-required', `${label}: the workflow ${id} is not the rule this build sent`);
     if (desired === ACTIVE) {
+      if (live.view.status !== ACTIVE) await mayBeOn();
       if (live.view.status !== ACTIVE && !acknowledged && !approved) {
         throw coded(CODES.adoptionRequired, `${label}: the workflow ${id} carries what this build sent, but no answer acknowledged its create, so it is not known `
           + `to be this build's; it is neither activated nor bound without the adoption approval adopt:rule:${approvalIdOf(rule)}. The attempt is kept`);
       }
       await activateOwnCreate(token, id, live, {
         reread: () => readLive(id),
-        provedActive: (view) => (statusFor(attempt.expected, view.projection) === ACTIVE ? null : 'the rule read back is not the rule this build sent'),
+        provedActive: (view) => (statusFor(attempt.expected, view) === ACTIVE ? null : 'the rule read back is not the rule this build sent'),
       });
     }
     return { acknowledged };
@@ -685,7 +685,7 @@ async function settleRule(hands, input, runFeature = null) {
       if (live.missing || intentSha256(live.view.projection) !== baseSemantic) throw coded('rule-drift', `${label}: the rule changed on the server while it was being edited; nothing more is sent`);
     }
     const staged = await stageEdit(id, planned.root, base.view.projection.scope);
-    if (savedShaOf(staged.sent.projection, staged.desiredStatus) !== planned.expected.sentProjectionSha256) {
+    if (!isSent(planned.expected, staged.sent, staged.desiredStatus)) {
       throw coded('rule-drift', `${label}: the rule read back differently from the proof it was planned on; nothing more is sent`);
     }
     if (!(await versionUnmoved(id, live.version))) throw coded('rule-drift', `${label}: the rule's version moved between two reads; nothing more is sent`);
@@ -695,7 +695,7 @@ async function settleRule(hands, input, runFeature = null) {
     const body = effectOf(token, (e) => e.effect === 'body');
     if (body.state === 'definitely-unsent') throw coded('rule-drift', `${label}: the rule changed on the server after it was read, so the edit was refused; it is not retried`, { cause: failure });
     live = await readLive(id);
-    if (live.missing || savedShaOf(live.view.projection, staged.desiredStatus) !== planned.expected.sentProjectionSha256) {
+    if (live.missing || !isSent(planned.expected, live.view, staged.desiredStatus)) {
       throw coded(failure ? CODES.pending : 'rule-drift', `${label}: the edit is not proved by a fresh read; it is not sent again`, { cause: failure });
     }
     writer().confirmEffect(body.token, { observedSha256: body.desiredSha256 });
@@ -715,17 +715,17 @@ async function settleRule(hands, input, runFeature = null) {
   }
 
   // The status the expected proof was sent for, given a live projection: the one for which the hashes agree.
-  function statusFor(expected, projection) {
-    for (const s of [ACTIVE, DRAFT]) if (savedShaOf(projection, s) === expected.sentProjectionSha256) return s;
-    return null;
-  }
+  const wasSent = (expected, view, status) => isSent(expected, view, status) || isSent(expected, { ...view, comparable: withTimes(view.comparable, rule, literalOf) }, status);
+  const statusFor = (expected, view) => [ACTIVE, DRAFT].find((s) => wasSent(expected, view, s)) || null;
+  // The same, once it is known which columns hold the day alone; asked only when a condition gives a time and the rule is not the one sent without that.
+  const statusSent = async (expected, view) => statusFor(expected, view) || ((rule.conditions || []).some(hasTime) ? (await typed(), statusFor(expected, view)) : null);
 
   async function finalProof(id, expected, slots, origin, acknowledged) {
     const live = await readLive(id);
     if (live.missing) throw coded(CODES.pending, `${label}: the workflow ${id} could not be read back`);
     const saved = savedShaOf(live.view.projection, live.view.status);
     const preservation = preservationOf(live.view.root, slots);
-    if (saved !== expected.sentProjectionSha256 || preservation !== expected.preservationSha256) {
+    if (!wasSent(expected, live.view, live.view.status) || preservation !== expected.preservationSha256) {
       throw coded(run.committed ? 'rule-drift' : 'create-completion-required', `${label}: a fresh read of ${id} is not what was sent; nothing is bound`);
     }
     const proof = { savedSha256: saved, semanticSha256: intentSha256(live.view.projection), preservationSha256: preservation, expectedChildrenSha256: null };
@@ -767,8 +767,9 @@ async function settleRule(hands, input, runFeature = null) {
       }
       return adoption(id, live);
     }
-    if (!edits.length) return { mode: 'noop' };
-    if (!switchOn) throw coded('workflow-edit-refused', `${label}: the declaration ${edits.join(', ')}. ${EDIT_REFUSED_REMEDY}`);
+    const changed = editsOf(prev, rule, live.view.root, committed.consumerState && committed.consumerState.slots);
+    if (!changed.length) return { mode: 'noop' };
+    if (!switchOn) throw coded('workflow-edit-refused', `${label}: the declaration ${changed.join(', ')}. ${EDIT_REFUSED_REMEDY}`);
     // A declaration that changes only the status is a pure state change: one conditional state write, no body push
     // (the body is already proved, and regenerating it would rewrite what the server holds for nothing).
     const bodyEdits = editsOf(prev, { ...rule, status: prev.rule.status });
@@ -799,6 +800,7 @@ async function settleRule(hands, input, runFeature = null) {
     if (ids.length > 1) throw coded('create-identity-conflict', `${label}: ${ids.length} business rules on ${table} have this name; none is adopted`);
     if (ids.length === 1) {
       if (!approved) {
+        if (ids[0] === id && run.pending) await ifOff(await readLive(id)); // under its own id, and a create of it is on record: an earlier build's has arrived
         throw coded('create-ownership-required', `${label}: a business rule of this name already exists (${ids[0]}); approve adopt:rule:${approvalIdOf(rule)} with a declaration that names its whole body to manage it`);
       }
       const live = await readLive(ids[0]);
@@ -808,8 +810,8 @@ async function settleRule(hands, input, runFeature = null) {
     return { mode: 'create', id };
   }
 
-  function adoption(id, live) {
-    const errs = wholeBodyErrors(rule, live.view);
+  async function adoption(id, live) {
+    const errs = wholeBodyErrors(rule, live.view, await typed());
     if (errs.length) throw coded('rule-whole-body-required', `${label}: adopting a rule needs a declaration that names its whole current body, in order: ${errs.join('; ')}`);
     return { mode: 'adopt', id, live };
   }
@@ -863,7 +865,8 @@ async function settleRule(hands, input, runFeature = null) {
       return { root: root(id), expected, declarationSha256, publication: null, mode: 'state', live, target, slots };
     }
     const { id, live } = resolution;
-    const { root: edited, slots } = layoutEdit(live.view.root, run.committed.consumerState.slots || {}, rule, lengthsOf(live.view.root));
+    const { root: edited, slots } = layoutEdit(live.view.root, run.committed.consumerState.slots || {}, rule, lengthsOf(live.view.root), await typed());
+    if (unfitValue(rule, literalOf)) throw coded('rule-value-unfit', `${label}: ${unfitValue(rule, literalOf)}`);
     const staged = await stageEdit(id, edited, live.view.projection.scope);
     const expected = expectedOf({ id, sent: staged.sent, desiredStatus: staged.desiredStatus, slots, live });
     return { root: root(id), expected, declarationSha256, publication: null, mode: 'edit', live, root2: edited, slots, staged };
@@ -913,11 +916,12 @@ async function settleRule(hands, input, runFeature = null) {
       throw coded(CODES.pending, `${label}: an earlier change of this rule is not proved, and the declaration it was sent from has changed; restore that declaration to finish it`);
     }
     if (!committed) return proveUncommitted(token, id, expected, attempt, effects);
+    await typed();
     const origin = (committed.records.find((r) => r.kind === ROOT_KIND) || {}).origin || 'adopted';
     if (!effects.length) {
       // A re-adoption (no write), or an edit whose first write was never recorded: the read decides.
       const live = await readLive(id);
-      if (!live.missing && savedShaOf(live.view.projection, live.view.status) === expected.sentProjectionSha256) {
+      if (!live.missing && isSent(expected, live.view, live.view.status)) {
         const rebased = !(expected.baseObservation && expected.baseObservation.savedSha256 === committed.proof.savedSha256);
         // Binding the rule's current body again (a re-adoption) is the maker's decision, on this run as on the first.
         if (rebased && !approved) {
@@ -931,7 +935,7 @@ async function settleRule(hands, input, runFeature = null) {
     const live = await readLive(id);
     // The status the edit was meant to end in, when the row as it is now carries exactly what was sent. A row that
     // carries the sent body in the other status is an edit stopped between its body and its own state change.
-    const target = live.missing ? null : statusFor(expected, live.view.projection);
+    const target = live.missing ? null : statusFor(expected, live.view);
     if (target === null) {
       throw coded(CODES.pending, `${label}: an earlier edit of this rule is not proved by the row as it is now; it is not sent again`);
     }
@@ -981,7 +985,9 @@ async function settleRule(hands, input, runFeature = null) {
     if (isCreate) {
       const create = effects.find((e) => e.effect === 'create') || null;
       if (!create || create.state === 'definitely-unsent') {
-        if (await readVersion(id)) throw coded('create-identity-conflict', `${label}: a workflow already holds the id ${id}, and no create of this build reached the server; nothing is bound to it`);
+        const live = await readLive(id);
+        await ifOff(live);
+        if (!live.missing) throw coded('create-identity-conflict', `${label}: a workflow already holds the id ${id}, and no create of this build reached the server; nothing is bound to it`);
         throw coded(CODES.pending, `${label}: its create never left and the row is absent; it is not sent from here`);
       }
       const { acknowledged } = await finishCreate(token, id, null);
@@ -998,7 +1004,7 @@ async function settleRule(hands, input, runFeature = null) {
   // The slots an edit laid out, recomputed from the edited tree (see layoutEdit / lengthsBefore).
   function editedSlots(committed, live) {
     const before = (committed.consumerState && committed.consumerState.slots) || {};
-    return layoutEdit(live.view.root, before, rule, lengthsBefore(live.view.root, before, rule)).slots;
+    return layoutEdit(live.view.root, before, rule, lengthsBefore(live.view.root, before, rule), literalOf).slots;
   }
 
   // A confirmed availability refusal leaves the attempt with only a definitely-unsent effect: it is not a failure of
@@ -1006,8 +1012,8 @@ async function settleRule(hands, input, runFeature = null) {
   const haltOrSkip = (ph, lbl, code, extra) => {
     const cause = extra && extra.cause;
     if (cause && cause[SKIP]) {
-      try { (runFeature ? store : barrier || store).release(run.token); } catch { /* nothing held */ }
-      return Object.assign(new Error(cause.message), { [SKIP]: true, cause: cause.cause });
+      try { (runFeature ? store : barrier || store).release(run.token || run.held); } catch { /* nothing held */ }
+      return Object.assign(new Error(cause.message), { [SKIP]: cause[SKIP], cause: cause.cause });
     }
     return halt(ph, lbl, code, extra);
   };
@@ -1016,7 +1022,7 @@ async function settleRule(hands, input, runFeature = null) {
   // workspace or sent: the local copy of every row this attempt may touch holds no unsent edit. No request is made.
   async function preflight({ committed, pending, effects }) {
     // With the edit switch off, an attempt that still has to send a write to an existing row stops here, before any read.
-    refuseRecordedEdits({ pending, effects });
+    refuseRecordedEdits({ pending, effects }); run.held = pending && pending.token;
     const ids = [committed && committed.root && committed.root.id, pending && pending.root && pending.root.id, pending && pending.expected && pending.expected.rootId];
     if (!committed) {
       try { ids.push(identityFor('businessRule', key, { catalog }).id); } catch { /* resolve reports a catalog without this rule */ }
@@ -1036,8 +1042,8 @@ async function settleRule(hands, input, runFeature = null) {
     const out = await (workflowLifecycleRunner({ runFeature, workflowEffect, halt, phase, label }) || hands.runManagedFeature)({
       phase, family: FAMILY, key, label, knownScopes: [], knownIds: [],
       // The engine route's feature also answers the one read a reclaim of its refused activation is decided on (activationDraftAt).
-      // Its clean-copy check comes before either read; the body (`readBody(id, privately)`) is read in the lease's private workspace.
-      ...(runFeature ? { activationPending: (o) => guard.assertClean(o.rowId).then(() => activationDraftAt(o, (id) => readLive(id, o.readBody), (view) => statusFor(o.expected, view.projection) === ACTIVE)) } : { store, barrier }), halt: haltOrSkip,
+      // Its clean-copy check comes before either read; the body (`readBody(id, privately)`) is read in the lease's private workspace. Whether the rule may be on is asked before the claim.
+      ...(runFeature ? { activationPending: (o) => guard.assertClean(o.rowId).then(() => activationDraftAt(o, (id) => readLive(id, o.readBody), (view) => statusFor(o.expected, view) === ACTIVE)).then(async (seen) => { if (seen === 'draft-at-version') await mayBeOn(); return seen; }) } : { store, barrier }), halt: haltOrSkip,
       preflight, resolve, plan, apply, prove, ensureMembership, resumeCreate, adoptionApproved: approved,
       ...(sendObserver ? { sendObserver } : {}),
       // The catalog's incarnation token of this key: a plan made before its root was retired again is refused by the store
@@ -1045,8 +1051,9 @@ async function settleRule(hands, input, runFeature = null) {
       incarnation: catalog && typeof catalog.incarnationOf === 'function' ? catalog.incarnationOf('businessRule', key) : undefined,
     });
     const id = out.committedGroup && out.committedGroup.root ? out.committedGroup.root.id : null;
-    return { ...out.result, id };
+    return Object.defineProperty({ ...out.result, id }, 'root', { value: run.root, enumerable: false }); // the rule as last read
   } catch (err) {
+    if (err && typeof err[SKIP] === 'string') return { skipped: err[SKIP], why: err.message };
     if (err && err[SKIP]) return { skipped: 'unavailable', cause: err.cause };
     throw err;
   } finally {

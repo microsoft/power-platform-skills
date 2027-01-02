@@ -18,9 +18,9 @@ function findTests(dir) {
 const tests = findTests(path.join(root, 'tests'));
 if (!tests.length) { console.error('No tests found under scripts/tests'); process.exit(1); }
 
-// --area, --layer, --kind, --changed [<git-ref>], --why, --list and --shard, as the model-apps runner takes them
-// (plugins/model-apps/AGENTS.md "Test stamps"): its selector, read from the checkout, over this plugin's tests. Without one of them this is
-// not read, so an installed plugin, which has no model-apps suite beside it, runs as before.
+// Test file names, --area, --layer, --kind, --changed [<git-ref>], --why, --yes, --list and --shard, as the model-apps runner takes
+// them (plugins/model-apps/AGENTS.md "Test stamps"): its selector, read from the checkout, over this plugin's tests. With no argument
+// this is not read, so an installed plugin, which has no model-apps suite beside it, runs as before.
 function selection(args) {
   const pluginRoot = path.dirname(root);
   const repoRoot = path.resolve(pluginRoot, '..', '..');
@@ -39,7 +39,7 @@ function selection(args) {
 }
 
 function main(args) {
-  const selected = args.some((arg) => /^--(?:area|layer|kind|changed|why|list|oracle|shard)/.test(arg)) ? selection(args) : { files: tests, report: '' };
+  const selected = args.length ? selection(args) : { files: tests, report: '' };
   if ('exit' in selected) {
     process.stdout.write(selected.stdout || '');
     process.stderr.write(selected.stderr);

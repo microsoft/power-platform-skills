@@ -1256,7 +1256,7 @@
         {
           "name": "Error",
           "code": "managed-settlement-pending",
-          "message": "declared business rule \"Hide fax\" on account: the create of <id1> has not appeared; it is not sent again, and a later run reads the row again"
+          "message": "declared business rule \"Hide fax\" on account: the create of <id1> has not appeared. This run does not send it again; run the build again: it reads <id1> and sends the same create once more when it is still not there"
         },
         {
           "name": "C",
@@ -1354,55 +1354,179 @@
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
+        },
+        {
+          "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET EntityDefinitions(LogicalName='account')/Attributes?$select=LogicalName%2CAttributeType%2CDisplayName%2CIsCustomAttribute&$filter=LogicalName%20eq%20%27name%27%20or%20LogicalName%20eq%20%27fax%27",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "POST workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson",
+          "ifMatch": null,
+          "body": {
+            "sha256": "5d707f592094cc3c8e986e2a8975b3d613d2089ae212965876cf7bc2a6de115a",
+            "length": 2274
+          }
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows(<id1>)?$select=workflowid",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows(<id1>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows(<id1>)?$select=workflowid",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows(<id1>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "PATCH workflows(<id1>)",
+          "ifMatch": "W/\"1\"",
+          "body": {
+            "statecode": 1,
+            "statuscode": 2
+          }
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows(<id1>)?$select=workflowid",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows(<id1>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson",
+          "ifMatch": null,
+          "body": null
         }
       ],
       "sleeps": [],
-      "halt": [
-        {
-          "name": "BuildHalt",
-          "code": "managed-settlement-pending",
-          "message": "declared business rule \"Hide fax\" on account: managed-settlement-pending"
-        },
-        {
-          "name": "Error",
-          "code": "managed-settlement-pending",
-          "message": "declared business rule \"Hide fax\" on account: the create of <id1> has not appeared; it is not sent again, and a later run reads the row again"
-        }
-      ],
-      "effects": [
-        {
-          "token": "<id2>",
-          "attemptToken": "<id3>",
-          "baseGeneration": null,
-          "family": "rule",
-          "key": "account/Hide fax",
-          "rowId": "<id1>",
-          "effect": "create",
-          "request": {
-            "method": "POST",
-            "shape": "rule-create"
-          },
-          "desiredSha256": "<sha1>",
-          "desiredState": null,
-          "expectedVersion": null,
-          "state": "unconfirmed",
-          "dispatchToken": "<id4>"
-        }
-      ],
-      "pending": {
+      "result": {
+        "committed": true,
+        "recovered": true,
+        "resumed": true,
+        "id": "<id1>"
+      },
+      "effects": [],
+      "pending": null,
+      "committed": {
         "family": "rule",
         "key": "account/Hide fax",
-        "token": "<id3>",
-        "baseGeneration": null,
-        "phase": "sending",
+        "generation": "<id5>",
+        "previousGeneration": null,
         "root": {
           "kind": "business-rule",
           "key": "account/Hide fax",
           "id": "<id1>"
         },
-        "knownScopes": [],
-        "declarationSha256": "<sha2>",
-        "declaration": {
+        "proofSchema": "business-rule/declared-1",
+        "records": [
+          {
+            "formatVersion": 1,
+            "appUniqueName": "contoso_app",
+            "environmentFingerprint": "<sha5>",
+            "kind": "business-rule",
+            "key": "account/Hide fax",
+            "id": "<id1>",
+            "intentSha256": "<sha2>",
+            "origin": "created"
+          }
+        ],
+        "proof": {
+          "savedSha256": "<sha3>",
+          "semanticSha256": "<sha6>",
+          "preservationSha256": "<sha4>",
+          "expectedChildrenSha256": null
+        },
+        "consumerState": {
+          "declaration": {
+            "rule": {
+              "name": "Hide fax",
+              "entity": "account",
+              "reconcile": "declared",
+              "conditions": [
+                {
+                  "key": "by-name",
+                  "field": "name",
+                  "operator": "Equals",
+                  "value": "A"
+                }
+              ],
+              "actions": [
+                {
+                  "key": "hide-fax",
+                  "type": "SetVisibility",
+                  "field": "fax",
+                  "visible": false
+                }
+              ]
+            },
+            "nodes": {
+              "by-name": {
+                "list": "clauses",
+                "parent": null,
+                "decl": {
+                  "key": "by-name",
+                  "field": "name",
+                  "operator": "Equals",
+                  "value": "A"
+                }
+              },
+              "hide-fax": {
+                "list": "trueBranch",
+                "parent": null,
+                "decl": {
+                  "key": "hide-fax",
+                  "type": "SetVisibility",
+                  "field": "fax",
+                  "visible": false
+                }
+              }
+            }
+          },
+          "slots": {
+            "by-name": "clauses/0",
+            "hide-fax": "trueBranch/0"
+          }
+        },
+        "originalDeclaration": {
           "name": "Hide fax",
           "entity": "account",
           "reconcile": "declared",
@@ -1423,25 +1547,8 @@
             }
           ]
         },
-        "expected": {
-          "proofVersion": 1,
-          "proofSchema": "business-rule/declared-1",
-          "rootId": "<id1>",
-          "baseProofSha256": null,
-          "sentProjectionSha256": "<sha3>",
-          "preservationSha256": "<sha4>",
-          "baseObservation": null,
-          "children": []
-        },
-        "acknowledgedRoot": false,
-        "savedObservation": null,
-        "publication": null,
-        "completionReserve": {
-          "bytes": 262816,
-          "used": 1057
-        }
-      },
-      "committed": null
+        "publication": null
+      }
     }
   ],
   "rule: a refused activation, then the rerun": [
@@ -1807,7 +1914,7 @@
         {
           "name": "Error",
           "code": "managed-settlement-pending",
-          "message": "declared business rule \"Hide fax\" on account: the create of <id1> has not appeared; it is not sent again, and a later run reads the row again"
+          "message": "declared business rule \"Hide fax\" on account: the create of <id1> has not appeared. This run does not send it again; run the build again: it reads <id1> and sends the same create once more when it is still not there"
         },
         {
           "name": "C",
@@ -3405,7 +3512,7 @@
         {
           "name": "Error",
           "code": "create-completion-required",
-          "message": "declared business rule \"Hide fax\" on account: the create was refused (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson: invalid) and no row is there now. That answer does not prove the create never started, so it is not sent again from this attempt; a later run reads <id1> again"
+          "message": "declared business rule \"Hide fax\" on account: the create was refused (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson: invalid) and no row is there now. That answer does not prove the create never started, so this run does not send it again; the next run reads <id1> and sends the same create once more when it is still not there"
         },
         {
           "name": "D",
@@ -6945,7 +7052,7 @@
         {
           "name": "Error",
           "code": "managed-settlement-pending",
-          "message": "declared business process flow \"Ticket flow\" on account: the create of <id1> has not appeared; it is not sent again, and a later run reads the row again"
+          "message": "declared business process flow \"Ticket flow\" on account: the create of <id1> has not appeared. This run does not send it again; run the build again: it reads <id1> and sends the same create once more when it is still not there"
         },
         {
           "name": "C",
@@ -7081,55 +7188,266 @@
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
+        },
+        {
+          "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cname%2Cprimaryentity%2Cbusinessprocesstype&$filter=category%20eq%204%20and%20type%20eq%201%20and%20uniquename%20eq%20%27new_ticketflow%27",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET organizations?$select=languagecode",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "POST workflows",
+          "ifMatch": null,
+          "body": {
+            "sha256": "d9762d7af36940987b7dad34c4425029178d57e265c195dcb29db7d116e7e18f",
+            "length": 7593
+          }
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows(<id1>)?$select=workflowid%2Cname%2Cuniquename%2Cdescription%2Cprimaryentity%2Cstatecode%2Cstatuscode%2Ccategory%2Ctype%2Cbusinessprocesstype%2Cprocessorder%2Cxaml%2Cclientdata",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET EntityDefinitions(LogicalName='new_ticketflow')?$select=LogicalName,IsBPFEntity,Privileges",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows(<id1>)?$select=workflowid%2Cname%2Cuniquename%2Cdescription%2Cprimaryentity%2Cstatecode%2Cstatuscode%2Ccategory%2Ctype%2Cbusinessprocesstype%2Cprocessorder%2Cxaml%2Cclientdata",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET EntityDefinitions(LogicalName='new_ticketflow')?$select=LogicalName,IsBPFEntity,Privileges",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "PATCH workflows(<id1>)",
+          "ifMatch": "W/\"1\"",
+          "body": {
+            "statecode": 1,
+            "statuscode": 2
+          }
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET workflows(<id1>)?$select=workflowid%2Cname%2Cuniquename%2Cdescription%2Cprimaryentity%2Cstatecode%2Cstatuscode%2Ccategory%2Ctype%2Cbusinessprocesstype%2Cprocessorder%2Cxaml%2Cclientdata",
+          "ifMatch": null,
+          "body": null
+        },
+        {
+          "line": "GET EntityDefinitions(LogicalName='new_ticketflow')?$select=LogicalName,IsBPFEntity,Privileges",
+          "ifMatch": null,
+          "body": null
         }
       ],
       "sleeps": [],
-      "halt": [
-        {
-          "name": "BuildHalt",
-          "code": "managed-settlement-pending",
-          "message": "declared business process flow \"Ticket flow\" on account: managed-settlement-pending"
-        },
-        {
-          "name": "Error",
-          "code": "managed-settlement-pending",
-          "message": "declared business process flow \"Ticket flow\" on account: the create of <id1> has not appeared; it is not sent again, and a later run reads the row again"
-        }
-      ],
-      "effects": [
-        {
-          "token": "<id8>",
-          "attemptToken": "<id9>",
-          "baseGeneration": null,
-          "family": "bpf",
-          "key": "account/Ticket flow",
-          "rowId": "<id1>",
-          "effect": "create",
-          "request": {
-            "method": "POST",
-            "shape": "bpf-create"
-          },
-          "desiredSha256": "<sha1>",
-          "desiredState": null,
-          "expectedVersion": null,
-          "state": "unconfirmed",
-          "dispatchToken": "<id10>"
-        }
-      ],
-      "pending": {
+      "result": {
+        "committed": true,
+        "recovered": true,
+        "resumed": true,
+        "id": "<id1>",
+        "uniqueName": "new_ticketflow"
+      },
+      "effects": [],
+      "pending": null,
+      "committed": {
         "family": "bpf",
         "key": "account/Ticket flow",
-        "token": "<id9>",
-        "baseGeneration": null,
-        "phase": "sending",
+        "generation": "<id11>",
+        "previousGeneration": null,
         "root": {
           "kind": "bpf",
           "key": "account/Ticket flow",
           "id": "<id1>"
         },
-        "knownScopes": [],
-        "declarationSha256": "<sha2>",
-        "declaration": {
+        "proofSchema": "bpf/declared-1",
+        "records": [
+          {
+            "formatVersion": 1,
+            "appUniqueName": "contoso_app",
+            "environmentFingerprint": "<sha9>",
+            "kind": "bpf",
+            "key": "account/Ticket flow",
+            "id": "<id1>",
+            "intentSha256": "<sha2>",
+            "origin": "created"
+          },
+          {
+            "formatVersion": 1,
+            "appUniqueName": "contoso_app",
+            "environmentFingerprint": "<sha9>",
+            "kind": "bpfStage",
+            "key": "stage:qualify",
+            "id": "<id4>",
+            "intentSha256": "<sha2>",
+            "origin": "created",
+            "parentKey": "account/Ticket flow"
+          },
+          {
+            "formatVersion": 1,
+            "appUniqueName": "contoso_app",
+            "environmentFingerprint": "<sha9>",
+            "kind": "bpfStep",
+            "key": "step:qualify/name",
+            "id": "<id3>",
+            "intentSha256": "<sha2>",
+            "origin": "created",
+            "parentKey": "stage:qualify"
+          },
+          {
+            "formatVersion": 1,
+            "appUniqueName": "contoso_app",
+            "environmentFingerprint": "<sha9>",
+            "kind": "bpfStage",
+            "key": "stage:close",
+            "id": "<id5>",
+            "intentSha256": "<sha2>",
+            "origin": "created",
+            "parentKey": "account/Ticket flow"
+          },
+          {
+            "formatVersion": 1,
+            "appUniqueName": "contoso_app",
+            "environmentFingerprint": "<sha9>",
+            "kind": "bpfStep",
+            "key": "step:close/fax",
+            "id": "<id7>",
+            "intentSha256": "<sha2>",
+            "origin": "created",
+            "parentKey": "stage:close"
+          }
+        ],
+        "proof": {
+          "savedSha256": "<sha3>",
+          "semanticSha256": "<sha10>",
+          "preservationSha256": "<sha4>",
+          "expectedChildrenSha256": "<sha11>"
+        },
+        "consumerState": {
+          "declaration": {
+            "flow": {
+              "name": "Ticket flow",
+              "entity": "account",
+              "reconcile": "declared",
+              "stages": [
+                {
+                  "key": "qualify",
+                  "name": "Qualify",
+                  "steps": [
+                    {
+                      "key": "name",
+                      "name": "Name",
+                      "field": "name",
+                      "required": true
+                    }
+                  ]
+                },
+                {
+                  "key": "close",
+                  "name": "Close",
+                  "steps": [
+                    {
+                      "key": "fax",
+                      "name": "Fax",
+                      "field": "fax"
+                    }
+                  ]
+                }
+              ]
+            },
+            "applied": {
+              "description": "",
+              "order": 100,
+              "status": "Active",
+              "stages": [
+                {
+                  "key": "qualify",
+                  "name": "Qualify",
+                  "steps": [
+                    {
+                      "key": "name",
+                      "name": "Name",
+                      "field": "name",
+                      "required": true
+                    }
+                  ]
+                },
+                {
+                  "key": "close",
+                  "name": "Close",
+                  "steps": [
+                    {
+                      "key": "fax",
+                      "name": "Fax",
+                      "field": "fax",
+                      "required": false
+                    }
+                  ]
+                }
+              ]
+            },
+            "backing": "new_ticketflow"
+          },
+          "stages": [
+            {
+              "key": "qualify",
+              "id": "<id4>",
+              "steps": [
+                {
+                  "key": "name",
+                  "id": "<id3>"
+                }
+              ]
+            },
+            {
+              "key": "close",
+              "id": "<id5>",
+              "steps": [
+                {
+                  "key": "fax",
+                  "id": "<id7>"
+                }
+              ]
+            }
+          ]
+        },
+        "originalDeclaration": {
           "name": "Ticket flow",
           "entity": "account",
           "reconcile": "declared",
@@ -7159,54 +7477,8 @@
             }
           ]
         },
-        "expected": {
-          "proofVersion": 1,
-          "proofSchema": "bpf/declared-1",
-          "rootId": "<id1>",
-          "baseProofSha256": null,
-          "sentProjectionSha256": "<sha3>",
-          "preservationSha256": "<sha4>",
-          "baseObservation": null,
-          "children": [
-            {
-              "kind": "bpfStage",
-              "key": "stage:qualify",
-              "namespaceParentId": "<id1>",
-              "id": "<id4>",
-              "associationSha256": "<sha5>"
-            },
-            {
-              "kind": "bpfStep",
-              "key": "step:qualify/name",
-              "namespaceParentId": "<id4>",
-              "id": "<id3>",
-              "associationSha256": "<sha6>"
-            },
-            {
-              "kind": "bpfStage",
-              "key": "stage:close",
-              "namespaceParentId": "<id1>",
-              "id": "<id5>",
-              "associationSha256": "<sha7>"
-            },
-            {
-              "kind": "bpfStep",
-              "key": "step:close/fax",
-              "namespaceParentId": "<id5>",
-              "id": "<id7>",
-              "associationSha256": "<sha8>"
-            }
-          ]
-        },
-        "acknowledgedRoot": false,
-        "savedObservation": null,
-        "publication": null,
-        "completionReserve": {
-          "bytes": 263108,
-          "used": 2353
-        }
-      },
-      "committed": null
+        "publication": null
+      }
     }
   ],
   "bpf: a refused activation, then the rerun": [
@@ -7658,7 +7930,7 @@
         {
           "name": "Error",
           "code": "managed-settlement-pending",
-          "message": "declared business process flow \"Ticket flow\" on account: the create of <id1> has not appeared; it is not sent again, and a later run reads the row again"
+          "message": "declared business process flow \"Ticket flow\" on account: the create of <id1> has not appeared. This run does not send it again; run the build again: it reads <id1> and sends the same create once more when it is still not there"
         },
         {
           "name": "C",
@@ -8419,7 +8691,7 @@
         {
           "name": "Error",
           "code": "managed-settlement-pending",
-          "message": "declared business process flow \"Ticket flow\" on account: the create of <id1> has not appeared; it is not sent again, and a later run reads the row again"
+          "message": "declared business process flow \"Ticket flow\" on account: the create of <id1> has not appeared. This run does not send it again; run the build again: it reads <id1> and sends the same create once more when it is still not there"
         }
       ],
       "effects": [
@@ -9824,7 +10096,7 @@
         {
           "name": "Error",
           "code": "create-completion-required",
-          "message": "declared business process flow \"Ticket flow\" on account: the create was refused (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows: invalid) and no row is there now. That answer does not prove the create never started, so it is not sent again from this attempt; a later run reads <id1> again"
+          "message": "declared business process flow \"Ticket flow\" on account: the create was refused (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows: invalid) and no row is there now. That answer does not prove the create never started, so this run does not send it again; the next run reads <id1> and sends the same create once more when it is still not there"
         },
         {
           "name": "D",

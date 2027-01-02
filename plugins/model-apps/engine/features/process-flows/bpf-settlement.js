@@ -692,9 +692,9 @@ async function settleBpf(hands, input, runFeature = null) {
         if (live.stranger) throw coded('create-completion-required', `${label}: the workflow ${id} is not this table's process flow; nothing is bound to it`);
         if (failure && answeredRefusal(failure)) {
           throw coded('create-completion-required', `${label}: the create was refused (${failure.message}) and no row is there now. That answer does not prove the `
-            + `create never started, so it is not sent again from this attempt; a later run reads ${id} again`, { cause: failure });
+            + `create never started, so this run does not send it again; the next run reads ${id} and sends the same create once more when it is still not there`, { cause: failure });
         }
-        throw coded(CODES.pending, `${label}: the create of ${id} has not appeared; it is not sent again, and a later run reads the row again`, { cause: failure });
+        throw coded(CODES.pending, `${label}: the create of ${id} has not appeared. This run does not send it again; run the build again: it reads ${id} and sends the same create once more when it is still not there`, { cause: failure });
       }
       // Acknowledged or not, a row that is not exactly what was sent (a substituted stage or step id included) binds nothing.
       const why = notTheSentFlow(expected, live.view);

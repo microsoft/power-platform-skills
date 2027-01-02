@@ -50,7 +50,7 @@
 
 const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('./managed-send-ports.js');
 const { Lifetime, requestFacet, unusable, scopedView } = require('../context/run-scope-gates.js');
-const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkCompletionBytes, rootCreateAcknowledged, publicationRemedy, blockedPublication } = require('./binding-facts.js');
+const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, doubtfulWorkflowCreate, dashboardCreateResumable, checkCompletionBytes, rootCreateAcknowledged, publicationRemedy, blockedPublication } = require('./binding-facts.js');
 const { canonicalJson } = require('../contract/declared-reconcile.js');
 const { LAYER_READERS } = require('./layer-readers.js');
 const { PUBLISH_ANSWERED, PUBLISH_NOT_REQUESTED, publishAnswerProvesPublication } = require('./publish-answer.js');
@@ -276,7 +276,7 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *                               pending root by that stable id in BOTH layers and answer { root: 'absent' } only when
  *                               each layer says the row does not exist, { root: 'present' } when either has it, and
  *                               throw for any other answer. Asked only for a pending create that no answer
- *                               acknowledged (resumableCreate). Present: recovered by `prove` as any pending attempt.
+ *                               acknowledged (resumableCreate, doubtfulWorkflowCreate). Present: recovered by `prove` as any pending attempt.
  *                               Absent: resolve and plan run again with `resuming: true`, the plan must equal what
  *                               the attempt recorded (root, expected proof, declaration hash, publication; otherwise
  *                               `create-completion-required`), and `apply` sends the same create under the same token.
@@ -456,7 +456,7 @@ async function runManagedFeature(args, reclaim, env) {
         return { result: { committed: true, recovered: true, resumed: true }, committedGroup: out };
       }
       // Present: proved below; the receipt is the acknowledgement requireAdoptionConsent reads.
-    } else if (typeof args.resumeCreate === 'function' && resumableCreate(committed, pending, effects)) {
+    } else if (typeof args.resumeCreate === 'function' && (resumableCreate(committed, pending, effects) || doubtfulWorkflowCreate(committed, pending, effects))) {
       step = 'resume';
       const seen = await args.resumeCreate({ token, pending, expected: pending.expected });
       const root = seen && seen.root;
