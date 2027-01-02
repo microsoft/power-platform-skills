@@ -543,7 +543,8 @@ for the example above:
 --authorize grant:role:contoso%20pm%20-%20viewer@root/contoso_projectbaseline/read=organization
 ```
 
-The refusal also says how many people and teams hold the role now, and so does the build right before it gives the access: they all get it.
+The refusal also says how many people and teams hold the role now, and so does the build right before it gives the access: they all get it. A role in a business unit below can be Dataverse's copy of another one.
+Dataverse does not let a copy be changed: the build says so and names the role to use instead.
 
 A `roleId` grant is keyed `id:<role id>`; a `businessUnitId` replaces `root`. When a key is missing, or a role, business unit or
 table cannot be read completely, the build stops before it sends anything. When a table the build was to create cannot be

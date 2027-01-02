@@ -862,7 +862,7 @@ test('an additive call withheld for a reason other than an unconfirmed table pri
 //   caller, root       who the build runs as; the root business unit
 //   roles A+B          the same-name roles of the personas A and B, in one read
 //   definitions a+b    the tables' own definitions (with MetadataId), in one read; `definition a` is one of them read by name
-//   holds              what one existing role holds now
+//   holds              what one existing role holds now; once more right before a write that the counts of who holds the role come before
 //   names              what the privileges beyond a role's declared set are called: to tell those the platform keeps, and for what is said of the others; once a build for each
 //   map                every table's privileges
 //   ids a+b            the ids of the tables the roles were given access to, once, when the grants end
@@ -960,7 +960,7 @@ test('reused persona roles that lost it: the caller is asked again before each, 
   for (const name of names) await setRoleAccess(r.org, name);
   const run = await r.apply(personasSpec(names), { phases: ['security'], authorize: keysOf(names), ...quiet });
   assert.equal(run.result && run.result.ok, true, messageOf(run));
-  assert.deepEqual(grantRequests(run.sent), [...REUSED, 'map', ...PREPARED, ...names.flatMap((name, i) => ['caller', `roles ${name}`, `definitions ${TABLES}`, 'holds', 'map', ...(i ? [] : ['names']), 'replace']), 'ids new_ticket']);
+  assert.deepEqual(grantRequests(run.sent), [...REUSED, 'map', ...PREPARED, ...names.flatMap((name, i) => ['caller', `roles ${name}`, `definitions ${TABLES}`, 'holds', 'map', ...(i ? [] : ['names']), 'holds', 'replace']), 'ids new_ticket']);
 });
 
 test('a token that becomes another account\'s after admission: a reused role is not changed', async () => {

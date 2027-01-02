@@ -169,8 +169,29 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
   return { frozenFlow, flowBackingTable, flowPrivileges };
 }
 
+/** The records of flow grants that are not made. `personaKeys`: persona (lower case) -> the keys its withheld call carried. */
+function flowsWithheld({ recordWithheld, personaKeys }) {
+  // A flow whose backing table could not be read back: no persona it names is granted access to it, and each is said in a record of its
+  // own, so every persona whose access was not granted is named by a record.
+  const flowWithheld = (name, personas = []) => {
+    const reason = 'the flow could not be read back as that table\'s business process flow definition';
+    // A flow names at least one persona (the spec gate refuses an empty list); were it none, the flow itself is still recorded.
+    for (const persona of personas.length ? personas : [undefined]) {
+      const whose = persona === undefined ? '' : ` for persona '${persona}'`;
+      recordWithheld({ call: 'flow', name: String(name), persona, reason, lines: [`Access to the backing table of flow '${name}'${whose} was not granted: ${reason}. No request was sent for it; changes already sent may remain; the run is incomplete.`] });
+    }
+  };
+  // A flow's grant to a persona whose own role call was withheld: it is withheld with it, and said with the keys that persona's call
+  // carried, since that call is why it was not sent.
+  const flowPersonaWithheld = (name, persona) => {
+    const reason = `persona '${persona}' was withheld`;
+    recordWithheld({ call: 'flow', name: String(name), persona, reason, keys: personaKeys.get(lower(persona)) || [], lines: [`Access to the backing table of flow '${name}' for persona '${persona}' was not granted: ${reason}. No request was sent for it; the run is incomplete.`] });
+  };
+  return { flowWithheld, flowPersonaWithheld };
+}
+
 // Only the exact privilege request bound to the flow's first verified table may be sent.
 const sameFlowRequests = (requests, frozen) => Array.isArray(requests) && requests.length === 1 && !!requests[0] && typeof requests[0] === 'object'
   && Object.keys(requests[0]).sort().join() === 'access,entity,scope' && lower(requests[0].entity) === frozen.table && requests[0].scope === frozen.scope
   && Array.isArray(requests[0].access) && requests[0].access.length === frozen.accesses.length && requests[0].access.every((a, i) => a === frozen.accesses[i]);
-module.exports = { createFlowTables, sameFlowRequests };
+module.exports = { createFlowTables, sameFlowRequests, flowsWithheld };

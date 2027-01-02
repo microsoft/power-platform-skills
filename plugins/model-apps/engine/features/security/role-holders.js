@@ -29,11 +29,13 @@ async function rootOf(read, roleId) {
 
 /**
  * `{ people, teams }`: how many hold the role now, each a number or null when it could not be read. Two reads over `read` (a GET of a Web API path), and one before them unless the role is
- * `inRoot`, in the root business unit, where no role is a copy.
+ * `inRoot`, in the root business unit, where no role is a copy. Of a copy, `{ people: null, teams: null, copyOf }`: the service refuses a change of it ("Inherited roles cannot be modified",
+ * HTTP 400, measured live), so nobody gets anything and nobody is counted; what helps is to name `copyOf`, the role it comes from.
  */
 async function readHolders(read, roleId, inRoot = false) {
   const root = inRoot ? roleId : await rootOf(read, roleId);
   if (!root) return { people: null, teams: null };
+  if (root !== roleId.toLowerCase()) return { people: null, teams: null, copyOf: root };
   const count = async (kind) => {
     try {
       const answer = await read(holdersPath(kind, root), { headers: { ...ONE_ROW } });
@@ -64,8 +66,14 @@ function byTable(given) {
   return [...tables].map(([where, accesses]) => `${accesses.join(', ')}${where}`).join('; ');
 }
 
+// Of a role that is a copy of another: no approval helps.
+const copyLine = (label, copyOf) => `${label[0].toUpperCase()}${label.slice(1)} is a copy of a role in a business unit above. Dataverse does not let a copy be changed, so this grant fails, approved or not. Name the role it comes from in the App Spec instead: ${copyOf}.`;
+// Said once beside the counts: the service answers an account that may not read every role or person with the rest, and no sign that there are more.
+const AS_SEEN = 'The numbers are of the people and teams your account can see.';
+
 /** The approval's line for one role that is there already. */
 function approvalLine(label, holders) {
+  if (holders.copyOf) return copyLine(label, holders.copyOf);
   const who = holdersWords(holders);
   if (who === 'nobody') return `${label} is there already. Nobody holds it now.`;
   return who ? `${label} is there already, and ${who} hold${/^1 \S+$/.test(who) ? 's' : ''} it: this gives them the access too${holders.teams ? ', and everyone in such a team' : ''}.`
@@ -74,6 +82,7 @@ function approvalLine(label, holders) {
 
 /** The build's line right before it gives a role that was there more rights, or null when nobody holds it. `given`: what, in words; null when what it held before could not be read. */
 function givenLine(label, given, holders) {
+  if (holders.copyOf) return copyLine(label, holders.copyOf);
   const who = holdersWords(holders);
   if (who === 'nobody') return null;
   const what = given ? `This build gives ${label} more rights: ${byTable(given)}.` : `This build sets the rights of ${label}. What it held before could not be read, so these may be more.`;
@@ -93,4 +102,4 @@ function takenOverLine(label, solution, before) {
   return before ? `${facts} If you approve, the build takes it over: it gets the rights of the App Spec and loses all others.` : `${facts} This build took it over: it has the rights of the App Spec now, and is in that solution.`;
 }
 
-module.exports = { readHolders, isHoldersPath, holdersPath, ONE_ROW, approvalLine, givenLine, takenLine, takenOverLine };
+module.exports = { readHolders, isHoldersPath, holdersPath, ONE_ROW, AS_SEEN, approvalLine, givenLine, takenLine, takenOverLine };

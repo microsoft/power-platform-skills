@@ -68,6 +68,8 @@ test('a role that gets more rights: the approval and the build say how many peop
   assert.deepEqual(writesOf(asked.sent), []);
   assert.match(asked.refusal.message, /\nPersona role 'Dispatcher' in the root business unit is there already, and 3 people and 1 team hold it: this gives them the access too, and everyone in such a team\.\n/);
   assert.match(asked.refusal.message.split('\n').pop(), /^Once you approve every grant above/, 'the keys stay last');
+  // An account that sees a part of them gets a lower number, and no sign of it: said once.
+  assert.equal(asked.refusal.message.split('\n').filter((line) => line === 'The numbers are of the people and teams your account can see.').length, 1);
   assert.deepEqual(counts(asked), ['/systemusers', '/teams']);
   const keyed = await run(appSpec(WIDER), { authorize: [WIDER_KEY] });
   succeeded(keyed);
@@ -101,19 +103,23 @@ test('a role of somebody else that is given more rights is counted in the same w
   assert.deepEqual(keyed.result.created.roleGrants[PM].heldBy, { people: 1, teams: 0 });
 });
 
-// The platform's copy of a role in a business unit below, named by its id. Its holders name the role it comes from: asked for the copy's own id, the count was 0, and "Nobody holds it" was said.
-test('a copy of a role in a business unit below: everybody who holds the role it comes from is counted; where that cannot be read, no number is given', async () => {
+// The platform's copy of a role in a business unit below, named by its id. Measured live: Dataverse refuses every change of a copy, so nobody gets anything, whatever is approved.
+test('a copy of a role in a business unit below: that it cannot be changed and which role to name is said before anything is asked, and nobody is counted', async () => {
   const copy = id(900);
   const pinned = (s) => { s.roleGrants = [{ roleId: copy, privileges: [{ entity: 'new_note', access: ['read'] }] }]; };
   const { org, run, state } = await built();
   await giveTo(org, PM, { people: 3, below: 2 });
   const asked = await run(appSpec(pinned));
-  assert.match(asked.refusal.message, new RegExp(`\\nRole id ${copy} is there already, and 3 people hold it: `));
+  const isCopy = ' is a copy of a role in a business unit above. Dataverse does not let a copy be changed, so this grant fails, approved or not. Name the role it comes from in the App Spec instead: ' + PM + '.';
+  assert.equal(asked.refusal.message.split('\n')[0], `Role id ${copy}${isCopy}`);
+  assert.doesNotMatch(asked.refusal.message, /them the access too|hold it|your account can see/);
+  assert.deepEqual(counts(asked), []);
   const root = (one) => one.sent.filter((r) => r.path.startsWith(`/roles(${copy})?`) && decodeURIComponent(r.path).includes('_parentrootroleid_value')).length;
   assert.equal(root(asked), 1);
   const keyed = await run(appSpec(pinned), { authorize: [`grant:role:id:${copy}/new_note/read=user`] });
   succeeded(keyed);
-  assert.deepEqual(keyed.said, [`This build gives role 'PM' in business unit ${id(901)} more rights: read on new_note (user). Held by 3 people, who get them too.`]);
+  assert.deepEqual(keyed.said, [`Role 'PM' in business unit ${id(901)}${isCopy}`]);
+  assert.deepEqual(counts(keyed), []);
   await setRoleAccessOf(org, copy);
   state.answer = (req, res) => (req.url.includes(`/roles(${copy})?`) && decodeURIComponent(req.url).includes('_parentrootroleid_value') ? { ...res, statusCode: 403, body: '{}' } : undefined);
   const unread = (await run(appSpec(pinned))).refusal.message;
@@ -149,6 +155,16 @@ test('only the app read the build adds itself is called opening the app: a write
   assert.deepEqual(keyed.result.created.roles.Dispatcher.rightsAdded.sort(), ['opening the app', 'write on appmodule (organization)']);
 });
 
+test('a role of somebody else given access to a table this run makes: what it gets is said, with no read of what it holds', async () => {
+  const { org, run } = await built();
+  await giveTo(org, PM, { people: 1 });
+  const visits = (s) => { s.entities.push(table('new_visit', 'Visit')); s.roleGrants = [{ role: 'PM', privileges: [{ entity: 'new_visit', access: ['read'] }] }]; };
+  const made = await run(appSpec(visits));
+  succeeded(made);
+  assert.deepEqual(made.said, ["This build gives role 'PM' in the root business unit more rights: read on new_visit (user). Held by 1 person, who gets them too."]);
+  assert.equal(made.sent.filter((r) => r.path.includes('roleprivilegescollection') && r.path.includes(PM)).length, 0);
+});
+
 test('a count that cannot be read is said as that, and the build goes on', async () => {
   const { org, run, state } = await built();
   await giveTo(org, roleOf(org).roleid, { people: 2 });
@@ -159,6 +175,58 @@ test('a count that cannot be read is said as that, and the build goes on', async
   assert.match(keyed.said.join('\n'), /^This build gives persona role 'Dispatcher' in the root business unit more rights: .* could not be read\. Whoever does gets them too\.$/);
   assert.deepEqual(keyed.result.created.roles.Dispatcher.heldBy, { people: 2, teams: null });
   assert.equal(roleAccess(org, 'Dispatcher', ['new_note'])['new_note/delete'], 1);
+});
+
+// Who holds a role is asked for before the role is read for the last time: whoever changes it during the count is met by that reading, as without the count. `duringCount` does it.
+const HOLDS = /\/roleprivilegescollection\?/;
+const duringCount = (state, change) => { let done = false; state.answer = async (req) => { if (!done && COUNTS.test(decodeURIComponent(req.url))) { done = true; await change(); } }; };
+const grant = (org, roleid, table, access, mask) => org.seedRow('roleprivilegescollection', { roleid, privilegeid: privilegeIdOf(org, table, access), privilegedepthmask: mask });
+const PM_WIDER = (s) => { s.roleGrants[0].privileges[0].access = ['read', 'write']; };
+const PM_KEY = 'grant:role:pm@root/new_ticket/read=businessUnit,write=businessUnit';
+
+test('what the role holds is the last thing read before its rights are written, for a persona and for a role of somebody else', async () => {
+  for (const [change, key] of [[WIDER, WIDER_KEY], [PM_WIDER, PM_KEY]]) {
+    const { org, run } = await built();
+    await giveTo(org, change === WIDER ? roleOf(org).roleid : PM, { people: 1 });
+    const keyed = await run(appSpec(change), { authorize: [key] });
+    succeeded(keyed);
+    const paths = keyed.sent.map((r) => decodeURIComponent(r.path));
+    const write = paths.findIndex((path) => /PrivilegesRole$/.test(path));
+    assert.match(paths[write - 1], HOLDS);
+    assert.ok(paths.findLastIndex((path) => COUNTS.test(path)) < write - 1);
+    assert.equal(keyed.sent.filter((r) => HOLDS.test(r.path)).length, 2 * 2 + 1, 'each role at admission and before its write, and the one that changes once more');
+  }
+});
+
+test('somebody takes a right away during the count: it is not given back, and the build asks for it as it does without the count', async () => {
+  const { org, run, state } = await built();
+  const { roleid } = roleOf(org);
+  const taken = privilegeIdOf(org, 'new_ticket', 'write').toLowerCase();
+  duringCount(state, () => { for (const [key, r] of [...org.rowsOf('roleprivilegescollection')]) if (r.data.roleid === roleid && r.data.privilegeid.toLowerCase() === taken) org.rowsOf('roleprivilegescollection').delete(key); });
+  const keyed = await run(appSpec(WIDER), { authorize: [WIDER_KEY] });
+  assert.match(String(keyed.error && keyed.error.message), /no longer holds the access to 'new_ticket'/);
+  assert.equal(keyed.sent.filter((r) => /PrivilegesRole$/.test(r.path)).length, 0);
+  assert.deepEqual(roleAccess(org, 'Dispatcher', ['new_ticket']), { 'new_ticket/read': 2 });
+});
+
+test('somebody gives the role the same right during the count: nothing is written over it, and nothing is said of more rights', async () => {
+  const { org, run, state } = await built();
+  await giveTo(org, PM, { people: 1 });
+  duringCount(state, () => { grant(org, PM, 'new_ticket', 'write', 8); });
+  const keyed = await run(appSpec(PM_WIDER), { authorize: [PM_KEY] });
+  succeeded(keyed);
+  assert.equal(keyed.sent.filter((r) => /PrivilegesRole$/.test(r.path)).length, 0);
+  assert.equal(roleAccess(org, 'PM', ['new_ticket'])['new_ticket/write'], 8);
+  assert.deepEqual(keyed.said, []);
+});
+
+test('somebody gives a persona\'s role another right during the count: it is taken out as it is without the count, and named', async () => {
+  const { org, run, state } = await built();
+  const { roleid } = roleOf(org);
+  duringCount(state, () => { grant(org, roleid, 'new_note', 'share', 8); });
+  const keyed = await run(appSpec(WIDER), { authorize: [WIDER_KEY] });
+  succeeded(keyed);
+  assert.match(keyed.said.join('\n'), /took rights out of .*prvSharenew_note/i);
 });
 
 // A copy made in the maker portal by the same account: same name, same description, in no solution.
@@ -268,8 +336,9 @@ test('nothing thrown leaves what is said at the write: a read, a listing of the 
   for (const warn of [() => {}, () => { throw LOST; }]) {
     for (const live of [exp.live, null]) {
       const changes = createRoleChanges({ warn, serviceKept: new Map() });
-      await changes.adding({ id: role, label: "role 'X'" }, { ...exp, live }, live, new Set([one]), thrown);
-      changes.replaced(await changes.replacing({ id: role, label: "role 'X'" }, { ...exp, live }, { ofFlows: new Map(), missed: new Set() }, thrown));
+      const [about, options, now] = [{ id: role, label: "role 'X'" }, { replaces: true, ofFlows: new Map(), missed: new Set() }, { ...exp, live, again: thrown }];
+      assert.equal(await changes.before(about, now, options, thrown), now, 'a last read that fails leaves what was read before');
+      changes.replaced(changes.say(about, now, options));
       assert.deepEqual(changes.of(role), { heldBy: { people: null, teams: null }, rightsAdded: live ? ['read on new_note (user)'] : null, rightsRemoved: null });
     }
   }

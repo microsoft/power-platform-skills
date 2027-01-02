@@ -2500,7 +2500,7 @@ the role, so it prints every key.
 
 **What the build says of a role that was there before the run.** None of this asks for a key or stops a build.
 - It gets more rights: how many people and teams hold it, in the refusal that asks for the key and again right before the build gives
-  them, with the role's business unit. People in business units below are counted. Each count stops at 5000. One that cannot be read is said as that, and the build
+  them, with the role's business unit. People in business units below are counted. The numbers are of those your account can see. Each count stops at 5000. One that cannot be read is said as that, and the build
   goes on.
 - It is not in the app's solution, where a build puts the roles it makes: the build takes it over. Your account made it and it has this
   plugin's description, or the build refuses it. A copy of such a role looks like that, and so does a role of a build that stopped right
