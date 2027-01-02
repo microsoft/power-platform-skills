@@ -1228,7 +1228,8 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // 362 with the draft flow's row version read before activation (business-process-flows.js activateOwn).
 // 363 with the local page read after a write, for the marks carried by its answer (genpage-backend.js withHeld).
 // 365 with the fresh fetch of a view or form whose description was written by language (run-stored-texts.js `again`).
-const ROUTED_SITES = 365;
+// 366 with the look for a deleted dashboard's own copy in the workspace (engine/features/dashboards/gone-create.js): a local read.
+const ROUTED_SITES = 366;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();
@@ -1342,7 +1343,7 @@ test('each routed read site, its family replaced at each place it is supplied, i
 
 // Four sites a guard that inferred SDK receivers by spelling let revert to a read by name, each named here.
 const REVERSIONS = [
-  ['engine/features/dashboards/dashboard-reconcile.js', 1886, 'familiesOf(via).session.fetchArtifact', 'via.fetchArtifact', 'fetchArtifact'],
+  ['engine/features/dashboards/dashboard-reconcile.js', 1887, 'familiesOf(via).session.fetchArtifact', 'via.fetchArtifact', 'fetchArtifact'],
   ['engine/features/pages/page-binding-targets.js', 183, 'familiesOf(reader).records.queryRecords', 'reader.queryRecords', 'queryRecords'],
   ['engine/operations/app-read.js', 148, 'familiesOf(facade).records.queryRecords', 'facade.queryRecords', 'queryRecords'],
   ['scripts/list-languages.js', 55, 'familiesOf(make()).discovery.getEnvironmentLanguages', 'make().getEnvironmentLanguages', 'getEnvironmentLanguages'],

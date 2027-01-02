@@ -171,6 +171,12 @@ async function dashboardsPhase(callInputs, attemptState) {
       const key = declaredDashboardKey(dash);
       const label = `declared dashboard "${key}"`;
       return runner.run('dashboards', label, async () => {
+        const store = bindingGroups && bindingGroups.store;
+        let bound = null;
+        try { bound = store ? store.readGroup('dashboard', key) : null; } catch { bound = null; /* the helper reads it again, and refuses an unreadable group */ }
+        // Created by this folder and not settled: one deleted since is made anew, under the id the store gives it now, which the catalog has to read.
+        const rootPresence = bound && bound.pending && !bound.committed ? await require('../../features/dashboards/gone-create.js').retireGoneCreate({ store, sdk: provision, key }) : null;
+        if (rootPresence === 'absent') { dashboardCatalog = null; bound = store.readGroup('dashboard', key); }
         if (!dashboardCatalog) {
           const { createIntentCatalog } = require('../../contract/creates-catalog.js');
           dashboardCatalog = createIntentCatalog((spec.dashboards || []).filter(isDeclaredDashboardOn).map((d) => ({
@@ -188,9 +194,6 @@ async function dashboardsPhase(callInputs, attemptState) {
         // narrowed to this app's solution when the name answers several (the same rule, and the same refusal, as the
         // build's own dashboards below). A match is never consent to manage it: only `dashboard:<key>` adoption approval
         // binds a dashboard this build did not create.
-        const store = bindingGroups && bindingGroups.store;
-        let bound = null;
-        try { bound = store ? store.readGroup('dashboard', key) : null; } catch { bound = null; /* the helper reads it again, and refuses an unreadable group */ }
         let resolvedId = null;
         if (!(bound && (bound.committed || bound.pending)) && !dash.dashboardId) {
           const existing = await findOwnDashboards(provision, dash.name, recordedOf(dash));
@@ -268,6 +271,7 @@ async function dashboardsPhase(callInputs, attemptState) {
             provisionedLanguages: opts.provisionedLanguages,
             retainedCreationIds: creations.idsOf(dash.name) || [],
             resolvedId,
+            rootPresence: rootPresence === 'present' ? rootPresence : undefined,
             // The run's typed approvals: only `dashboard:<key>` (and `dashboard:<key>/<tile>` for one tile's overwrite) approve
             // this dashboard; --allow-destructive is what clears its description.
             approvals: { adopt: featureCtx.authorizedAdoption, overwrite: featureCtx.authorizedOverwrite, destructive: featureCtx.authorizedDestructive },

@@ -2559,7 +2559,8 @@ function createManagedBindings(port) {
        * and keeps what it holds; a later invocation observes again, reads every layer again, then retires. Never retry
        * in the same invocation with a fresh observation: it would be taken after the read.
        * `generation` is the committed group's generation, or null for a group never committed. `attemptToken` names the
-       * pending attempt to retire with it: required when one is pending, refused when none is, and accepted only for a
+       * pending attempt to retire with it: required when one is pending, refused when none is, and accepted for a dashboard's own create whose answer was
+       * recorded and which sent nothing else (the answer says it ended, so nothing of it can still land), and else only for a
        * workflow family (rule, bpf), whose every write is a journaled effect (sent through withWorkflowEffect, which
        * records it before it leaves), so its own record shows nothing on its way:
        * every effect it owns `confirmed`, `fulfilled` or `definitely-unsent` with no dispatch token, AND an affirmative
@@ -2615,10 +2616,12 @@ function createManagedBindings(port) {
           if ((g ? g.generation : null) !== generation) throw storeError(CODES.conflict, `${name} is at another generation than the one its root was proved absent for`);
           if (g && !sameRoot(g.root.id)) throw storeError(CODES.conflict, `${name} is bound to the root ${g.root.id}, not ${rootId}`);
           let owned = [];
+          // A dashboard's own create that was answered, and nothing else sent: it is over (dashboardCreateResumable).
+          const gone = !!a && family === 'dashboard' && dashboardCreateResumable(g, a, env.workflowEffects) && a.sendWindow.possible === 1;
           if (a) {
             if (attemptToken === undefined) throw storeError(CODES.pending, `${name} has a pending attempt; it is recovered, or retired with its group only when named (attemptToken)`);
             if (a.token !== attemptToken) throw storeError(CODES.conflict, `${name} has another pending attempt than the one named`);
-            if (!WORKFLOW_FAMILIES.has(family)) throw storeError(CODES.pending, `${name} has a pending attempt whose push may still land; it is recovered, or retired as unsent (retireUnsentAttempt) first, never with its group`);
+            if (!WORKFLOW_FAMILIES.has(family) && !gone) throw storeError(CODES.pending, `${name} has a pending attempt whose push may still land; it is recovered, or retired as unsent (retireUnsentAttempt) first, never with its group`);
             if (a.baseGeneration !== generation) throw storeError(CODES.conflict, `${name} attempt is based on another generation`);
             if (!sameRoot(a.root.id)) throw storeError(CODES.conflict, `${name} attempt changes the root ${a.root.id}, not ${rootId}`);
             owned = env.workflowEffects.filter((e) => e.attemptToken === a.token);
@@ -2628,7 +2631,7 @@ function createManagedBindings(port) {
             if (owned.length > RETIRED_EFFECTS_KEPT) throw storeError(CODES.notSettled, `${name} attempt has more effects than a retirement records`);
             const neverSent = a.phase === 'prepared' && a.expected === null;
             const ownCreateProved = owned.some((e) => e.effect === 'create' && e.state === 'confirmed');
-            if (!neverSent && !ownCreateProved && !attemptProvenUnsent(a, env.workflowEffects)) {
+            if (!neverSent && !ownCreateProved && !gone && !attemptProvenUnsent(a, env.workflowEffects)) {
               throw storeError(CODES.pending, `${name} attempt may have sent a write its record does not account for (no send window, or one that counted a possible send, and no confirmed create of its own); it is recovered, never retired`);
             }
           } else if (attemptToken !== undefined) {
@@ -2654,7 +2657,9 @@ function createManagedBindings(port) {
             attempt: a ? { token: a.token, phase: a.phase, effects: owned.map((e) => ({ effect: e.effect, state: e.state })) } : null,
             at: new Date(now()).toISOString(),
           });
-          env.retiredGroups = list.slice(-RETIRED_GROUPS_KEPT);
+          // No entry for a dashboard's attempt: every release so far takes one for a damaged file, and would refuse the whole store.
+          if (gone) list.pop();
+          if (!gone || list.length) env.retiredGroups = list.slice(-RETIRED_GROUPS_KEPT);
           // The key's next create identity, in this same write: declared again, it is created under a fresh root, never
           // under the one just proved gone (validateIncarnations). Every lineage the retired root belongs to moves on: the
           // key's own, the one whose current root it was (a declaration that selected it by identity under another key),

@@ -87,6 +87,26 @@ for (const release of Object.keys(RECORDED)) for (const published of [1033, null
   });
 }
 
+for (const release of Object.keys(RECORDED)) test(`a dashboard of ${release} that was deleted, as that release tells the maker to, is made anew under an id of its own, with the caption of the build alone`, async () => {
+  const d = await stoppedFolder(release);
+  assert.match(d.left.next.stop, /delete it \(in Maker, or by its id\), then run the build again to create it anew/);
+  for (const layer of [d.wire.saved, d.wire.published]) layer.delete(ID);
+  assert.deepEqual(await d.build(), [null, ['POST systemforms']], 'the create puts it live here');
+  const { id } = d.group().committed.root;
+  assert.notEqual(id, ID);
+  for (const layer of [d.wire.saved, d.wire.published]) assert.deepEqual(layer.get(id).formxml.match(/<label description="[^"]+" languagecode="\d+" \/>/g), ['<label description="Crew map" languagecode="1031" />', '<label description="Page" languagecode="1031" />']);
+  assert.deepEqual([...await d.build(), d.wire.saved.size], [...QUIET, 1]);
+});
+
+test('a dashboard whose row cannot be read is not taken for deleted: nothing is sent', async () => {
+  const d = await stoppedFolder('2.32.0');
+  for (const layer of [d.wire.saved, d.wire.published]) layer.delete(ID);
+  for (let i = 0; i < 10; i += 1) d.wire.script((e) => e.method === 'GET' && e.path.startsWith('systemforms('), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no' } } });
+  const [stop, sent] = await d.build();
+  assert.ok(stop);
+  assert.deepEqual([sent, d.group().pending.root.id], [[], ID]);
+});
+
 test('a caption changed in the spec is written and published, though the account is shown the earlier text in its own language, before and after', async () => {
   const d = await stoppedFolder('2.32.0');
   await d.build();
@@ -193,10 +213,11 @@ test('two reads that are the same say nothing of a tile whose caption in the lan
 
 const json = (body) => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 for (const route of ['engine', 'today']) {
-  test(`the command goes on in such a folder (${route === 'engine' ? 'its own route' : "today's route"})`, async () => {
+  for (const gone of [false, true]) test(`the command ${gone ? 'makes a dashboard deleted from such a folder anew' : 'goes on in such a folder'} (${route === 'engine' ? 'its own route' : "today's route"})`, async () => {
     const left = RECORDED['2.32.0'][NAME];
     const wire = createManagedWire({ platform: { ...platformOf(3), captionsFor: () => ({ base: 1031, saved: 1033, published: null }) } });
     await replay(wire, left.writes);
+    if (gone) for (const layer of [wire.saved, wire.published]) layer.delete(ID);
     const spec = { ...specOf(), schemaVersion: 2, minimumPluginVersion: '2.21.0', languageCode: 1031, entities: [], webResources: [{ name: 'contoso_/page.html', type: 'html', displayName: 'Page', content: '<p>Page</p>' }] };
     const folder = appFolder(spec);
     for (const [name, text] of Object.entries(left.files)) {
@@ -216,6 +237,6 @@ for (const route of ['engine', 'today']) {
     };
     const run = await inProcess({ kind: 'build', route, spec, folder, argv: ['--publish'], languages: languagesOf(3) }, { orgOf, answer });
     assert.equal(run.exit, 0, run.stderr.slice(-1500));
-    assert.deepEqual([sent, [...wire.saved.keys()]], [[PUBLISHED], [ID]]);
+    assert.deepEqual([sent, wire.saved.size, wire.saved.has(ID)], gone ? [['POST systemforms'], 1, false] : [[PUBLISHED], 1, true]);
   });
 }

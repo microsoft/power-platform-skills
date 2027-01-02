@@ -49,6 +49,20 @@ async function goOn(left, { languages, more, authorize }, { unreadable = false }
 for (const [release, cases] of Object.entries(RECORDED)) {
   for (const [name, c] of Object.entries(CASES)) {
     const left = cases[name];
+    // Deleted since, with the workspace copy still there: 2.31.1 could not go on (left.next.stop), this release makes the dashboard anew.
+    if (c.gone && !c.discarded) {
+      test(`${release}, ${name}: 2.31.1 stops, and this release makes it anew under an id of its own`, async () => {
+        assert.match(left.next.stop, /dashboard-rejected/);
+        const env = await goOn(left, c);
+        const gone = env.group().pending.root.id;
+        const { stop, log } = await env.build();
+        assert.deepEqual([stop, contentWrites(log).map(requestLine)], [null, ['POST systemforms']]);
+        assert.notEqual(env.group().committed.root.id, gone);
+        const again = await env.build();
+        assert.deepEqual([again.stop, contentWrites(again.log)], [null, []]);
+      });
+      continue;
+    }
     test(`${release}, ${name}: this release does with it what 2.31.1 does`, async () => {
       const env = await goOn(left, c);
       const { stop, log } = await env.build();

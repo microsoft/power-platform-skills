@@ -1703,6 +1703,7 @@ function createDashboardReconcile(ports) {
    *                        draft is kept as it is and the settle works in an isolated workspace instead
    *                        (preflightDashboard); without it such a copy stops as any other unsent edit does. A scope opened
    *                        over the lease's coordinator (engine route) runs the attempt on its bound runner (runnerOf);
+   *   rootPresence         'present' when the caller has just read the pending create's row in both layers (gone-create.js): it is not read twice;
    *   provisionedLanguages the organization's languages: an async function answering LCIDs (the build's
    *                        `() => readProvisionedLanguages(env)`, dataverse-auth.js) or the list itself. Read only to send
    *                        again, or to prove, a change an earlier release planned (plannedInEveryLanguage);
@@ -1773,7 +1774,7 @@ function createDashboardReconcile(ports) {
         // A create names its root id (the catalog id), so an attempt whose create no answer acknowledged is resumed when
         // both layers of that row read absent; a read that fails is the wrapper's hold (never caught here). A recovered draft's row read present at preflight stops instead (requireRetainedPresent): its approval adopts, it never creates again.
         resumeCreate: async ({ pending }) => {
-          const root = await readSystemFormRootPresence(requestClientOf(sdk), pending.root.id);
+          const root = args.rootPresence || await readSystemFormRootPresence(requestClientOf(sdk), pending.root.id);
           if (root === 'absent') (0, env.recovery.requireRetainedPresent)(s, pending.root.id);
           return { root };
         },

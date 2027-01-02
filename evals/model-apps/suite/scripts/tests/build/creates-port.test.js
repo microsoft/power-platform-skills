@@ -452,7 +452,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // a description or a row that is not found by its name - no stable-identity module.
 // 823 with engine/features/dashboards/answered-captions.js, the caption of an iframe tile for an account that is answered it in another language alone: a lazy edge,
 // taken only where a declared dashboard is read - no stable-identity module.
-const TODAYS_ROUTE = { modules: 823, sha256: '0cbc7ed8f47adcac4d229a5c6668880f673f86643810b1179aab8ba17f8ec888' };
+// 824 with engine/features/dashboards/gone-create.js, a declared dashboard this folder created and could not settle, and that is gone since: a lazy edge, taken only for
+// an unfinished create - no stable-identity module.
+const TODAYS_ROUTE = { modules: 824, sha256: '4dae42bad809a4617b0e7aa6fe75ef9276fb6a82d98e3e4a922a370af89e96bb' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
