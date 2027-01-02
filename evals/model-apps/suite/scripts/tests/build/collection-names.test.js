@@ -25,8 +25,11 @@ const API = '/api/data/v9.0';
 function organization() {
   const org = createLifecycleOrg({});
   const request = org.request.bind(org);
-  const seen = { lists: [], writes: [], answer: null };
+  // `cut`: a run is killed right after the answer to this request, and nothing of it is sent any more.
+  const seen = { lists: [], writes: [], answer: null, cut: null, isCut: false };
   org.request = async (sent) => {
+    if (seen.isCut) throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+    if (seen.cut && sent.method !== 'GET' && seen.cut.test(decodeURIComponent(sent.url))) { const last = await request(sent); seen.isCut = true; return last; }
     const url = decodeURIComponent(sent.url);
     if (sent.method !== 'GET') seen.writes.push(`${sent.method} ${url.split(API)[1]}`);
     if (sent.method === 'GET' && url.includes('/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&')) {
@@ -50,8 +53,14 @@ function organization() {
     assert.deepEqual(result.ok ? [] : warnings, [], 'a stop before the first write has nothing that waits for a publish, and says no more than why it stopped');
     return { ok: result.ok, error: String(result.error ?? ''), warnings: warnings.filter((w) => /collection name/.test(w)), lists: seen.lists, writes: seen.writes };
   };
+  const killedAfter = async (spec, cut) => {
+    Object.assign(seen, { cut });
+    await harness.build(spec, { verify: false, sampleData: false }).then(() => assert.fail('it was to be killed'), () => null);
+    assert.ok(seen.isCut);
+    Object.assign(seen, { cut: null, isCut: false });
+  };
   const setOf = (name) => org.metadata.tables.get(name);
-  return { org, seen, build, setOf };
+  return { org, seen, build, setOf, killedAfter };
 }
 
 test('the name a new table gets, as it was measured; for a word nobody measured nothing is known', () => {
@@ -144,9 +153,18 @@ test('a table of a shared name is never put into an app: one the app holds is le
     assert.deepEqual([stopped.ok, stopped.writes], [false, []]);
     assert.match(stopped.error, /The app does not hold 'contoso_Crate' yet, .*Give 'contoso_Crate' another schemaName .*a new table is made, .*Or take it out of the navigation and of app\.tables\./);
   }
+  // Each way, followed.
+  const without = specOf(['contoso_Visit', 'contoso_Crate']);
+  assert.equal((await build(without)).ok, true, 'taken out');
+  for (const spec of [hidden, shown]) {
+    const other = JSON.parse(JSON.stringify(spec).replaceAll('contoso_Crate', 'contoso_Case').replaceAll('contoso_crate', 'contoso_case'));
+    assert.equal((await build(other)).ok, true, 'another schemaName');
+  }
+  assert.deepEqual(tablesOfDesk(org), ['contoso_case', 'contoso_visit']);
   setOf('contoso_box').EntitySetName = 'contoso_visits';
   const stopped = await build(fresh);
   assert.deepEqual([stopped.ok, stopped.writes], [false, []]);
+  assert.doesNotMatch(stopped.error, /take it out/, 'an app without an entry can not be made');
   const renamed = specOf(['contoso_Trip']);
   renamed.app.name = 'Depot';
   assert.equal((await build(renamed)).ok, true, 'another schemaName, as it says');
@@ -156,13 +174,13 @@ test('what the app holds is asked only where a name is shared, a table the spec 
   const [id, layer] = ['aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000001'];
   const spec = specOf(['contoso_Crate']);
   spec.app.tables = ['contoso_box', 'account'];
-  const run = async ({ shared = true, held = [id], parts = 200 } = {}) => {
+  const run = async ({ shared = true, held = [id], parts = 200, layers = [0] } = {}) => {
     const asked = [];
     const slot = { rewrite: 'of an attempt before' };
     const rows = [['contoso_box', 'contoso_boxes'], ...(shared ? [['contoso_case', 'contoso_boxes']] : [])].map(([LogicalName, EntitySetName]) => ({ LogicalName, EntitySetName }));
-    const answers = [[/\/EntityDefinitions\?/, { value: rows }], [/\/EntityDefinitions\(/, { MetadataId: id, EntitySetName: 'contoso_boxes' }], [/\/appmodules\//, { value: [{ appmoduleid: id, appmoduleidunique: layer, componentstate: 0 }] }], [/\/appmodulecomponents\?/, { value: held.map((objectid) => ({ objectid, componenttype: 1 })) }, parts]];
+    const answers = [[/\/EntityDefinitions\?/, { value: rows }], [/\/EntityDefinitions\(/, { MetadataId: id, EntitySetName: 'contoso_boxes' }], [/\/appmodules\//, { value: layers.map((componentstate) => ({ appmoduleid: id, appmoduleidunique: layer, componentstate })) }], [/\/appmodulecomponents\?/, { value: held.map((objectid) => ({ objectid, componenttype: 1 })) }, parts]];
     const get = async (url) => { asked.push(decodeURIComponent(url)); const [, body, status = 200] = answers.find(([address]) => address.test(url)); return { status, body }; };
-    const provision = { [Symbol.for('power-platform-skills.model-apps.refused-writes')]: slot, dataverse: { get }, findArtifact: async () => id };
+    const provision = { [Symbol.for('power-platform-skills.model-apps.refused-writes')]: slot, dataverse: { get }};
     const error = await checkCollectionNames({ spec, makesTables: true, addsRows: false, writesApp: true, provision, sessions: [provision] }).then(() => null, (thrown) => thrown.message);
     return { asked, error, rewrite: slot.rewrite };
   };
@@ -183,10 +201,101 @@ test('what the app holds is asked only where a name is shared, a table the spec 
   assert.throws(() => rewrite('post', [action, { AppId: 'a', Components: [ours] }]), /was not sent/);
   const elsewhere = ['https://contoso.crm.dynamics.com/api/data/v9.0/contoso_boxes', ours];
   assert.equal(rewrite('post', elsewhere), elsewhere, 'another request stays as it is');
-  for (const [stopped, says] of [[await run({ held: [] }), /The app does not hold 'contoso_box' yet, .*\. Take it out of the navigation and of app\.tables\.\nNothing was written/], [await run({ parts: 503 }), /could not be read .*503.*Build again\.\nNothing was written/]]) {
+  for (const [stopped, says] of [[await run({ held: [] }), /The app does not hold 'contoso_box' yet, .*\. Take it out of the navigation and of app\.tables, and build again\.\nNothing was written/], [await run({ parts: 503 }), /could not be read .*503.*it is not known whether it holds 'contoso_box'.*Build again\.\nNothing was written/], [await run({ layers: [0, 0] }), /could not be read .*could not be told from others.*Build again\./]]) {
     assert.match(stopped.error, says);
     assert.equal(stopped.rewrite, null);
   }
+});
+
+test('an app an earlier run began: one that got its table goes on, and for one that did not the printed way ends green', async () => {
+  for (const [name, cut, holds] of [['after its tables were put in', /\/AddAppComponents$/, true], ['before that', /\/sitemaps(?:\?.*)?$/, false]]) {
+    const { org, build, setOf, killedAfter } = organization();
+    const earlier = specOf(['contoso_Visit', 'contoso_Box']);
+    earlier.app.name = 'Stock';
+    await build(earlier);
+    const spec = specOf(['contoso_Visit']);
+    await killedAfter(spec, cut);
+    setOf('contoso_box').EntitySetName = 'contoso_visits';
+    const next = await build(spec);
+    if (holds) {
+      assert.deepEqual([next.ok, next.warnings.length, tablesOfDesk(org)], [true, 1, ['contoso_visit']], next.error);
+      continue;
+    }
+    assert.deepEqual([next.ok, next.writes], [false, []], name);
+    const app = [...org.rowsOf('appmodules').values()].find((row) => row.data.name === 'Desk');
+    assert.match(next.error, new RegExp(`An earlier run began the app \\(app id ${app.id}\\) and did not finish it\\..*Delete that app first`));
+    // Another name in the spec alone is no way: the build would finish that app with what it was begun with.
+    const renamed = specOf(['contoso_Trip']);
+    const still = await build(renamed);
+    assert.deepEqual([still.ok, still.writes], [false, []]);
+    assert.match(still.error, /Delete that app first: it was never published\. Then build again/);
+    org.rowsOf('appmodules').delete(app.id);
+    const fresh = await build(spec);
+    assert.match(fresh.error, /Give 'contoso_Visit' another schemaName/);
+    assert.deepEqual([(await build(renamed)).ok, tablesOfDesk(org)], [true, ['contoso_trip']]);
+  }
+});
+
+test('the other ways out end well too: another table in the place of one the spec does not make, and rows taken out with those that name them', async () => {
+  const { build, setOf } = organization();
+  const earlier = specOf(['contoso_Visit', 'contoso_Box', 'contoso_Crate']);
+  earlier.app.name = 'Stock';
+  await build(earlier);
+  setOf('contoso_box').EntitySetName = 'contoso_visits';
+  const spec = specOf(['contoso_Visit', 'contoso_Crate']);
+  spec.entities[0].existing = true;
+  const stopped = await build(spec);
+  assert.match(stopped.error, /The app does not hold 'contoso_Visit' yet, .* Put another table in its place in the navigation, and build again\./);
+  assert.doesNotMatch(stopped.error, /another schemaName/, 'a table the spec does not make');
+  spec.appShell.areas[0].groups[0].subAreas[0].entity = 'contoso_crate';
+  assert.equal((await build(spec)).ok, true);
+
+  const tables = [['contoso_box', 'contoso_boxes'], ['contoso_case', 'contoso_boxes'], ['contoso_visit', 'contoso_visits']];
+  const alone = { makesTables: false, alone: true };
+  const rows = { contoso_Box: [{ contoso_name: 'Apollo' }], contoso_Visit: [{ contoso_name: 'First' }, { contoso_name: 'Second', $parent: { entity: 'contoso_Box', match: { contoso_name: 'Apollo' } } }, { contoso_name: 'Third', 'contoso_BoxId@odata.bind': '/contoso_boxes(11111111-0000-4000-8000-000000000001)' }] };
+  const all = (sampleData) => checked(tables, { spec: specOf(['contoso_Box', 'contoso_Visit'], sampleData), ...alone });
+  const { error } = await all(rows);
+  assert.match(error, /Take the rows of 'contoso_Box' out of sampleData, and those that name one of them as their \$parent/);
+  assert.match(error, /sample row 3 of 'contoso_Visit' .* Take that row out of sampleData, and those that name it as their \$parent/);
+  assert.deepEqual(await all({ contoso_Visit: rows.contoso_Visit.slice(0, 1) }), { error: null, warnings: [] });
+});
+
+test('what one read proved counts, though the next one can not be read', async () => {
+  const two = [['contoso_box', 'contoso_boxes', '2026-01-01T00:00:00Z'], ['contoso_case', 'contoso_boxes', '2026-01-02T00:00:00Z'], ['contoso_visit', 'contoso_trips', '2026-01-02T00:00:00Z']];
+  const run = async (spec, addsRows = true) => {
+    const warnings = [];
+    let asked = 0;
+    const provision = { dataverse: { get: async () => { asked += 1; return asked > 1 ? { status: 403, body: {} } : { status: 200, body: { value: two.map(([LogicalName, EntitySetName, CreatedOn]) => ({ LogicalName, EntitySetName, CreatedOn })) } }; } } };
+    const error = await checkCollectionNames({ spec, makesTables: true, addsRows, provision, warn: (text) => warnings.push(text) }).then(() => null, (thrown) => thrown.message);
+    assert.equal(asked, 2);
+    return { error, warnings };
+  };
+  const stopped = await run(specOf(['contoso_Box', 'contoso_Visit'], ROWS('contoso_Box')));
+  assert.match(stopped.error, /The sample rows of 'contoso_Box' could be .*\nThere may be more: the build could not check .* every table of this app \(HTTP 403\)\.\nNothing was written/);
+  const taken = await run(specOf(['contoso_Boxe', 'contoso_Visit']));
+  assert.match(taken.error, /table 'contoso_Boxe' is not made yet/);
+  const { error, warnings } = await run(specOf(['contoso_Box', 'contoso_Visit']), false);
+  assert.equal(error, null);
+  assert.deepEqual([warnings.length, /every table of this app \(HTTP 403\)\. The build goes on without the rest of this check/.test(warnings[0]), /table 'contoso_Box'.* has the collection name/.test(warnings[1])], [2, true, true]);
+});
+
+test('a sample row of another table that names a row by a shared address stops the build, and without the rows it goes on', async () => {
+  const { build, setOf } = organization();
+  const names = ['contoso_Visit', 'contoso_Box', 'contoso_Crate'];
+  assert.equal((await build(specOf(names))).ok, true);
+  setOf('contoso_crate').EntitySetName = 'contoso_boxes';
+  for (const address of ['/contoso_boxes(11111111-0000-4000-8000-000000000001)', 'contoso_boxes(11111111-0000-4000-8000-000000000001)', 'https://contoso.crm.dynamics.com/api/data/v9.0/contoso_boxes(11111111-0000-4000-8000-000000000001)']) {
+    const spec = specOf(['contoso_Visit'], { contoso_Visit: [{ contoso_name: 'Apollo' }, { contoso_name: 'Gemini', 'contoso_BoxId@odata.bind': address }] });
+    const error = await checkCollectionNames({ spec, makesTables: false, addsRows: true, provision: { dataverse: { get: async () => ({ status: 200, body: { value: [{ LogicalName: 'contoso_visit', EntitySetName: 'contoso_visits' }, { LogicalName: 'contoso_box', EntitySetName: 'contoso_boxes' }, { LogicalName: 'contoso_crate', EntitySetName: 'contoso_boxes' }] } }) } } }).then(() => null, (thrown) => thrown.message);
+    assert.match(error, /sample row 2 of 'contoso_Visit' names a row by '\/contoso_boxes\(\.\.\.\)', and the tables 'contoso_box' and 'contoso_crate' all have .*Build without sample rows/);
+  }
+  const spec = specOf(['contoso_Visit'], { contoso_Visit: [{ contoso_name: 'Apollo', 'contoso_BoxId@odata.bind': '/contoso_boxes(11111111-0000-4000-8000-000000000001)' }] });
+  const { lists } = await build(spec);
+  assert.doesNotMatch(lists[0], /contoso_boxes/, 'a run that adds no row does not ask for it');
+  setOf('contoso_crate').EntitySetName = 'contoso_crates';
+  const read = [];
+  await checkCollectionNames({ spec, makesTables: false, addsRows: true, provision: { dataverse: { get: async (url) => { read.push(url); return { status: 200, body: { value: [{ LogicalName: 'contoso_box', EntitySetName: 'contoso_boxes' }] } }; } } } });
+  assert.equal(read.length, 1, 'one holder: nothing stops, and nothing more is read');
 });
 
 // The words alone, over a list of tables as Dataverse answers it: [logical name, collection name, when it was made].
@@ -209,7 +318,7 @@ test('adding rows alone speaks of nothing else, and a table that should be there
   const alone = { makesTables: false, alone: true };
   for (const name of ['contoso_Box', 'contoso_Case']) {
     const { error, warnings } = await checked(two, { spec: specOf([name], ROWS(name)), ...alone });
-    assert.match(error, new RegExp(`Take the rows of '${name}' out of sampleData and add the others again\\.`));
+    assert.match(error, new RegExp(`Take the rows of '${name}' out of sampleData, and those that name one of them as their \\$parent, and add the others again\\.`));
     assert.doesNotMatch(error, /--sample-data|[Bb]uild/);
     assert.deepEqual(warnings, []);
   }

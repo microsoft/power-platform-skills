@@ -51,7 +51,7 @@ async function checkCollisions(spec, provision) {
   const unfinished = live && ours && !changed ? ours : null;
   return {
     appExists: (!!live && !unfinished) || !!changed, appId: String(live || (own && own.id) || '').toLowerCase() || null,
-    ...(changed ? { changed } : {}), ...(unfinished ? { unfinished } : {}),
+    ...(changed ? { changed } : {}), ...(unfinished ? { unfinished } : {}), ...(own && !live ? { draftApp: own.id } : {}),
     solutionExists: !!(sol && sol[0] && sol[0].solutionid),
     appUnique,
     solutionName,

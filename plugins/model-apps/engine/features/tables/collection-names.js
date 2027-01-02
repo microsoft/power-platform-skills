@@ -5,7 +5,7 @@
 // sent to it six were in the other table). The command line chooses no other name itself: a name nobody asked for would be there for good.
 const { collectionNameOf, isVerified } = require('../../contract/collection-name.js');
 const { sampleRecordsFor, sitemapEntityTables } = require('../../contract/app-spec.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataLit, odataFilterLiteral } = require('../../contract/odata.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY } = require('../../transport/retry-policy.js');
@@ -17,15 +17,16 @@ const lower = (name) => String(name).toLowerCase();
 // Conditions in one filter: what the SDK puts in one filter of metadata, which keeps the address far below the service's limit.
 const TERMS_PER_READ = 40;
 
-// Every table that has one of these names, as its own or as that of its collection, by its logical name: { set, made }, `made` the time it was made or NaN;
-// { unread } for an answer that does not say. No label
+// Every table that has one of these names, as its own or as that of its collection, by its logical name: { set, made }, `made` the time it was made or NaN. Answers
+// { unread } for what does not say; what an answer before it said is in `into` all the same, and `looked` has each name that was asked for and answered. No label
 // is asked for: a read with labels ahead of a create in two languages costs the second one (entity-provision.js findExistingTable).
 //   GET /EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName eq 'contoso_box' or EntitySetName eq 'contoso_boxes'
 //   -> { "value": [ { "LogicalName": "contoso_box", "EntitySetName": "contoso_boxes", "CreatedOn": "2027-01-01T10:24:50Z", "MetadataId": "<guid>" } ] }
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-metadata-web-api
-async function readTables(client, terms, into) {
+async function readTables(client, terms, into, looked) {
   for (let from = 0; from < terms.length; from += TERMS_PER_READ) {
-    const filter = terms.slice(from, from + TERMS_PER_READ).map(([member, name]) => `${member} eq '${odataLit(name)}'`).join(' or ');
+    const asked = terms.slice(from, from + TERMS_PER_READ);
+    const filter = asked.map(([member, name]) => `${member} eq '${odataLit(name)}'`).join(' or ');
     let answer;
     try { answer = await client.get(`/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=${encodeURIComponent(filter)}`); } catch (thrown) {
       if (runEnded(thrown)) throw thrown;
@@ -36,6 +37,7 @@ async function readTables(client, terms, into) {
     // A table can have no collection name, null or empty: it then has no address either.
     if (goesOn(answer.body) || !Array.isArray(rows) || !rows.every((row) => row && typeof row.LogicalName === 'string' && (row.EntitySetName === null || typeof row.EntitySetName === 'string'))) return { unread: 'the answer is no whole list of tables' };
     for (const row of rows) if (row.EntitySetName) into.set(lower(row.LogicalName), { set: lower(row.EntitySetName), made: typeof row.CreatedOn === 'string' ? Date.parse(row.CreatedOn) : NaN });
+    for (const [, name] of asked) looked.add(name);
   }
   return {};
 }
@@ -48,11 +50,23 @@ const renamed = (table) => `Give '${table}' another schemaName in entities[], an
 const cannotBeMade = ({ table, name, holder, isMade, isExisting }) => `table '${table}' is not made yet, and Dataverse would give it the collection name '${name}', which table '${holder}' ${isMade ? 'has' : 'of this spec would get too'}. ${EITHER} ${isExisting
   ? `The spec marks '${table}' as existing, but it is not in this environment. Check that this is the right environment, or import the solution it comes with, and build again.`
   : `${renamed(table)}.`}`;
+const WITHOUT_ROWS = 'Build without sample rows (leave out --sample-data): everything else is built.';
 const cannotTakeRows = (names, { alone }) => `${shares(names)} The sample rows of '${names.table}' could be looked for in the other table, or be added to it. ${alone
-  ? `Take the rows of '${names.table}' out of sampleData and add the others again.`
-  : 'Build without sample rows (leave out --sample-data): everything else is built.'}`;
-const cannotJoinApp = (names) => `${shares(names)} The app does not hold '${names.table}' yet, and the other table could be put into it. ${names.isDeclared
-  ? `${renamed(names.table)}: a new table is made, and '${names.table}' stays as it is, with its rows. Or take it` : 'Take it'} out of the navigation and of app.tables.`;
+  ? `Take the rows of '${names.table}' out of sampleData, and those that name one of them as their $parent, and add the others again.`
+  : WITHOUT_ROWS}`;
+// A row of another table that names one of a shared name by its address: { "contoso_boxid@odata.bind": "/contoso_boxes(<row id>)" }
+const cannotBeBound = ({ row, of, name, holders }, { alone }) => `sample row ${row} of '${of}' names a row by '/${name}(...)', and the tables ${holders.map((table) => `'${table}'`).join(' and ')} all have the collection name '${name}'. ${EITHER} So it could be linked to a row of another table. ${alone
+  ? 'Take that row out of sampleData, and those that name it as their $parent, and add the others again.' : WITHOUT_ROWS}`;
+// The ways out, each of which ends well when it is followed: a table the spec makes is made again under another name; and a table can be left out of the app where
+// something is left in its navigation, for an app without an entry can not be made.
+const cannotJoinApp = (names) => {
+  const out = names.isNeeded ? 'put another table in its place in the navigation' : 'take it out of the navigation and of app.tables';
+  return `${shares(names)} The app does not hold '${names.table}' yet, and the other table could be put into it. ${names.isMade
+    ? `${renamed(names.table)}: a new table is made, and '${names.table}' stays as it is, with its rows.${names.isNeeded ? '' : ` Or ${out}.`}` : `${out[0].toUpperCase()}${out.slice(1)}, and build again.`}`;
+};
+// The app of an earlier run that did not get to its end. The build finishes it by what that run was to send, whatever the spec says by now, so no change of the spec is a way out.
+const cannotFinishApp = (names, { appId, isInSpec }) => `${shares(names)} An earlier run began the app (app id ${appId}) and did not finish it. To finish it the build would put '${names.table}' into it, and the other table could come in instead. Delete that app first: it was never published. ${isInSpec
+  ? `Then follow the next message of the build for '${names.table}'.` : 'Then build again: the app is made anew, as the spec has it now.'}`;
 const isShared = (names) => `${shares(names)} The build goes on. But rows that people add or change in an app can be written to the other table. To end that, one of the two has to be made again under another schemaName.`;
 
 // A table of an app goes by its collection name: of `contoso_boxes(<id>)` Dataverse reads the name alone, whatever the id says, and answers 204 (live-verified). The SDK
@@ -77,60 +91,75 @@ function leavingOut(ids) {
   };
 }
 
-// Which of `tables` the app holds already: Map table -> its id. An app that is not there, or not published yet, holds none. What can not be read stops the run.
-async function heldByApp(spec, client, provision, tables) {
+// Which of `tables` the app holds already: Map table -> its id, and none where there is no such app. An app is looked for in its saved layer, where one that was never published is
+// too. What can not be read is thrown: it is not the same as an app that does not hold the table.
+//   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=uniquename eq 'contoso_desk'
+async function heldByApp(spec, client, tables) {
   // Loaded only where a name is shared.
   const { appUniqueName } = require('../../contract/app-unique-name.js');
-  const { familiesOf } = require('../../support/sdk-families.js');
-  const { tableRefs, tableComponentIds, currentAppLayer } = require('../../managed/app-components.js');
-  const app = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: appUniqueName(spec) });
-  if (!app) return new Map();
-  const layer = await currentAppLayer(client, app);
-  if (!layer.ok) throw new Error(layer.reason);
-  const [refs, held] = [await tableRefs(client, tables), await tableComponentIds(client, layer.appModuleIdUnique)];
+  const { collectionRows, currentLayerRows, tableRefs, tableComponentIds } = require('../../managed/app-components.js');
+  const rows = await collectionRows(client, `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=uniquename eq ${odataFilterLiteral(appUniqueName(spec), { preserveSpelling: true })}`, 'the saved app');
+  if (!rows.length) return new Map();
+  const [layer, ...more] = currentLayerRows(rows);
+  if (!layer || more.length) throw new Error('its saved row could not be told from others');
+  const [refs, held] = [await tableRefs(client, tables), await tableComponentIds(client, layer.appmoduleidunique)];
   return new Map([...refs].filter(([, { metadataId }]) => held.has(metadataId)).map(([table, { metadataId }]) => [table, metadataId]));
 }
+
+// The tables in the navigation an unfinished app was to get, as the workspace has it from before its create was sent. A local read; none where it says nothing.
+async function tablesOfDraft(provision, id) {
+  const { familiesOf } = require('../../support/sdk-families.js');
+  const draft = await familiesOf(provision).session.getArtifact('app', id).catch(() => null);
+  return sitemapEntityTables({ appShell: draft && draft.siteMap });
+}
+
+// The collections the sample rows name by themselves: each bind of a row, as { row, of, name }, `row` counted from 1. A value is an address, with or without a slash or a host before it.
+const BOUND = /(?:^|\/)([A-Za-z]\w*)\([^()]*\)$/;
+const bindsOf = (spec, loads) => loads.flatMap((e) => sampleRecordsFor(spec, e).flatMap((record, n) => Object.entries(record || {})
+  .filter(([key, value]) => /@odata\.bind$/i.test(key) && typeof value === 'string' && BOUND.test(value)).map(([, value]) => ({ row: n + 1, of: e.schemaName, name: lower(BOUND.exec(value)[1]) })))).filter(({ name }) => name.includes('_'));
 
 /**
  * Stops the run (BuildHalt) before its first write where a table it would make gets a collection name that is taken, where one that shares its name is
  * to take sample rows, and where one is to be put into an app that does not hold it. Any other table that is there and shares its name is a warning where the run
  * goes on. What can not be read of the names is a warning too, and the run goes on.
- * @param {{ spec: object, makesTables: boolean, addsRows: boolean, provision: object, writesApp?: boolean, sessions?: object[], alone?: boolean, warn?: (text: string) => void }} run `makesTables` whether this run makes
+ * @param {{ spec: object, makesTables: boolean, addsRows: boolean, provision: object, writesApp?: boolean, draftApp?: string, sessions?: object[], alone?: boolean, warn?: (text: string) => void }} run `makesTables` whether this run makes
  *   the spec's tables that are missing, `addsRows` whether it adds the spec's sample rows. A run that does neither asks nothing; `writesApp` whether it puts tables
- *   into the app, and `sessions` what it does that through, which is then told to leave such a table out; `alone` that it does
+ *   into the app, `draftApp` the id of an app an earlier run began and did not finish, and `sessions` what it does that through, which is then told to leave such a table out; `alone` that it does
  *   nothing but add the rows (data.add), which its words then say
  */
-async function checkCollectionNames({ spec, makesTables, addsRows, provision, writesApp = false, sessions = [], alone = false, warn = () => {} }) {
+async function checkCollectionNames({ spec, makesTables, addsRows, provision, writesApp = false, draftApp = null, sessions = [], alone = false, warn = () => {} }) {
   const makes = makesTables ? spec.entities || [] : [];
   const loads = addsRows ? (spec.entities || []).filter((e) => sampleRecordsFor(spec, e).length) : [];
   const written = new Map([...makes, ...loads].map((e) => [lower(e.schemaName), e.schemaName])); // a table of the spec is called as the spec has it
   const own = [...written.keys()];
-  const declared = new Set((spec.entities || []).map((e) => lower(e.schemaName)));
+  const declared = new Map((spec.entities || []).map((e) => [lower(e.schemaName), e]));
   const called = (table) => written.get(table) ?? table;
   // A table of the app the spec does not declare: one without a publisher's prefix is the platform's, whose name no other can have.
-  const inApp = writesApp ? [...new Set([...sitemapEntityTables(spec), ...((spec.app && spec.app.tables) || [])].map(lower))] : [];
+  const inSpec = writesApp ? [...new Set([...sitemapEntityTables(spec), ...((spec.app && spec.app.tables) || [])].map(lower))] : [];
+  const inDraft = writesApp && draftApp ? await tablesOfDraft(provision, draftApp) : [];
+  const inApp = [...new Set([...inSpec, ...inDraft])];
+  const binds = bindsOf(spec, loads);
   const asks = [...new Set([...own, ...inApp.filter((name) => name.includes('_'))])];
   const client = provision && requestClientOf(provision);
   const slots = sessions.map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
   for (const slot of slots) slot.rewrite = null; // what an attempt before this one found
   if (!asks.length || !client || typeof client.get !== 'function') return;
   const tables = new Map(); // what is there, by logical name
-  const asked = new Set(asks.map(collectionNameOf));
-  let read = await readTables(client, [...asks.map((name) => ['LogicalName', name]), ...[...asked].map((name) => ['EntitySetName', name])], tables);
+  const looked = new Set();
+  const asked = new Set([...asks.map(collectionNameOf), ...binds.map(({ name }) => name)]);
+  let read = await readTables(client, [...asks.map((name) => ['LogicalName', name]), ...[...asked].map((name) => ['EntitySetName', name])], tables, looked);
   // A table that is there under a name somebody chose: who else has that one was not asked.
   const chosen = [...new Set(asks.map((name) => tables.get(name)?.set).filter((name) => name !== undefined && !asked.has(name)))];
-  if (!read.unread && chosen.length) read = await readTables(client, chosen.map((name) => ['EntitySetName', name]), tables);
-  if (read.unread) {
-    warn(`could not check whether another table has the collection name of a table of this app (${read.unread}). ${alone ? 'The rows are added' : 'The build goes on'} without this check.`);
-    return;
-  }
+  if (!read.unread && chosen.length) read = await readTables(client, chosen.map((name) => ['EntitySetName', name]), tables, looked);
+  // What was read before counts all the same: two tables that share a name do so, whatever the rest would have said.
+  const notRead = read.unread ? `could not check whether another table has the collection name of ${looked.size ? 'every' : 'a'} table of this app (${read.unread}).` : null;
   // Who has a name beside `table`: of several the one made last, which is the likeliest to be news.
   const holderOf = (name, table) => [...tables].filter(([other, { set }]) => set === name && other !== table).sort(([, a], [, b]) => (b.made || 0) - (a.made || 0))[0]?.[0];
   const stops = [];
   const made = new Map(); // the collection names of the tables to be made
   for (const [table, { existing }] of new Map(makes.map((e) => [lower(e.schemaName), e]))) {
     // For a word nobody verified the name is not known, and nothing is refused by a guess.
-    if (tables.has(table) || !isVerified(table)) continue;
+    if (tables.has(table) || !isVerified(table) || !looked.has(table)) continue;
     const name = collectionNameOf(table);
     const there = holderOf(name, table);
     const holder = there ?? made.get(name);
@@ -138,26 +167,36 @@ async function checkCollectionNames({ spec, makesTables, addsRows, provision, wr
     else stops.push(cannotBeMade({ table: called(table), name, holder: called(holder), isMade: there !== undefined, isExisting: existing === true }));
   }
   const filled = new Set(loads.map((e) => lower(e.schemaName)));
+  const entries = (((spec.appShell || {}).areas) || []).flatMap((area) => area.groups || []).flatMap((group) => group.subAreas || []);
   const shared = [...new Set([...own, ...inApp])].map((table) => ({ id: table, name: tables.get(table)?.set })).filter(({ id, name }) => name !== undefined && holderOf(name, id) !== undefined)
-    .map(({ id, name }) => { const holder = holderOf(name, id); return { id, table: called(id), name, holder: called(holder), made: tables.get(id).made, holderMade: tables.get(holder).made, isDeclared: declared.has(id) }; });
+    .map(({ id, name }) => { const holder = holderOf(name, id); return { id, table: called(id), name, holder: called(holder), made: tables.get(id).made, holderMade: tables.get(holder).made, isMade: declared.get(id)?.existing !== true && declared.has(id), isNeeded: inSpec.includes(id) && !entries.some((entry) => lower(entry.entity || '') !== id) }; });
   const toApp = shared.filter(({ id }) => inApp.includes(id));
   let held = new Map(); // null where it could not be read, which is a stop of its own
   if (toApp.length) {
-    try { held = await heldByApp(spec, client, provision, toApp.map(({ id }) => id)); } catch (thrown) {
+    try { held = await heldByApp(spec, client, toApp.map(({ id }) => id)); } catch (thrown) {
       if (runEnded(thrown)) throw thrown;
       held = null;
-      stops.push(`${shares(toApp[0])} Which tables the app holds could not be read (${(thrown && thrown.message) || thrown}), and the other table could be put into it. Build again.`);
+      stops.push(`${shares(toApp[0])} Which tables the app holds could not be read (${(thrown && thrown.message) || thrown}), so it is not known whether it holds '${toApp[0].table}', and the other table could be put into it. Build again.`);
     }
   }
   const warnings = new Map(); // by collection name
   for (const names of shared) {
-    if (held !== null && inApp.includes(names.id) && !held.has(names.id)) stops.push(cannotJoinApp(names));
+    if (held !== null && inApp.includes(names.id) && !held.has(names.id)) stops.push(inDraft.includes(names.id) ? cannotFinishApp(names, { appId: draftApp, isInSpec: inSpec.includes(names.id) }) : cannotJoinApp(names));
     else if (filled.has(names.id)) stops.push(cannotTakeRows(names, { alone }));
     else if (own.includes(names.id) && !warnings.has(names.name)) warnings.set(names.name, isShared(names));
   }
+  const bound = new Set(); // one for each name
+  for (const { row, of, name } of binds) {
+    const holders = [...tables].filter(([, { set }]) => set === name).map(([table]) => called(table));
+    if (holders.length < 2 || bound.has(name)) continue;
+    bound.add(name);
+    stops.push(cannotBeBound({ row, of, name, holders }, { alone }));
+  }
+  if (notRead && stops.length) stops.push(`There may be more: the build ${notRead}`);
   // 'preflight': nothing is written yet, so there is nothing saved and unpublished to speak of (engine/build/apply-body.js).
   if (stops.length) throw new BuildHalt(`${stops.join('\n')}\nNothing was written.`, { phase: 'preflight', code: 'collection-name-taken', recoverable: false, retry: RETRY.NEVER });
   if (held.size) for (const slot of slots) slot.rewrite = leavingOut(new Set(held.values()));
+  if (notRead) warn(`${notRead} ${alone ? 'The rows are added' : 'The build goes on'} without ${looked.size ? 'the rest of ' : ''}this check.`);
   for (const text of warnings.values()) warn(text);
 }
 
