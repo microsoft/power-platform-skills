@@ -8,7 +8,7 @@
 //     cannot make one); specPath: a spec file's path, in the folder specFolder; done(): removes what the fixture made.
 //
 // Run on the in-memory port (engine/tests/verify-environment-conformance.test.js) and on the Node one
-// (scripts/tests/verify-environment-conformance.test.js), so a proof run over the in-memory port says what the Node port does. The members
+// (scripts/tests/hosts/verify-environment-conformance.test.js), so a proof run over the in-memory port says what the Node port does. The members
 // that reach the environment (openClient, openSession, openPageBackend, isolatedReader, verifySpec) are held to the command line's requests
 // by the route oracle's verify scenarios, which replay them on the Node port.
 

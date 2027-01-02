@@ -384,7 +384,7 @@ function pickPasser(name, files, old) {
   if (old && files.has(old)) return old;
   const all = [...files].sort();
   const own = `scripts/tests/${name.replace(/\.js$/, '')}.test.js`;
-  return all.find((f) => f === own) || all.find((f) => f.startsWith('scripts/tests/golden/')) || all[0];
+  return all.find((f) => f === own || (f.startsWith('scripts/tests/') && f.endsWith(`/${own.slice('scripts/tests/'.length)}`))) || all.find((f) => f.startsWith('scripts/tests/golden/')) || all[0];
 }
 
 // --- the check -----------------------------------------------------------------------------------------------------------------------
@@ -577,7 +577,7 @@ function scriptRow(name, facts, old = {}) {
   if (old.notFlags || fact.probed === undefined) row.notFlags = old.notFlags || [];
   if (old.retiredFlags) row.retiredFlags = old.retiredFlags;
   const base = name.replace(/\.js$/, '');
-  const own = `scripts/tests/${base}.test.js`;
+  const own = [...facts.tests.keys()].find((f) => f.startsWith('scripts/tests/') && f.endsWith(`/${base}.test.js`));
   const tests = facts.tests.has(own) ? [own] : rankTests(facts, new RegExp(scriptMention(name).source, 'g')).slice(0, 1);
   if (fs.existsSync(path.join(GOLDEN, `cli-${base}.json`))) tests.push(`scripts/tests/golden/cli-${base}.json`);
   row.tests = old.tests || (tests.length ? tests : ['TODO']);

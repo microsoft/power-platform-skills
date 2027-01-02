@@ -21,7 +21,7 @@ const {
   lookupLabelFor,
   lookupParentNeedsEnvironment,
 } = require('../../contract/app-spec.js');
-const { entityByLogical } = require('../../contract/_graph.js');
+const { entityByLogical, keyWaitsForLookup } = require('../../contract/_graph.js');
 const {
   isDeclaredFormOn,
   formOrderForms,
@@ -68,7 +68,7 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 
 // --- the ordered plan (dry-run + totals) -----------------------------------------------
 const planFor = planForOver({
-  sampleRecordsFor, sampleKeyNote, relationshipSchemaName, manyToManySchemaName, quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, BPF_ROLE_ACCESS,
+  sampleRecordsFor, sampleKeyNote, relationshipSchemaName, manyToManySchemaName, quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, keyWaitsForLookup, BPF_ROLE_ACCESS,
   labelText, lookupLabelFor, lookupParentNeedsEnvironment, entityByLogical, isDeclaredFormOn, formOrderForms, isMainForm, ordersByHand, lookupsWithDefaultLabel,
   relationshipsInCreateOrder, compileFormIntent, hasFormPageEmbeds, selectSummaryTables, specOptsIntoAi, declaredTableFlags, configurationPlanItems,
   commandsByEntity, enrichesDefaultViews, appUniqueName, seededSecuredTables, appHasCrossPageNav,

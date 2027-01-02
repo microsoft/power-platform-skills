@@ -174,7 +174,7 @@ function businessRuleDef(rule) {
 
 // The business-rules phase.
 async function businessRulesPhase(callInputs, attemptState) {
-  const { spec, opts, provision, bound, ports: { url: { parse: parseUrl } }, defaults: { workflowSettlement: { settleDeclaredRule } } } = callInputs;
+  const { spec, opts, provision, bound, ports, ports: { url: { parse: parseUrl } }, defaults: { workflowSettlement: { settleDeclaredRule } } } = callInputs;
   const { workflow, sol, createdTables, retryFreshRead, owed, runner, result, featureCtx, bindingGroups, ensureInSolution, declaredWorkflowStop, readFresh, holdRemovedWorkflowAttempts } = attemptState;
 
   // 6b. Commands (modern command-bar buttons). One command artifact per entity; a button with a
@@ -208,8 +208,8 @@ async function businessRulesPhase(callInputs, attemptState) {
     // answer to the first create. After a rule was created the environment plainly hosts them, and the same answer is a failure to halt on.
     // A rule that already existed is not a create - it proves nothing about what the member does now. Nor is a declared rule this run
     // adopted, or one an earlier run created that this run only proved: only a create this invocation sent and saw answered counts.
-    let businessRulesCreated = 0;
-    let businessRulesSwitchedOff = false;
+    let businessRulesCreated = 0, businessRulesSwitchedOff = false;
+    const leftOut = !(spec.businessRules || []).length && !(ports.unavailableRules && ports.unavailableRules.open({ workspaceDir: ports.leases.workspaceOf(opts), clear: true })) ? null : require('../../state/unavailable-rules.js').keepLeftOut(ports, { spec, opts, sol, skipped: result.skipped.businessRules }); // also kept for a later verify, which cannot ask
     // A rule is skipped only for this ONE reason; anything else still halts. Matching is on the
     // SDK's documented `code`, never on `err.name` - the bundle is minified, so the class name is a
     // rebuild-unstable string (`Xe`, which is really the base SdkError), and matching it would
@@ -301,7 +301,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           });
           return;
         }
-        result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+        leftOut(rule);
         runner.skip('business-rules', `${label} (unsupported in this environment)`);
         return;
       }
@@ -379,7 +379,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         skipIf: (err) => {
           if (!unavailable || err !== unavailable) return false;
           businessRulesSwitchedOff = true;
-          result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+          leftOut(rule);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
             opts.warn(`business rules were NOT created: this environment refused the first rule's create with the answer that means business-rule creation is not available on it, and a fresh read showed nothing was created. Everything else in the app was built normally. Use an environment where business-rule creation is available, or drop businessRules[] from the spec. Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
@@ -488,7 +488,7 @@ async function businessRulesPhase(callInputs, attemptState) {
       }
       if (businessRulesSwitchedOff) {
         // The first create showed this environment does not host rules: the rest are not sent (each would be refused the same way).
-        result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+        leftOut(rule);
         runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (unsupported in this environment)`);
         continue;
       }
@@ -585,7 +585,7 @@ async function businessRulesPhase(callInputs, attemptState) {
             remedy = 'Use an environment where business-rule creation is available, or drop businessRules[] from the spec.';
           }
           if (!reason) return false;
-          result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+          leftOut(rule);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
             opts.warn(`business rules were NOT created: ${notCreated} Everything else in the app was built normally. ${remedy} Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);

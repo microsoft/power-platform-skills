@@ -191,7 +191,7 @@ function offlineWriterPorts() {
 function offlineEntries() {
   const spec = require('../../engine/contract/app-spec.js');
   const forms = require('../../engine/contract/form-order.js');
-  const { entityByLogical, relationshipRules } = require('../../engine/contract/_graph.js');
+  const { entityByLogical, keyWaitsForLookup, relationshipRules } = require('../../engine/contract/_graph.js');
   // Loaded here, not where a form is compiled: planFor's catch is for a form the compiler rejects, and must not hide one that failed to load.
   const { compileFormIntent } = require('../../engine/contract/artifact-intent.js');
   const { pagesPhaseMissingForEmbeds, hasFormPageEmbeds } = require('../../engine/contract/form-page-embeds.js');
@@ -227,7 +227,7 @@ function offlineEntries() {
     normalizePageSource: spec.normalizePageSource, navigationHolds, navigationVerdict, pagesPhaseMissingForEmbeds,
   });
   const planFor = planForOver({
-    ...spec, ...forms, ...relationshipRules(spec), entityByLogical, compileFormIntent, hasFormPageEmbeds, selectSummaryTables, specOptsIntoAi, declaredTableFlags,
+    ...spec, ...forms, ...relationshipRules(spec), entityByLogical, keyWaitsForLookup, compileFormIntent, hasFormPageEmbeds, selectSummaryTables, specOptsIntoAi, declaredTableFlags,
     configurationPlanItems, commandsByEntity, enrichesDefaultViews, appUniqueName, seededSecuredTables: seededTablesOver(spec.sampleRecordsFor), appHasCrossPageNav,
   });
   const { startAttempt, dryRun } = attemptOver({

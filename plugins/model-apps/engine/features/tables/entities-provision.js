@@ -11,8 +11,11 @@ const { takePorts } = require('../../support/required-ports.js');
 const { ENTITIES_PROVISION_PORTS, ENTITIES_PROVISION_ROW_CHECK } = require('../../contract/entities-provision-ports.js');
 const { validateProvisionInput } = require('./provision-input.js');
 const { makeRunner, relationshipsInCreateOrder } = require('./entity-provision.js');
-const { sampleKeyTables, unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
+const { idStatedTwice, idTwiceNote, sampleKeyTables, unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
 const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, sampleKeyNote } = require('../../contract/app-spec.js');
+const { keyWaitsForLookup } = require('../../contract/_graph.js');
+const { statesOwnIds } = require('../../contract/sample-row-key.js');
+const { inactiveStatusRows } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../contract/sample-row-values.js'));
 
 // Count the total steps in the plan for makeRunner's [n/total] narration.
 function computeTotal(input, opts) {
@@ -69,7 +72,7 @@ function buildPlan(input, opts) {
       plan.push(`status reason ${e.schemaName}: ${sr.label}`);
     }
     for (const k of e.alternateKeys || []) {
-      if (!keyWaitsForNameLength(e, k)) plan.push(`alt key ${e.schemaName}.${k.schemaName}`);
+      if (!keyWaitsForNameLength(e, k) && !keyWaitsForLookup(input, e, k)) plan.push(`alt key ${e.schemaName}.${k.schemaName}`);
     }
   }
 
@@ -81,6 +84,11 @@ function buildPlan(input, opts) {
     } else if (rel.type === 'ManyToMany') {
       plan.push(`relationship N:N ${rel.entity1}<->${rel.entity2}`);
     }
+  }
+
+  // The alternate keys over a lookup one of them makes.
+  for (const e of input.entities || []) {
+    for (const k of e.alternateKeys || []) if (!keyWaitsForNameLength(e, k) && keyWaitsForLookup(input, e, k)) plan.push(`alt key ${e.schemaName}.${k.schemaName}`);
   }
 
   // After the relationships: where provisionDataModel sets the length of a table it creates (computeTotal counts the step too).
@@ -101,7 +109,7 @@ function buildPlan(input, opts) {
     // A key on a column the document does not declare is said first: the run reads its type, and what it finds decides how the rows are found.
     const tables = sampleKeyTables(input);
     const unkeyed = new Set(unkeyedSampleTables(input, tables).map((t) => t.table));
-    const notes = new Map(tables.map((t) => [t.table, sampleKeyNote(t.e, t.records, input) || (unkeyed.has(t.table) ? ' (no key: added only while the table is empty)' : '')]));
+    const notes = new Map(tables.map((t) => [t.table, (sampleKeyNote(t.e, t.records, input) || (unkeyed.has(t.table) ? ` (${statesOwnIds(t.e, t.records) ? 'not found by the ids they state' : 'no key'}: added only while the table is empty)` : '')) + idTwiceNote(t.e, t.records)]));
     for (const [entityKey, records] of Object.entries(input.sampleData)) {
       if (Array.isArray(records) && records.length > 0) {
         plan.push(`${records.length} record(s) -> ${entityKey}${notes.get(entityKey) || ''}`);
@@ -200,8 +208,8 @@ function assembleResult(spec, dataModel, sampleResult) {
   };
 }
 
-/** Whether a run of `document` adds sample rows without a key, or with one on an undeclared column, which the environment's checkSampleRows decides on before the first write. */
-const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && sampleKeyTables(document).some((t) => t.ask || (t.problem && t.problem.kind === 'unkeyed')));
+/** Whether a run of `document` adds sample rows without a key, with one on an undeclared column, two that state one id, or some with an inactive status reason, which the environment's checkSampleRows decides on before the first write. */
+const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && sampleKeyTables(document).some((t) => t.ask || (t.problem && t.problem.kind === 'unkeyed') || idStatedTwice(t.e, t.records, t.table) || inactiveStatusRows(document, t.e, t.records).length > 0));
 
 /**
  * The run over the operation's ports, each method read once here (takePorts).

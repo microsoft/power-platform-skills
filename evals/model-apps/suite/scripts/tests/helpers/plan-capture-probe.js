@@ -2,7 +2,7 @@
 // Probes of what the build command's dry run takes from this machine, and when: which function each Node binding the plan calls is,
 // the moment it was taken (at the entry's import, at its first use, during the configuration receipt guard), the receiver it is
 // called with, and the order of the calls; and what the retained exports (build-model-app.js runBuildCommand, buildModelApp) still
-// offer a JavaScript caller. scripts/tests/plan-node-captures.test.js runs each scenario against this checkout and compares the
+// offer a JavaScript caller. scripts/tests/build/plan-node-captures.test.js runs each scenario against this checkout and compares the
 // answer with the one recorded from the code before the dry run became the engine's (fixtures/plan-node-captures.json).
 //
 // Each scenario runs in a process of its own, so every module is loaded fresh:

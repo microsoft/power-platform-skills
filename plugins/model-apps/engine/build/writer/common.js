@@ -187,7 +187,7 @@ return Object.freeze({ appHasPageSubareas, appHasCrossPageNav, existingAppSitema
 // The ordered plan a dry run prints and an apply counts its steps against, over the App Spec rules it asks. `compileFormIntent` must already
 // be loaded when it is handed in: the catch around its call is for a form it rejects, and would hide a compiler that failed to load.
 function planForOver({
-  sampleRecordsFor, sampleKeyNote, relationshipSchemaName, manyToManySchemaName, quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, BPF_ROLE_ACCESS,
+  sampleRecordsFor, sampleKeyNote, relationshipSchemaName, manyToManySchemaName, quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, keyWaitsForLookup, BPF_ROLE_ACCESS,
   labelText, lookupLabelFor, lookupParentNeedsEnvironment, entityByLogical, isDeclaredFormOn, formOrderForms, isMainForm, ordersByHand, lookupsWithDefaultLabel,
   relationshipsInCreateOrder, compileFormIntent, hasFormPageEmbeds, selectSummaryTables, specOptsIntoAi, declaredTableFlags, configurationPlanItems,
   commandsByEntity, enrichesDefaultViews, appUniqueName, seededSecuredTables, appHasCrossPageNav,
@@ -239,7 +239,7 @@ function planFor(spec, opts) {
       }
       for (const sr of e.statusReasons || []) items.push({ phase: 'data-model', label: `status reason ${e.schemaName}: ${sr.label}` });
       for (const k of e.alternateKeys || []) {
-        if (!keyWaitsForNameLength(e, k)) items.push({ phase: 'data-model', label: `alt key ${e.schemaName}.${k.schemaName}` });
+        if (!keyWaitsForNameLength(e, k) && !keyWaitsForLookup(spec, e, k)) items.push({ phase: 'data-model', label: `alt key ${e.schemaName}.${k.schemaName}` });
       }
     }
     // The relationships in the order the data-model phase creates them (relationshipsInCreateOrder): localized
@@ -247,6 +247,10 @@ function planFor(spec, opts) {
     for (const r of relationshipsInCreateOrder(spec)) {
       if (r.type === 'OneToMany') items.push({ phase: 'data-model', label: `relationship 1:N ${r.referenced}->${r.referencing}`, key: { kind: 'relationship', entity: r.referenced, name: relationshipSchemaName(r, relPrefix), relType: 'OneToMany', declared: r } });
       else if (r.type === 'ManyToMany') items.push({ phase: 'data-model', label: `relationship N:N ${r.entity1}<->${r.entity2}`, key: { kind: 'relationship', entity: r.entity1, name: manyToManySchemaName(r, relPrefix), relType: 'ManyToMany', declared: r } });
+    }
+    // Then the alternate keys over a lookup one of them makes.
+    for (const e of spec.entities) {
+      for (const k of e.alternateKeys || []) if (!keyWaitsForNameLength(e, k) && keyWaitsForLookup(spec, e, k)) items.push({ phase: 'data-model', label: `alt key ${e.schemaName}.${k.schemaName}` });
     }
     // ADO 6691205: one step per lookup whose label the build owns (the spec sets none). On a rebuild it
     // repairs a column an older build labelled with its old default; on a fresh build it is a skip. The
@@ -295,7 +299,7 @@ function planFor(spec, opts) {
   }
   if (has('sample-data') && opts.sampleData) {
     if (!has('data-model') && seededSecuredTables(spec).size) items.push({ phase: 'sample-data', label: SEED_SECURITY_STEP });
-    for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}` }); }
+    for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}${require('../../features/tables/sample-row-ids.js').idTwiceNote(e, rows)}` }); }
   }
   if (has('web-resources')) for (const wr of spec.webResources || []) items.push({ phase: 'web-resources', label: `web resource ${wr.name} (${wr.type || 'js'})` });
   if (has('web-resources')) for (const e of spec.entities || []) if (e.icon || e.vectorIcon) items.push({ phase: 'web-resources', label: `table icon for ${e.schemaName.toLowerCase()}` });

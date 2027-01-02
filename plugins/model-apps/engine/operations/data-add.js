@@ -59,14 +59,18 @@ module.exports = {
       // object may hold earlier entries, or members that throw when read, and neither is this run's to report.
       const own = {};
       const call = phaseCall({ spec, sdk, provision, dataModelInRun, seeded, origin, line: (text) => ports.environment.line(text) });
-      await sampleDataPhase(call, { runner: steps, result: { created: { records: own } }, dataModel });
+      const state = { runner: steps, result: { created: { records: own } }, dataModel };
+      await sampleDataPhase(call, state);
       Object.assign(records, own);
-      // Counts only: the ids stay in the host's `records`, which may hold as many as there are rows.
-      return { tables: Object.keys(own).map((table) => ({ table, rows: Array.isArray(own[table]) ? own[table].length : 0 })) };
+      // Counts only, of the spec's rows (`rows`), of those this call added and of those that were there: the ids stay in the host's `records`, which may hold as many as there are rows.
+      return { tables: Object.keys(own).map((table) => {
+        const rows = Array.isArray(own[table]) ? own[table].length : 0;
+        return { table, rows, ...state.sampleCounts[table] };
+      }) };
     });
   },
-  // The answer (result-schema.js): each table that has new rows, and how many. The rows' ids are the host's (`records`), never this answer.
+  // The answer (result-schema.js): each table whose sample rows are there now, how many the spec has, and how many of them this call added and found there. The rows' ids are the host's (`records`), never this answer.
   result: R.object({
-    tables: R.list(R.object({ table: R.authored, rows: R.count })),
+    tables: R.list(R.object({ table: R.authored, rows: R.count, added: R.count, there: R.count })),
   }),
 };
