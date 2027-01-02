@@ -28,6 +28,7 @@ const { manifestResourceName } = require('../../../../../../plugins/model-apps/e
 const { createFakeAppsOrg, json } = require('../helpers/fake-apps-org.js');
 const { assertGolden } = require('../helpers/golden.js');
 const { appSitemapLinkRows } = require('../helpers/app-sitemap-link-rows.js');
+const { answeringLook } = require('../helpers/teardown-preflight-answers.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const PAGE_A = '11111111-1111-4111-8111-111111111111';
@@ -88,7 +89,7 @@ async function world(t, { xml = navigation(entry(PAGE_A), entry(PAGE_B)), sitema
       return null;
     },
   });
-  const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: org.request, sleep: async () => {} });
+  const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: answeringLook(org.request, { solution: SOLUTION_ID, app: { id: APP, name: APP_NAME } }), sleep: async () => {} });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(tempDir('sdk')), instanceUrl: ORIGIN, httpClient: client });
   await sdk.initWorkspace();
   // The pages the SDK's own reader of the app's sitemap — the one its app delete takes the pages to retain from — says the app navigates to.

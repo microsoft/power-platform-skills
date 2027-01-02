@@ -257,7 +257,12 @@ test('pages first: a teardown right after the build that stopped before its app 
   env.seen.refuseAppCreate = false;
   assert.ok(failed.error && env.seen.appCreatesRefused > 0, 'the build stopped at the app\u2019s create');
   assert.equal(holds(env.org).pages.length, 1, 'with the page created');
-  const teardown = ran(await env.harness.measure(() => env.harness.teardown(spec)), 'the teardown with no app');
+  // The build sent no list of what it created, as it stopped. Its workspace has that list, which the command line reads (teardown/teardown-ownership-command.test.js); a caller that hands its
+  // own SDK, as this one does, reads none, so the table is approved.
+  const shown = await env.harness.teardown(spec, { apply: false });
+  assert.equal(shown.result.ok, true, JSON.stringify(shown.result.errors));
+  const choice = { ids: shown.result.offer.ids, digest: shown.result.offer.digest };
+  const teardown = ran(await env.harness.measure(() => env.harness.teardown(spec, { choice })), 'the teardown with no app');
   assert.equal(teardown.value.result.ok, true, JSON.stringify(teardown.value.result.errors));
   assert.ok(env.org.since(teardown.mark).some((r) => r.method === 'DELETE' && /^\/uxagentprojects\(/.test(r.path)), 'the page was deleted');
   assert.deepEqual(holds(env.org), { app: null, navigation: [], pages: [], publishedPages: 0, manifest: 0 });

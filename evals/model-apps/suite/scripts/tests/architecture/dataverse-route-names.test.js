@@ -321,6 +321,7 @@ const NOT_DISPATCHERS = {
   'fake-auth.js': 'stubs the sign-in module; it answers no Web API route',
   'fake-genpage.js': 'a stand-in for the page backend\'s callers; it holds pages, not Web API routes',
   'fake-genpage-sdk.js': 'a stand-in for the page SDK\'s calls, not for Web API routes',
+  'fake-lifecycle-dependents.js': 'what uses a component, answered only through fake-lifecycle-org.js\'s gated dispatch',
   'fake-lifecycle-metadata.js': 'the metadata half of fake-lifecycle-org.js, reached only through that fake\'s gated dispatch',
   'fake-pac.js': 'a fake pac executable; it sends no Web API request',
   'fake-pac-program.js': 'the program behind the fake pac executable',
@@ -457,9 +458,12 @@ test('participating fake table declarations match fixture or replayed set names,
     return true;
   };
   const navigationsOf = (set) => (own(names.navigations, set) ? names.navigations[set] : []);
-  // The lifecycle fake's navigations, and the sets they lead to.
+  // The lifecycle fake's navigations, and the sets they lead to. One table it has rows of and no definition; its set is held to the fixture by the fake's declaration, above.
+  const withoutDefinition = [];
   for (const [logical, schema] of Object.entries(RECORD_SCHEMA)) {
-    const set = org.metadata.tables.get(logical).EntitySetName;
+    const table = org.metadata.tables.get(logical);
+    if (!table) { withoutDefinition.push(logical); continue; }
+    const set = table.EntitySetName;
     for (const [nav, target] of Object.entries(schema.navigations || {})) {
       if (!navigationsOf(set).includes(nav)) problems.push(`${set}/${nav} is not a navigation the fixture knows`);
       if (!knownSet(target)) problems.push(`${set}/${nav} leads to '${target}', which is not in the fixture`);
@@ -471,6 +475,7 @@ test('participating fake table declarations match fixture or replayed set names,
     for (const target of Object.values(schema.lookups || {})) if (!knownSet(target)) problems.push(`a lookup of ${logical} leads to '${target}', which is not in the fixture`);
     for (const target of Object.values(schema.expands || {})) if (!knownSet(target)) problems.push(`an expand of ${logical} leads to '${target}', which is not in the fixture`);
   }
+  assert.deepEqual(withoutDefinition, ['controlconfiguration']);
   // The configuration fake's sets and navigations.
   for (const [set, spec] of Object.entries(CONFIG_SETS)) {
     if (!knownSet(set)) problems.push(`'${set}' (configuration fake) is not in the fixture`);

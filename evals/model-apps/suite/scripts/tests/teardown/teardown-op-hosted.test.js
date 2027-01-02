@@ -51,7 +51,7 @@ test('teardown apply through the engine: the same in a hosted realm (bare V8) as
   const { createHostedRealm } = require('../../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../../engine/tests/helpers/realm-copy.js');
   const hosted = createHostedRealm({
-    entries: { index: 'index.js', apply: 'teardown/apply.js', run: 'teardown/run.js' },
+    entries: { index: 'index.js', apply: 'teardown/apply.js', run: 'teardown/run.js', record: 'contract/creation-record.js', base64: 'support/base64.js', utf8: 'support/utf8.js', sha256: 'support/sha256.js' },
     helpers: { vectors: 'teardown-op-vectors.js' },
   });
   const copy = createRealmCopy({ realm: hosted.realm });

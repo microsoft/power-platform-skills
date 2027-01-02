@@ -24,7 +24,7 @@ function teardownArguments(parsed, flagError, { makeWritesBlocking, proc }) {
     proc.stderr.write(read.text);
     proc.exit(1);
   }
-  return { flags: read.flags, env: read.env, specArg: read.specArg, workspaceArg: read.workspaceArg };
+  return { flags: read.flags, env: read.env, specArg: read.specArg, workspaceArg: read.workspaceArg, choice: read.choice };
 }
 
 module.exports = { TEARDOWN_FLAGS, teardownArguments };

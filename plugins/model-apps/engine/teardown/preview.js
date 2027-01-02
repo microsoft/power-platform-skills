@@ -74,6 +74,7 @@ function ownedPageReaders(readers) {
       return { created, teardown };
     }),
     pendingCreations: () => takenOnce(() => readers.pendingCreations(), (pending) => pending),
+    creations: (solution) => (readers.creations ? takenOnce(() => readers.creations(solution), (held) => held) : []),
   };
 }
 
@@ -109,14 +110,14 @@ async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () =>
     }
   }
   // After the page step's look at the workspace's records, as the run has it (apply.js): a connection used before a long look is closed by then.
-  const facts = pagesRead(pageResolutions) ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait })) : NOTHING_READ;
+  const facts = pagesRead(pageResolutions) ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait, workspace: readers && readers.creations })) : NOTHING_READ;
   if (facts.refusal) {
     const { labels, errors } = refusedLines(plan, facts.refusal, emit);
-    return { ok: false, dryRun: true, plan: labels, errors };
+    return { ok: false, dryRun: true, plan: labels, errors, ...(facts.offer ? { offer: facts.offer } : {}) };
   }
   const formBlockers = await dryRunFormBlockers(plan, pageResolutions, (ids) => guard.effect('read', () => pageDeletionReferences(requestClientOf(sdk), ids)));
   const { labels, errors } = previewLines(plan, pageResolutions, formBlockers, emit, facts);
-  return { ok: errors.length === 0, dryRun: true, plan: labels, ...(errors.length ? { errors } : {}) };
+  return { ok: errors.length === 0, dryRun: true, plan: labels, ...(errors.length ? { errors } : {}), ...(facts.offer ? { offer: facts.offer } : {}) };
 }
 
 module.exports = { previewTeardown, ownedPageReaders, presentFailure };

@@ -227,7 +227,7 @@ test('a table that one answer does not know and the list of tables has is not go
   assert.equal(asked, 4, 'a bounded number of times');
   // Nor is it when its definition answers 404: a gateway gives one too.
   const answer = world.org.answer;
-  world.org.answer = (req) => (req.method === 'GET' && at(req).startsWith("/EntityDefinitions(LogicalName='contoso_note')?$select=LogicalName,IsCustomEntity") ? json({ error: { code: '0x80060888', message: 'not found' } }, 404) : undefined);
+  world.org.answer = (req) => (req.method === 'GET' && at(req).startsWith("/EntityDefinitions(LogicalName='contoso_note')?$select=LogicalName,MetadataId") ? json({ error: { code: '0x80060888', message: 'not found' } }, 404) : undefined);
   const missed = await teardown(world);
   assert.match(missed.result.errors[0].message, /its definition is not found, and the list of tables has it/);
   assert.deepEqual(missed.writes, []);
@@ -328,7 +328,6 @@ function asDataverse(org, more = () => undefined) {
   org.answer = async (req, real) => {
     const own = await more(req, real);
     if (own) return own;
-    if (req.method === 'GET' && /^\/RetrieveDependenciesForDelete\(ObjectId=[^,]+,ComponentType=1\)/.test(at(req))) return json({ value: [] }); // no other app uses a table
     if (req.method !== 'DELETE') return undefined;
     const path = at(req);
     const id = (/\(([0-9a-f-]{36})\)/i.exec(path) || [])[1];
@@ -479,7 +478,7 @@ for (const [what, arrange, says, kept] of [
   ['somebody saved it right before the emptying: nothing is written', (org, ours) => savesAround(org, ours, 1, 'before'), /could not be emptied \(somebody changed it meanwhile\)/, (now, before, writes) => now[0] === THEIRS && now[1] === before[1] && !/6d1f0000/.test(writes.join(''))],
   ['somebody saved it right after its content was put back: theirs is not published, and the run does not claim otherwise', (org, ours) => savesAround(org, ours, 2, 'after'), /could NOT be put back \(somebody saved it at the same moment, and what is saved now is theirs: it was not published\)/, (now) => now[0] === THEIRS && !/theirs/.test(now[1])],
   ['Dataverse stored a label of the content as "" when it was put back: it is published, and the label is named', () => blankLabelOn(2), /Its content was put back and published.*\. Dataverse left a label of it blank: look at its labels in Power Apps/, (now) => now[0] === now[1] && /description=""/.test(now[0])],
-  ['another app uses the other table, so nothing can go: it is neither emptied nor filled again', (org) => { const note = org.metadata.tables.get('contoso_note').MetadataId.toLowerCase(); return (req) => (TICKET(req) ? json(IN_USE, 400) : req.method === 'GET' && at(req).toLowerCase().startsWith(`/retrievedependenciesfordelete(objectid=${note},componenttype=1)`) ? json({ value: [{ dependentcomponenttype: 80, dependentcomponentobjectid: 'dddddddd-0000-4000-8000-000000000001' }] }) : undefined); }, /could not be emptied \(another app uses table contoso_note, which therefore stays\): take the sub-grids off it/, (now, before, writes) => now[0] === before[0] && now[1] === before[1] && !formWrites(writes).length && !writes.some((one) => /contoso_ticket<\/entity>/.test(one))],
+  ['another app uses the other table, so nothing can go: it is neither emptied nor filled again', (org) => { const note = org.metadata.tables.get('contoso_note').MetadataId.toLowerCase(); return (req) => (TICKET(req) ? json(IN_USE, 400) : req.method === 'GET' && at(req).toLowerCase().startsWith(`/retrievedependenciesfordelete(objectid=${note},componenttype=1)`) ? json({ value: [{ dependentcomponenttype: 80, dependentcomponentobjectid: 'dddddddd-0000-4000-8000-000000000001' }] }) : undefined); }, /table contoso_note \(kept with its rows \u2014 .* uses it/, (now, before, writes) => now[0] === before[0] && now[1] === before[1] && !formWrites(writes).length && !writes.some((one) => /contoso_ticket<\/entity>/.test(one))],
   ['another publish was running when it was to be published: it is sent again after a wait', () => { let locked = true; return (req) => { if (TICKET(req)) return json(IN_USE, 400); if (!locked || !isOwnPublish(req)) return undefined; locked = false; return json({ error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Publish] running at this moment.' } }, 429); }; }, /was emptied .*Its content was put back and published/, (now) => now[0] === now[1] && /contoso_name/.test(now[0]) && !/6d1f0000/.test(now[0])],
   ['putting it back is refused', () => { let n = 0; return (req) => { if (TICKET(req)) return json(IN_USE, 400); return req.method === 'PATCH' && at(req).startsWith('/systemforms(') && (n += 1) === 2 ? json({ error: { code: '0x80040220', message: 'missing prvWriteForm' } }, 403) : undefined; }; }, /was emptied .*could NOT be put back \(missing prvWriteForm\): look at it in Power Apps, or build the app again/, () => true],
 ]) test(`an emptied form whose table stays - ${what}`, async () => {
@@ -489,7 +488,7 @@ for (const [what, arrange, says, kept] of [
   const before = await contentsOf(world.org, ours);
   asDataverse(world.org, answer);
   const { result, writes, text } = await teardown(world);
-  assert.equal(result.ok, false);
+  assert.equal(result.ok, says.source.startsWith('table '), 'a table that is kept from the start is no failure');
   assert.match(text, says);
   const now = await contentsOf(world.org, ours);
   assert.ok(kept(now, before, writes), now.join('\n'));
@@ -597,6 +596,13 @@ test('a lookup that stands on stock views of a table that stays is taken out of 
       const before = await shown('');
       const { result, writes, text } = await teardown(world);
       const viewWrites = writes.filter((one) => /^PATCH \/savedqueries/.test(one));
+      if (what === 'a view of somebody else') { // what somebody else's view shows is known before the first delete (ownership.js), so nothing fails on it
+        assert.equal(result.ok, true, JSON.stringify(result.errors));
+        assert.match(text, /relationship contoso_\w+ \(kept \u2014 view "Inactive Contacts" on contact uses it\. In Power Apps: .*then run the teardown again\)/);
+        assert.match(text, /table contoso_ticket \(kept with its rows \u2014 relationship|table contoso_ticket \(kept with its rows \u2014 lookup/);
+        assert.deepEqual(writes.filter((one) => /savedqueries|RelationshipDefinitions|EntityDefinitions|PublishXml/.test(one)), []);
+        return;
+      }
       assert.equal(result.ok, goes, JSON.stringify(result.errors));
       if (!goes) {
         assert.deepEqual(viewWrites, []);

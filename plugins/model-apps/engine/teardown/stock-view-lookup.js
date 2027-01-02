@@ -9,7 +9,7 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // the same), nor when the view also sorts or filters by it, nor when the table has anything saved and not published: a publish of the table would put that live
 // with it, and it may be a colleague's - in the very view that would be written, too. Which columns a view had before is not recorded anywhere, so none is put back: the view is named.
 // Asked only after such a refusal.
-const { rowsOf, low } = require('./preflight.js');
+const { rowsOf, low } = require('./reads.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js');
 const { familiesOf } = require('../support/sdk-families.js');
 const { odataFilterLiteral } = require('../contract/odata.js');

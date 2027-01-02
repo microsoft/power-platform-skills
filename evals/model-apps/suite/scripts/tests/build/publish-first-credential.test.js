@@ -31,10 +31,10 @@ const { requestClientOf } = require(`${PRODUCT}/transport/dataverse-requests.js`
 const answers = () => require(`${PRODUCT}/transport/governed-answer.js`);
 const { withoutLeadQuery } = require('../helpers/lead-query.js');
 const { asBeforeFirstLook, findAsBefore, isLookedAgain } = require('../helpers/known-lookups.js');
-// The first look of the kitchen sink's teardown (engine/teardown/preflight.js), which the recorded builds did not have: its app, its solution and its two tables.
+// The first look of the kitchen sink's teardown (engine/teardown/preflight.js, ownership.js), which the recorded builds did not have; its run stops before a table is asked for again.
 // They made another main form of each of the two the default again, which a teardown no longer does.
 // Before the stock views of each are reset, three reads say whether anything of the table is saved and not published.
-const LOOKS = [4, ['contoso_project', 'contoso_task'], 6];
+const LOOKS = [18, ['contoso_project', 'contoso_task'], 6];
 const PARENT = withoutLeadQuery(require('../fixtures/publish-first-credential/parent.json'));
 
 const GP = Symbol.for('power-platform-skills.model-apps.governed-publish');
@@ -343,9 +343,9 @@ test('denied reset publication preserves the parent\'s ordered reset reads, retr
       const run = await runs.orderedTeardown(body, mode);
       const order = runs.resetOrder(run.trace);
       assert.ok(order, `${label}: the reset is in the trace`);
-      // Without the three reads before the second table's reset (is anything of it saved and not published?), each tried and sent: the recorded builds did not have them.
+      // Without the three reads before the second table's reset (is anything of it saved and not published?) and the one before each of the three tables' delete (is it still the same?), each tried and sent: the recorded builds did not have them.
       const looks = order.filter(isLookedAgain);
-      assert.equal(looks.length, 6, `${label}: ${looks.join('\n')}`);
+      assert.equal(looks.length, 12, `${label}: ${looks.join('\n')}`);
       const window = order.filter((l) => !isLookedAgain(l)).map(findAsBefore); // the solution's find, which follows the reset
       // Each default view the reset reads is named by its own identity, never one placeholder for all.
       const views = new Set(window.flatMap((l) => l.match(/\{view [^}]+\}/g) || []));

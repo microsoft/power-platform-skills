@@ -48,12 +48,21 @@ function recordWithout(record, isTaken) {
 
 // What a teardown asks before its first step (engine/teardown/preflight.js): whether its app and its solution are managed, and whether each
 // table with a main form of the spec is one it deletes. The teardown-plan goldens are older than these reads.
-// The solution step's own find asks for the same columns, and for one row ($top).
-const PREFLIGHT = /\/(?:solutions|appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?)\?(?:\$|%24)select=(?:solutionid|appmoduleid),uniquename,ismanaged(?:&|%26)(?!.*(?:\$|%24)top=)|EntityDefinitions\(LogicalName=(?:'|%27)\w+(?:'|%27)\)\?(?:\$|%24)select=LogicalName(?:,|%2C)IsCustomEntity(?:,|%2C)IsManaged/;
-const isPreflightRead = (text) => typeof text === 'string' && PREFLIGHT.test(text);
-// What a step asks right before it writes: whether anything of a table is saved and not published, before its stock views are reset (stock-view-lookup.js).
-const LOOKED_AGAIN = /RetrieveUnpublishedMultiple\(\)\?(?:\$|%24)select=\w+(?:,|%2C)name(?:,|%2C)componentstate&.*componentstate(?: |%20)ne(?: |%20)0/;
-const isLookedAgain = (text) => typeof text === 'string' && LOOKED_AGAIN.test(text);
+// The solution step's own find asks for the same columns, and for one row ($top). Since a teardown settles whose its parts are (engine/teardown/ownership.js), it also asks what is on its tables, who
+// uses them, what the creation record has of them and, of a part that is not in it, which solutions it is in.
+const PREFLIGHT = new RegExp([
+  '/(?:solutions|appmodules(?:/Microsoft\\.Dynamics\\.CRM\\.RetrieveUnpublishedMultiple\\(\\))?)\\?\\$select=(?:solutionid|appmoduleid),uniquename,ismanaged(?:,createdon)?&(?!.*\\$top=)',
+  "/EntityDefinitions\\(LogicalName='\\w+'\\)\\?\\$select=LogicalName,MetadataId(?:,CreatedOn|$|[&\\s])", '/RetrieveDependenciesForDelete\\(ObjectId=(?:G|[0-9a-f-]+),ComponentType=(?:1|10|26|59|60)\\)',
+  '/RelationshipDefinitions/Microsoft\\.Dynamics\\.CRM\\.(?:OneToMany|ManyToMany)RelationshipMetadata\\?\\$select=MetadataId,(?:ReferencingEntity,ReferencingAttribute|IntersectEntityName),IsManaged&', "/Attributes\\(LogicalName='\\w+'\\)\\?\\$select=MetadataId,CreatedOn",
+  '\\$select=(?:savedqueryid,name,returnedtypecode,(?:createdon|canbedeleted)|formid,name,objecttypecode,type&|savedqueryvisualizationid,name,primaryentitytypecode&|workflowid,name,(?:category,)?primaryentity&|workflowid,uniquename,statecode,createdon&|sitemapid,sitemapname,sitemapnameunique&|appactionid,name,buttonlabeltext|controlconfigurationid,uniquename|objectid,createdon&|webresourceid,content,ismanaged)',
+  '/WhoAmI\\(\\)',
+].join('|'));
+// What a step asks right before it deletes or writes: whether a table or a relationship is still the one that was looked at (ownership.js lookedAt), and whether anything of a table is saved
+// and not published, before its stock views are reset (stock-view-lookup.js).
+const LOOKED_AGAIN = /RetrieveUnpublishedMultiple\(\)\?\$select=\w+,name,componentstate&.*componentstate ne 0|\/EntityDefinitions\(LogicalName='\w+'\)\?\$select=LogicalName,MetadataId,IsManaged|\/RelationshipDefinitions\?\$select=MetadataId&\$filter=SchemaName eq/;
+const decoded = (text) => { try { return decodeURIComponent(text); } catch { return text; } };
+const isPreflightRead = (text) => typeof text === 'string' && PREFLIGHT.test(decoded(text));
+const isLookedAgain = (text) => typeof text === 'string' && LOOKED_AGAIN.test(decoded(text));
 /**
  * A run's requests without those reads, which must be there - the app and the solution at least - and come one after the other, after the look for the app's
  * pages and before the first delete. `textOf` is where a request says what it is.
@@ -76,17 +85,22 @@ const findAsBefore = (line) => line.replace('$select=appmoduleid,name,appmodulei
  * right before a step writes. So what was recorded then still holds everything else: each write, its place and its number.
  */
 function asBeforeFirstLook(lines, looks, tables = [], again = 0) {
-  const taken = lines.filter(isPreflightRead);
+  const isTaken = (line) => isPreflightRead(line) && !/WhoAmI/.test(line); // the look's went with the creation record's requests (creation-record-requests.js); a role's delete asks it too
+  const taken = lines.filter(isTaken);
   const second = lines.filter(isLookedAgain);
   if (second.length !== again) throw new Error(`${second.length} reads right before a step writes, not ${again}:\n${second.join('\n')}`);
   if (taken.length !== looks) throw new Error(`${taken.length} reads of the first look, not ${looks}:\n${taken.join('\n')}`);
   const handed = tables.flatMap((table) => [`GET /systemforms?$select=formid,formactivationstate,isdefault&$filter=objecttypecode eq '${table}' and type eq 2&$top=50`, 'PATCH /systemforms(G)']);
-  return [...handed, ...lines].filter((line) => !isPreflightRead(line) && !isLookedAgain(line)).map(findAsBefore);
+  return [...handed, ...lines.filter((line) => !isTaken(line) && !isLookedAgain(line))].map(findAsBefore);
 }
-/** A teardown-plan record of today without those reads. */
+// What a preview that would delete a table says once, after its steps (engine/teardown/lines.js previewNotes).
+const UNSEEN = '\n\u25b8 Personal views and charts of other people can not be seen from here: one that uses a deleted table stops working.\n';
+/** A teardown-plan record of today without those reads and without that line, which must be there once. */
 function recordWithoutPreflight(record) {
   if (record.requests.length) withoutFirstLook(record.requests);
-  return recordWithout(record, isPreflightRead);
+  const [before, after, ...more] = record.stderr.split(UNSEEN);
+  if (after === undefined || more.length) throw new Error(`not once what can not be seen:\n${record.stderr}`);
+  return recordWithout({ ...record, stderr: before + after }, isPreflightRead);
 }
 
 /** The first request of a record that is not such a lookup: `{ request, headers }`. */

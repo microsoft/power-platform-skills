@@ -17,6 +17,10 @@
 const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
 const { createTeardownApply } = require('../../../../../../plugins/model-apps/engine/teardown/apply.js');
 const { createTeardownRun } = require('../../../../../../plugins/model-apps/engine/teardown/run.js');
+const { newRecord, recordIdOf } = require('../../../../../../plugins/model-apps/engine/contract/creation-record.js');
+const { encodeBase64 } = require('../../../../../../plugins/model-apps/engine/support/base64.js');
+const { encodeUtf8 } = require('../../../../../../plugins/model-apps/engine/support/utf8.js');
+const { sha256Hex } = require('../../../../../../plugins/model-apps/engine/support/sha256.js');
 
 const PLUGIN_VERSION = '1.0.0';
 const WORKSPACE = 'C:/work/support-desk/.maker-workspace';
@@ -27,6 +31,24 @@ const spec = () => ({
   solution: { uniqueName: 'SupportDesk', publisherPrefix: 'new' },
   entities: [{ schemaName: 'new_Ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'new_Name', displayName: 'Name' } }],
 });
+
+// What a teardown asks before its first delete (engine/teardown/preflight.js, ownership.js): an unmanaged solution, a custom table that a build of this app made, nothing
+// else on it and nobody who uses it. An earlier teardown deleted the app.
+const [ORGANIZATION, SOLUTION, TABLE, GONE_APP] = [1, 2, 3, 4].map((n) => `0a7c1e00-0000-4000-8000-00000000000${n}`);
+const MADE = '2026-10-01T00:00:00Z';
+const RECORD = recordIdOf(sha256Hex, { organization: ORGANIZATION, solution: SOLUTION });
+function firstLook(path) {
+  const ok = (body) => ({ status: 200, headers: {}, body });
+  if (path.startsWith("/EntityDefinitions(LogicalName='new_ticket')")) return ok({ LogicalName: 'new_ticket', MetadataId: TABLE, CreatedOn: MADE, IsCustomEntity: true, IsManaged: false, Attributes: [], ManyToOneRelationships: [], ManyToManyRelationships: [] });
+  if (path.startsWith('/solutions?')) return ok({ value: [{ solutionid: SOLUTION, uniquename: 'SupportDesk', ismanaged: false }] });
+  if (path === '/WhoAmI()') return ok({ OrganizationId: ORGANIZATION });
+  if (path.startsWith(`/webresourceset(${RECORD})`)) {
+    const entry = { kind: 'table', id: TABLE, name: 'new_ticket', at: MADE, answeredAt: MADE, run: GONE_APP, app: GONE_APP, appName: 'new_supportdesk' };
+    return ok({ webresourceid: RECORD, ismanaged: false, content: encodeBase64(encodeUtf8(JSON.stringify({ ...newRecord({ organization: ORGANIZATION, solution: SOLUTION }), entries: [entry] }))) });
+  }
+  if (path.startsWith(`/appmodules(${GONE_APP})/`)) return { status: 404, headers: {}, body: { error: { code: '0x80040217', message: 'Does Not Exist' } } };
+  return ok({ value: [] });
+}
 
 const DELETE_NAME = /^(delete|remove)/i;
 const LIST_NAME = /^(query|resolve|list|retrieve|find|read|fetch)/i;
@@ -55,11 +77,7 @@ function recordingSdk(failAt, live, failMessage = 'HTTP 503: Service Unavailable
       const uniqueName = /^uniquename eq '(.*)'$/.exec(args[1].filter)[1];
       return live.includes(`solution:${uniqueName}`) ? [{ solutionid: `solution:${uniqueName}`, uniquename: uniqueName, ismanaged: false }] : [];
     }
-    // The preflight's reads (engine/teardown/preflight.js): no managed app or solution, and every table a custom one.
-    if (prefix === 'dataverse.' && name === 'get') {
-      const table = /^\/EntityDefinitions\(LogicalName='([^']+)'\)/.exec(args[0]);
-      return { status: 200, headers: {}, body: table ? { LogicalName: table[1], IsCustomEntity: true, IsManaged: false } : { value: [] } };
-    }
+    if (prefix === 'dataverse.' && name === 'get') return firstLook(args[0]);
     return LIST_NAME.test(name) ? [] : undefined;
   };
   const surface = (prefix) => new Proxy({}, {

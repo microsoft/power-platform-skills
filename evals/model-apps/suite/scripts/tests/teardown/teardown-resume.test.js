@@ -17,7 +17,7 @@ const endings = {
   'after-app-delete': '✓ teardown complete — 11 deleted, 1 not found, 0 failed (12 steps)',
   'before-completion-scan': '✓ teardown complete — 10 deleted, 2 not found, 0 failed (12 steps)',
   'between-relationship-deletes': '✓ teardown complete — 9 deleted, 3 not found, 0 failed (12 steps)',
-  'between-table-deletes': '✓ teardown complete — 7 deleted, 5 not found, 0 failed (12 steps)',
+  'between-table-deletes': '✓ teardown complete — 6 deleted, 6 not found, 0 failed (12 steps)',
 };
 
 function end(run, point) {
@@ -36,35 +36,24 @@ function sentDeletes(run) {
       : []);
 }
 
+// The table an earlier run deleted is proven gone before the first delete - its own 404, then a list without it - so no DELETE of it is sent.
 function expectAbsentTable(run) {
   const { transcript } = run;
   const requests = transcript.filter(({ ev }) => ev === 'request').sort((a, b) => a.n - b.n);
-  const index = requests.findIndex((req) => req.method === 'DELETE' && rowOf(req.url) === MILESTONE);
-  // The SDK checks for dependent workflows between the table handler's own
-  // metadata read and the by-name delete. A different step's read is not proof.
-  const [read, dependencies, remove] = requests.slice(index - 2, index + 1);
-  assert.deepEqual([read?.method, read && rowOf(read.url), read && new URL(read.url).searchParams.get('$select')],
-    ['GET', '/EntityDefinitions', 'LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity'],
-    'the table step reads its metadata before its by-name DELETE');
-  assert.equal(dependencies.method, 'GET');
-  assert.equal(rowOf(dependencies.url), '/workflows');
-  assert.match(new URL(dependencies.url).searchParams.get('$filter'), /^primaryentity eq 'contoso_milestone' and /);
-  const replyTo = (req) => {
+  const answerOf = (req) => {
     const answers = transcript.filter(({ ev, n }) => ev === 'socket-answer' && n === req.n);
     assert.equal(answers.length, 1, `one answer for ${req.method} ${req.url}`);
     return answers[0];
   };
-  const listed = replyTo(read);
-  assert.ok(transcript.indexOf(listed) < transcript.indexOf(remove), 'the table read completed before the DELETE was sent');
-  assert.equal(listed.status, 200);
-  assert.deepEqual(JSON.parse(listed.text).value.map(({ LogicalName }) => LogicalName),
-    ['account', 'contoso_project', 'contoso_task'], 'the table metadata list no longer contains contoso_milestone');
-  const absent = replyTo(remove);
-  assert.equal(absent.status, 404, 'the service answers not-found for the already-removed table');
-  assert.deepEqual(JSON.parse(absent.text), { error: { code: '0x80040217', message: 'The record does not exist.' } });
+  const own = requests.findIndex((req) => req.method === 'GET' && rowOf(req.url) === MILESTONE);
+  const listed = requests.findIndex((req) => req.method === 'GET' && rowOf(req.url) === '/EntityDefinitions' && new URL(req.url).searchParams.get('$filter') === "LogicalName eq 'contoso_milestone'");
+  const removes = requests.findIndex((req) => req.method === 'DELETE');
+  assert.equal(answerOf(requests[own]).status, 404);
+  assert.deepEqual(JSON.parse(answerOf(requests[listed]).text).value, []);
+  assert.ok(own >= 0 && own < listed && listed < removes, 'both before the first delete');
 
   const progress = run.stderr.split(/\r?\n/).filter((line) => / table contoso_milestone\b/.test(line));
-  assert.deepEqual(progress, ['  [7/12] ⊘ table contoso_milestone (not found)'], 'the table is reported as absent, not deleted');
+  assert.deepEqual(progress, ['  [11/12] ⊘ table contoso_milestone (not found)'], 'the table is reported as absent, not deleted, once it was asked for again after the others');
   const result = JSON.parse(run.stdout);
   assert.ok(result.skipped.includes('table contoso_milestone'));
   assert.ok(!result.deleted.table.includes('contoso_milestone'));
@@ -118,13 +107,8 @@ describe('teardown resumes after an interrupted run', { concurrency: 2 }, () => 
 
       // Restart in the same workspace and fake service left by the dead child.
       const resumed = await runOn(suite, 'complete', start, { root, reuse: first.runDir });
-      // The table handler (sdk-teardown.js) always sends a by-name DELETE
-      // after its metadata read, and only counts a 404 as absent when that
-      // read found no table. No other previously applied DELETE may reappear.
-      const tableCut = point === 'between-table-deletes';
-      assert.deepEqual(sentDeletes(resumed).filter((row) => applied.has(row)), tableCut ? [MILESTONE] : [],
-        'already applied deletes must not be sent again except for the one by-name table DELETE');
-      if (tableCut) expectAbsentTable(resumed);
+      assert.deepEqual(sentDeletes(resumed).filter((row) => applied.has(row)), [], 'no applied delete is sent again');
+      if (point === 'between-table-deletes') expectAbsentTable(resumed);
       end(resumed, point);
       assert.deepEqual(readOrg(paths(resumed.runDir)).gone, readOrg(paths(reference.runDir)).gone, 'the same service rows are gone as in an uninterrupted run');
       assert.deepEqual(resumed.workspace, reference.workspace, 'receipts, tombstone and lease end as in the uninterrupted run');

@@ -199,12 +199,14 @@ const TEARDOWN_WRITES = {
 // form, dashboard, page or command bar first fetches the row it deletes, for the version it sends, and a role delete proves its owner
 // (WhoAmI and the role's row); each form or dashboard fetch reads the row's id before and after. A few reads per deleted artifact,
 // none per row it holds (teardown 84 -> 125 reads, 158 requests).
+// Before its first delete a teardown now looks at what it proves, what is on each table and who uses it, and once more at each table right before its delete: about three
+// reads for each table and two for each process flow or N:N, again reads only (teardown 140 reads, 171 requests).
 const BUDGET = {
   build: { reads: 367, requests: 462 }, // current app/component identities and published-resource readbacks
   rebuild: { reads: 366, requests: 391 }, // status/key/icon equality proofs and current component identities
   download: { reads: 157, requests: 157 }, // conditional type casts, status options, owned SVGs and current component identities
   verify: { reads: 111, requests: 111 }, // declared status reasons and keys add one conditional read each
-  teardown: { reads: 127, requests: 160 }, // current component identities, reverse-owner proofs and each deleted artifact's fetch
+  teardown: { reads: 142, requests: 173 }, // what is proved and who uses it, current component identities, reverse-owner proofs and each deleted artifact's fetch
 };
 
 // What verify checks, by kind: a kind that stops being checked (or is checked fewer times) fails here even though verify still passes.

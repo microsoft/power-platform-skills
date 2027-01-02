@@ -17,7 +17,7 @@ const { makeTempDir } = require('../helpers/temp-dirs.js');
 
 const ENTRY = path.resolve(PLUGIN_ROOT, 'scripts', 'teardown-model-app.js');
 const USAGE =
-  'Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n' +
+  'Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>] [--delete-unproved <id>,<id> --approve <digest>]\n' +
   '  Note: --workspace names the build\'s workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.';
 const ENV = 'https://contoso.crm.dynamics.com';
 const flagError = (message) => `✗ ${message}\n${USAGE}\n`;

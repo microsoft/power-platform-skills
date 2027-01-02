@@ -101,11 +101,12 @@ test('SDK rejected and resolved failures retain their own refusal: app, rejectin
   assert.ok(runs.rejected.length > 0, 'the SDK rejected with its failed target');
   for (const error of runs.rejected) assert.deepEqual(Object.getOwnPropertySymbols(error), [], 'the failure the SDK rejected with carries nothing new');
   await sameAsBefore('create', (body, mode) => runs.refusedCreate(body, mode));
-  // The first look of this teardown (engine/teardown/preflight.js), which the recorded build did not have: its app, its solution and its two tables. That
+  // The first look of this teardown (engine/teardown/preflight.js, ownership.js), which the recorded build did not have, and what it reads right before it writes: what is not
+  // published of the two tables whose views are reset, and each of the three tables it deletes. That
   // build made another main form of each of the two the default again, which a teardown no longer does.
   await sameAsBefore('teardown', async (body, mode) => {
     const run = await runs.refusedTeardown(body, mode);
-    return { ...run, requests: require('../helpers/known-lookups.js').asBeforeFirstLook(run.requests, 4, ['contoso_project', 'contoso_task'], 6).sort() };
+    return { ...run, requests: require('../helpers/known-lookups.js').asBeforeFirstLook(run.requests, 18, ['contoso_project', 'contoso_task'], 9).sort() };
   });
 });
 

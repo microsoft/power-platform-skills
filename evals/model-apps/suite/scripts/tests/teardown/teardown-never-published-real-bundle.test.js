@@ -22,6 +22,7 @@ const { manifestResourceName } = require('../../../../../../plugins/model-apps/e
 const { createApp } = require('../../../../../../plugins/model-apps/scripts/apps.js');
 const { createFakeAppsOrg, json } = require('../helpers/fake-apps-org.js');
 const { appSitemapLinkRows } = require('../helpers/app-sitemap-link-rows.js');
+const { answeringLook } = require('../helpers/teardown-preflight-answers.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const PAGE_A = '0f8fad5b-d9cb-469f-a165-70867728950e'; // in the app's navigation, published
@@ -66,7 +67,7 @@ async function scenario(t, { publish = false, refuse = () => null, inNavigation 
       return null;
     },
   });
-  const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: org.request, sleep: async () => {} });
+  const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: answeringLook(org.request, { app: () => { const [one] = org.state.apps; return { id: one && one.appmoduleid, name: one && one.uniquename }; } }), sleep: async () => {} });
   const created = await createApp({ env: ORIGIN, name: 'Account Metrics', solution: 'ContosoCore', pageIds: inNavigation, publish }, client, { randomHex: () => '1a2b3c4d' });
   assert.strictEqual(created.ok, true, JSON.stringify(created));
   Object.assign(made, created);
@@ -91,7 +92,7 @@ async function scenario(t, { publish = false, refuse = () => null, inNavigation 
 
 const pathsOf = (writes, prefix) => writes.filter((w) => w.startsWith(`DELETE /${prefix}(`)).map((w) => w.slice(`DELETE /${prefix}(`.length, -1));
 // Without the preflight's own question whether the app is a managed one (engine/teardown/preflight.js), which asks both layers.
-const lookupsOfApp = (requests) => requests.filter((r) => r.method === 'GET' && !/\$select=appmoduleid,uniquename,ismanaged&/.test(r.path) && /^\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?.*uniquename eq/.test(r.path));
+const lookupsOfApp = (requests) => requests.filter((r) => r.method === 'GET' && !/\$select=appmoduleid,uniquename,ismanaged(?:,createdon)?&/.test(r.path) && /^\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?.*uniquename eq/.test(r.path));
 
 test('REAL BUNDLE: an app that was created and never published is torn down with the pages its saved navigation holds — and with nothing else', async (t) => {
   const { org, created, teardown, requests, writes } = await scenario(t);

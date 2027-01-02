@@ -593,6 +593,7 @@ test('only the engine apply passes pageReaders', () => {
     'const pageReaders = ownedPageReaders(opts.pageReaders);',
     "pageResolutions.set(step, { resolved: await guard.effect('read', () => guard.handler('genpage').resolve(sdk, { ...step.target, workspaceDir: opts.workspaceDir, env: opts.env }, pageReaders)) });",
     'pageResolutions.set(step, { error: pageReaders ? presentFailure(error) : error });',
+    "const facts = sdk && pagesRead(pageResolutions) ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait: (ms) => wait.wait(ms), apply, workspace: pageReaders && pageReaders.creations, choice: opts.choice })) : NOTHING_READ;",
     ...Array(3).fill('let pending = pageTeardownRecords(guard, pageReaders, opts, step);'),
   ]);
   const runner = ['scripts/host/sdk-teardown.js', 'engine/teardown/run.js', 'engine/teardown/apply.js'].map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');

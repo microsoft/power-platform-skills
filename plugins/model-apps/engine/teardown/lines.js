@@ -41,6 +41,24 @@ function summaryLines(spec, r, counts) {
   return lines;
 }
 
+// What the maker can approve (ownership.js): the parts of which it is not known whether this app's build made them, each with what goes with it, and how to say which.
+function offerLines({ lines, digest }) {
+  return ['\n? It is not known whether this app\u2019s build made what follows. Look at each part: what is deleted can not be brought back.',
+    ...lines.map((line) => `  ${line}`),
+    `\u25b8 To delete those you choose, run the teardown with --apply --allow-destructive --delete-unproved <id>,<id> --approve ${digest}`,
+    `\u25b8 To keep all of them: --apply --allow-destructive --approve ${digest}. What they use stays too; the app goes.`];
+}
+
+// What follows a preview's steps: what no read can show, once, when a table of the spec goes, and what the maker can approve. Of an apply only the second.
+function previewNotes(spec, result) {
+  const { ok, dryRun, plan } = result;
+  const offer = Object.hasOwn(result, 'offer') ? result.offer : null; // as its own property only: the name is one that a send's identity travels under (gates/write-root.js)
+  const goes = (entity) => entity.existing !== true && plan.some((line) => line.startsWith(`table ${entity.schemaName}`) && !line.includes('(kept'));
+  const unseen = ok && dryRun && plan && (spec.entities || []).some(goes)
+    ? ['\n\u25b8 Personal views and charts of other people can not be seen from here: one that uses a deleted table stops working.'] : [];
+  return [...unseen, ...(offer ? offerLines(offer) : [])];
+}
+
 // The refusal of an apply that was not authorized (--allow-destructive): the log line, and the result's errors.
 function destructiveRefusal(destructive) {
   const preview = destructive.slice(0, 8).map((o) => `  \u2022 ${o.label}`);
@@ -66,4 +84,4 @@ function configurationRefusal(check, log) {
   }
 }
 
-module.exports = { cliEmit, summaryLines, destructiveRefusal, configurationRefusal };
+module.exports = { cliEmit, previewNotes, summaryLines, destructiveRefusal, configurationRefusal };

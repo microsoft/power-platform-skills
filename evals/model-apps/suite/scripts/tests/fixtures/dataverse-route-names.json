@@ -2,7 +2,7 @@
   "about": [
     "The Dataverse Web API names the recorded runs dispatch and the test fakes declare, each with where it is known from, for helpers/dataverse-routes.js.",
     "Entity sets marked service-document are in the service document of a live environment (GET /api/data/v9.2/ and /v9.0/ list the same sets); their tables, and the private ones marked metadata, are from that environment's EntityDefinitions?$select=LogicalName,EntitySetName.",
-    "Operations are from that environment's $metadata. Navigations, casts and the rest cite Microsoft Learn. Only names are kept: no environment, id or count.",
+    "Operations are from that environment's $metadata; RetrieveDependenciesForDelete and RetrieveTotalRecordCount are from Microsoft Learn (webapi/reference). Navigations, casts and the rest cite Microsoft Learn. Only names are kept: no environment, id or count.",
     "The fixture lists explicit exceptions separately under acceptedExceptions. The declaredUnserved entries record spellings that returned 404 in live verification."
   ],
   "entitySets": {
@@ -37,6 +37,10 @@
     "contacts": {
       "table": "contact",
       "source": "service-document"
+    },
+    "controlconfigurations": {
+      "table": "controlconfiguration",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/controlconfiguration"
     },
     "customapirequestparameters": {
       "table": "customapirequestparameter",
@@ -246,10 +250,12 @@
       "RemoveAppComponents",
       "RetrieveAvailableLanguages",
       "RetrieveCurrentOrganization",
+      "RetrieveDependenciesForDelete",
       "RetrieveDependentComponents",
       "RetrieveLocLabels",
       "RetrieveProvisionedLanguages",
       "RetrieveSetting",
+      "RetrieveTotalRecordCount",
       "SaveSettingValue",
       "SetLocLabels",
       "StageSolution",

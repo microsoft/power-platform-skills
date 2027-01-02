@@ -7,10 +7,12 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 //   ORDER   What the form shows comes after the form's table, and so does the table that is on.
 //   EMPTY   Only when no order is left: a sub-grid of a child table needs the relationship, and the form's own table can not go before that. Then OUR form is
 //           written with nothing but the table's name column and published. Nothing else is changed. Should its table stay, for whatever reason, the form gets
-//           its content back at the end of the run - unless somebody has changed it since. Not when another app uses one of the tables: that would stay anyway.
+//           its content back at the end of the run - unless somebody has changed it since. A table that another app uses
+//           is not deleted at all (ownership.js), so its form is not met here.
 //
 // Asked only once Dataverse has refused such a form, so a teardown without one sends nothing for it.
-const { rowsOf, isFormRow, names, low, SAVED } = require('./preflight.js');
+const { isFormRow, SAVED } = require('./preflight.js');
+const { rowsOf, names, low, stillEmpty, LEFT_EMPTY } = require('./reads.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js');
 const { unpublishedOf } = require('./stock-view-lookup.js');
 const { settleDeferredResetPublishes } = require('./reset-publishes.js');
@@ -136,24 +138,11 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, tablesGone, wait:
   async function empty(form) {
     const { text, original } = form;
     form.text = '';
-    form.failed = original.why || await otherApp(form) || await publish(form, original.formxml); // nothing is written for a publish that could not follow; the form is read last
+    form.failed = original.why || await publish(form, original.formxml); // nothing is written for a publish that could not follow; the form is read last
     if (form.failed) return;
     form.sent = nameOnly(spec, form.table, languageOf(text));
     form.failed = await guard.effect('write', () => write(form, form.sent, original.version));
     if (!form.failed) form.failed = await publish(form, form.sent, 'emptied for the delete of its table');
-  }
-
-  // Whether another app uses the form's table or one that waits for it: this app is deleted by now. Such a table stays, and the form would be emptied and filled again for nothing.
-  async function otherApp({ table, uses }) {
-    try {
-      for (const one of new Set([table, ...[...uses].filter((step) => step.kind === 'table').map((step) => step.target.logical)])) {
-        const { status, body } = await requestClientOf(sdk).get(`/EntityDefinitions(LogicalName='${one}')?$select=MetadataId`);
-        if (status !== 200 || !body || !body.MetadataId) return `table ${one} could not be read (HTTP ${status})`;
-        const users = await rowsOf(requestClientOf(sdk), `/RetrieveDependenciesForDelete(ObjectId=${odataGuid(body.MetadataId)},ComponentType=1)`, `what uses table ${one}`, (row) => Number.isInteger(row.dependentcomponenttype));
-        if (users.some((row) => row.dependentcomponenttype === APP)) return `another app uses table ${one}, which therefore stays`;
-      }
-      return null;
-    } catch (error) { return errMsg(error); }
   }
 
   // At the end of the run: a sentence for each form whose table is still there and that was emptied, or could not be.
@@ -162,7 +151,7 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, tablesGone, wait:
     const says = [];
     for (const form of open()) {
       const was = `${nameOf(form)} was emptied so that the tables that show each other could be deleted, and the table stays`;
-      if (form.left) { says.push(`${nameOf(form)} is still as an earlier teardown left it, with nothing but the name, and its table stays: build the app again to fill it, or put its fields back in Power Apps and publish it`); continue; }
+      if (form.left) { says.push(`${nameOf(form)} is ${LEFT_EMPTY}`); continue; }
       const back = form.sent ? await putBack(form) : 'as it was';
       if (back === 'done' || back === 'in part') says.push(`${was}. Its content was put back and published${back === 'done' ? '' : ', but for what this run has deleted of what it showed; a build puts that back'}${form.blank ? '. Dataverse left a label of it blank: look at its labels in Power Apps' : ''}`);
       else if (back === 'as it was') says.push(`${nameOf(form)} shows what has to be deleted before its table, and could not be emptied (${form.failed}): take the sub-grids off it in Power Apps and publish it, or delete the table there`);
@@ -232,7 +221,6 @@ const languageOf = (text) => (/<label\s[^<>]*?\blanguagecode=["'](\d+)["']/i.exe
 
 const NO_ANSWER = 'no answer came';
 const CHANGED = 'somebody changed it meanwhile';
-const APP = 80; // https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/dependency#componenttype-choicesoptions
 const LOCK_WAITS_MS = [5000, 15000, 30000];
 
 // Whether a form's stored text is `written`: the same text, but for labels that Dataverse left blank, which it does now and then (measured live: `General` was stored as "").
@@ -245,8 +233,6 @@ function reads(stored, written) {
   return stored === written || (String(stored).replace(LABEL, '$1$3') === String(written).replace(LABEL, '$1$3') && words(stored).every((said, at) => said === '' || said === then[at]));
 }
 
-// Whether a form is one that nameOnly wrote, in this run or an earlier one: with its first id, and with no control but the name.
-const stillEmpty = (xml) => low(xml).includes('6d1f0000-0000-4000-8000-000000000001') && (String(xml).match(/<control\s/gi) || []).length <= 1;
 
 // A main form with the table's name column alone, as Dataverse makes the first form of a new table. The class is that of a single line of text:
 // https://learn.microsoft.com/power-apps/developer/model-driven-apps/form-xml-schema

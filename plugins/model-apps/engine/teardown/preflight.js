@@ -22,80 +22,22 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // a relationship is made of, for last-forms.js), gone: Set(logical names of the tables that a find
 // answered for as not there and that the list of tables does not have, which the run takes for gone as if its own find had met it: guarded.js goneTables) }.
 // The steps are the plan's own objects (plan.js planTeardown).
-const { odataFilterLiteral, odataLit } = require('../contract/odata.js');
-const { relationshipSchemaName, manyToManySchemaName, FORM_GUID_RE } = require('../contract/app-spec.js');
-const { collectionRows, currentLayerRows } = require('../managed/app-components.js');
-const { declaredCount } = require('../managed/systemform-inventory.js');
+const { odataFilterLiteral } = require('../contract/odata.js');
+const { relationshipSchemaName, manyToManySchemaName } = require('../contract/app-spec.js');
+const { currentLayerRows } = require('../managed/app-components.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { bpfFilter } = require('../features/process-flows/bpf-def.js');
 const { formFilterOf, formIdFrom, normalizeFormId } = require('../features/forms/form-lookup.js');
 const { errMsg } = require('../support/err-msg.js');
+const { ownershipOf } = require('./ownership.js');
+const { Unread, rowsOf, goneTable, definitionOf, names, low, isId, isYesNo, stillEmpty, LEFT_EMPTY } = require('./reads.js');
 
 const SAVED = '/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()';
-const MAIN = 2; // systemform.type: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/systemform
-const low = (value) => String(value === undefined || value === null ? '' : value).toLowerCase();
 
-// A fact that could not be established: `service` the code of the answer that refused it, `disagrees` whether answers to it contradict each other.
-class Unread extends Error {
-  constructor(what, why, { service = null, disagrees = false } = {}) {
-    super(`${what[0].toUpperCase()}${what.slice(1)} could not be read (${why})`);
-    this.unread = true;
-    this.what = what;
-    this.service = service;
-    this.disagrees = disagrees;
-  }
-}
+const MAIN = 2; // systemform.type: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/systemform
 
 // A question whose answers disagree is asked again after each of these waits, and then refuses the run: longer together than the answers were seen to.
 const WAITS_MS = Object.freeze([1000, 2000, 3000]);
-
-// Every row of a list, or Unread. collectionRows follows the pages and refuses an answer that is no list; the marks an answer may carry about its own
-// completeness are read here, on the way:
-//   { "value": [], "@Microsoft.Dynamics.CRM.morerecords": true }      more rows, and no link to them
-//   { "@odata.count": 2, "value": [ <one row> ] }                     more rows than came
-async function rowsOf(client, path, what, says) {
-  const marks = { declared: 0, cut: false, service: null };
-  let rows;
-  try {
-    rows = await collectionRows(watched(client, marks), path, what);
-  } catch (error) {
-    throw new Unread(what, errMsg(error).replace(`${what}: `, ''), { service: marks.service }); // collectionRows puts the label it was given first
-  }
-  if (marks.cut || rows.length < marks.declared) throw new Unread(what, 'the answer says that more rows exist than it holds');
-  if (!rows.every((row) => row !== null && typeof row === 'object' && says(row))) throw new Unread(what, 'a row does not say what was asked for');
-  return rows;
-}
-
-// The client, with what its answers say of their own completeness noted in `marks`, and the code of one that refused, e.g. { "error": { "code": "0x80041102" } }.
-// A read-only session follows a page only on the chain that its first page issued (collectionRows asks for one), so `chain` is handed on.
-function watched(client, marks) {
-  const seen = (response) => {
-    const body = response && response.body;
-    if (body !== null && typeof body === 'object') {
-      marks.declared = Math.max(marks.declared, declaredCount(body) || 0);
-      if (body['@Microsoft.Dynamics.CRM.morerecords'] === true && body['@odata.nextLink'] === undefined) marks.cut = true;
-      if (response.status >= 400 && body.error && typeof body.error.code === 'string') marks.service = body.error.code.toLowerCase();
-    }
-    return response;
-  };
-  const out = { get: async (at) => seen(await client.get(at)) };
-  if (typeof client.getAbsolute === 'function') out.getAbsolute = async (at) => seen(await client.getAbsolute(at));
-  if (typeof client.apiUrl === 'function') out.apiUrl = (at) => client.apiUrl(at);
-  if (typeof client.chain === 'function') out.chain = () => watched(client.chain(), marks);
-  return out;
-}
-
-const isId = (value) => typeof value === 'string' && FORM_GUID_RE.test(value);
-const isYesNo = (value) => typeof value === 'boolean';
-// Whether `text` names `name`, as a whole name: `contoso_ticket` is not named by `contoso_ticketid`, nor by the script `contoso_ticket.js`.
-const names = (text, name) => {
-  const wanted = low(name);
-  if (!wanted) return false;
-  for (let at = text.indexOf(wanted); at >= 0; at = text.indexOf(wanted, at + 1)) {
-    if (!/[a-z0-9_.]/.test(text[at - 1] || ' ') && !/[a-z0-9_.]/.test(text[at + wanted.length] || ' ')) return true;
-  }
-  return false;
-};
 
 /**
  * @param {ReadonlyArray<object>} plan the steps
@@ -103,33 +45,75 @@ const names = (text, name) => {
  * @param {{ get: Function, getAbsolute?: Function, apiUrl?: Function, chain?: Function }} client the Dataverse request client (dataverse-requests.js requestClientOf)
  * @param {{ wait?: (ms: number) => Promise<unknown> }} [host] how to wait before a question is asked again; without it, it is not
  */
-async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
-  const kept = new Map();
+async function preflightTeardown(plan, spec, client, { wait = null, apply = false, workspace = null, choice = null } = {}) {
+  let kept = new Map();
   const notes = new Map();
-  const apps = new Set();
+  const apps = new Map();
+  const nothing = (refusal, offer = null) => ({ refusal, offer, kept: new Map(), notes: new Map(), goes: new Map(), ids: new Map(), withTable: new Set(), apps: new Map(), gone: new Set() });
   const read = new Map(); // what useOf read of a step's part
   const inventories = new Map(); // the main forms of a table
   const gone = new Set();
-  if (plan.length === 0) return { refusal: null, kept, notes, apps, gone, useOf, relationshipOf };
+  const documents = []; // what stays because a form stays, as text: { text, by }
+  if (plan.length === 0) return { ...nothing(null), useOf, relationshipOf };
+  let own = null; // what may go of the parts that carry data (ownership.js)
+  let decision = null;
+  let told = null;
+  const ids = { solution: null }; // of the solution that is there
   let asking = plan[0]; // the step whose fact is being read, for the refusal
   try {
     if (!client || typeof client.get !== 'function') throw new Unread('whether the app is an installed product', 'this connection can not read it');
     for (const step of plan) {
       asking = step;
-      const managed = step.kind === 'solution' ? await managedSolution(client, step) : step.kind === 'app' ? await managedApp(client, step, apps) : null;
-      if (managed) return { refusal: { step, message: managed }, kept, notes, apps, gone };
+      const managed = step.kind === 'solution' ? await managedSolution(client, step, ids) : step.kind === 'app' ? await managedApp(client, step, apps) : null;
+      if (managed) return nothing({ step, message: managed });
     }
+    const flows = new Map();
     for (const step of plan.filter((one) => one.kind === 'businessProcessFlows')) {
       asking = step;
-      const tables = (await settled(() => unlessGone(low(step.target.entity), () => flowTables(client, step)))) || [];
-      if (tables.length) notes.set(step, { tables });
+      flows.set(step, (await settled(() => unlessGone(low(step.target.entity), () => flowsOf(client, step)))) || []);
     }
-    await keepForms((step) => { asking = step; });
+    const appStep = plan.find((step) => step.kind === 'app');
+    asking = appStep || plan[0];
+    own = await ownershipOf({ plan, spec, client, settled, flows, apps, appName: appStep ? appStep.target.uniqueName : '', solution: { id: ids.solution, uniqueName: (spec.solution && spec.solution.uniqueName) || '' }, relationshipOf, choice, apply, workspace: workspace && ids.solution ? await workspace(ids.solution) : [] });
+    if (own.refusal) return nothing(own.refusal);
+    for (const table of own.gone) gone.add(table);
+    // A form that a table that stays needs can keep a part that could go; then what that part would have freed stays too. A part only ever comes to `held`, so it ends.
+    // First as if all that can be offered were approved: what would stay even then, e.g. a form that is the default, is not offered.
+    const settle = async (held, how) => {
+      for (let again = true; again;) {
+        decision = own.decide(held, how);
+        kept = new Map(decision.kept);
+        await keepForms((step) => { asking = step; });
+        const late = [...decision.ids.keys()].filter((step) => kept.has(step));
+        for (const step of late) held.set(step, kept.get(step));
+        again = late.length > 0;
+      }
+      return held;
+    };
+    const before = await settle(new Map(), { all: true });
+    await settle(new Map(before), { before });
+    told = await own.report(decision);
+    if (told.refusal) return nothing(told.refusal, told.offer);
+    for (const [step, rows] of flows) {
+      const going = rows.filter((row) => row.hasTable && (decision.ids.get(step) || []).includes(row.id));
+      if (going.length) notes.set(step, { tables: going.map((row) => row.table) });
+    }
+    await nameEmptied();
   } catch (error) {
     if (!error || error.unread !== true) throw error;
-    return { refusal: { step: asking, message: `${error.message}. Nothing was deleted. Run the teardown again.` }, kept: new Map(), notes: new Map(), apps: new Set(), gone: new Set() };
+    return nothing({ step: asking, message: `${error.message}. Nothing was deleted. Run the teardown again.` });
   }
-  return { refusal: null, kept, notes, apps, gone, useOf, relationshipOf };
+  return { refusal: null, offer: told.offer, kept, notes, goes: told.goes, ids: decision.ids, withTable: decision.withTable, apps, gone, useOf, relationshipOf };
+
+  // The main forms of a table of this app that stays which an earlier run emptied for its delete and could not fill again. Nothing is decided by it, so a read that fails says nothing.
+  async function nameEmptied() {
+    const stays = (step) => plan.some((one) => one.kind === 'table' && !one.target.existing && kept.has(one) && one.target.logical === low(step.target.entity));
+    const ours = plan.filter((step) => step.kind === 'form' && step.target.isMain && kept.has(step) && stays(step));
+    for (const table of new Set(ours.map((step) => low(step.target.entity)))) {
+      const rows = await rowsOf(client, `/systemforms?$select=formid,name,formxml&$filter=objecttypecode eq ${odataFilterLiteral(table)} and type eq ${MAIN}`, `the main forms of ${table}`, (row) => isId(row.formid)).catch(() => []);
+      for (const step of ours) if (low(step.target.entity) === table && rows.some((row) => row.name === step.target.name && stillEmpty(row.formxml))) kept.set(step, `${kept.get(step)}; the form is ${LEFT_EMPTY}`);
+    }
+  }
 
   // What `ask` answers, asked again while its answers disagree.
   async function settled(ask) {
@@ -160,17 +144,10 @@ async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
   // Which main forms stay, and everything that stays with them. A part that stays can make a table stay, whose own main forms are then on a table that
   // stays; so it is gone through until nothing changes. A step is only ever added to `kept`.
   async function keepForms(ask) {
-    const mains = plan.filter((step) => step.kind === 'form' && step.target.isMain);
-    if (mains.length === 0) return;
+    const mains = plan.filter((step) => step.kind === 'form' && step.target.isMain && !kept.has(step));
     const tableStep = new Map(plan.filter((step) => step.kind === 'table').map((step) => [step.target.logical, step]));
-    let going = []; // the tables with a main form of the spec that the run deletes
-    for (const table of new Set(mains.map((step) => low(step.target.entity)))) {
-      const own = tableStep.get(table);
-      if (!own || own.target.existing) continue;
-      ask(own);
-      if (await settled(() => isOwnTable(client, table)) !== false) going.push(table); // null: it is not there, and has no form
-    }
-    const documents = []; // what stays, as text: { text, by }
+    // The tables the run deletes, and those that are not there, which have no form either.
+    let going = [...tableStep].filter(([table, step]) => !kept.has(step) && (decision.ids.has(step) || gone.has(table))).map(([table]) => table);
     const judged = new Set();
     const keepTable = (table, by) => {
       const step = tableStep.get(table);
@@ -213,7 +190,7 @@ async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
       const holder = (step.heldBy || []).map(({ table }) => tableStep.get(table)).find((one) => one && kept.has(one));
       if (holder) kept.set(step, `kept \u2014 table ${holder.target.schemaName} stays and uses it`);
       if (step.kind === 'resetDefaultViews' && !dropsLookupOf(step.target.entityLogical)) kept.set(step, 'left as they are \u2014 the lookups in them stay');
-      if (step.kind === 'solution' && !isRestrictedSolution(step.target.uniqueName)) kept.set(step, 'kept \u2014 it still holds what stays; a later teardown deletes it');
+      if (step.kind === 'solution' && ids.solution && !isRestrictedSolution(step.target.uniqueName)) kept.set(step, 'kept \u2014 it still holds what stays; a later teardown deletes it');
     }
   }
 
@@ -286,17 +263,18 @@ const MANAGED_SOLUTION = `kept \u2014 it is installed as managed here. ${MANAGED
 const MANAGED_APP = (name) => `App '${name}' is installed here as part of a managed solution. ${UNINSTALL}`;
 const UNINSTALL = 'A teardown removes what a build made, not an installed product. Nothing was deleted. To remove it, uninstall its solution in Power Apps (Solutions).';
 
-async function managedSolution(client, { target }) {
-  if (isRestrictedSolution(target.uniqueName)) return null; // never deleted (the solution handler)
+async function managedSolution(client, { target }, ids) {
   const rows = await rowsOf(client, `/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}`, `whether solution '${target.uniqueName}' is an installed product`, (row) => isId(row.solutionid) && isYesNo(row.ismanaged));
+  for (const row of rows) ids.solution = low(row.solutionid);
+  if (isRestrictedSolution(target.uniqueName)) return null; // never deleted (the solution handler); what builds created in it is listed there all the same
   return rows.some((row) => row.ismanaged) ? `Solution '${target.uniqueName}' is installed here as a managed solution. ${MANAGED_RISK} ${UNINSTALL}` : null;
 }
 
 // In the saved layer, which has every app, published or not; one with a change that is not published can have a row there for each layer, and any of them may say
 // that it is managed. `apps` is given the id of each.
 async function managedApp(client, { target }, apps) {
-  const rows = await rowsOf(client, `/appmodules${SAVED}?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}`, `whether app '${target.uniqueName}' is an installed product`, (row) => isId(row.appmoduleid) && isYesNo(row.ismanaged));
-  for (const row of rows) apps.add(low(row.appmoduleid));
+  const rows = await rowsOf(client, `/appmodules${SAVED}?$select=appmoduleid,uniquename,ismanaged,createdon&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}`, `whether app '${target.uniqueName}' is an installed product`, (row) => isId(row.appmoduleid) && isYesNo(row.ismanaged));
+  for (const row of rows) apps.set(low(row.appmoduleid), { createdOn: row.createdon });
   return rows.some((row) => row.ismanaged) ? MANAGED_APP(target.uniqueName) : null;
 }
 
@@ -327,50 +305,17 @@ async function checkedApps(client, { uniqueName, checked }) {
   return rows;
 }
 
-// Whether a table is proven not to be there: by the list of tables filtered to its name, whole and empty (as guarded.js tableProvenGone asks it). A list that
-// can not be read refuses the run.
-async function goneTable(client, table) {
-  const rows = await rowsOf(client, `/EntityDefinitions?$select=LogicalName&$filter=LogicalName eq ${odataFilterLiteral(table)}`, `whether table ${table} is there`, (row) => low(row.LogicalName) === table);
-  return rows.length === 0;
-}
-
-// One table's definition, or null when the list of tables says that there is none: a 404 alone does not.
-async function definitionOf(client, table, columns) {
-  const what = `table ${table}`;
-  let response;
-  try {
-    response = await client.get(`/EntityDefinitions(LogicalName='${odataLit(table)}')?$select=${['LogicalName', ...columns].join(',')}`);
-  } catch (error) {
-    throw new Unread(what, errMsg(error));
-  }
-  if (response && response.status === 404) {
-    if (await goneTable(client, table)) return null;
-    throw new Unread(what, 'its definition is not found, and the list of tables has it', { disagrees: true });
-  }
-  const body = response && response.status >= 200 && response.status < 300 ? response.body : null;
-  if (!body || low(body.LogicalName) !== table) throw new Unread(what, body ? 'the answer is not its definition' : `HTTP ${response && response.status}`);
-  return body;
-}
-
-// Whether the run deletes a table: a custom one that is nobody's product. null for one that is not there, which has no form either.
-async function isOwnTable(client, table) {
-  const row = await definitionOf(client, table, ['IsCustomEntity', 'IsManaged']);
-  if (row === null) return null;
-  if (!isYesNo(row.IsCustomEntity) || !isYesNo(row.IsManaged)) throw new Unread(`table ${table}`, 'the answer does not say whether it is custom and managed');
-  return row.IsCustomEntity && !row.IsManaged;
-}
-
 // The table of a flow has the flow's unique name, e.g. { "workflowid": "...", "uniquename": "new_handleticket", "statecode": 1 }. Activating the flow makes
-// it, so a flow that is on has one; whether a draft has one (it was on before) is asked.
-async function flowTables(client, { label, target }) {
-  const rows = await rowsOf(client, `/workflows?$select=workflowid,uniquename,statecode&$filter=${encodeURIComponent(bpfFilter(target.name, target.entity))}`, label, (row) => isId(row.workflowid) && Number.isInteger(row.statecode));
-  const tables = [];
+// it, so a flow that is on has one; whether a draft has one (it was on before) is asked: { id, table, hasTable, createdOn }.
+async function flowsOf(client, { label, target }) {
+  const rows = await rowsOf(client, `/workflows?$select=workflowid,uniquename,statecode,createdon&$filter=${encodeURIComponent(bpfFilter(target.name, target.entity))}`, label, (row) => isId(row.workflowid) && Number.isInteger(row.statecode));
+  const flows = [];
   for (const row of rows) {
     const table = low(row.uniquename);
     if (!/^[a-z][a-z0-9_]*$/.test(table)) throw new Unread(`the table of ${label}`, 'the flow does not say its unique name');
-    if (row.statecode === 1 || await definitionOf(client, table, []) !== null) tables.push(table);
+    flows.push({ id: low(row.workflowid), table, createdOn: row.createdon, hasTable: row.statecode === 1 || await definitionOf(client, table, []) !== null });
   }
-  return tables;
+  return flows;
 }
 
 // The main forms of a table as saved, and as published: each id -> its one current row.
@@ -469,6 +414,6 @@ function refusedLines(plan, { step, message }, emit) {
 // Only what stops both says so: a page step that failed without an error (a falsy throw) lets the run go on, which then must have looked.
 const pagesRead = (pageResolutions) => ![...pageResolutions.values()].some((one) => one.error || one.reason);
 // A run that reads nothing (a dry run with no connection) knows none of it.
-const NOTHING_READ = Object.freeze({ refusal: null, kept: new Map(), notes: new Map(), apps: new Set(), gone: new Set() });
+const NOTHING_READ = Object.freeze({ refusal: null, offer: null, kept: new Map(), notes: new Map(), goes: new Map(), ids: new Map(), withTable: new Set(), apps: new Map(), gone: new Set() });
 
-module.exports = { preflightTeardown, refusedLines, flowNote, rowsOf, isFormRow, names, low, SAVED, MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps, pagesRead, NOTHING_READ };
+module.exports = { preflightTeardown, refusedLines, flowNote, isFormRow, SAVED, MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps, pagesRead, NOTHING_READ };

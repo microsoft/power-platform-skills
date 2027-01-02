@@ -347,7 +347,7 @@ function watchedFlags() {
 }
 // The flags an apply with --clear-workspace reads, in order, as the entry before the engine route existed read them: on a refusal at
 // startup or under the lease, and on a clean run, which then reads --clear-workspace twice under the lease.
-const STARTUP_FLAG_READS = [['get', 'env'], ['get', 'spec'], ['get', 'workspace'], ['get', 'apply'], ['get', 'allow-destructive']];
+const STARTUP_FLAG_READS = [['get', 'env'], ['get', 'spec'], ['get', 'workspace'], ['get', 'delete-unproved'], ['get', 'approve'], ['get', 'apply'], ['get', 'allow-destructive']];
 const CLEAN_FLAG_READS = [...STARTUP_FLAG_READS, ['get', 'clear-workspace'], ['get', 'clear-workspace']];
 const configurationHalt = () => Object.assign(new Error('a configuration create unit is not settled (configuration-create-pending)'), {
   name: 'ConfigurationCreateHalt', code: 'configuration-create-pending', retry: 'never', nextStep: 'Run configuration-recovery.js inspect.',
@@ -1106,7 +1106,8 @@ describe('the engine route\'s SDK over the root\'s frozen client', () => {
 const DASHBOARD_SPEC = { ...SPEC, dashboards: [{ name: 'Routes Overview', tiles: [{ type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] }] };
 const dashboardIdOf = (env) => env.org.find('systemforms', (f) => f.type === 0 && f.name === 'Routes Overview')[0].formid;
 const isDashboardDelete = (req, env) => req.method === 'DELETE' && req.url.includes(`/systemforms(${dashboardIdOf(env)})`);
-const isDependencyRead = (req) => req.method === 'GET' && /\/RetrieveDependenciesForDelete\(/.test(req.url);
+// Of the dashboard: who uses the tables is asked before the first delete, in every run.
+const isDependencyRead = (req) => req.method === 'GET' && /\/RetrieveDependenciesForDelete\(ObjectId=[^,]+,ComponentType=60\)/.test(req.url);
 const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json; odata.metadata=minimal' }, body: JSON.stringify(body) });
 const inUse = (env, code = '0x8004f01f') => json(400, { error: { code, message: `The SystemForm(${dashboardIdOf(env)}) component cannot be deleted because it is referenced by 1 other components. For a list of referenced components, use the RetrieveDependenciesForDeleteRequest.` } });
 const usedBy = (env, types) => json(200, { value: types.map((type, i) => ({ dependencyid: `0d0d0d0d-0000-4000-8000-00000000000${i}`, dependencytype: 4, requiredcomponenttype: 60, requiredcomponentobjectid: dashboardIdOf(env), dependentcomponenttype: type, dependentcomponentobjectid: `0a0a0a0a-0000-4000-8000-00000000000${i}` })) });

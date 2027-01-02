@@ -1182,7 +1182,7 @@
     "teardown-model-app.js": {
       "servedBy": ["script:teardown-model-app.js"],
       "profile": [],
-      "flags": ["env", "spec", "apply", "allow-destructive", "clear-workspace", "workspace"],
+      "flags": ["env", "spec", "apply", "allow-destructive", "clear-workspace", "workspace", "delete-unproved", "approve"],
       "tests": ["scripts/tests/teardown/teardown-model-app.test.js", "scripts/tests/golden/cli-teardown-model-app.json"],
       "passedBy": {
         "--env": "scripts/tests/golden/cli-teardown-model-app.json",
@@ -1190,7 +1190,9 @@
         "--apply": "scripts/tests/teardown/teardown-apply-routes.test.js",
         "--allow-destructive": "scripts/tests/golden/cli-teardown-model-app.json",
         "--clear-workspace": "scripts/tests/teardown/teardown-apply-routes.test.js",
-        "--workspace": "scripts/tests/teardown/teardown-model-app.test.js"
+        "--workspace": "scripts/tests/teardown/teardown-model-app.test.js",
+        "--delete-unproved": "scripts/tests/teardown/teardown-ownership-command.test.js",
+        "--approve": "scripts/tests/teardown/teardown-ownership-command.test.js"
       },
       "untestedFlags": []
     },

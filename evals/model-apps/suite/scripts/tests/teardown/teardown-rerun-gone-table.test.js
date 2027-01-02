@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createFakeDataverse } = require('../helpers/fake-dataverse.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { clientAnsweringLook } = require('../helpers/teardown-preflight-answers.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const { runTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 
@@ -43,8 +44,6 @@ async function world({ tableList, stale = () => false, spec = SPEC, words = (ans
     const named = /^\/EntityDefinitions\(LogicalName='(new_\w+)'\)/.exec(at);
     if (named && method === 'DELETE') return state.tables.delete(named[1]) ? { status: 204, headers: {}, body: {} } : odata(404, '0x80040217', `Could not find an entity with specified entity logicalname: ${named[1]}`);
     if (named && !state.tables.has(named[1])) return odata(404, '0x80060888', `EntityMetadata With Id = LogicalName='${named[1]}' does not exist.`);
-    // What the run asks of a table it deletes before its first delete (engine/teardown/preflight.js): a custom one, no installed product's.
-    if (named && method === 'GET' && /IsManaged/.test(at)) return { status: 200, headers: {}, body: { LogicalName: named[1], IsCustomEntity: true, IsManaged: false } };
     if (method === 'GET' && stale(at)) return at === LIST ? listOf([]) : at.startsWith('/EntityDefinitions?') ? { status: 200, headers: {}, body: { value: ['account', 'new_order'].map((t) => ({ LogicalName: t, SchemaName: t, EntitySetName: `${t}s`, IsCustomEntity: t !== 'account' })) } } : notInCache('new_item');
     if (at === LIST) return state.tables.has('new_item') ? listOf(['new_item']) : tableList ? tableList() : listOf([]);
     const other = /^\/EntityDefinitions\?.*LogicalName eq '(new_\w+)'/.exec(at);
@@ -67,7 +66,7 @@ async function world({ tableList, stale = () => false, spec = SPEC, words = (ans
   };
   const httpClient = { ...fake.httpClient };
   for (const verb of ['get', 'delete']) httpClient[verb] = async (url, options) => words(answer(verb.toUpperCase(), url)) || fake.httpClient[verb](url, options);
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('teardown-rerun-')), instanceUrl: ENV, httpClient });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('teardown-rerun-')), instanceUrl: ENV, httpClient: clientAnsweringLook(httpClient, { gone: (table) => !state.tables.has(table) }) });
   await sdk.initWorkspace();
   const fetchxml = '<fetch><entity name="new_item"><attribute name="new_name"/></entity></fetch>';
   for (const { name } of SPEC.views) {
@@ -80,7 +79,8 @@ async function world({ tableList, stale = () => false, spec = SPEC, words = (ans
   const run = async () => {
     const events = [];
     const from = state.sent.length;
-    const result = await runTeardown(spec, { apply: true }, { sdk, emit: (e) => events.push(e) });
+    // A spec that names no solution here is in the restricted Default one, which no teardown deletes: that step is left out of the lines.
+    const result = await runTeardown({ solution: { uniqueName: 'Default' }, ...spec }, { apply: true }, { sdk, emit: (e) => { if (spec.solution || e.phase !== 'solution') events.push(e); } });
     return { result, sent: state.sent.slice(from), lines: events.filter((e) => e.status !== 'start').map((e) => `${e.status} ${e.label}`) };
   };
   return { state, run, fake };
@@ -122,13 +122,13 @@ for (const [what, tableList] of [
   ['a 404, whatever it says', () => odata(404, '0x80060888', "EntityMetadata With Id = LogicalName='new_item' does not exist.")],
   ['the read fails', () => { throw new Error('socket hang up'); }],
 ]) {
-  test(`REAL BUNDLE: a table whose views cannot be read still stops the run when nothing proves it gone: ${what}`, async () => {
+  test(`REAL BUNDLE: a table that is not found stops the run before its first delete when nothing proves it gone: ${what}`, async () => {
     const { state, run } = await world({ tableList });
     await run();
     const again = await run();
     assert.strictEqual(again.result.ok, false);
-    assert.deepStrictEqual(again.result.survivors, [{ step: 'chart "Items by name" (new_Item)', id: null, outcome: 'unresolved', cause: 'resolve-unproven' }]);
-    assert.match(again.result.errors.at(-1).message, /was not found in the MetadataCache/, 'the answer that stopped it is still said');
+    assert.match(again.result.errors.at(-1).message, /^(?:Table new_item|Whether table new_item is there) could not be read \(.+\)\. Nothing was deleted\. Run the teardown again\.$/);
+    assert.deepStrictEqual(again.sent.filter((r) => /^(DELETE|PATCH)/.test(r)), []);
     assert.deepStrictEqual([...state.tables], ['new_order'], 'no table is deleted after the stop');
   });
 }
@@ -241,7 +241,7 @@ test('REAL BUNDLE: the next run finishes in an environment of another base langu
   assert.deepStrictEqual(result.errors, [], lines.join('\n'));
   assert.strictEqual(result.ok, true);
   assert.deepStrictEqual([...state.tables], []);
-  assert.strictEqual(tableReads(sent).length, 3, 'one more than without a form: whether its table stays is asked before the first delete');
+  assert.strictEqual(tableReads(sent).length, 2, 'as without a form: one read before the first delete, one at the end');
 });
 
 // Right after a table is made, or deleted, the answers go back and forth for some seconds (live). No rows say nothing of the table; rows do, at whatever step.

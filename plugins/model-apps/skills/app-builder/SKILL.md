@@ -922,7 +922,17 @@ the table, the flow is switched on again, unless somebody changed it meanwhile, 
 is deleted and the message says so. When a step says that a flow is or **may be switched off**, or a warning names a form
 that **was emptied** and not given its content back, or a standard view that **lost columns** to an early version of this tool,
 or changes of a table that are **saved and not published** (the run then leaves that table's views, and a lookup on it, as they are),
-tell the user which one and what the message says to do. **Teardown only
+tell the user which one and what the message says to do. **Whose a part is** is settled before the first delete too: the app goes as the one of its unique name;
+a table, a relationship on a table that stays and a process flow go only when the list that builds keep in the solution proves that a build of
+this app made them, and nothing outside the app uses them — another app, a view, form, chart or dashboard elsewhere, somebody's process flow,
+command button, column visualization or business rule on the table, a lookup on another table. Anything else is **kept with its rows**, and its line names what uses it and how to remove
+that in Power Apps; the run still succeeds. Tell the user what was kept and what to do. Somebody else's columns, views, forms and charts
+on a table that goes are deleted with it: the dry run names them on the table's line — **point them out before the user approves**.
+**When it is not known** whether this app's build made a part (an app of an older version, a build that failed), the dry run ends with a numbered list, each part with its id and
+what is deleted with it, and `--apply` deletes nothing until the user has chosen. **Show the user that list, all of it, and ask which of the
+parts to delete** (`AskUserQuestion`; say that the rows can not be brought back). Then run the command the list ends with, with exactly the ids the user chose:
+`--apply --allow-destructive --delete-unproved <id>,<id> --approve <digest>`; with none chosen leave `--delete-unproved` out. Never choose for the user, never take a yes
+to the teardown for a yes to these parts, and never pass ids or a digest the user has not seen. What is left out stays, with what it uses, while the app goes. A dry run that would delete a table also says that other people's personal views and charts can not be seen: pass that on. When the message says that the list has changed, show the new one and ask again. **Teardown only
 deletes tables this build created** — a **system/standard table** (account, contact, …) is
 auto-detected and **skipped**, and a **reused custom table** is skipped when its entity is flagged
 `"existing": true`, so pre-existing data survives. The same flag protects **relationships and global

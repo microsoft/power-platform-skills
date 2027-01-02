@@ -164,9 +164,9 @@ const FAILED_TEARDOWN_LINES = [
   "[18/27] ✗ table contoso_tag — HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_tag'): The Entity component cannot be deleted because it is referenced by 1 other component.",
   '✗ teardown finished with errors — 24 deleted, 1 not found, 1 failed, 1 kept (27 steps)',
 ];
-// The teardown run again: the table it could not delete and the solution it kept. A table or global choice is deleted by name, so the
-// two tables and the global choice that are already gone are sent again and answered 404, which the teardown reads as "already gone".
-const RESUMED_TEARDOWN_WRITES = { 'DELETE EntityDefinitions': 3, 'DELETE GlobalOptionSetDefinitions': 1, 'DELETE solutions': 1 };
+// The teardown run again: the table it could not delete and the solution it kept. The two tables that are already gone were read as gone, so nothing is sent for them; a
+// global choice is deleted by name, so its delete is sent again and answered 404, which the teardown reads as "already gone".
+const RESUMED_TEARDOWN_WRITES = { 'DELETE EntityDefinitions': 1, 'DELETE GlobalOptionSetDefinitions': 1, 'DELETE solutions': 1 };
 
 // What a teardown of the downloaded spec deletes: the app and what is the app's own. Its tables, relationships and global choice are
 // marked existing and kept; its forms, views, charts and commands are not in a downloaded spec, so they are kept too.
@@ -183,8 +183,8 @@ const DOWNLOADED_TEARDOWN_WRITES = {
 };
 
 // A teardown of what is gone: every step finds nothing, and says so. A default-view reset finds no default view; a relationship is
-// looked up by the SDK, which sends no delete when it finds none; a table and a global choice are deleted by name and answered 404 —
-// the table's own read had already listed no such table, and the global choice's delete is its step's only request.
+// looked up by the SDK, which sends no delete when it finds none; a table was read as gone before the first step; a global choice is
+// deleted by name and answered 404, its step's only request.
 const AGAIN_SUMMARY = '✓ teardown complete — 0 deleted, 27 not found, 0 failed (27 steps)';
 
 // ====================================================================================================================================
@@ -230,6 +230,14 @@ test('lifecycle recovery: a teardown that fails part way, run again, deletes the
   assert.equal(resumed.value.result.ok, true, JSON.stringify(resumed.value.result.errors));
   assert.deepEqual(resumed.writes, RESUMED_TEARDOWN_WRITES);
   assertBackToSeed(env);
+  // ...and a teardown of what is gone changes nothing.
+  const again = ran(await harness.measure(() => harness.teardown(spec)), 'the teardown of what is gone');
+  assert.equal(again.value.result.ok, true, JSON.stringify(again.value.result.errors));
+  assert.deepEqual(again.writes, { 'DELETE GlobalOptionSetDefinitions': 1 });
+  assert.deepEqual(env.org.since(again.mark).filter((r) => r.method !== 'GET').map((r) => r.status), [404]);
+  assertBackToSeed(env);
+  assert.deepEqual(again.value.log.filter((line) => /teardown complete|finished with errors/.test(line)).map((line) => line.trim()), [AGAIN_SUMMARY]);
+  assert.deepEqual(again.value.log.filter((line) => /^\s+\[\d+\/\d+\] /.test(line) && !/^\s+\[\d+\/\d+\] ⊘ .* \(not found\)$/.test(line)), [], 'and every step line says not found');
 });
 
 test('lifecycle recovery: a teardown of the downloaded spec keeps every table, column, relationship, global choice and row', async () => {
@@ -247,17 +255,17 @@ test('lifecycle recovery: a teardown of the downloaded spec keeps every table, c
   // ...and what it kept, it kept whole: no artifact that is still there holds anything else (a column, an option, a row's value, a view's
   // XML), whatever the teardown deleted around it.
   assert.deepEqual(diffContents(beforeContents, org.contents(), { added: false }).filter((line) => !line.startsWith('gone: ')), []);
-  // The authored spec's teardown then deletes the rest...
+  // That took the app's solution, which said what its build made. So the authored spec's teardown does not know whose the tables are: they stay whole, each with how it is
+  // deleted in Power Apps, and what belongs to no table goes.
+  const kept = org.contents();
   const rest = ran(await harness.measure(() => harness.teardown(spec)), 'the teardown of the authored spec');
   assert.equal(rest.value.result.ok, true, JSON.stringify(rest.value.result.errors));
-  assertBackToSeed(env);
-  // ...and a teardown of what is gone changes nothing: what is resolved by a query is skipped when the query finds nothing, and a table
-  // or global choice is deleted by name, the platform's 404 read as "already gone".
-  const again = ran(await harness.measure(() => harness.teardown(spec)), 'the teardown of what is gone');
-  assert.equal(again.value.result.ok, true, JSON.stringify(again.value.result.errors));
-  assert.deepEqual(again.writes, { 'DELETE EntityDefinitions': 3, 'DELETE GlobalOptionSetDefinitions': 1 });
-  assert.deepEqual(org.since(again.mark).filter((r) => r.method !== 'GET').map((r) => r.status), [404, 404, 404, 404]);
-  assertBackToSeed(env);
-  assert.deepEqual(again.value.log.filter((line) => /teardown complete|finished with errors/.test(line)).map((line) => line.trim()), [AGAIN_SUMMARY]);
-  assert.deepEqual(again.value.log.filter((line) => /^\s+\[\d+\/\d+\] /.test(line) && !/^\s+\[\d+\/\d+\] ⊘ .* \(not found\)$/.test(line)), [], 'and every step line says not found');
+  assert.equal(rest.value.result.offer || null, null, 'nothing is offered: no solution says that a table belongs to this app');
+  assert.deepEqual(rest.writes, { 'DELETE roles': 1 });
+  assert.deepEqual(diffContents(kept, org.contents(), { added: false }).filter((line) => !/^gone: role(?:s|privilegescollection) /.test(line)), []);
+  const lines = rest.value.log.map((line) => line.trim());
+  for (const table of ['contoso_tag', 'contoso_task', 'contoso_project']) {
+    assert.ok(lines.some((line) => line.includes(`table ${table} (kept with its rows`) && line.includes(`it is not in solution ${spec.solution.uniqueName}. If it can go, in Power Apps: Tables > ${table} > Delete`)), `${table} is named with what to do`);
+  }
+  assert.ok(lines.some((line) => line.endsWith(`solution ${spec.solution.uniqueName} (not found)`)), 'the solution is not said to be kept');
 });

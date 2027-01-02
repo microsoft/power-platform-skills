@@ -317,10 +317,11 @@ function cases() {
       // fake does not mark: planted in a fixture of the answer's shape and projected by the engine's own safe projector.
       op: 'app.teardown.plan',
       label: "a preview answer of the producer's documented shape, each diagnostic field planted",
-      sources: ['plan', 'errors', 'survivors', 'lines[].label'],
+      sources: ['plan', 'errors', 'survivors', 'offer', 'lines[].label'],
       run: async (diagnostics) => {
         const raw = {
           ok: true, dryRun: true, plan: [mark('label')], errors: [{ step: mark('step'), message: mark('message') }], survivors: [mark('survivor')],
+          offer: { lines: [mark('offered')], digest: mark('digest'), ids: [mark('offered id')] },
           lines: [{ phase: 'pages', n: 1, total: 1, label: mark('line') }],
         };
         if (diagnostics === 'full') return { ok: true, op: 'app.teardown.plan', result: raw };
@@ -478,9 +479,9 @@ function cases() {
     }),
     // app.teardown's other answers name what the environment and the workspace hold (a deleted artifact, a survivor, a refusal's unit):
     // a fixture of each of its shapes, every field planted.
-    projectedCase('app.teardown', ['plan', 'deleted', 'skipped', 'stays', 'warnings', 'survivors', 'settled', 'code', 'retry', 'unitId', 'nextStep', 'snapshotKept'], {
+    projectedCase('app.teardown', ['plan', 'deleted', 'skipped', 'stays', 'warnings', 'survivors', 'offer', 'settled', 'code', 'retry', 'unitId', 'nextStep', 'snapshotKept'], {
       ok: false, dryRun: false, plan: [mark('step')], deleted: { [mark('kind')]: [mark('name')] }, skipped: [mark('skipped')], stays: [mark('stays')], warnings: [mark('warning')],
-      survivors: [mark('survivor')], settled: [mark('settled')], code: mark('code'), retry: mark('retry'), unitId: mark('unit'), nextStep: mark('next'),
+      survivors: [mark('survivor')], offer: { lines: [mark('offered')], digest: mark('digest'), ids: [mark('offered id')] }, settled: [mark('settled')], code: mark('code'), retry: mark('retry'), unitId: mark('unit'), nextStep: mark('next'),
       snapshotKept: mark('snapshot kept'),
     }),
     projectedCase('app.commandStates', ['app.uniqueName', 'app.appId', 'tables'], {

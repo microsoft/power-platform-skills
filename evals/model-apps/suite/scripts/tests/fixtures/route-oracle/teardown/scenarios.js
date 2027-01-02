@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { appSitemapLinkRows } = require('../../../helpers/app-sitemap-link-rows.js');
 const { seedManagedDebt } = require('../../../helpers/managed-debt.js');
+const { lookAnswer, MADE } = require('../../../helpers/teardown-preflight-answers.js');
 
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
 const APP_UNIQUE_NAME = 'contoso_oracleprojects';
@@ -112,8 +113,8 @@ const RULES = [
   // The page manifest teardown reads to prove the app's pages: this app never had one.
   [/^GET \/webresourceset\?\$select=content&\$filter=name eq '\w+'&\$top=1$/, () => rows([])],
   // Whether the app (in either layer) and the solution are managed: asked before the first step (engine/teardown/preflight.js).
-  [/^GET \/appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?\$select=appmoduleid,uniquename,ismanaged&\$filter=uniquename eq '(\w+)'$/,
-    (m) => rows(m[1] === APP_UNIQUE_NAME ? [{ appmoduleid: APP, uniquename: APP_UNIQUE_NAME, ismanaged: false }] : [])],
+  [/^GET \/appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?\$select=appmoduleid,uniquename,ismanaged,createdon&\$filter=uniquename eq '(\w+)'$/,
+    (m, req, st) => { st.asked = m[1]; return rows(m[1] === APP_UNIQUE_NAME ? [{ appmoduleid: APP, uniquename: APP_UNIQUE_NAME, ismanaged: false, createdon: MADE }] : []); }],
   [/^GET \/solutions\?\$select=solutionid,uniquename,ismanaged&\$filter=uniquename eq '(\w+)'$/,
     (m) => rows(m[1] === SOLUTION_UNIQUE_NAME ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME, ismanaged: false }] : [])],
   [/^GET \/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,name,appmoduleidunique(?:,ismanaged)?&\$filter=uniquename eq '(\w+)'&\$top=1$/,
@@ -140,7 +141,7 @@ const RULES = [
     return batchAnswer(operations.map((op) => ({ id: op.id, status: 204 })));
   }],
   [/^GET \/savedqueries\?\$select=savedqueryid,name,canbedeleted,fetchxml,createdon&\$filter=returnedtypecode eq '(\w+)' and querytype eq 0$/,
-    (m) => rows(TABLES[m[1]] && TABLES[m[1]].views ? [view(m[1], 0), view(m[1], 1)].map(({ layoutxml, ...row }) => row) : [])],
+    (m, req, st) => rows(TABLES[m[1]] && TABLES[m[1]].views && !st.gone.has(`/EntityDefinitions(LogicalName='${m[1]}')`) ? [view(m[1], 0), view(m[1], 1)].map(({ layoutxml, ...row }) => row) : [])],
   [/^GET \/savedqueries\((\S+)\)\?\$select=savedqueryid$/, (m, req, st) => {
     const table = viewTable(m[1]);
     if (!table) return null;
@@ -182,6 +183,16 @@ const RULES = [
   [/^GET \/solutions\?\$select=solutionid,uniquename(,ismanaged)?&\$filter=uniquename eq '(\w+)'&\$top=1$/,
     (m, req, st) => rows(m[2] === SOLUTION_UNIQUE_NAME && !st.gone.has(`/solutions(${SOLUTION})`) ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME, ...(m[1] ? { ismanaged: false } : {}) }] : [])],
   [/^DELETE (\/(?:RelationshipDefinitions|EntityDefinitions|webresourceset|solutions)\(\S+\))$/, (m, req, st) => { st.gone.add(m[1]); return noContent(); }],
+  // What is on the tables, who uses them (nobody else) and what the creation record has of them (each, as made for the app that was asked for): engine/teardown/ownership.js.
+  // Nothing is in a solution of another name.
+  [/^GET \/solutioncomponents\?/, () => rows([])],
+  // A table an earlier run deleted: its own 404, and the list that has it no more, which proves it.
+  [/^GET \/EntityDefinitions\(LogicalName='(\w+)'\)/, (m, req, st) => (st.gone.has(`/EntityDefinitions(LogicalName='${m[1]}')`) ? odataError(404, '0x80060888', `EntityMetadata With Id = LogicalName='${m[1]}' does not exist.`) : null)],
+  [/^GET \/EntityDefinitions\?\$select=LogicalName&\$filter=LogicalName eq '(\w+)'$/, (m, req, st) => rows(TABLES[m[1]] && !st.gone.has(`/EntityDefinitions(LogicalName='${m[1]}')`) ? [{ LogicalName: m[1], MetadataId: ID(41) }] : [])],
+  [/^GET (\/.+)$/, (m, req, st) => {
+    const answer = lookAnswer(m[1], st.made || (st.made = []), { solution: SOLUTION, app: { id: st.asked === APP_UNIQUE_NAME ? APP : null, name: st.asked } });
+    return answer && json(answer.status, answer.body);
+  }],
 ];
 
 // The environment of one scenario: `refuse(line, req, state)` answers first (the platform refusing a request in its words).
@@ -399,7 +410,7 @@ for (const scenario of Object.values(scenarios)) {
 // The command line's --apply on the product (engine) route, through the tests' entry for it (helpers/teardown-engine-entry.js:
 // teardown-model-app.js runOnEngine over a socket the entry hands it). `route: 'product'` has the recorder answer the engine's own
 // Node requests and run its backoffs on a logical clock (route-oracle-recorder.js runEntry), with no preload.
-// A whole teardown is about sixty requests since it looks at each table before it writes there, each line whole.
+// A whole teardown is about seventy requests since it first looks at everything it may delete, each line whole.
 const maxBytes = 256 * 1024;
 
 module.exports = { operation: 'teardown', entry: 'scripts/tests/helpers/teardown-engine-entry.js', route: 'product', maxBytes, scenarios };

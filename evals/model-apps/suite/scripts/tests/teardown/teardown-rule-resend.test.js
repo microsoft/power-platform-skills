@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createFakeDataverse } = require('../helpers/fake-dataverse.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { clientAnsweringLook } = require('../helpers/teardown-preflight-answers.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const { runTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 
@@ -66,7 +67,7 @@ async function world({ deletes = {}, active = true, reread = () => null, race = 
   const httpClient = { ...fake.httpClient };
   for (const verb of ['get', 'delete']) httpClient[verb] = async (url, options) => answer(verb.toUpperCase(), url, undefined, options) || fake.httpClient[verb](url, options);
   httpClient.patch = async (url, body, options) => answer('PATCH', url, body) || fake.httpClient.patch(url, body, options);
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('teardown-rule-')), instanceUrl: ENV, httpClient });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('teardown-rule-')), instanceUrl: ENV, httpClient: clientAnsweringLook(httpClient) });
   await sdk.initWorkspace();
   // The waits between sends are real timers, which no test sits through.
   const delay = global.setTimeout;

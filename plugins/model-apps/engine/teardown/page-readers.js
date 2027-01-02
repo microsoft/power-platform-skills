@@ -10,6 +10,9 @@
 
 const { recordChecks } = require('../gates/record-checks.js');
 const { readPageOwnership, readPendingCreations } = require('../features/pages/ownership-records.js');
+const { isEntry, owedFileName } = require('../contract/creation-record.js');
+const { sha256Hex } = require('../support/sha256.js');
+const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
 
 // The port's methods are taken once, so a port changed after this is made cannot answer the checks one way and the run another.
 // A refusal is an Error carrying its code: with no read session around the run there is no fault to record it as.
@@ -38,7 +41,7 @@ const pageNamesOf = (spec) => new Map((spec.pages || []).map((p) => [p.key || p.
 // contract/dataverse-origin.js reads it): the caller hands on the origin its run admitted, which is already that.
 // The pages the ownership scan's teardown records name are the only ones the pending creations' scan may exempt from the ambiguity
 // check (features/pages/ownership-records.js ofThisApp): each ownership scan replaces them, and the pending scan reads them as they are.
-function createPageReaders(records, { origin, appUniqueName, pageNames }) {
+function createPageReaders(records, { origin, appUniqueName, pageNames, solution = null }) {
   const binding = { origin, appUniqueName, pageNames };
   let tornProof = new Set();
   return {
@@ -48,7 +51,19 @@ function createPageReaders(records, { origin, appUniqueName, pageNames }) {
       return owned;
     },
     pendingCreations: () => readPendingCreations(records, { ...binding, tornProof }),
+    creations: (solutionId) => (solution ? owedCreations(records, { origin, solution, app: appUniqueName }, solutionId) : []),
   };
+}
+
+// What a build from this workspace made of the app and has not seen in the solution's creation record yet (state/creation-record-file.js), for the solution that is there now. A build
+// that stopped leaves it. A file that is not there, can not be read or is not whole says nothing: what it would have proved is then not known.
+async function owedCreations(records, of, solutionId) {
+  try {
+    const held = JSON.parse(decodeUtf8((await records.read(owedFileName(sha256Hex, of))).bytes, UTF8_MODES.REPLACE));
+    return held.version === 1 && held.solution === solutionId && Array.isArray(held.entries) && held.entries.every(isEntry) ? held.entries : [];
+  } catch {
+    return [];
+  }
 }
 
 module.exports = { checkedRecords, pageNamesOf, createPageReaders };

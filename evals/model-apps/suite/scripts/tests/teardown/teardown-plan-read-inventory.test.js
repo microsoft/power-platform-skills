@@ -68,9 +68,11 @@ const SDK_MEMBERS = Object.freeze({
   dataverse: () => [],
 });
 // Sites whose target is computed, keyed `<file below engine/> <top-level declaration>`, with every target they can request.
-// None today: the planner's one computed path (app-components.js, the saved records of an app's components) is not reached by the
-// preview. If it is, the walk names it here and the test fails until its targets are listed.
-const DYNAMIC = Object.freeze({});
+// The two readers of parts.js take their set from a table of their own there (ON_A_TABLE, READ_BY), which is what is listed here.
+const DYNAMIC = Object.freeze({
+  'teardown/parts.js partsOf': [`savedqueries/${UNPUBLISHED_MULTIPLE}`, `systemforms/${UNPUBLISHED_MULTIPLE}`, `savedqueryvisualizations/${UNPUBLISHED_MULTIPLE}`, 'workflows'],
+  'teardown/parts.js namesOf': [`savedqueries/${UNPUBLISHED_MULTIPLE}`, `systemforms/${UNPUBLISHED_MULTIPLE}`, `savedqueryvisualizations/${UNPUBLISHED_MULTIPLE}`, `appmodules/${UNPUBLISHED_MULTIPLE}`, `sitemaps/${UNPUBLISHED_MULTIPLE}`, 'workflows', 'appactions', 'controlconfigurations'],
+});
 // Readers that send a path they are handed, keyed as DYNAMIC is. A call of one sends its `argument` (or that argument's `option`):
 // that is resolved as a send's argument is, where it is called. Inside one, a send of its own parameter is the forward itself (its
 // `param`; any parameter of a `wrapper`, which only meters or budgets the reads of the client it wraps). A send of a parameter
@@ -79,8 +81,9 @@ const FORWARDS = Object.freeze({
   'managed/app-components.js collectionRows': Object.freeze({ argument: 1, param: 'path' }),
   'managed/systemform-inventory.js readSystemFormLayer': Object.freeze({ argument: 1, option: 'path', param: 'path' }),
   'managed/systemform-inventory.js budgeted': Object.freeze({ wrapper: true }),
-  'teardown/preflight.js rowsOf': Object.freeze({ argument: 1, param: 'path' }),
-  'teardown/preflight.js watched': Object.freeze({ wrapper: true }),
+  'teardown/reads.js rowsOf': Object.freeze({ argument: 1, param: 'path' }),
+  'teardown/reads.js answerTo': Object.freeze({ argument: 1, param: 'path' }),
+  'teardown/reads.js watched': Object.freeze({ wrapper: true }),
 });
 const READ_METHODS = new Set(['get', 'getAbsolute']);
 const WRITE_METHODS = new Set(['post', 'patch', 'put', 'delete', 'postRaw', 'patchRaw']);
@@ -105,8 +108,19 @@ const NOT_SENDS = Object.freeze({
   'teardown/page-preview.js previewLines pageResolutions.get': 'its parameter: the Map preview.js builds (a plan step -> the page resolved for it)',
   'teardown/page-preview.js previewLines formBlockers.get': 'its parameter: the Map dryRunFormBlockers answers',
   'teardown/preflight.js mainFormsThatStay forms.get': 'its parameter: a Map of main forms by their id (mainFormsIn)',
+  'teardown/preflight.js preflightTeardown kept.get': 'a Map it builds (a plan step -> why it stays)',
+  'teardown/preflight.js preflightTeardown decision.ids.get': 'a Map ownership.js answers (a plan step -> the ids it may delete)',
+  'teardown/ownership.js ownershipOf homes.get': 'the Map homesOf answers (an id -> its solutions)',
+  'teardown/ownership.js ownershipOf stays.get': 'the Map closure answers (an id -> why it stays)',
+  'teardown/ownership.js ownershipOf kept.get': 'a Map it builds (a plan step -> why it stays)',
+  'teardown/ownership.js ownershipOf kept.delete': 'the same Map: a step that goes for some of its parts',
+  'teardown/ownership.js ownershipOf strangers.get': 'the Map parts.js answers (an id -> what it is)',
+  'teardown/ownership.js notInSpec tables.get': 'its parameter: the Map parts.js answers (a table -> what is on it)',
+  'teardown/ownership.js offerLines homes.get': 'its parameter: the Map homesOf answers',
+  'teardown/closure.js closure goes.delete': 'a Set it builds (the ids that go)',
+  'teardown/page-preview.js withNotes notes.get': 'its parameter: a Map preflight.js answers (a plan step -> the tables that go with it)',
+  'teardown/page-preview.js withNotes goes.get': 'its parameter: a Map preflight.js answers (a plan step -> what goes along)',
   'teardown/page-preview.js previewLines facts.kept.get': 'its parameter: a Map preflight.js answers (a plan step -> why it stays)',
-  'teardown/page-preview.js previewLines facts.notes.get': 'its parameter: a Map preflight.js answers (a plan step -> the tables that go with it)',
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -485,11 +499,14 @@ function targetOfPath(text, { strict = false } = {}) {
   if (!m) return undefined;
   if (!strict && m[2] === undefined && m[3] === undefined && !text.includes('?') && !/s$|set$/i.test(m[1])) return undefined;
   if (m[3] === undefined) return m[1] === 'EntityDefinitions' ? 'EntityDefinitions' : m[1];
+  // One column of a table, and a relationship cast to its kind, are targets of the metadata set they are in.
+  if (m[1] === 'EntityDefinitions' && m[3] === "Attributes(LogicalName='\0')") return m[1];
   if (m[3].includes('\0')) return null;
+  if (m[1] === 'RelationshipDefinitions' && /^Microsoft\.Dynamics\.CRM\.(OneToMany|ManyToMany)RelationshipMetadata$/.test(m[3])) return m[1];
   return `${m[1]}/${m[3]}`;
 }
 
-const listed = () => [...TEARDOWN_PLAN_TARGETS.entitySets, ...TEARDOWN_PLAN_TARGETS.functions, ...TEARDOWN_PLAN_TARGETS.metadata];
+const listed = () => [...TEARDOWN_PLAN_TARGETS.rowFunctions, ...TEARDOWN_PLAN_TARGETS.unbound, ...TEARDOWN_PLAN_TARGETS.entitySets, ...TEARDOWN_PLAN_TARGETS.functions, ...TEARDOWN_PLAN_TARGETS.metadata];
 
 test('every target the walk recognises in the preview\'s code is on its list, and every listed target is one it recognises there', () => {
   const { found, dynamic, unresolved, forwarded, exempted, reachedModules } = inventory();
@@ -536,6 +553,9 @@ test('the walk sees a computed target and a member it cannot place (planted cont
   assert.equal(targetOfPath('/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=\0'), `systemforms/${UNPUBLISHED_MULTIPLE}`);
   assert.equal(targetOfPath('/appmodules(\0)?$select=appmoduleidunique'), 'appmodules');
   assert.equal(targetOfPath("/EntityDefinitions(LogicalName='\0')?$select=\0"), 'EntityDefinitions');
+  assert.equal(targetOfPath("/EntityDefinitions(LogicalName='\0')/Attributes(LogicalName='\0')?$select=\0"), 'EntityDefinitions');
+  assert.equal(targetOfPath("/EntityDefinitions(LogicalName='\0')/Keys(\0)"), null);
+  assert.equal(targetOfPath('/RelationshipDefinitions/\0'), null);
   assert.equal(targetOfPath('/solutions?$select=uniquename'), 'solutions');
   assert.equal(targetOfPath('not a path'), undefined);
   assert.equal(SDK_MEMBERS.queryRecords('solution'), null, 'a table without a known set is a site to list by hand');

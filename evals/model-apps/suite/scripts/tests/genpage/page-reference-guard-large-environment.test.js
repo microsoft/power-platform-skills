@@ -20,6 +20,7 @@ const { manifestResourceName } = require('../../../../../../plugins/model-apps/e
 const { createFakeAppsOrg, json } = require('../helpers/fake-apps-org.js');
 const { appSitemapLinkRows } = require('../helpers/app-sitemap-link-rows.js');
 const { largeFormEnvironment, plainForms } = require('../helpers/large-form-environment.js');
+const { answeringLook, MADE } = require('../helpers/teardown-preflight-answers.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const PAGE = '11111111-1111-4111-8111-111111111111';
@@ -74,7 +75,7 @@ test(`the modelled environment ends an UNPAGED saved-layer read of ${FORMS} form
 async function deleteWorld(t, forms, alter = null) {
   // One app (an environment always has some), whose navigation names no page: the navigation check the delete makes first passes.
   const org = createFakeAppsOrg({
-    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, ismanaged: false, componentstate: 0, '@odata.etag': 'W/"1001"' }],
+    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, ismanaged: false, createdon: MADE, componentstate: 0, '@odata.etag': 'W/"1001"' }],
     sitemaps: [{ sitemapid: SITEMAP, sitemapnameunique: APP_NAME, sitemapxml: '<SiteMap><Area Id="a"><Group Id="g"><SubArea Id="s" Entity="account"/></Group></Area></SiteMap>', componentstate: 0, '@odata.etag': 'W/"2001"' }],
     pages: [{ id: PAGE, name: 'Overview' }],
     answer: (req) => {
@@ -84,7 +85,7 @@ async function deleteWorld(t, forms, alter = null) {
     },
   });
   const env = largeFormEnvironment({ forms, origin: ORIGIN, alter });
-  const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: env.wrap(org.request), sleep: async () => {} });
+  const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: answeringLook(env.wrap(org.request), { solution: SOLUTION_ID, app: { id: APP, name: APP_NAME } }), sleep: async () => {} });
   const tmp = tempDirs(t);
   const genpage = makeGenpageSdk(ORIGIN, { httpClient: client, mkdtempSync: () => tmp('genpage') });
   t.after(() => genpage.dispose());
@@ -120,7 +121,7 @@ async function teardownWorld(t, forms, alter = null) {
   const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: PAGE }] })).toString('base64');
   const org = createFakeAppsOrg({
     solutions: [{ solutionid: SOLUTION_ID, uniquename: 'ContosoCore', friendlyname: 'Contoso Core', ismanaged: false }],
-    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, ismanaged: false, componentstate: 0, '@odata.etag': 'W/"1001"' }],
+    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, ismanaged: false, createdon: MADE, componentstate: 0, '@odata.etag': 'W/"1001"' }],
     sitemaps: [{ sitemapid: SITEMAP, sitemapnameunique: APP_NAME, sitemapxml: `<SiteMap><Area Id="a"><Group Id="g"><SubArea Id="p" GenPageId="${PAGE}" Title="Overview"/></Group></Area></SiteMap>`, componentstate: 0, '@odata.etag': 'W/"2001"' }],
     pages: [{ id: PAGE, name: 'Overview' }],
     answer: (req) => {
@@ -137,7 +138,7 @@ async function teardownWorld(t, forms, alter = null) {
     },
   });
   const env = largeFormEnvironment({ forms, origin: ORIGIN, alter });
-  const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: env.wrap(org.request), sleep: async () => {} });
+  const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: answeringLook(env.wrap(org.request), { solution: SOLUTION_ID, app: { id: APP, name: APP_NAME } }), sleep: async () => {} });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(tmp('sdk')), instanceUrl: ORIGIN, httpClient: client });
   await sdk.initWorkspace();
   const spec = { solution: { uniqueName: 'ContosoCore', publisherPrefix: 'contoso' }, app: { uniqueName: APP_NAME, name: 'Contoso Probe' }, pages: [{ key: 'overview', name: 'Overview' }] };

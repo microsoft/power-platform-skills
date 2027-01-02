@@ -230,13 +230,19 @@ function previewLines(plan, pageResolutions, formBlockers, emit, facts) {
     if (blocked) errors.push({ step: p.label, message: blocked.message });
     const lines = candidates.length
       ? candidates.map((item) => `${p.label}: ${item.id} ${JSON.stringify(item.name)} (${readError ? `kept \u2014 page proof unreadable: ${readError}` : item.absent ? 'not found \u2014 manifest name only' : item.reason ? `kept \u2014 ${item.reason}` : blocked ? blocked.verdictOf(item.id) : 'would delete'})`)
-      : [readError ? `${p.label} (page discovery failed: ${readError})` : p.kind === 'commands' ? commandBarPreview(p.label, p.target) : facts.kept.has(p) ? `${p.label} (${facts.kept.get(p)})` : facts.notes.has(p) ? `${p.label} (${flowNote(facts.notes.get(p), false)})` : p.label];
+      : [readError ? `${p.label} (page discovery failed: ${readError})` : facts.kept.has(p) ? `${p.label} (${facts.kept.get(p)})` : p.kind === 'commands' ? commandBarPreview(p.label, p.target) : withNotes(p, facts)];
     for (const label of lines) {
       labels.push(label);
       emit({ phase: p.phase, status: 'skip', label, n: i + 1, total });
     }
   });
   return { labels, errors };
+}
+
+// A step with what goes along with its part: the table of a process flow, and what is on a table and not in the spec.
+function withNotes(step, { notes, goes }) {
+  const said = [flowNote(notes.get(step), false), goes.has(step) ? `deleted ${goes.get(step)}` : ''].filter(Boolean);
+  return said.length ? `${step.label} (${said.join('; ')})` : step.label;
 }
 
 module.exports = { resolvePageCandidates, dryRunFormBlockers, previewLines };

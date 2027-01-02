@@ -154,9 +154,19 @@ module.exports = {
   "engine/teardown/guarded.js": { why: "The ID column comes from the fixed teardown route.", sites: [
     ["URL","","idField"],
   ] },
+  "engine/teardown/ownership.js": { why: "A list of ids, each through odataGuid.", sites: [
+    ["URL","","some.map(({id})=>objectid eq odataGuid(id)).join( or )"],
+  ] },
+  "engine/teardown/parts.js": { why: "Lists of names and ids, each through its helper; the columns and the last clause come from the tables ON_A_TABLE and READ_BY written there; RULE is the fixed number of a business rule.", sites: [
+    ["URL","(","names.map((name)=>of eq odataFilterLiteral(name)).join( or )"],
+    ["URL",")","and"],
+    ["URL","","some.map((id)=>reader.id eq odataGuid(id)).join( or )"],
+    ["SDK"," and category eq ","RULE"],
+  ] },
   "engine/teardown/preflight.js": { why: "bpfFilter and formFilterOf build complete predicates from checked values; MAIN is the fixed number of a main form.", sites: [
     ["URL","","encodeURIComponent(bpfFilter(target.name,target.entity))"],
     ["URL","","encodeURIComponent(formFilterOf(def))"],
+    ["URL"," and type eq ","MAIN"],
     ["URL"," and type eq ","MAIN"],
     ["URL"," and type ne ","MAIN"],
   ] },

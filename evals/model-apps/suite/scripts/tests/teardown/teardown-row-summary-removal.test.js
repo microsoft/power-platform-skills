@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const { answeringPreflight, answeringLook } = require('../helpers/teardown-preflight-answers.js');
 const { runTeardown: productRunTeardown, KIND_HANDLERS } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 const runTeardown = answeringPreflight(productRunTeardown);
 const { teardownModelApp: engineTeardownModelApp } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
@@ -204,7 +204,7 @@ function fakeSkillOrg({ rows = [], status = 200, deleteStatus = 204 } = {}) {
     if (method === 'GET' && table) return json(200, { LogicalName: table[1], EntitySetName: `${table[1]}s`, MetadataId: '55555555-5555-5555-5555-555555555555' });
     return method === 'GET' ? json(200, { value: [] }) : { statusCode: 204, headers: {}, body: '' };
   }
-  const httpClient = createAzHttpClient(ENV, { getToken: () => 'token', request, sleep: async () => {} });
+  const httpClient = createAzHttpClient(ENV, { getToken: () => 'token', request: answeringLook(request), sleep: async () => {} });
   return { httpClient, requests };
 }
 const dirs = [];
@@ -218,7 +218,8 @@ async function realSdk(org) {
 }
 const skillFilters = (requests) => requests.map((r) => /\/aiskillconfigs\?.*\$filter=([^&]+)/.exec(r.path)).filter(Boolean).map((m) => m[1]);
 
-const withoutPage = { entities: SPEC.entities, ai: SPEC.ai };
+// The restricted Default solution, which no teardown deletes: the steps are the summary's and the table's.
+const withoutPage = { solution: { uniqueName: 'Default' }, entities: SPEC.entities, ai: SPEC.ai };
 const deleteRequests = (requests) => requests.filter((r) => r.method === 'DELETE').map((r) => r.path.replace(/^\/api\/data\/v9\.\d\//, ''));
 
 test('REAL BUNDLE: the removal of a table with no skill row answers { removed: false }, and the step reports not found after the SDK\u2019s one lookup, sending nothing', async () => {
@@ -253,8 +254,7 @@ test('REAL BUNDLE: a first row that is no row is a failure of the SDK\u2019s loo
 
 test('REAL BUNDLE: an environment with no AI skill table is reported as not found through the whole teardown', async () => {
   const sdk = await realSdk(fakeSkillOrg({ status: 404 }));
-  // No app and no solution in the plan: what the real SDK would be asked about them is not this test's.
-  const { result, events } = await run(sdk, { entities: SPEC.entities, ai: SPEC.ai });
+  const { result, events } = await run(sdk, withoutPage);
   assert.deepStrictEqual(events.map((e) => [e.status, e.label]), [['skip', 'row summary new_memo (not found)']], JSON.stringify(result.errors));
 });
 

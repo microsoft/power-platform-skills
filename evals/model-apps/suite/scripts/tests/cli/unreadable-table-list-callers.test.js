@@ -19,7 +19,7 @@ const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scr
 const bundle = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { runTeardown: productRunTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
-const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const { answeringPreflight, answeringLook } = require('../helpers/teardown-preflight-answers.js');
 const runTeardown = answeringPreflight(productRunTeardown);
 const { findExistingTable, provisionDataModel, BuildHalt } = require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
@@ -94,7 +94,7 @@ function createOrg({ tables = [], list, narrow, deleteAnswer, nextPage } = {}) {
 async function makeSdk(t, org, factory = createMakerSdk) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'table-list-callers-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const httpClient = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: org.request, sleep: async () => {} });
+  const httpClient = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: answeringLook(org.request), sleep: async () => {} });
   const sdk = factory({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: ORIGIN, httpClient });
   await sdk.initWorkspace();
   return sdk;
@@ -102,7 +102,8 @@ async function makeSdk(t, org, factory = createMakerSdk) {
 
 // --- the teardown: the table step ---------------------------------------------------------------------------------------------------------------------------------------------
 
-const WIDGET_SPEC = { entities: [{ schemaName: 'new_widget', primaryAttribute: { schemaName: 'new_name' }, columns: [] }] };
+// The restricted Default solution: a teardown never deletes it, so the table step is all there is.
+const WIDGET_SPEC = { solution: { uniqueName: 'Default' }, entities: [{ schemaName: 'new_widget', primaryAttribute: { schemaName: 'new_name' }, columns: [] }] };
 const WIDGET = { logicalName: 'new_widget' };
 const tearDown = async (t, org, factory) => runTeardown(WIDGET_SPEC, { apply: true }, { sdk: await makeSdk(t, org, factory), emit: () => {} });
 

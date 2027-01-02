@@ -97,7 +97,7 @@ const { createPageOwnershipRecords } = require('../state/page-ownership-records.
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
 const { flowEnds } = require('./flow-ends.js');
-const { MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps } = require('./preflight.js');
+const { MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps } = require('./preflight.js'); const { lookedAt, LOOKED_AGAIN } = require('./ownership.js');
 const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
 const { lastForms: lastFormsOf } = require('./last-forms.js');
 const { takeLookupOffStockViews, resetHolds } = require('./stock-view-lookup.js');
@@ -1330,17 +1330,17 @@ function createTeardownApply(ports) {
     // Asked before anything is deleted or written, in a dry run and a run alike (preflight.js): a managed app or solution, or a fact that can not be read, refuses the
     // whole run; `facts.kept` are the steps that stay on purpose, each with why. After the page step's look at the workspace's records, which can hold the process for
     // seconds in a large folder: a connection used before that is closed by then, and its next request goes out twice.
-    const facts = sdk && pagesRead(pageResolutions) ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait: (ms) => wait.wait(ms) })) : NOTHING_READ;
+    const facts = sdk && pagesRead(pageResolutions) ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait: (ms) => wait.wait(ms), apply, workspace: pageReaders && pageReaders.creations, choice: opts.choice })) : NOTHING_READ;
     if (facts.refusal) {
       const { labels, errors } = refusedLines(plan, facts.refusal, emit);
-      holder.result = apply ? { ok: false, dryRun: false, deleted: {}, skipped: labels, errors } : { ok: false, dryRun: true, plan: labels, errors };
+      holder.result = { ...(apply ? { ok: false, dryRun: false, deleted: {}, skipped: labels, errors } : { ok: false, dryRun: true, plan: labels, errors }), ...(facts.offer ? { offer: facts.offer } : {}) };
       return holder.result;
     }
 
     if (!apply) {
       const formBlockers = await dryRunFormBlockers(plan, pageResolutions, (ids) => guard.effect('read', () => pageDeletionReferences(requestClientOf(sdk), ids)));
       const { labels, errors } = previewLines(plan, pageResolutions, formBlockers, emit, facts);
-      return { ok: errors.length === 0, dryRun: true, plan: labels, ...(errors.length ? { errors } : {}) };
+      return { ok: errors.length === 0, dryRun: true, plan: labels, ...(errors.length ? { errors } : {}), ...(facts.offer ? { offer: facts.offer } : {}) };
     }
     if (!sdk || typeof familiesOf(sdk).discovery.resolveArtifact !== 'function') {
       throw new Error('runTeardown requires deps.sdk when apply is true');
@@ -1491,7 +1491,7 @@ function createTeardownApply(ports) {
         try {
           const prepared = pageResolutions.get(step);
           if (prepared && prepared.error) throw prepared.error;
-          const asked = step.kind === 'app' ? { ...step, target: { ...step.target, checked: facts.apps } } : step;
+          const asked = step.kind === 'app' ? { ...step, target: { ...step.target, checked: new Set(facts.apps.keys()) } } : step;
           resolved = prepared ? prepared.resolved : stillGone(step, await guard.effect('read', () => findStep(sdk, asked, handler, provenGone)), provenGone);
         } catch (resolveErr) {
           // Resolving forms/charts/views filters by an entity's typecode; if that entity was never created (partial build) or is already gone, Dataverse answers 400
@@ -1506,7 +1506,8 @@ function createTeardownApply(ports) {
         // resolve returns either an array of items, or `{ items, skipReason }` when the step is
         // intentionally NOT torn down (e.g. a reused/system table the build did not create). The
         // reason is surfaced so a destructive run is auditable rather than silently omitting it.
-        const items = Array.isArray(resolved) ? resolved : (resolved.items || []);
+        const found = Array.isArray(resolved) ? resolved : (resolved.items || []);
+        const items = LOOKED_AGAIN.has(step.kind) ? await guard.effect('read', () => lookedAt(requestClientOf(sdk), step, found, facts)) : found;
         const kept = Array.isArray(resolved) ? [] : (resolved.kept || []);
         const keptLabels = kept.map((item) => `${item.id} ${JSON.stringify(item.name)} (kept \u2014 ${item.reason})`);
         result.skipped.push(...keptLabels);
@@ -1620,9 +1621,9 @@ function createTeardownApply(ports) {
         // Not counted as deleted, nor as skipped: a guarded delete that answered no receipt, after which a read proved the row gone - proof
         // it is gone, not that this request removed it. Said on the step's line only.
         const gone = answeredAbsentIds.length ? [`${answeredAbsentIds.length} gone after its delete answered (a read proved ${answeredAbsentIds.length > 1 ? 'them' : 'it'} gone)`] : [];
-        const flowTables = deletedIds.length && facts.notes.has(step) ? [flowNote(facts.notes.get(step), true)] : [];
+        const flowTables = deletedIds.length && facts.notes.has(step) ? [flowNote(facts.notes.get(step), true)] : []; const along = deletedIds.length && facts.goes.has(step) ? [facts.goes.get(step)] : [];
         if (flowTables.length) (result.deleted.processFlowTables = result.deleted.processFlowTables || []).push(...facts.notes.get(step).tables);
-        const summary = [`${deletedIds.length} deleted`, ...flowTables, ...gone, ...parts].join(', ');
+        const summary = [`${deletedIds.length} deleted`, ...flowTables, ...along, ...gone, ...parts].join(', ');
         emit({ phase: step.phase, status: 'ok', label: `${step.label} (${summary})`, n: myN, total });
       } catch (err) {
         // A guarded step's failure is a survivor too - the fate of the rows it had not settled is unknown (delete-outcomes.js stepFailedError) - and the guard records it

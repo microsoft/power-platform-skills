@@ -317,10 +317,9 @@ test('a page or a command bar whose list is not whole: its update, its download 
     wrote = [];
     const kept = await w.folder.teardown(spec, { apply: true });
     assert.equal(kept.result.ok, false, how);
-    // An SDK that holds the lookup of the bar to a completed read stops there, before the bar's own list is read.
-    assert.deepEqual(kept.result.survivors.map((s) => s.step), ['command bar for contoso_project'], how);
-    assert.match(kept.result.errors[0].message, how === 'answered 202' ? /HTTP 202/ : WHY[how]);
-    assert.deepEqual(wrote.filter((r) => r.includes('appactions')), [], how);
+    // The look before the first delete reads the buttons on the app's tables, and nothing at all is deleted when that list is not whole.
+    assert.match(kept.result.errors[0].message, /^What uses the app's parts \(button\) could not be read \(.*\)\. Nothing was deleted\./, how);
+    assert.deepEqual(wrote, [], how);
     assert.equal(w.env.org.rowsOf('appactions').size, bars, how);
   }
 });

@@ -36,6 +36,7 @@ const { teardownRecords } = require('./teardown-records.js');
 const { dataverseOrigin } = require('./dataverse-auth.js');
 const { usablePluginVersion, comparablePluginVersion, validateAppSpec, migrateAppSpec } = require('./app-spec.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
+const { previewNotes } = require('../../engine/teardown/lines.js');
 const { admitSelection, MAX_UNIQUE_NAME } = require('../../engine/read/app-selection.js');
 
 // The step a failed preview names when the run stopped before any step was answered: the plan as a whole.
@@ -117,14 +118,15 @@ async function runPlan({ env, spec, workspaceDir, onWarning, source, socket }) {
 /**
  * The envelope as the command line answers it: `[ok, payload]` for emitResult, after printing the plan's lines through `log`.
  * @param {object} envelope the engine's answer
- * @param {{ log: (line: string) => void, cliEmit: Function, unnamed?: string | null }} io `unnamed`: why the spec's app could not be
+ * @param {{ log: (line: string) => void, cliEmit: Function, spec?: object, unnamed?: string | null }} io `unnamed`: why the spec's app could not be
  *   named to the run (unnamedWhy), said in place of the refusal the run answered
  */
-function answerOf(envelope, { log, cliEmit, unnamed = null }) {
+function answerOf(envelope, { log, cliEmit, spec = {}, unnamed = null }) {
   if (envelope.ok) {
     const { lines, ...result } = envelope.result;
     const emit = cliEmit(log, { apply: false });
     for (const line of lines) emit({ ...line, status: 'plan' });
+    for (const line of previewNotes(spec, result)) log(line);
     return [result.ok === true, result];
   }
   const { error } = envelope;
@@ -161,7 +163,7 @@ async function planForTeardown({ env, spec, workspaceDir, log, cliEmit, source, 
     // a failed preview - the command line's catch-all would print it bare, with no dryRun answer and no step.
     envelope = { ok: false, error: { message: (err && err.message) || String(err) } };
   }
-  return answerOf(envelope, { log, cliEmit, unnamed: selectionOf(spec) === UNNAMED && refusedAtBinding(envelope) ? unnamedWhy(spec) : null });
+  return answerOf(envelope, { log, cliEmit, spec, unnamed: selectionOf(spec) === UNNAMED && refusedAtBinding(envelope) ? unnamedWhy(spec) : null });
 }
 
 // The run's refusal at the app binding (engine/operations/app-teardown-plan.js), and only that: the one failure the spec's name is

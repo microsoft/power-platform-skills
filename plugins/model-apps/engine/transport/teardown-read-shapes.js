@@ -16,10 +16,14 @@
 //   <set>  |  <set>(<GUID>)                                  a listed entity set, its collection or one row of it
 //   <set>/Microsoft.Dynamics.CRM.<Function>()                a listed Function bound to that set's collection, without parameters
 //   EntityDefinitions(LogicalName='<name>') | EntityDefinitions(<GUID>)   the table metadata the SDK reads an entity set's name from
+//   EntityDefinitions(LogicalName='<name>')/Attributes(LogicalName='<name>')   one column
+//   RelationshipDefinitions[(<GUID>)][/<the cast to one of the two kinds>]   relationships
+//   WhoAmI()  |  RetrieveDependenciesForDelete(ObjectId=<GUID>,ComponentType=<n>)  |  RetrieveTotalRecordCount(EntityNames=['<name>',...])
+//   appmodules(<GUID>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()   one app as saved
 //   EntityDefinitions                                        the list of tables, which alone proves that one is not there (teardown/preflight.js)
 // The set's name is matched in any case (the Web API resolves it ignoring case, and the service may frame a continuation link in
 // another case than the request it continues, as read-policy.js ENTITY_SEGMENT says); a Function's name, a metadata set and a key are
-// matched exactly. Nothing else is a target: no `$batch`, no unbound Function, no navigation past the set or Function, no
+// matched exactly. Nothing else is a target: no `$batch`, no other unbound Function, no navigation past the set or Function, no
 // `$value`. The query's option NAMES are the read options, each at most once and unencoded; their VALUES - the columns, filter,
 // expansion and paging - are not pinned: an option only narrows or shapes what a GET of an admitted target answers. Continuation
 // links are judged the same way, after the session's continuation chain (continuation-chain.js) has checked that each is the next
@@ -39,9 +43,10 @@ const deepFreeze = (value) => {
 // the SDK's Dataverse client (`apiUrl`, `get`), so it is the one root the preview's reads leave on.
 const API_ROOT = '/api/data/v9.0/';
 const UNPUBLISHED_MULTIPLE = 'Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()';
+const UNPUBLISHED = 'Microsoft.Dynamics.CRM.RetrieveUnpublished()';
 // The targets, derived from the code by the inventory test. Each list is closed and sorted; the metadata set is the SDK's.
 const TEARDOWN_PLAN_TARGETS = deepFreeze({
-  entitySets: ['appmodulecomponents', 'appmodules', 'roles', 'sitemaps', 'solutions', 'systemforms', 'webresourceset', 'workflows'],
+  entitySets: ['appactions', 'appmodulecomponents', 'appmodules', 'controlconfigurations', 'roles', 'sitemaps', 'solutioncomponents', 'solutions', 'systemforms', 'webresourceset', 'workflows'],
   functions: [
     `appmodules/${UNPUBLISHED_MULTIPLE}`,
     `savedqueries/${UNPUBLISHED_MULTIPLE}`,
@@ -50,7 +55,11 @@ const TEARDOWN_PLAN_TARGETS = deepFreeze({
     `systemforms/${UNPUBLISHED_MULTIPLE}`,
     `uxagentprojects/${UNPUBLISHED_MULTIPLE}`,
   ],
-  metadata: ['EntityDefinitions'],
+  // One row as saved, by its id.
+  rowFunctions: [`appmodules/${UNPUBLISHED}`],
+  // Functions of their own, each with parameters of one shape only.
+  unbound: ['RetrieveDependenciesForDelete', 'RetrieveTotalRecordCount', 'WhoAmI'],
+  metadata: ['EntityDefinitions', 'RelationshipDefinitions'],
 });
 const READ_QUERY_OPTIONS = Object.freeze(['$select', '$filter', '$orderby', '$expand', '$top', '$skiptoken']);
 // The headers a read of the preview sends besides the engine's Authorization, with their values: the HTTP client's Accept and OData
@@ -70,11 +79,19 @@ const TEARDOWN_PLAN_HEADERS = deepFreeze({
 const GUID = '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}';
 const SET_SEGMENT = new RegExp(`^([A-Za-z]+)(?:\\((${GUID})\\))?$`);
 const METADATA_SEGMENT = new RegExp(`^(EntityDefinitions)(?:\\((?:LogicalName='[a-z][a-z0-9_]*'|${GUID})\\))?$`);
+const UNBOUND = new RegExp(`^(?:(WhoAmI)\\(\\)|(RetrieveDependenciesForDelete)\\(ObjectId=${GUID},ComponentType=\\d{1,6}\\)|(RetrieveTotalRecordCount)\\(EntityNames=\\['[a-z][a-z0-9_]*'(?:,'[a-z][a-z0-9_]*')*\\]\\))$`);
+const RELATIONSHIPS = new RegExp(`^RelationshipDefinitions(?:\\(${GUID}\\))?(?:/Microsoft\\.Dynamics\\.CRM\\.(?:OneToMany|ManyToMany)RelationshipMetadata)?$`);
+const COLUMN = /^EntityDefinitions\(LogicalName='[a-z][a-z0-9_]*'\)\/Attributes\(LogicalName='[a-z][a-z0-9_]*'\)$/;
+const ROW_FUNCTIONS = new Set(TEARDOWN_PLAN_TARGETS.rowFunctions);
 const SETS = new Set(TEARDOWN_PLAN_TARGETS.entitySets);
 const FUNCTIONS = new Set(TEARDOWN_PLAN_TARGETS.functions);
 
 // The target a path (after the API root) requests, or the refusal.
 function targetOf(path) {
+  const unbound = UNBOUND.exec(path);
+  if (unbound) return { target: unbound.slice(1).find(Boolean) };
+  if (RELATIONSHIPS.test(path)) return { target: 'RelationshipDefinitions' };
+  if (COLUMN.test(path)) return { target: 'EntityDefinitions' };
   const [first, ...rest] = path.split('/');
   const metadata = METADATA_SEGMENT.exec(first);
   if (metadata) return rest.length === 0 && TEARDOWN_PLAN_TARGETS.metadata.includes(metadata[1]) ? { target: metadata[1] } : { refusal: `'${path}' is not a target the teardown preview reads` };
@@ -84,6 +101,7 @@ function targetOf(path) {
   // A Function is listed with the set it is bound to, so a set read only through one (the pages') is not a target on its own.
   const fn = `${name}/${rest.join('/')}`;
   if (set && rest.length === 1 && set[2] === undefined && FUNCTIONS.has(fn)) return { target: fn };
+  if (set && rest.length === 1 && set[2] !== undefined && ROW_FUNCTIONS.has(fn)) return { target: fn };
   return { refusal: `'${rest.length ? path : first.split('(')[0]}' is not a target the teardown preview reads` };
 }
 
