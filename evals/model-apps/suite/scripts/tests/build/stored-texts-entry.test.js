@@ -492,6 +492,38 @@ test('a name the spec only spells otherwise is still the recorded one\'s, also w
   assert.deepEqual([again.made, d.opens(), d.ids('view')[KINDS.view.key(VIEW.toUpperCase())]], [[], [mine.dashboard], mine.view]);
 });
 
+test('a row stays its entry\'s where it was renamed, the spec spells the entry otherwise, and another entry has the new name: each has a row of its own', async (t) => {
+  const d = await withEach(t);
+  const mine = first(d);
+  // In German an accent is the difference, in which the service compares no name; in English each has the very name of the second entry.
+  for (const [kind, k] of Object.entries(KINDS)) { d.translate(kind, mine[kind], { [GERMAN]: kind === 'dashboard' ? k.names[1] : k.names[0].replace('o', 'ó'), [ENGLISH]: k.names[1] }); d.spec[k.list][0].name = k.names[0].toUpperCase(); }
+  d.spec.dashboards[0].tiles[0].view = d.spec.views[0].name;
+  d.nav.subAreas[1].dashboard = d.spec.dashboards[0].name;
+  d.add();
+  d.spec.dashboards[1].tiles = [{ type: 'list', entity: 'contoso_project', view: KINDS.view.names[1] }];
+  assert.deepEqual((await d.verify()).sort(), Object.entries(KINDS).map(([kind, k]) => `${kind}:${k.names[1]}`).sort());
+  const again = await d.build();
+  assert.deepEqual([again.run.run.printed.payload.ok, again.run.run.printed.payload.verify.missing], [true, []]);
+  for (const [kind, k] of Object.entries(KINDS)) {
+    const ids = d.ids(kind);
+    assert.deepEqual([ids[k.key(k.names[0].toUpperCase())], ids[k.key(k.names[1])] === mine[kind]], [mine[kind], false], kind);
+  }
+});
+
+test('an id the spec states decides only where its row is there: without it, one row recorded for two entries is still deleted by neither, and is no dashboard of either', async (t) => {
+  // Stated for the one the name does not find, for the one it does, and for the first with its row there.
+  for (const [at, there] of [[0, false], [1, false], [0, true]]) {
+    const { d, mine } = await recordedTwice(t);
+    const stated = there ? d.stranger('dashboard', mine.dashboard) : '12345678-1234-4234-8234-123456789012';
+    if (there) { const [member] = d.org.find('solutioncomponents', (c) => String(c.objectid).toLowerCase() === mine.dashboard); d.org.seedRow('solutioncomponents', { ...member, solutioncomponentid: undefined, objectid: stated }); }
+    d.spec.dashboards[at].dashboardId = stated;
+    assert.deepEqual((await d.verify()).filter((m) => m.startsWith('dashboard:')), there ? [] : [`dashboard:${BOARD}`]);
+    const gone = await d.teardown();
+    assert.deepEqual([d.there('dashboard', mine.dashboard), d.there('dashboard', stated)], [true, false], `${there} ${at}`);
+    assert.equal(gone.skipped.filter((line) => line.includes('the last build recorded one dashboard for')).length, there ? 1 : 2);
+  }
+});
+
 test('a dashboard renamed in every language stays the one of its entry, and an entry with the new name gets its own', async (t) => {
   const d = await withBoard(t, { named: both('Lage', 'Lage') });
   d.spec.dashboards.unshift({ name: 'Lage', tiles: WITH_BOARD.dashboards[0].tiles });

@@ -620,7 +620,7 @@ function createTeardownApply(ports) {
         let items;
         if (pinned) {
           items = [pinned];
-        } else {
+        } else if (target.unproven) { return { items: [], skipReason: target.unproven }; } else {
           try {
             items = await findOwnDashboards(sdk, target.name, target.recorded);
           } catch (err) {
@@ -1442,7 +1442,7 @@ function createTeardownApply(ports) {
         try {
           const prepared = pageResolutions.get(step);
           if (prepared && prepared.error) throw prepared.error;
-          resolved = prepared ? prepared.resolved : stillGone(step, await guard.effect('read', () => { const target = targetOf(step); return target.unproven ? { items: [], skipReason: target.unproven } : findStep(sdk, step, handler, provenGone, target); }), provenGone);
+          resolved = prepared ? prepared.resolved : stillGone(step, await guard.effect('read', () => { const target = targetOf(step); return target.unproven && !target.dashboardId && !target.formId ? { items: [], skipReason: target.unproven } : findStep(sdk, step, handler, provenGone, target); }), provenGone);
         } catch (resolveErr) {
           // Resolving forms/charts/views filters by an entity's typecode; if that entity was never created (partial build) or is already gone, Dataverse answers 400
           // "entity ... not found in the MetadataCache". There is nothing to delete - treat it as an empty resolution. A resolver marks an error `failClosed` when not being able to

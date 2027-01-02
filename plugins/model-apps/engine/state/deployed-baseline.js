@@ -114,11 +114,13 @@ function recordedRowsOf(ids, kind) {
 /**
  * What `baseline` recorded of a view, form or dashboard of `spec` (`kind`, and the spec's own entry `item`), or undefined where that is nothing. One rule:
  * the row recorded for an entry IS that entry, and a row recorded under another name is never taken by its name.
- *   id       the row recorded for it. Also under a name the spec has since spelled otherwise, where the service takes the two for one name (dashboardNameKey).
+ *   id       the row recorded for it. Also under a name the spec has since spelled otherwise, where the service takes the two for one name (dashboardNameKey): by the
+ *            same comparison a row is another entry's.
  *   others   `[{ id, name, always }]`, the rows recorded under other names, on the same table and of the same type, also where the spec has dropped or renamed that
  *            entry since. `always`: a dashboard another entry of the spec is, whatever it is called now. Any other counts while it still has that name in some
  *            language: a view renamed in every language is the entry that has the new name.
- *   shared   the names, where one row is recorded for this entry and others: then the record says nothing for any of them. An explicit id in the spec decides instead.
+ *   shared   the names, where one row is recorded for this entry and others: then the record says nothing for any of them. An id the spec states for one of them decides before the
+ *            record is asked, once its row is there; where it is not, this holds as for any other.
  */
 function recordedFor(baseline, kind, item, spec) {
   const ids = ownValue(baseline && ownValue(baseline, IDS_KEY), `${kind}s`);
@@ -127,15 +129,21 @@ function recordedFor(baseline, kind, item, spec) {
   const entries = (Array.isArray(spec && spec[`${kind}s`]) ? spec[`${kind}s`] : []).filter((x) => x && typeof x === 'object');
   const declared = new Set(entries.map(keyOf));
   const ownKey = keyOf(item);
-  const [{ of }] = recordedRowsOf({ [ownKey]: '-' }, kind);
+  const partsOf = (key) => recordedRowsOf({ [key]: '-' }, kind)[0];
+  const { of } = partsOf(ownKey);
   const rows = recordedRowsOf(ids, kind).filter((row) => row.of === of);
-  const own = rows.find((row) => row.key === ownKey) || rows.find((row) => !declared.has(row.key) && dashboardNameKey(row.name) === dashboardNameKey(item.name));
+  // The row recorded for the entry with this key: what an entry owns, and what is another's, by one comparison.
+  const rowOf = (key) => {
+    const entry = partsOf(key);
+    return rows.find((row) => row.key === key) || (entry.of === of ? rows.find((row) => !declared.has(row.key) && dashboardNameKey(row.name) === dashboardNameKey(entry.name)) : undefined);
+  };
+  const own = rowOf(ownKey);
   const same = (row) => !!own && bareId(row.id) === bareId(own.id);
   const pinned = (x) => bareId(x[`${kind}Id`]);
   const pinnedElsewhere = !!own && entries.some((x) => keyOf(x) !== ownKey && pinned(x) === bareId(own.id));
-  const twice = own && !pinnedElsewhere && !pinned(item) ? rows.filter((row) => row !== own && same(row)) : [];
+  const twice = own && !pinnedElsewhere ? rows.filter((row) => row !== own && same(row)) : [];
   const id = own && !pinnedElsewhere && !twice.length ? own.id : undefined;
-  const others = rows.filter((row) => row !== own && !(same(row) && (id || twice.length))).map((row) => ({ id: row.id, name: row.name, always: kind === 'dashboard' && declared.has(row.key) }));
+  const others = rows.filter((row) => row !== own && !(same(row) && (id || twice.length))).map((row) => ({ id: row.id, name: row.name, always: kind === 'dashboard' && [...declared].some((key) => key !== ownKey && rowOf(key) === row) }));
   if (!id && !others.length && !twice.length) return undefined;
   return { id, others, ...(twice.length ? { shared: [own, ...twice].map((row) => row.name) } : {}) };
 }

@@ -4,7 +4,7 @@
 const { readBaseline, recordedFor, namesAnother } = require('../state/deployed-baseline.js');
 const { appUniqueName, missingAppParts } = require('../contract/app-unique-name.js');
 
-/** `(step) -> target` of a run's view, form and dashboard steps: with `recorded`, what the record says of it (recordedFor), where that is something, or `unproven`, why nothing is deleted. The record is read at the first of them. */
+/** `(step) -> target` of a run's view, form and dashboard steps: with `recorded`, what the record says of it (recordedFor), where that is something, or `unproven`, why nothing is deleted that is not found by an id the spec states. The record is read at the first of them. */
 function recordedTargets({ spec, opts, url, records }) {
   let baseline;
   return (step) => {

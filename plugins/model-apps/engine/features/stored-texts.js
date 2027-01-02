@@ -22,6 +22,7 @@ const KINDS = {
   app: { set: 'appmodules', table: 'appmodule', id: 'appmoduleid' },
   dashboard: { set: 'systemforms', table: 'systemform', id: 'formid', type: 'type' },
 };
+const { dashboardNameKey } = require('../contract/app-spec.js'); // names as the service compares them
 const lower = (value) => String(value === undefined || value === null ? '' : value).toLowerCase();
 const bareId = (value) => lower(value).replace(/[{}]/g, '');
 
@@ -128,7 +129,7 @@ async function recordedRows(holder, { kind, table, name, type }, found, recorded
     if (res && res.status === 404) return false;
     if (!ok(res)) throw unanswered(`the ${kind} the last build made for "${itsName}" could not be read`, res);
     if ((on && lower(res.body && res.body[on]) !== lower(table)) || Number(res.body && res.body[typeField]) !== type) return false;
-    return Object.values(await readTexts(client, kind, id, 'name', { published })).map(lower).includes(lower(itsName));
+    return Object.values(await readTexts(client, kind, id, 'name', { published })).map(dashboardNameKey).includes(dashboardNameKey(itsName));
   };
   const named = async (except) => {
     const res = await client.get(`/${set}?$select=${idField}&$filter=${encodeURIComponent(`${on ? `${on} eq '${odataLit(lower(table))}' and ` : ''}name eq '${odataLit(name)}' and ${typeField} eq ${type}${except.map((id) => ` and ${idField} ne ${odataGuid(id)}`).join('')}`)}`);
