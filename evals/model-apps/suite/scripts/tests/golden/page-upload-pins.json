@@ -6094,10 +6094,10 @@
      "added": 1,
      "removed": 179
     },
-    "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added."
+    "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added. That also writes the name this command gives over the name the page has now; with --name left out it keeps it."
    },
    "stderr": [
-    "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added."
+    "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added. That also writes the name this command gives over the name the page has now; with --name left out it keeps it."
    ],
    "trace": [
     [
@@ -6450,8 +6450,22 @@
     ],
     [
      "call",
-     "host/genpage-base.js:deployedCopyPath",
+     "host/genpage-base.js:pageHash",
      "run+49",
+     "module",
+     1
+    ],
+    [
+     "call",
+     "host/genpage-base.js:pageHash",
+     "run+50",
+     "module",
+     1
+    ],
+    [
+     "call",
+     "host/genpage-base.js:deployedCopyPath",
+     "run+51",
      "module",
      1
     ],
@@ -6477,20 +6491,6 @@
      "module",
      1,
      "page.tsx.deployed.tsx"
-    ],
-    [
-     "call",
-     "host/genpage-base.js:pageHash",
-     "run+53",
-     "module",
-     1
-    ],
-    [
-     "call",
-     "host/genpage-base.js:pageHash",
-     "run+54",
-     "module",
-     1
     ],
     [
      "file",
@@ -6581,7 +6581,7 @@
        "added": 1,
        "removed": 179
       },
-      "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added."
+      "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added. That also writes the name this command gives over the name the page has now; with --name left out it keeps it."
      }
     ],
     [

@@ -197,7 +197,7 @@ async function deploy(context) {
   let finishingWrite = {}, sending = null; // sending: the marks of what that run is about to send, for the marker when nobody learns whether it was applied
   // The stop over a deployed source that is not the one this file was made over: `page` as it was read, its source copied beside the file.
   const sourceChanged = (page) => {
-    const lines = base.lineDelta(checkedText, page.source);
+    const lines = base.lineDelta(checkedText, page.source), same = base.pageHash(checkedText) === base.pageHash(page.source), now = settingsMarks(page, SETTINGS);
     let deployedCopy, copyError;
     try {
       const copyPath = base.deployedCopyPath(flags['code-file']);
@@ -206,8 +206,8 @@ async function deploy(context) {
     } catch (e) { copyError = e.message; }
     return {
       ok: false, code: 'deployed-changed', pageId: flags['page-id'], appId: flags['app-id'], deployedCopy, lines,
-      error: changedSource({ flags, lines, same: base.pageHash(checkedText) === base.pageHash(page.source), deployedCopy, copyError, held: turnHeld,
-        differing: Object.entries(settingsMarks(contentFieldsOf({ source: checkedText, name: pageName.value || undefined, dataSources: clearDataSources ? [] : flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings }))).filter(([key, mark]) => mark !== settingsMarks(page, [key])[key]).map(([key]) => key) }),
+      error: changedSource({ flags, lines, same, deployedCopy, copyError, held: turnHeld,
+        differing: Object.entries(settingsMarks(contentFieldsOf({ source: checkedText, name: pageName.value || undefined, dataSources: clearDataSources ? [] : flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings }))).filter(([key, mark]) => mark !== now[key] && (same || (known.settings || {})[key] !== now[key])).map(([key]) => key) }),
     };
   };
   if (typeof flags.solution === 'string' && flags.solution.trim()) {

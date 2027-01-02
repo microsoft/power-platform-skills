@@ -2147,3 +2147,32 @@ test('a create whose page someone changed and published goes on to its placement
     assert.ok(env.app.state.publishedXml.includes(env.page()) && liveConfig(env).model === 'their-model' && !readMarker(env.file).unfinished);
   }
 });
+
+// Code and a setting changed by someone. Off (the setting named only over the file's own source): the maker merges the code as the stop says, and the upload writes the old setting over theirs unsaid.
+for (const turn of [[], ['--turn-id', TURN]]) for (const [key, field] of Object.entries(FIELDS)) {
+  test(`code and ${key} changed by someone${turn.length ? ', under a turn' : ''}: the stop names what merging and replacing writes over, and left out it stays`, async () => {
+    for (const keep of [true, false]) {
+      const env = world();
+      ok(await env.upload(...PLACED, ...(field.first || [])));
+      const given = typeof field.args === 'function' ? field.args(env) : field.args;
+      field.theirs(env);
+      env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
+      env.server.otherWorkspacePublishes(env.page());
+      const valueOf = field.of || (() => configOf(env, env.page())[key]);
+      const theirs = valueOf(env);
+      const out = failed(await edits(env.edit('Theirs and mine'), ...given, ...turn));
+      assert.strictEqual(out.code, 'deployed-changed');
+      const words = { name: 'name', model: 'model', dataSources: 'data sources', connectorBindings: 'connector bindings', actionBindings: 'Custom API bindings' }[key];
+      assert.ok(out.error.includes(`That also writes the ${words} this command gives over the ${words} the page has now; with ${field.flag} left out it keeps ${['name', 'model'].includes(key) ? 'it' : 'them'}.`), out.error);
+      ok(await edits(env, ...(keep ? [] : given), '--overwrite-deployed'));
+      assert.strictEqual(isDeepStrictEqual(valueOf(env), theirs), keep);
+      assert.match(liveSource(env), /Theirs and mine/);
+    }
+  });
+}
+test('a setting this command changes on purpose is not named in the stop over code someone changed', async () => {
+  const env = world();
+  ok(await env.upload(...PLACED, ...TABLE));
+  env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
+  assert.doesNotMatch(failed(await edits(env.edit('Mine'), '--model', 'our-next-model')).error, /That also writes/);
+});

@@ -118,11 +118,11 @@ const keepCommand = (flags, pageId) => commandLine('node scripts/genpage-base.js
 const settleTurn = (inMaker, way = `put the page back - ${inMaker || 'run the command of your last answered upload of the page again, with its code file as it was then, --overwrite-deployed added and --turn-id left out'} - and then run this same command again, unchanged`) => `finish the turn first. An earlier run under this turn id either stopped before it sent this edit, or sent it and got no answer; then it can still arrive. What works in both cases: ${way}. Make any other change after that, as an edit of its own.`;
 // The stop over a deployed source the base marker does not vouch for, which the upload finds before anything else (page-upload.js). `same`: it is the code file's own, which says neither who
 // saved it nor what else they changed. `held`: the turn has a record, so its command cannot change; whether it arrived is for the maker to see, not to be guessed from a prompt.
-// `differing`: the settings this command gives and the page has otherwise, which are all that replacing a page of the same source writes over.
+// `differing`: the settings this command gives and the page has otherwise, which replacing writes over beside the source; with another source, only those that are not as this maker knows them either.
 function changedSource({ flags, lines, same, deployedCopy, copyError, held, differing = [] }) {
   const file = flags['code-file'];
   const names = namesOf(differing).join(' and the '), out = leftOut(differing, flags);
-  const over = same && differing.length ? ` That also writes the ${names} this command gives over the ${names} the page has now; with ${out} it keeps ${oneThing(names) ? 'it' : 'them'}.` : '';
+  const over = differing.length ? ` That also writes the ${names} this command gives over the ${names} the page has now; with ${out} it keeps ${oneThing(names) ? 'it' : 'them'}.` : '';
   return `the deployed page ${flags['page-id']} ${same
     ? `is not as the base marker recorded it: it holds the very source of ${file}, saved by an earlier run of this command whose answer was lost or by someone else \u2014 refusing to update, because what else was changed with it is not known. `
     : `has changed since the base marker was recorded (${lines.added} lines added, ${lines.removed} removed versus ${file}) \u2014 refusing to update, because this upload would discard those edits. `}`
