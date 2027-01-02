@@ -7,7 +7,6 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 ## [2.32.0]
 
-- **Views with a stable ID:** when a build stops before it sent the create of such a view (`createIdentity: "stable-v1"`), run the same command again: it creates the view. Before, every later build stopped there. The message now says why the view or chart was not created.
 - **Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.
 - **Child sample rows are added,** in most cases and only in standard tables, below parent rows that an interrupted build of the same App Spec left. Where it cannot tell whose the parents are, a build stops as before.
 - **Sample values Dataverse would refuse stop the build first,** before anything is written: text in most number columns, or a value written straight into a lookup or customer column. The message says where, and what to write instead.
