@@ -18,7 +18,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
-const { appJudged } = require('../../transport/write-outcome.js');
+const { appJudged, noteCreation } = require('../../transport/write-outcome.js');
 const { ensureAppIcon, ensureSitemapInSolution } = require('./app-artifacts.js');
 const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = require('./page-checks.js');
 const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');
@@ -76,6 +76,7 @@ async function appShellPhase(callInputs, attemptState) {
     // and halt, and a build without --publish would never publish it. Pinned in sdk-opt-ins.test.js.
     const createApp = async (createDef, carriesStepAsk) => {
       const pushed = requireSuccessfulPush(await explainAppPushWarnings(requests, await appWriters.create(createDef, carriesStepAsk), createDef.name), `app ${createDef.name}`, opts.warn);
+      noteCreation(attemptState.createdTables, 'app', pushed.id, createDef.uniqueName);
       // Join the solution straight after the push, before the hidden-table pin, its read-back and the
       // publish that follows it can fail. A re-run finds the app and takes this step's reuse branch, which
       // re-asserts the membership too, so a create interrupted here never leaves a solution without its app.

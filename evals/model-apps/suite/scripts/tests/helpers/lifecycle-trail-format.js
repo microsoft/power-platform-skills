@@ -14,6 +14,9 @@ const PHASES = ['build', 'rebuild', 'edit', 'download', 'verify', 'teardown'];
 // golden pins what is asked for and not which id it was given. A timestamp in a query (a modifiedon filter) likewise.
 const GUID = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
 const TIMESTAMP = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?/g;
+// The content of a solution's creation record (engine/build/writer/creation-record.js) as it reads: in base64 the times the run put in it can not be told from the rest.
+// It begins with {"format": "model-apps-creation-record", which in base64 is the text below.
+const openRecords = (text) => text.replace(/ewogImZvcm1hdCI6ICJtb2RlbC1hcHBzLWNyZWF0aW9uLXJlY29yZCIs[A-Za-z0-9+/]*={0,2}/g, (content) => Buffer.from(content, 'base64').toString('utf8'));
 const mask = (text) => String(text).replace(GUID, '<id>').replace(TIMESTAMP, '<time>');
 
 // A body's shape: member names and value types, recursively — `{AttributeType:string,MaxLength:number,DateTimeBehavior:{Value:string}}`.
@@ -126,4 +129,4 @@ function lifecycleSteps(harness) {
   ];
 }
 
-module.exports = { PHASES, GUID, TIMESTAMP, mask, shape, publishTargetsOf, trailOf, editedSpec, EDITED_PAGE_SOURCE, lifecycleSteps };
+module.exports = { PHASES, GUID, TIMESTAMP, openRecords, mask, shape, publishTargetsOf, trailOf, editedSpec, EDITED_PAGE_SOURCE, lifecycleSteps };

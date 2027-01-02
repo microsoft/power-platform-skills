@@ -8,7 +8,7 @@ const { bpfUniqueName } = require('../../contract/app-spec.js');
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { diffBpfStages, deployedBpfStages, desiredBpfStages, describeBpfEdit, describeBpfRefusals } = require('../../features/process-flows/stages.js');
 const { odataLit } = require('../../contract/odata.js');
-const { mayHaveWritten } = require('../../support/push-facts.js');
+const { mayHaveWritten } = require('../../support/push-facts.js'); const { noteCreation } = require('../../transport/write-outcome.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { RETRY, refusal, serviceFailure } = require('../../transport/retry-policy.js');
 const envelopeOf = (body) => require('../../transport/governed-answer.js').envelopeOf(body); // only a refused activation needs the envelope
@@ -466,6 +466,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         const art = await provision.createArtifact('bpf', bpfDef(flow));
         const pushed = requireSuccessfulPush(await provision.pushArtifact('bpf', art.id), `business process flow ${flow.name}`, opts.warn);
         result.created.businessProcessFlows[key] = pushed.id;
+        noteCreation(attemptState.createdTables, 'flow', pushed.id, unique);
         // On the CREATE path the derivation is authoritative: the build supplied `flow.name`, the
         // adapter derived `uniquename` from it, and `unique` above is that same derivation - already
         // proven collision-free by the clash checks. Recorded explicitly so the security phase reads
