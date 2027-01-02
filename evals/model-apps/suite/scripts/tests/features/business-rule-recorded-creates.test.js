@@ -2,7 +2,7 @@
 // What an earlier version left of a declared rule whose values it typed wrong, beside a healthy rule in the same build. An attempt that sends something and
 // is not committed keeps its send window open, and on the command line's route every later send of that run is refused before it leaves: the next
 // rule's create was then recorded as unconfirmed, and no later build got past it. So a rule that has to stay off, or is left out, must not claim its
-// attempt first. Both routes, over one workspace and one in-memory environment; the values are typed by the declaration alone, as 2.21 to 2.32 did.
+// attempt first. Both routes, over one workspace and one in-memory environment; the values are typed by the declaration alone, as versions up to 2.31.1 did.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -103,8 +103,8 @@ for (const [route, run] of Object.entries(ROUTES)) {
     green(await run(specWith([wrong, healthy]), { wire, dir: first.dir }));
     assert.deepEqual(states(wire), { 'Typed wrong': 1, Healthy: 1 });
   });
-  test(`${route}: the store released 2.32.0 really left is settled, the refused rule before or after the healthy ones`, async () => {
-    const real = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'refused-rule-store-2.32.0.json'), 'utf8'));
+  test(`${route}: a store an earlier build really left is settled, the refused rule before or after the healthy ones`, async () => {
+    const real = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'refused-rule-store.json'), 'utf8'));
     const [refused, second] = real.spec.businessRules;
     const third = { ...second, key: 'third', name: 'zrw d third' };
     for (const businessRules of [[refused, second, third], [second, third, refused]]) {

@@ -1,5 +1,5 @@
 {
- "what": "The binding store released 2.32.0 left where the create of a declared rule was refused because business rules were not available, and its App Spec. Its two random tokens and the fingerprint of its environment are replaced; its ids are the ones the names derive.",
+ "what": "The binding store an earlier build left where the create of a declared rule was refused because business rules were not available, and its App Spec. Its two random tokens and the fingerprint of its environment are replaced; its ids are the ones the names derive.",
  "spec": {
   "minimumPluginVersion": "2.21.0",
   "solution": {

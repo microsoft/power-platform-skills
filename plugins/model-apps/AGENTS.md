@@ -705,7 +705,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   recorded: while the rule is still declared under its key, the store lets go of it once fresh reads show neither its id nor its name (`workflow-row-gone.js` releaseRuleCreate, `releaseAbsentCreate`), and the same build
   plans the rule anew UNDER THE SAME ID, or leaves it out. What the send window counts is not asked, since an earlier version left it open and it counted the later sends of that run. An earlier create that arrives after
   all meets that id and can make no second rule: its row is read, stays off when its values are wrong, and the build that met it in the act stops once. A create whose answer was lost is never let go of.
-  `business-rule-recorded-creates.test.js`, with a store released 2.32.0 left, holds both routes to it, each beside a healthy rule.
+  `business-rule-recorded-creates.test.js`, with a store an earlier build really left, holds both routes to it, each beside a healthy rule.
   One that is there and ON stays as it is; the build reads it only when the spec gives it a value that was always written as text, and says what to do. These reads never touch the workspace, where a maker's own
   edit of the rule may be. Verify reads every undeclared rule that is to run (`verify/rule-value-checks.js`, one request; a declared rule's content and the types are read already) and fails on a value that stops
   records while the rule is on; one that is off for it, as a build leaves it, and a value that only sets nothing are warnings, and in the verify a build ends with both are. The words are `faultText`'s everywhere, and each way they name is followed to its end in the tests.
