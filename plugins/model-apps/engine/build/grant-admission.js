@@ -30,7 +30,7 @@ const { bareGuid, compileRolePrivileges, privilegesBeyond, classifyPersonaRow } 
 const { roleRefusalWords, NOT_REMADE } = require('../features/security/role-refusal-words.js');
 const { canonicalPersonaName, SDK_ROLE_MARKER } = require('../contract/app-spec.js');
 const { grantsInBuild } = require('../support/stages.js');
-const { lazyFunctions } = require('../support/lazy-functions.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { isCopy, copyRefusal } = lazyFunctions(() => require('../features/security/role-lookup.js')); // for a persona that names a business unit
 const { readTablesFacts, readTablesAlone, makesTable, exposesNoPrivileges } = require('./grant-tables.js');
 // Which role each persona has, what each existing role holds now, and how each declared grant stands against it.
 const { APP_READ, query, rowsOf, readPersonaRoles, readSameNameRoles, personaRowsSay, businessUnitState, roleIdOfGrant, readRolePrivileges, grantStanding, grantsNothingNew } = require('./grant-standing.js');
@@ -51,7 +51,7 @@ const SCOPE_OF_DEPTH = Object.freeze(Object.fromEntries(Object.entries(DEPTH_OF_
 const ACCESS_OF_TYPE = Object.freeze({ Read: 'read', Create: 'create', Write: 'write', Delete: 'delete', Append: 'append', AppendTo: 'appendTo', Assign: 'assign', Share: 'share' });
 
 // The SDK's own words for each refusal of the same-name role check, so a refusal made here reads as the one the build would have halted with.
-const PERSONA_REFUSAL = Object.freeze({
+const PERSONA_REFUSAL = Object.freeze({ copy: (n) => copyRefusal(n),
   foreign: (n) => `A role named '${n}' already exists in this business unit and was not created by the SDK; refusing to modify or assign it. Choose a different persona/role name.`,
   otherCreator: (n) => `A role named '${n}' in this business unit carries the SDK marker but was created by another identity; refusing to modify or assign it. Delete or rename that role, or run as the identity that created it.`,
   otherModifier: (n) => `A role named '${n}' in this business unit carries the SDK marker but was last modified by another identity; refusing to modify or assign it. Check the role and its members, then delete or rename it.`,
@@ -102,8 +102,8 @@ async function readGrantFacts(spec, { read, callerId, alone, keyed = true, rows 
     const row = rows.find((r) => lower(r.roleid) === ids[0]);
     facts.roleGrants.push({ index, state: 'resolved', roleId: ids[0], managed: row.ismanaged === true, businessUnitId: bu });
   }
-  const unitOf = (p) => (p.businessUnitId ? lower(p.businessUnitId) : facts.rootBu);
-  if (facts.caller && !alone) facts.sharedRoles = await readSameNameRoles(read, personas.map((p) => ({ name: canonicalPersonaName(p), bu: unitOf(p) })).filter((w) => w.bu));
+  const unitOf = (p) => (p.businessUnitId ? lower(p.businessUnitId) : facts.rootBu), isBelow = (p) => Boolean(p.businessUnitId) && lower(p.businessUnitId) !== facts.rootBu; // or the root, where the root was not read
+  if (facts.caller && !alone) facts.sharedRoles = await readSameNameRoles(read, personas.map((p) => ({ name: canonicalPersonaName(p), bu: unitOf(p), below: isBelow(p) })).filter((w) => w.bu));
   const known = alone ? alone.roles : facts.sharedRoles;
   const personaFact = async (p, rows) => {
     const name = canonicalPersonaName(p);
@@ -116,14 +116,14 @@ async function readGrantFacts(spec, { read, callerId, alone, keyed = true, rows 
       return unit === 'confirmed' ? { name, state: 'new', businessUnitId: bu } : { name, state: 'refused', businessUnitId: bu, unit };
     }
     const kinds = rows.map((r) => classifyPersonaRow(r, facts.caller));
-    const refused = ['foreign', 'otherCreator', 'otherModifier', 'unreadable'].find((k) => kinds.includes(k));
+    const refused = isBelow(p) && rows.every((r) => isCopy(r)) ? 'copy' : ['foreign', 'otherCreator', 'otherModifier', 'unreadable'].find((k) => kinds.includes(k));
     if (refused) return { name, state: 'refused', reason: PERSONA_REFUSAL[refused](name), businessUnitId: bu };
     if (rows.length > 1) return { name, state: 'refused', reason: PERSONA_REFUSAL.several(name, rows.length), businessUnitId: bu };
     return { name, state: 'reuse', roleId: lower(rows[0].roleid), businessUnitId: bu };
   };
   for (const p of personas) {
     const name = canonicalPersonaName(p);
-    facts.personas.push(!unitOf(p) || !facts.caller ? { name, state: 'unknown' } : await personaFact(p, known.has(name) ? known.get(name) : await readPersonaRoles(read, name, unitOf(p))));
+    facts.personas.push(!unitOf(p) || !facts.caller ? { name, state: 'unknown' } : await personaFact(p, known.has(name) ? known.get(name) : await readPersonaRoles(read, name, unitOf(p), isBelow(p))));
   }
   // Every table a grant names, and the app-module table the build adds to a persona role: present (with its MetadataId, privilege
   // metadata and the tables each of its privileges applies to), absent (a 404), or unknown (any other answer).
@@ -137,7 +137,7 @@ async function readGrantFacts(spec, { read, callerId, alone, keyed = true, rows 
     const { name, state } = facts.personas[i];
     if (state !== 'new' || !facts.sharedRoles.has(name) || grants.every((g) => g.source !== 'persona' || lower(g.target.name) !== lower(name) || madeHere(g.table))) continue;
     facts.sharedRoles.delete(name);
-    facts.personas[i] = await personaFact(p, await readPersonaRoles(read, name, unitOf(p)));
+    facts.personas[i] = await personaFact(p, await readPersonaRoles(read, name, unitOf(p), isBelow(p)));
   }
   // What each existing role holds now, for a role granted something on a table that is there. A table that is not there yet has no
   // privilege a role could hold, so a role granted only on such tables is not read.
@@ -162,7 +162,7 @@ async function readFactsAlone(facts, read, { tablesToCheck, rolesToCheck } = {})
   const roles = new Map();
   let differs = tables !== null;
   for (const { name, businessUnitId } of facts.personas.filter((f) => facts.sharedRoles.has(f.name) && (!rolesToCheck || rolesToCheck.has(lower(f.name))))) {
-    roles.set(name, await readPersonaRoles(read, name, businessUnitId));
+    roles.set(name, await readPersonaRoles(read, name, businessUnitId, businessUnitId !== facts.rootBu));
     if (personaRowsSay(roles.get(name)) !== personaRowsSay(facts.sharedRoles.get(name))) differs = true;
   }
   return differs ? { tables: tables || facts.tables, roles } : null;

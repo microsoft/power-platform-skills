@@ -97,8 +97,10 @@ const rowsOf = (answer) => (answer && answer.status === 200 && answer.data && Ar
 
 // What role-privileges.js classifyPersonaRow judges of a role.
 const PERSONA_ROW = 'roleid,description,ismanaged,_createdby_value,_modifiedby_value';
+// Also read for a persona that names a business unit other than the root one: the role it is a copy of (features/security/role-lookup.js isCopy).
+const COPY_OF = '_parentrootroleid_value';
 // The roles of one persona's name in its business unit, or null when they could not be read completely; and what such rows say, as text.
-const readPersonaRoles = async (read, name, bu) => rowsOf(await read(`roles${query([['$select', PERSONA_ROW], ['$filter', `name eq '${odataLit(name)}' and _businessunitid_value eq ${odataGuid(bu)}`]])}`));
+const readPersonaRoles = async (read, name, bu, below = false) => rowsOf(await read(`roles${query([['$select', below ? `${PERSONA_ROW},${COPY_OF}` : PERSONA_ROW], ['$filter', `name eq '${odataLit(name)}' and _businessunitid_value eq ${odataGuid(bu)}`]])}`));
 const personaRowsSay = (rows) => JSON.stringify(rows && rows.map((r) => r && PERSONA_ROW.split(',').map((f) => r[f])));
 // The same-name roles of several personas in one read, by persona name; a persona it holds nothing for is asked for alone.
 // The service compares names by its own rules (case, accents and trailing spaces do not count), so a row belongs to a persona only when its
@@ -114,7 +116,7 @@ async function readSameNameRoles(read, wanted) {
   for (let at = 0; at + 1 < wanted.length; at += 20) {
     const group = wanted.slice(at, at + 20);
     let rows;
-    try { rows = rowsOf(await read(`roles${query([['$select', `name,_businessunitid_value,${PERSONA_ROW}`], ['$filter', group.map((w) => `(name eq '${odataLit(w.name)}' and _businessunitid_value eq ${odataGuid(w.bu)})`).join(' or ')]])}`)); } catch { continue; } // no answer settles nothing: each is asked for alone
+    try { rows = rowsOf(await read(`roles${query([['$select', `name,_businessunitid_value,${PERSONA_ROW}${group.some((w) => w.below) ? `,${COPY_OF}` : ''}`], ['$filter', group.map((w) => `(name eq '${odataLit(w.name)}' and _businessunitid_value eq ${odataGuid(w.bu)})`).join(' or ')]])}`)); } catch { continue; } // no answer settles nothing: each is asked for alone
     const ownerOf = (r) => group.find((w) => r && r.name === w.name && typeof r._businessunitid_value === 'string' && lower(r._businessunitid_value) === w.bu);
     const isId = (v) => typeof v === 'string' && GUID_RE.test(v);
     const isWhole = (r) => isId(r.roleid) && (r.description === null || typeof r.description === 'string') && typeof r.ismanaged === 'boolean' && isId(r._createdby_value) && isId(r._modifiedby_value);

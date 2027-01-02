@@ -1181,6 +1181,9 @@ function createLifecycleOrg(options = {}) {
     if (method === 'POST' && p === '/AddSolutionComponent') {
       const solution = solutionByName(body.SolutionUniqueName);
       if (!solution) return failure(400, '0x8004f01e', `Solution ${body.SolutionUniqueName} does not exist.`);
+      // Only a role of the root business unit can be in a solution (live-verified: a role made in a unit below answers this, whatever else it is).
+      const role = Number(body.ComponentType) === 20 ? rowsOf('roles').get(bare(body.ComponentId)) : null;
+      if (role && bare(role.data._businessunitid_value) !== IDS.businessUnit) return failure(400, '0x80048536', `Subcomponent ${bare(body.ComponentId)} cannot be added to the solution because the root component Role is missing.`);
       addComponent(solution.id, { objectid: body.ComponentId, componenttype: Number(body.ComponentType), rootcomponentbehavior: body.DoNotIncludeSubcomponents ? 1 : 0 });
       return json(200, { id: randomUUID() });
     }

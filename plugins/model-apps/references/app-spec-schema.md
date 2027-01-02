@@ -2500,7 +2500,11 @@ access out of the spec too, or a later build asks to grant it again.
 - `privileges[].scope` (optional, default `user`) — `user` (Basic) · `businessUnit` (Local) · `parentChild` (Deep) · `organization` (Global), least→most permissive.
 - `additionalPrivileges[]` (optional) — baseline `EntityPrivilege[]` unioned into the role.
 - `appAccess` (optional boolean, default `true`) — inject app-module read + associate the app to the role.
-- `businessUnitId` (optional GUID) — business unit to create the role in (defaults to the org root BU).
+- `businessUnitId` (optional GUID) — business unit to create the role in (defaults to the org root BU). Leave it out unless the
+  role must exist in that unit only: Dataverse gives every unit below a copy of a root role, so people there can hold it.
+  A role in a unit below the root **is not in the app's solution**, because Dataverse takes only root roles there. The build
+  says so; to have the role in another environment, build the app there. Where that unit already has Dataverse's copy of a
+  role of the same name, the build refuses before it writes: nobody can change a copy.
 - `assignTo` (optional) — `{ teams?: GUID[], users?: GUID[] }`, grant-only.
 - `excludes[]` (optional) — what this persona deliberately **does not** do in this app, e.g.
   `"Approving budgets — handled in the Finance app"`. Never applied to Dataverse; like
@@ -2520,7 +2524,7 @@ appearing for that persona), not just the injected privilege. `teardown --apply`
 builder-authored persona roles, scoped to the persona's business unit so a same-named role in another
 business unit is never touched. Because roles are keyed by (name, BU), two apps that declare a persona
 of the **same name in the same business unit** share one role by design (the second build reuses the
-first's) — give personas distinct names, or a distinct `businessUnitId`, if you need separate roles. In
+first's) — give personas distinct names if you need separate roles. In
 `--changed-only` mode a persona change forces a **full build** (there is no partial security apply yet).
 
 **Verification.** `verify-model-app` proves the role **row** exists carrying the SDK ownership marker
