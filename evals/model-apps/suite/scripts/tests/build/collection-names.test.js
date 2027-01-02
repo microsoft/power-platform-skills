@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// Two tables with one collection name: Dataverse makes the second without an error, and the address of the rows then leads to the newest one
-// (live-verified). A build looks before its first write, stops where it would bring that about or add rows by such an address, and its advice works.
+// Two tables with one collection name: Dataverse makes the second without an error, and the address of the rows then leads to the one or to the other
+// (live-verified). A build looks before its first write, stops where it would bring that about or write by such an address, and its advice works.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
@@ -96,95 +96,97 @@ test('two new tables of one spec stop it in the same way', async () => {
   assert.match(stopped.error, /'contoso_boxes', which table 'contoso_Box' of this spec would get too\./);
 });
 
-test('two tables that are there with one name, and nothing says which is newer: a build goes on with one warning, and one with rows for either stops before it looks for a row', async () => {
-  const { build, setOf } = organization();
-  assert.equal((await build(specOf(['contoso_Box', 'contoso_Visit']))).ok, true);
-  setOf('contoso_visit').EntitySetName = 'contoso_boxes';
-  const plain = await build(specOf(['contoso_Box', 'contoso_Visit']));
-  assert.deepEqual([plain.ok, plain.warnings.length], [true, 1]);
-  assert.match(plain.warnings[0], /table 'contoso_Box' has the collection name 'contoso_boxes', and so has table 'contoso_Visit'.*The build goes on/);
-  const spec = specOf(['contoso_Box', 'contoso_Visit'], ROWS('contoso_Visit'));
-  const stopped = await build(spec, { sampleData: true });
-  assert.deepEqual([stopped.ok, stopped.writes], [false, []]);
-  assert.match(stopped.error, /table 'contoso_Visit' has the collection name.*creation times are missing or equal, so it can not be told which.*Build without sample rows/);
-  assert.match(plain.warnings[0], /creation times are missing or equal/);
-  assert.equal((await build(spec)).ok, true, 'without the rows, as it says');
-  setOf('contoso_visit').CreatedOn = '2027-01-01T00:00:00Z';
-  setOf('contoso_box').CreatedOn = null;
-  assert.equal((await build(spec, { sampleData: true })).ok, false, 'one of them does not say when it was made');
-});
-
-test('the newer of two tables with one name takes its sample rows as before, also those that are there already, and the older one stops the build', async () => {
+test('two tables that are there with one name: a build of an app that holds its table goes on with one warning, and one with rows for either stops before it looks for a row', async () => {
   const { org, build, setOf } = organization();
-  // The offline organization leads an address to the first table it finds, so the newer one is made first here.
   const both = ['contoso_Visit', 'contoso_Box'];
-  await build(specOf(both));
+  assert.equal((await build(specOf(both))).ok, true);
   Object.assign(setOf('contoso_box'), { CreatedOn: '2026-12-31T23:59:59Z' });
   Object.assign(setOf('contoso_visit'), { EntitySetName: 'contoso_boxes', CreatedOn: '2027-01-01T00:00:00Z' });
-  const rows = () => [...org.rowsOf('contoso_boxes').values()].map((r) => [r.data.contoso_name, 'contoso_visitid' in r.data]);
-  for (const added of [1, 0]) {
-    const built = await build(specOf(both, ROWS('contoso_Visit')), { sampleData: true });
-    assert.deepEqual([built.ok, built.warnings.length, built.writes.filter((w) => w.includes('/contoso_boxes')).length, rows()], [true, 1, added, [['Apollo', true]]]);
-    assert.match(built.warnings[0], /The build goes on\. The newest is 'contoso_Visit', so sample rows can be added to that table and to no other/);
+  const plain = await build(specOf(both));
+  assert.deepEqual([plain.ok, plain.warnings.length], [true, 1]);
+  assert.match(plain.warnings[0], /table 'contoso_Visit' \(made 2027-01-01\) has the collection name 'contoso_boxes', and so has table 'contoso_Box' \(made 2026-12-31\)\..*The build goes on\. But rows that people add/);
+  for (const filled of both) { // whichever was made last: each server answers with one of them, and not with the newer one alone
+    const spec = specOf(both, ROWS(filled));
+    const stopped = await build(spec, { sampleData: true });
+    assert.deepEqual([stopped.ok, stopped.writes, stopped.warnings], [false, [], []]);
+    assert.match(stopped.error, new RegExp(`table '${filled}' .*The sample rows of '${filled}' could be .*Build without sample rows`));
+    assert.equal((await build(spec)).ok, true, 'without the rows, as it says');
   }
-  const older = await build(specOf(both, ROWS('contoso_Box')), { sampleData: true });
-  assert.deepEqual([older.ok, older.writes, older.warnings, rows()], [false, [], [], [['Apollo', true]]], 'nothing says that the build goes on');
-  assert.match(older.error, /table 'contoso_Box' has the collection name.*That is 'contoso_Visit' here\..*Build without sample rows/);
+  assert.equal(org.rowsOf('contoso_boxes').size, 0);
 });
 
 // The tables the app 'Desk' holds, by name.
 const layerOfDesk = (org) => [...org.rowsOf('appmodules').values()].find((r) => r.data.name === 'Desk')?.data.appmoduleidunique;
 const tablesOfDesk = (org) => [...org.rowsOf('appmodulecomponents').values()].filter((r) => r.data.componenttype === 1 && r.data._appmoduleidunique_value === layerOfDesk(org))
   .map((r) => [...org.metadata.tables.values()].find((t) => t.MetadataId.toLowerCase() === r.data.objectid.toLowerCase())?.LogicalName).sort();
-test('an app is given the older table of a name by its own type, a new app and one that is there: never the other table', async () => {
+test('a table of a shared name is never put into an app: one the app holds is left out of the request, one it does not hold stops the build, and the way out ends green', async () => {
   const { org, build, setOf } = organization();
-  const earlier = specOf(['contoso_Visit', 'contoso_Box', 'contoso_Crate']);
+  const names = ['contoso_Visit', 'contoso_Box', 'contoso_Crate'];
+  const earlier = specOf(names);
   earlier.app.name = 'Stock';
   await build(earlier);
+  assert.equal((await build(specOf(['contoso_Visit', 'contoso_Crate']))).ok, true);
+  assert.deepEqual(tablesOfDesk(org), ['contoso_visit']);
   Object.assign(setOf('contoso_visit'), { CreatedOn: '2026-12-30T00:00:00Z' });
-  Object.assign(setOf('contoso_crate'), { CreatedOn: '2026-12-30T00:00:00Z' });
   Object.assign(setOf('contoso_box'), { EntitySetName: 'contoso_visits', CreatedOn: '2027-01-01T00:00:00Z' });
-  assert.deepEqual(tablesOfDesk(org), []);
-  for (const [app, expected] of [[{}, ['contoso_visit']], [{ tables: ['contoso_crate'] }, ['contoso_crate', 'contoso_visit']]]) {
-    const spec = specOf(['contoso_Visit', 'contoso_Crate']);
-    Object.assign(spec.app, app);
-    const built = await build(spec);
-    assert.deepEqual([built.ok, built.warnings.length, tablesOfDesk(org)], [true, 1, expected], built.error);
-  }
-  // The app is there, and its hidden table and one of its navigation get a newer table of their name.
+  const again = await build(specOf(['contoso_Visit', 'contoso_Crate']));
+  assert.deepEqual([again.ok, again.warnings.length, tablesOfDesk(org)], [true, 1, ['contoso_visit']], again.error);
+  // A new app, and a table the app does not hold yet: hidden, and in the navigation.
+  const fresh = specOf(['contoso_Visit']);
+  fresh.app.name = 'Depot';
+  const hidden = specOf(['contoso_Visit', 'contoso_Crate']);
   setOf('contoso_box').EntitySetName = 'contoso_crates';
-  const spec = specOf(['contoso_Visit', 'contoso_Crate']);
-  spec.appShell.areas[0].groups[0].subAreas.push({ entity: 'contoso_crate', title: 'Second' });
-  for (const row of [...org.rowsOf('appmodulecomponents').values()]) if (row.data.objectid.toLowerCase() === setOf('contoso_crate').MetadataId.toLowerCase()) org.rowsOf('appmodulecomponents').delete(row.id);
-  const again = await build(spec);
-  assert.deepEqual([again.ok, tablesOfDesk(org)], [true, ['contoso_crate', 'contoso_visit']], again.error);
+  hidden.app.tables = ['contoso_crate'];
+  const shown = specOf(['contoso_Visit', 'contoso_Crate']);
+  shown.appShell.areas[0].groups[0].subAreas.push({ entity: 'contoso_crate', title: 'Second' });
+  for (const spec of [hidden, shown]) {
+    const stopped = await build(spec);
+    assert.deepEqual([stopped.ok, stopped.writes], [false, []]);
+    assert.match(stopped.error, /The app does not hold 'contoso_Crate' yet, .*Give 'contoso_Crate' another schemaName .*a new table is made, .*Or take it out of the navigation and of app\.tables\./);
+  }
+  setOf('contoso_box').EntitySetName = 'contoso_visits';
+  const stopped = await build(fresh);
+  assert.deepEqual([stopped.ok, stopped.writes], [false, []]);
+  const renamed = specOf(['contoso_Trip']);
+  renamed.app.name = 'Depot';
+  assert.equal((await build(renamed)).ok, true, 'another schemaName, as it says');
 });
 
-test('a table of the app the spec does not declare is asked about too; its own type that can not be read stops the run', async () => {
-  const two = [['contoso_box', 'contoso_boxes', '2026-01-01T00:00:00Z'], ['contoso_case', 'contoso_boxes', '2026-01-02T00:00:00Z']];
+test('what the app holds is asked only where a name is shared, a table the spec does not declare is looked at too, and what can not be read stops the run', async () => {
+  const [id, layer] = ['aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000001'];
   const spec = specOf(['contoso_Crate']);
   spec.app.tables = ['contoso_box', 'account'];
-  const asked = [];
-  const run = (definition) => {
+  const run = async ({ shared = true, held = [id], parts = 200 } = {}) => {
+    const asked = [];
     const slot = { rewrite: 'of an attempt before' };
-    const provision = { [Symbol.for('power-platform-skills.model-apps.refused-writes')]: slot, dataverse: { get: async (url) => { asked.push(decodeURIComponent(url)); return url.includes('(LogicalName=') ? definition : { status: 200, body: { value: two.map(([LogicalName, EntitySetName, CreatedOn]) => ({ LogicalName, EntitySetName, CreatedOn })) } }; } } };
-    return checkCollectionNames({ spec, makesTables: true, addsRows: false, writesApp: true, provision, sessions: [provision] }).then(() => slot.rewrite, (error) => ({ error, left: slot.rewrite }));
+    const rows = [['contoso_box', 'contoso_boxes'], ...(shared ? [['contoso_case', 'contoso_boxes']] : [])].map(([LogicalName, EntitySetName]) => ({ LogicalName, EntitySetName }));
+    const answers = [[/\/EntityDefinitions\?/, { value: rows }], [/\/EntityDefinitions\(/, { MetadataId: id, EntitySetName: 'contoso_boxes' }], [/\/appmodules\//, { value: [{ appmoduleid: id, appmoduleidunique: layer, componentstate: 0 }] }], [/\/appmodulecomponents\?/, { value: held.map((objectid) => ({ objectid, componenttype: 1 })) }, parts]];
+    const get = async (url) => { asked.push(decodeURIComponent(url)); const [, body, status = 200] = answers.find(([address]) => address.test(url)); return { status, body }; };
+    const provision = { [Symbol.for('power-platform-skills.model-apps.refused-writes')]: slot, dataverse: { get }, findArtifact: async () => id };
+    const error = await checkCollectionNames({ spec, makesTables: true, addsRows: false, writesApp: true, provision, sessions: [provision] }).then(() => null, (thrown) => thrown.message);
+    return { asked, error, rewrite: slot.rewrite };
   };
-  const id = 'AAAAAAAA-0000-4000-8000-000000000001';
-  const rewrite = await run({ status: 200, body: { MetadataId: id, PrimaryIdAttribute: 'contoso_boxid' } });
-  assert.match(asked[0], /LogicalName eq 'contoso_box' .*EntitySetName eq 'contoso_boxes'/);
-  assert.doesNotMatch(asked[0], /account/);
-  const byName = { '@odata.id': `contoso_boxes(${id.toLowerCase()})` };
-  const byType = { '@odata.type': 'Microsoft.Dynamics.CRM.contoso_box', contoso_boxid: id };
-  const form = { '@odata.type': 'Microsoft.Dynamics.CRM.systemform', formid: id };
-  assert.deepEqual(rewrite('post', ['https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents', { AppId: 'a', Components: [byName, form] }, { headers: {} }])[1].Components, [byType, form]);
-  const part = (component) => `POST https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents HTTP/1.1\r\n\r\n${JSON.stringify({ AppId: 'a', Components: [component, form] })}\r\n`;
-  assert.equal(rewrite('postRaw', ['https://contoso.crm.dynamics.com/api/data/v9.0/$batch', part(byName)])[1], part(byType));
-  const other = ['https://contoso.crm.dynamics.com/api/data/v9.0/contoso_boxes', byName];
-  assert.equal(rewrite('post', other), other, 'another request stays as it is');
-  const unread = await run({ status: 503 });
-  assert.match(unread.error.message, /'contoso_box' shares its collection name with 'contoso_case'.*HTTP 503.*Nothing was written/s);
-  assert.equal(unread.left, null);
+  const alone = await run({ shared: false });
+  assert.deepEqual([alone.asked.length, alone.error, alone.rewrite], [1, null, null], 'one read, and every request stays as it is');
+  assert.match(alone.asked[0], /LogicalName eq 'contoso_box' .*EntitySetName eq 'contoso_boxes'/);
+  assert.doesNotMatch(alone.asked[0], /account/);
+  const { rewrite, error } = await run();
+  assert.equal(error, null);
+  const [ours, form] = [{ '@odata.id': `contoso_boxes(${id})` }, { '@odata.type': 'Microsoft.Dynamics.CRM.systemform', formid: id }];
+  const other = { '@odata.id': 'contoso_crates(aaaaaaaa-0000-4000-8000-000000000002)' };
+  const action = 'https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents';
+  const part = (Components) => `POST ${action} HTTP/1.1\r\n\r\n${JSON.stringify({ AppId: 'a', Components })}\r\n`;
+  for (const [given, left] of [[[ours, other, form], [other, form]], [[other, ours], [other]], [[form, ours, other], [form, other]]]) {
+    assert.deepEqual(rewrite('post', [action, { AppId: 'a', Components: given }, { headers: {} }])[1], { AppId: 'a', Components: left });
+    assert.equal(rewrite('postRaw', ['https://contoso.crm.dynamics.com/api/data/v9.0/$batch', part(given)])[1], part(left));
+  }
+  assert.throws(() => rewrite('post', [action, { AppId: 'a', Components: [ours] }]), /was not sent/);
+  const elsewhere = ['https://contoso.crm.dynamics.com/api/data/v9.0/contoso_boxes', ours];
+  assert.equal(rewrite('post', elsewhere), elsewhere, 'another request stays as it is');
+  for (const [stopped, says] of [[await run({ held: [] }), /The app does not hold 'contoso_box' yet, .*\. Take it out of the navigation and of app\.tables\.\nNothing was written/], [await run({ parts: 503 }), /could not be read .*503.*Build again\.\nNothing was written/]]) {
+    assert.match(stopped.error, says);
+    assert.equal(stopped.rewrite, null);
+  }
 });
 
 // The words alone, over a list of tables as Dataverse answers it: [logical name, collection name, when it was made].
@@ -205,11 +207,12 @@ test('of three tables with one name the newest is named; a table without a colle
 test('adding rows alone speaks of nothing else, and a table that should be there is not given another name', async () => {
   const two = [['contoso_box', 'contoso_boxes', '2026-01-01T00:00:00Z'], ['contoso_case', 'contoso_boxes', '2026-01-02T00:00:00Z']];
   const alone = { makesTables: false, alone: true };
-  const older = await checked(two, { spec: specOf(['contoso_Box'], ROWS('contoso_Box')), ...alone });
-  const newest = await checked(two, { spec: specOf(['contoso_Case'], ROWS('contoso_Case')), ...alone });
-  assert.match(older.error, /Take the rows of 'contoso_Box' out of sampleData and add the others again\./);
-  assert.deepEqual([newest.error, newest.warnings.length], [null, 1]);
-  for (const text of [older.error, newest.warnings[0]]) assert.doesNotMatch(text, /--sample-data|[Bb]uild/);
+  for (const name of ['contoso_Box', 'contoso_Case']) {
+    const { error, warnings } = await checked(two, { spec: specOf([name], ROWS(name)), ...alone });
+    assert.match(error, new RegExp(`Take the rows of '${name}' out of sampleData and add the others again\\.`));
+    assert.doesNotMatch(error, /--sample-data|[Bb]uild/);
+    assert.deepEqual(warnings, []);
+  }
   const absent = specOf(['contoso_Boxe']);
   absent.entities[0].existing = true;
   const { error } = await checked(two, { spec: absent });

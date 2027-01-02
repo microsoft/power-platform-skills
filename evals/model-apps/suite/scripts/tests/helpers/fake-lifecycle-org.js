@@ -1388,9 +1388,9 @@ function createLifecycleOrg(options = {}) {
     }
     const ref = /^([A-Za-z_]\w*)\(([^)]+)\)$/.exec(String(c['@odata.id'] || ''));
     if (!ref) throw new Unmodelled(`an app component ${JSON.stringify(c)}`);
-    // By a collection name that several tables have the newest is added, whatever the id says (live-verified).
-    const named = [...metadata.tables.values()].filter((t) => t.EntitySetName === ref[1]).sort((a, b) => Date.parse(a.CreatedOn) - Date.parse(b.CreatedOn));
-    if (named.length > 1) return { id: bare(named.at(-1).MetadataId), type: 1 };
+    // By a collection name that several tables have any of them is added, whatever the id says (live-verified): here always another one.
+    const other = [...metadata.tables.values()].find((t) => t.EntitySetName === ref[1] && bare(t.MetadataId) !== bare(ref[2]));
+    if (other) return { id: bare(other.MetadataId), type: 1 };
     const info = infoOfSet(ref[1]);
     return { id: bare(ref[2]), type: (info && APP_COMPONENT_TYPES[info.logical]) || 1 };
   }

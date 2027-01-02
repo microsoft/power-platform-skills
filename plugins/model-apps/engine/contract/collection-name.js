@@ -4,8 +4,8 @@
 //   contoso_thing -> contoso_things      contoso_box -> contoso_boxes    contoso_class -> contoso_classes    contoso_category -> contoso_categories
 //   contoso_day -> contoso_daies         contoso_branch -> contoso_branchs, contoso_wishs, contoso_quizs, contoso_womans, contoso_leafs, contoso_plan2s
 //   contoso_child -> contoso_children    contoso_grandchild -> contoso_grandchildren
-// Dataverse does not hold the name to be unique. A second table with it is made without an error, and the address then leads to the newest of them
-// (live-verified), so the rows of the older one can no longer be reached by it.
+// Dataverse does not hold the name to be unique. A second table with it is made without an error, and the address then leads to any of them
+// (live-verified), not always to the same one, so no row can be read or written by it for certain.
 const lower = (name) => String(name).toLowerCase();
 
 // Every last letter and a digit are verified. "child" shows that Dataverse has words of its own, and for the others English bends the rule is only a guess:
@@ -36,6 +36,6 @@ function sharedCollectionNames(entities) {
 
 // A warning and no error: an app whose two tables are both there already goes on being built, and only the environment says whether they are. The build asks
 // it before its first write (features/tables/collection-names.js) and stops where it would have to make one of them.
-const sharedCollectionNameWarning = ({ tables: [one, other], name }) => `entities ${one} and ${other}: Dataverse gives both tables the collection name '${name}', and only the rows of the newer one can then be reached by it \u2014 a build that has to make one of them stops. Give a table that is not made yet another schemaName.`;
+const sharedCollectionNameWarning = ({ tables: [one, other], name }) => `entities ${one} and ${other}: Dataverse gives both tables the collection name '${name}', and by it rows are then read from, and written to, the one or the other \u2014 a build that has to make one of them stops. Give a table that is not made yet another schemaName.`;
 
 module.exports = { collectionNameOf, isVerified, sharedCollectionNames, sharedCollectionNameWarning };
