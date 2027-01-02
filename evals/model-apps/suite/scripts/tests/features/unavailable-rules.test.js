@@ -173,6 +173,55 @@ test('a build of a spec that has no rules any more drops the record', async () =
   assert.deepEqual((await w.verify(specOf('Lock A'))).red, ['new_ticket.Lock A']);
 });
 
+// The mark beside a record that could not be emptied (`<sha>.json.void`) can be left behind once the record itself can be written again.
+test('a mark that cannot be removed makes nobody doubt a newer record: the build says so and names the file, and verify says of each rule what the build said', async (t) => {
+  const w = workspace();
+  const spec = specOf('Lock A');
+  await w.build(spec);
+  const snapshots = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+  const write = snapshots.writeFileAtomic;
+  const inFolder = (file) => path.basename(path.dirname(String(file))) === DIRECTORY;
+  const locked = t.mock.method(snapshots, 'writeFileAtomic', (file, ...rest) => {
+    if (inFolder(file) && file.endsWith('.json')) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+    return write(file, ...rest);
+  });
+  assert.equal((await w.build(spec)).error.code, 'rule-record-not-writable');
+  const mark = w.records().find((file) => file.endsWith('.void'));
+  assert.ok(mark);
+  assert.deepEqual((await w.verify(spec)).red, ['new_ticket.Lock A'], 'the old record counts for nothing');
+  locked.mock.restore();
+  const unlink = fs.unlinkSync;
+  const kept = t.mock.method(fs, 'unlinkSync', (file, ...rest) => {
+    if (String(file).endsWith('.void')) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+    return unlink(file, ...rest);
+  });
+  for (const run of ['the first', 'the second']) {
+    w.warnings.length = 0;
+    const { result, error } = await w.build(spec);
+    assert.equal(error, undefined, run);
+    assert.deepEqual(result.skipped.businessRules, ['new_ticket|Lock A'], run);
+    const v = await w.verify(spec);
+    assert.deepEqual([v.ok, v.notHere, v.red], [true, ['business-rule:new_ticket.Lock A'], []], `${run}: verify says what the build said`);
+    const said = w.warnings.filter((m) => m.includes(path.join(w.workspaceDir, DIRECTORY, mark)));
+    assert.equal(said.length, 1, `${run}: ${w.warnings}`);
+    assert.match(said[0], /could not remove .*Delete that file/);
+  }
+  // The record locked once more, with the old mark still there: what it names is out of date again.
+  const again = t.mock.method(snapshots, 'writeFileAtomic', (file, ...rest) => {
+    if (inFolder(file) && file.endsWith('.json')) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+    return write(file, ...rest);
+  });
+  const { error } = await w.build(spec);
+  assert.equal(error.code, 'rule-record-not-writable');
+  assert.ok(error.message.includes(mark), `the mark is named: ${error.message}`);
+  assert.deepEqual((await w.verify(spec)).red, ['new_ticket.Lock A']);
+  again.mock.restore();
+  kept.mock.restore();
+  await w.build(spec, () => {});
+  assert.equal((await w.verify(spec)).ok, true);
+  assert.ok(w.records().every((file) => !file.endsWith('.void')));
+});
+
 // A record of an earlier build that nobody can empty now: every write under the folder, or only that of the record itself, is refused.
 test('a rule that a record names which cannot be emptied is not created in that run: the build says why and ends incomplete, and a verify on its own does not pass for it', async (t) => {
   for (const [what, refusedWrite] of [['the record alone', (file) => file.endsWith('.json')], ['the whole folder', () => true]]) {
@@ -192,7 +241,8 @@ test('a rule that a record names which cannot be emptied is not created in that 
     assert.deepEqual(sent, ['Lock B'], `${what}: only the rule the record does not name`);
     assert.ok(error, `${what}: the run does not end complete`);
     assert.deepEqual([error.code, error.retry], ['rule-record-not-writable', 'never']);
-    assert.match(error.message, /business rule "Lock A" on new_ticket: it was not created, and nothing was sent for it\. .* Delete the file .*\.json, or make it writable, then run the same command again/);
+    assert.match(error.message, /business rule "Lock A" on new_ticket: it was not created, and nothing was sent for it\. .* Delete the file /);
+    assert.match(error.message, what === 'the record alone' ? /\.json and its mark .*\.json\.void, or make them writable, then run the same command again/ : /\.json, or make it writable, then run the same command again/);
     assert.ok(error.message.includes(path.join(w.workspaceDir, DIRECTORY, name)), error.message);
     if (what === 'the record alone') {
       const v = await w.verify(spec);

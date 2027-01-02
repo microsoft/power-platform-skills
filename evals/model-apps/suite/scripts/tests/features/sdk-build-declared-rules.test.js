@@ -404,6 +404,39 @@ const capabilityMissing = (sdk) => {
   sdk.pushPrepared = async () => { throw Object.assign(new Error('business rule capability is unavailable before transport'), { code: 'BUSINESS_RULE_API_UNAVAILABLE' }); };
 };
 
+test('a declared rule that a record names which cannot be emptied is not created in that run, and the run ends incomplete; one that is there is still settled', async (t) => {
+  const { DIRECTORY } = require('../../../../../../plugins/model-apps/engine/state/unavailable-rules.js');
+  const snapshots = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+  const write = snapshots.writeFileAtomic;
+  const lock = () => t.mock.method(snapshots, 'writeFileAtomic', (file, ...rest) => {
+    if (path.basename(path.dirname(file)) === DIRECTORY && file.endsWith('.json')) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+    return write(file, ...rest);
+  });
+  await withRules(true, async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('declared-rules-');
+    const left = await build(wire, dir, specWith([RULE]), { configureSdk: capabilityMissing });
+    assert.equal(left.err, undefined, chainText(left.err));
+    const locked = lock();
+    // The other rule is not in the record.
+    const held = await build(wire, dir, specWith([RULE, LOCK]));
+    assert.deepEqual(held.writes.filter((e) => /CreateProcess/.test(e.path)).map((e) => e.body.Entity.name), [LOCK.name], 'only the rule the record does not name is created');
+    assert.ok(held.err, 'the run does not end complete');
+    assert.match(chainText(held.err), /"Hide notes when closed" on new_ticket: it was not created, and nothing was sent for it\. .* Delete the file .*\.json/);
+    assert.equal(held.err.code, 'rule-record-not-writable');
+    // A rule of that name that is there is read and judged as ever: nothing of that waits for the record.
+    const row = [...wire.rows.values()][0];
+    wire.rows.set('00000000-0000-4000-8000-0000000000aa', { ...row, workflowid: '00000000-0000-4000-8000-0000000000aa', name: RULE.name });
+    const there = await build(wire, dir, specWith([RULE, LOCK]));
+    assert.match(chainText(there.err), /a business rule of this name already exists/);
+    wire.rows.delete('00000000-0000-4000-8000-0000000000aa');
+    locked.mock.restore();
+    const last = await build(wire, dir, specWith([RULE, LOCK]));
+    assert.equal(last.err, undefined, chainText(last.err));
+    assert.deepEqual([...wire.rows.values()].map((r) => r.name).sort(), [RULE.name, LOCK.name].sort());
+  });
+});
+
 test('the capability-unavailable skip writes nothing, an adopted rule does not count as created, and the skip never hides a declared rule\'s outstanding write', async () => {
   await withRules(true, async () => {
     // Control: unavailable before transport, every declared rule is skipped and nothing is sent or bound.

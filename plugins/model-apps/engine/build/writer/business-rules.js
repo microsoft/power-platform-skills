@@ -301,11 +301,11 @@ async function businessRulesPhase(callInputs, attemptState) {
           });
           return;
         }
+        if (leftOut.holds(rule, attemptState)) return;
         leftOut(rule);
-        runner.skip('business-rules', `${label} (unsupported in this environment)`);
-        return;
+        runner.skip('business-rules', `${label} (unsupported in this environment)`); return;
       }
-      let unavailable = null;
+      let unavailable = null, held = '';
       await runner.run('business-rules', label, async () => {
         const store = bindingGroups && bindingGroups.store;
         // Every write of the rule is screened by the gate of THIS store (its effect record is what makes the write send-once); on the engine route the workflow port binds it, to the store the owner latched.
@@ -350,7 +350,7 @@ async function businessRulesPhase(callInputs, attemptState) {
             // #796: the rule's table when this invocation created it, so an identity read that meets the table's metadata-cache lag
             // is read again in place within the build's one retry allowance (`retryFreshRead`) rather than stopping it.
             freshTable: createdTables.has(String(rule.entity).toLowerCase()) ? String(rule.entity).toLowerCase() : null,
-            retryFreshRead,
+            retryFreshRead, holdCreate: () => (held = leftOut.holds(rule, attemptState, true)),
           }, bound ? boundRunner(bound, 'provision') : undefined);
         } catch (err) {
           // Every stop of a declared rule is final for this run - a refusal (workflow-edit-refused, rule-drift, ...) or a held
@@ -362,7 +362,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         if (out && out.skipped === 'unavailable') {
           // The documented "this environment cannot host rules" answer to a create that wrote nothing. It means that only for the
           // first create of this build: once a rule was created here, the environment plainly hosts them and the answer is a failure.
-          if (businessRulesCreated > 0) {
+          if (businessRulesCreated > 0 && !held) {
             throw halt('business-rules', label, 'business-rule-unavailable-after-create', {
               cause: refusal(`${label}: the create was refused as if this environment could not host business rules, but this build already created ${businessRulesCreated === 1 ? 'a rule' : `${businessRulesCreated} rules`} here, so the refusal is a failure, not a platform limit: ${diagnosticText((out.cause && out.cause.message) || out.cause || '').replace(/\s+/g, ' ').slice(0, 300)}`, { code: 'business-rule-unavailable-after-create' }),
             });
@@ -377,7 +377,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         if (out && out.id) result.created.businessRules[`${entityLogical}|${rule.name}`] = out.id;
       }, {
         skipIf: (err) => {
-          if (!unavailable || err !== unavailable) return false;
+          if (!unavailable || err !== unavailable || held) return held;
           businessRulesSwitchedOff = true;
           leftOut(rule);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {

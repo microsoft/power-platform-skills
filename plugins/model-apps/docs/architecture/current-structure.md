@@ -125,7 +125,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
 | `engine/managed/` | 4 | 54 | ~16,600 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
-| `engine/state/` | 3 | 17 | ~2,800 |
+| `engine/state/` | 3 | 17 | ~2,900 |
 | `engine/transport/` | 2 | 46 | ~12,200 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
