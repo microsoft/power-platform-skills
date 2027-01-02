@@ -37,12 +37,12 @@ function named(entry) {
   }
   if (Array.isArray(one.cells)) {
     const cells = one.cells.map(named);
-    return { key: cells.length && cells[0].key ? `row ${cells[0].key}` : null, label: cells.map((cell) => cell.label).join(' beside ') || 'an empty row', row: cells.map((cell) => cell.key) };
+    return { key: !cells.length ? 'an empty row' : cells[0].key ? `row ${cells[0].key}` : null, label: cells.map((cell) => cell.label).join(' beside ') || 'an empty row', row: cells.map((cell) => cell.key) };
   }
   // A column has no name of its own: it is known by the sections in it, as a row is by its cells.
   if (Array.isArray(one.sections)) {
     const sections = one.sections.map(named);
-    return { key: sections.length && sections[0].key ? `column ${sections[0].key}` : null, label: sections.map((part) => part.label).join(' beside ') || 'an empty column', row: sections.map((part) => part.key), column: true };
+    return { key: !sections.length ? 'an empty column' : sections[0].key ? `column ${sections[0].key}` : null, label: sections.map((part) => part.label).join(' beside ') || 'an empty column', row: sections.map((part) => part.key), column: true };
   }
   const label = 'rows' in one ? quoted('section', one) : 'columns' in one ? quoted('tab', one) : 'position' in one ? quoted('tile', one) : 'control' in one || 'colspan' in one ? cellLabel(one) : null;
   const key = one.id || (one.control && one.control.fieldName) || one.name;

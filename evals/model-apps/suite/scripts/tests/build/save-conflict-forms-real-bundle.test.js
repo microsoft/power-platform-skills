@@ -221,8 +221,9 @@ test('every sentence of the stop is what the approved build then does, with anot
       at.meet(FORM, at.theirs.form(change));
       refused(await at.build(spec(WIDER)));
     }
+    // Without the flag it does not get as far as the list, and says all the same whose the fields are.
     const refusal = await at.build(spec(WIDER));
-    if (!/--authorize/.test(refusal.message)) assert.match(refusal.message, /cnf_phone/);
+    assert.match(refusal.message, /removes field\(s\): cnf_phone, cnf_branchid\. Of these someone else, or another build, added cnf_phone, cnf_branchid to the form after this folder had read it/);
     const before = at.xml();
     const stop = await at.build(spec(WIDER), destructive);
     const key = asks(at, stop, /with what someone else saved there and may not have published yet, but for what the list says it changes\. To keep something this build would change, put it into the spec first/);
@@ -248,20 +249,35 @@ test('a field another maker put into another section is said as moved, and the a
   const at = await desk();
   const moved = ({ formxml }) => {
     const row = /<row>(?:(?!<\/row>).)*datafieldname="cnf_note"(?:(?!<\/row>).)*<\/row>/.exec(formxml)[0];
-    return { formxml: formxml.replace(row, '').replace('</sections>', () => `<section name="theirs" id="{11111111-1111-4111-8111-111111111111}" showlabel="true" columns="1"><labels><label description="Extra" languagecode="1033" /></labels><rows>${row}</rows></section></sections>`) };
+    const theirs = row.replace(/(<labels><label description=")[^"]*/, '$1Their note');
+    assert.notEqual(theirs, row);
+    return { formxml: formxml.replace(row, '').replace('</sections>', () => `<section name="theirs" id="{11111111-1111-4111-8111-111111111111}" showlabel="true" columns="1"><labels><label description="Extra" languagecode="1033" /></labels><rows>${theirs}</rows></section></sections>`) };
   };
   at.meet(FORM, at.theirs.form(moved));
   refused(await at.build(spec(WIDER)));
   const stop = await at.build(spec(WIDER));
-  const key = asks(at, stop, /\n {2}- the field cnf_note: moved there from the section "Main" to the section "Extra", this build would move it back/);
+  const key = asks(at, stop, /\n {2}- the field cnf_note: moved there from the section "Main" to the section "Extra" and changed \(the field cnf_note: its control\.label from "note" to "Their note"[^\n]*\), this build would move it back/);
+  const said = stop.message.split('\n  - ').find((one) => one.startsWith('the field cnf_note'));
   assert.doesNotMatch(stop.message, /cnf_note in the section/);
   assert.equal(await at.build(spec(WIDER), { authorizedOverwrite: [key] }), null);
   const main = /<section(?:(?!<\/section>).)*description="Main"(?:(?!<\/section>).)*<\/section>/.exec(at.xml())[0];
   assert.deepEqual(has(main, 'datafieldname="cnf_note"', 'datafieldname="cnf_budget"'), [true, true]);
+  // Their caption is kept unless the list says that it is replaced.
+  assert.equal(at.xml().includes('description="Their note"'), !/from "Their note" to|put it in anew/.test(said), said);
   // The section is theirs, and as the list says: gone with what was in it, or there.
   const line = stop.message.split('\n  - ').find((one) => one.startsWith('the section "Extra"'));
   assert.ok(line, stop.message);
   assert.equal(at.xml().includes('description="Extra"'), !/this build would take it out$/.test(line), line);
+});
+
+test('fields this build takes off a form nobody has touched are not laid to anybody', async () => {
+  const at = await desk(spec(WIDER));
+  const stop = await at.build(spec());
+  assert.match(stop.message, /removes field\(s\): cnf_budget$/);
+  // Nor is one that was there already, where another was added meanwhile.
+  at.meet(FORM, at.theirs.form(turned));
+  refused(await at.build(spec({ fields: ['cnf_name', 'cnf_note', 'cnf_budget', 'cnf_phone'] })));
+  assert.match((await at.build(spec())).message, /removes field\(s\): cnf_budget$/);
 });
 
 test('a table held for a form that is not there any more is published once the forms are done', async () => {

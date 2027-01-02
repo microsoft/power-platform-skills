@@ -80,10 +80,12 @@ test('a field that is in another section now is said as moved, with both ends, a
   assert.deepEqual(said(before, there, there), [`${moved}this build keeps it so`]);
   assert.deepEqual(said(before, there, before), [`${moved}this build would move it back`]);
   // Put back as the spec has it, under an id drawn anew.
-  assert.deepEqual(said(before, there, two([row(name), row(added('budget'))], [row(field('3', 'phone'))], [])), [`${moved}this build would move it back`]);
+  assert.deepEqual(said(before, there, two([row(name), row(added('budget'))], [row(field('3', 'phone'))], [])), [`${moved}this build would move it back and put it in anew, with the settings of the spec`]);
   assert.deepEqual(said(before, there, two([row(name)], [row(field('3', 'phone'))], [row(budget)])), [`${moved}this build would move it to the section "Last"`]);
   assert.deepEqual(said(before, there, two([row(name)], [row(field('3', 'phone'))], [])), [`${moved}this build would take it out`]);
-  assert.deepEqual(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), before), ['the field budget: moved there from the section "Main" to the section "More" and changed (the field budget: its control.label from "budget" to "Theirs"), this build would move it back']);
+  assert.deepEqual(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), before), ['the field budget: moved there from the section "Main" to the section "More" and changed (the field budget: its control.label from "budget" to "Theirs"), this build would move it back and change it (the field budget: its control.label from "Theirs" to "budget")']);
+  // The build puts one of its own there, under an id drawn anew.
+  assert.match(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), two([row(name), row(added('budget'))], [row(field('3', 'phone'))], []))[0], /, this build would move it back and put it in anew, with the settings of the spec$/);
   // One that was put in there, which the build puts where the spec has it, is not taken out.
   assert.deepEqual(said(two([row(name)], [], []), two([row(name)], [row(budget)], []), two([row(name), row(budget)], [], [])), ['the field budget in the section "More": added there, this build would move it to the section "Main"']);
   // And one that was taken out there and that the build puts into another section.
@@ -91,6 +93,24 @@ test('a field that is in another section now is said as moved, with both ends, a
   // The edit that was not confirmed had moved it: nobody else's.
   assert.equal(changedThere(before, there, there, there)[0].own, true);
   assert.deepEqual(leftOfEdit(before, there, before, before), ['the field budget: moved from the section "Main" to the section "More" in the edit that was not saved']);
+});
+
+test('a row that is left empty is one the others can be told from, and two of them are not', () => {
+  const [name, note] = [field('1', 'name'), field('2', 'note')];
+  const saving = main(row(name), row(), row(added('note')));
+  assert.equal(said(main(row(name), row(note)), main(row(name), row()), saving)[0], 'the field note in the section "Main": taken out there, this build would save it again');
+  for (const line of said(main(row(name), row(note), row()), main(row(name), row(), row()), main(row(name), row(), row(), row(added('note'))))) assert.match(line, /this build may change it$/);
+});
+
+test('a list that gained or lost an entry of nothing gives a list all the same', () => {
+  for (const at of [(copy) => copy.tabs, (copy) => copy.tabs[0].columns, (copy) => copy.tabs[0].columns[0].sections, (copy) => copy.tabs[0].columns[0].sections[0].rows, (copy) => copy.tabs[0].columns[0].sections[0].rows[0].cells, (copy) => copy.bag.c]) {
+    const more = structuredClone(BASE);
+    at(more).push(null);
+    for (const [base, there] of [[BASE, more], [more, BASE]]) {
+      for (const wanted of [base, there]) assert.ok(said(base, there, wanted).length > 0);
+      assert.ok(leftOfEdit(base, there, base, base).length > 0);
+    }
+  }
 });
 
 test('no promise of a part the copy does not have as it is there', () => {
@@ -140,11 +160,13 @@ test('whatever somebody and the build do with the fields of three sections, each
         said += 1;
         const promise = line.slice(line.lastIndexOf(', this build ') + 2);
         const text = `case ${i}: ${line} | there ${is} ${label}, saved ${then} ${saved}`;
-        const moved = /^this build would (?:move it to|put it into) the section "([^"]*)"$/.exec(promise);
+        const moved = /^this build would (?:move it to|put it into) the section "([^"]*)"/.exec(promise);
+        // Where it is moved and its label is another one as well, the promise says so.
+        if (/^this build would move it/.test(promise)) assert.equal(promise.includes(` from ${JSON.stringify(label)} to ${JSON.stringify(saved)})`) || / put it in anew/.test(promise), saved !== label, text);
         if (promise === 'this build may change it') unknown += 1;
         else if (promise === 'this build keeps it so') assert.deepEqual([then, saved], [is, label], text);
         else if (promise === 'this build would take it out' || promise === 'this build puts it back if the spec has it') assert.equal(then, null, text);
-        else if (promise === 'this build would move it back' || promise === 'this build would save it again') assert.equal(then, was, text);
+        else if (promise.startsWith('this build would move it back') || promise === 'this build would save it again') assert.equal(then, was, text);
         else if (moved) assert.equal(then, moved[1], text);
         else if (/^this build would save "/.test(promise)) assert.deepEqual([then, `this build would save ${JSON.stringify(saved)}`], [is, promise], text);
         else { assert.match(promise, /keeps it, but would change in it|this build keeps it/, text); assert.equal(then, is, text); }
@@ -168,7 +190,7 @@ test('two states that are not the same always give a difference, and two that ar
       const name = names[draw(names.length)];
       const what = draw(5);
       if (Array.isArray(at)) {
-        if (what === 0) at.reverse(); else if (what === 1) at.splice(draw(at.length + 1), 1); else if (at.length) at.splice(draw(at.length + 1), 0, structuredClone(at[draw(at.length)]));
+        if (what === 0) at.reverse(); else if (what === 1) at.splice(draw(at.length + 1), 1); else if (at.length) at.splice(draw(at.length + 1), 0, draw(6) ? structuredClone(at[draw(at.length)]) : null);
       } else if (name === undefined || what === 0) at.more = draw(9); else if (what === 1) delete at[name]; else if (what === 2) at[name] = null; else if (typeof at[name] === 'string') at[name] = `v${draw(3)}`;
     }
     const same = canonical(copy) === canonical(start);

@@ -100,7 +100,10 @@ async function discoverOpDiffState(spec, provision, where = null) {
     const id = await resolveExistingFormId(provision, def, { tableNotInCache: tableAbsent });
     if (!id) continue; // not deployed yet -> nothing to prune
     try { await familiesOf(provision).session.fetchArtifact('form', id); } catch (error) { if (!(await putAside(error, 'form', id, { name: def.name, table: def.entityLogicalName }))) throw error; } // seed the workspace copy so getArtifact can read it
-    forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await familiesOf(provision).session.getArtifact('form', id) || {}, def });
+    const form = { formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await familiesOf(provision).session.getArtifact('form', id) || {}, def };
+    // Asked only when the gate refuses to take fields off it (apply-preflight.js).
+    if (where && where.workspaceDir) Object.defineProperty(form, 'addedMeanwhile', { value: (fields) => take('stuckCopies').stuckCopies(where).addedMeanwhile(id, fields) });
+    forms.push(form);
   }
   // Sitemap removals only make sense when the app already exists (a fresh app has no deployed sitemap) and the build will write a navigation. A spec
   // whose appShell has no `areas` array is refused by the navigation check before anything is written (engine/contract/app-navigation.js: `appDef` has nothing to

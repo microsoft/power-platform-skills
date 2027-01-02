@@ -1065,6 +1065,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     where the copy to be saved has the very same change, a field that is in another section now is moved and not taken out, of a list whose entries nothing tells apart nothing is promised once the
     build changes it ("this build may change it"), what a later save of the run may still write (events, pages) is said as that, and a change the unconfirmed edit has as well is not laid to anybody
     else. One test compares each sentence with the body that is sent, another 3000 made up changes with the form that is saved.
+    The gate for removals comes before all this (`apply-preflight.js`): where a field it would take off was put in since the folder had read the form, it says so (`addedMeanwhile`).
   - The approval of a form or a view is bound to the environment, the version there, the complete base, unsaved copy and server state, and the complete definition in the spec (never to what this
     run would save: the ids in it are drawn anew). Another spec is another approval. A form is checked once, before the first of its up to four saves (layout, events, quick views,
     pages: `checkForm`), and has then passed for the run; a record another build adds meanwhile is checked at the next save.

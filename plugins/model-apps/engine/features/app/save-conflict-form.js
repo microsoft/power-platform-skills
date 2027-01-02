@@ -34,7 +34,7 @@ function cellsIn(value, path, within) {
   const parts = ['columns', 'sections', 'rows'].filter((name) => Array.isArray(value[name]));
   return parts.flatMap((name) => value[name].flatMap((part) => cellsIn(part, name === 'rows' ? [...path, 'rows'] : [...path, named(part).key], named(part).label && !named(part).column && name !== 'rows' ? named(part).label : own)));
 }
-const isWhole = ({ kind, from, to }) => (kind === 'added' || kind === 'removed') && ['columns', 'sections', 'rows'].some((name) => Array.isArray((to || from)[name]));
+const isWhole = ({ kind, from, to }) => (kind === 'added' || kind === 'removed') && ['columns', 'sections', 'rows'].some((name) => Array.isArray(((to || from) || {})[name]));
 const withCells = (found) => found.concat(found.filter(isWhole).flatMap((whole) => cellsIn(whole.to || whole.from, pathOf(whole.place), whole.name)
   .map(({ value, ...cell }) => ({ ...cell, text: cell.place, part: cell.place, kind: whole.kind, [whole.kind === 'added' ? 'to' : 'from']: value, of: whole }))));
 
@@ -42,7 +42,7 @@ const withCells = (found) => found.concat(found.filter(isWhole).flatMap((whole) 
 const withoutRows = (found) => found.flatMap((one) => {
   const row = (one.kind === 'added' && one.to) || (one.kind === 'removed' && one.from);
   if (!row || !Array.isArray(row.cells) || row.cells.length < 2 || !row.cells.every((cell) => named(cell).key) || countedList(one.place)) return [one];
-  return cellsIn(row, pathOf(one.place).slice(0, -1), one.within).map(({ value, ...cell }) => ({ ...one, ...cell, text: cell.place, part: cell.place, what: `${cell.name}${one.within ? ` in ${one.within}` : ''}`, [one.kind === 'added' ? 'to' : 'from']: value }));
+  return cellsIn(row, pathOf(one.place).slice(0, -1), one.within).map(({ value, ...cell }) => ({ ...one, ...cell, text: canonical([...pathOf(one.text).slice(0, -1), cell.name]), part: cell.place, what: `${cell.name}${one.within ? ` in ${one.within}` : ''}`, [one.kind === 'added' ? 'to' : 'from']: value }));
 });
 
 /** The differences, with what is gone in one place and there in another as one: kind 'moved', { gone, come }. Also where the section around it came or went. */
@@ -74,7 +74,11 @@ function outcome(one, touched, after) {
   const { text, place, kind, what, to } = one;
   if (touched.some((other) => isMixedUp(place, other.place) || (other.gone && isMixedUp(place, other.gone.place)))) return UNKNOWN;
   const again = touched.find((other) => other.kind === 'moved' && other.gone.place === place && isSameThing(other, one));
-  if (again && (kind === 'moved' || kind === 'added')) return one.gone && listOf(again.come.place) === listOf(one.gone.place) ? 'this build would move it back' : `this build would move it to ${placeOf(again.come)}`;
+  if (again && (kind === 'moved' || kind === 'added')) {
+    const { changed } = wayOf(again);
+    const too = !changed ? '' : lastStep(again.gone.place) === lastStep(again.come.place) ? changed.replace(' and changed (', ' and change it (') : ' and put it in anew, with the settings of the spec';
+    return `${one.gone && listOf(again.come.place) === listOf(one.gone.place) ? 'this build would move it back' : `this build would move it to ${placeOf(again.come)}`}${too}`;
+  }
   if (touched.some((other) => other.kind === 'moved' && (other.gone.place === place || inside(place, other.gone.place)))) return UNKNOWN;
   const plain = touched.filter((other) => other.kind !== 'moved');
   if (kind === 'removed') { // put in again, under an id drawn anew, or where the spec has it

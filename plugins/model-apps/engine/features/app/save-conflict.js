@@ -249,9 +249,18 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
   }
   const unpublished = (type, id) => recordsOf(type, id).some((one) => one.unpublished === true);
 
+  /** Of these fields of a form, those that were not in it when the save that is waiting had read it, nor in what that save had: somebody put them in since. */
+  function addedMeanwhile(id, fields) {
+    let states;
+    try { states = recordsOf('form', id).flatMap(({ base, local }) => [base, local]); } catch { return []; } // the build's own stop
+    const { formFieldLogicals } = require('../forms/artifact-intent.js');
+    const known = new Set(states.flatMap(formFieldLogicals));
+    return states.length ? fields.filter((field) => !known.has(field)) : [];
+  }
+
   /** Whether a conflict waits for the artifact; `refused`: one whose save did not arrive, so that the server has moved for certain. */
   const waits = (type, id, refused = false) => (refused ? recordsOf(type, id).some((one) => !one.sent) : read(() => store.list(type, id)).length > 0);
-  return Object.freeze({ guard, takeCopy, refuseDisplaced, waits, versionOf, hold, unpublished, waiting(type) {
+  return Object.freeze({ guard, addedMeanwhile, takeCopy, refuseDisplaced, waits, versionOf, hold, unpublished, waiting(type) {
     const aboutOf = (text) => { try { return JSON.parse(text).about || {}; } catch { return {}; } };
     const found = read(() => store.list(type)).map(({ id, text }) => ({ id, about: aboutOf(text) }));
     // One each. A default view that the spec also had once has a record with its name and one without: it is the table's.

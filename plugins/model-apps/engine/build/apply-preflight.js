@@ -98,7 +98,13 @@ async function destructivePreflight(spec, opts, deps, held, found) {
       found.currentDestructiveApproval = currentApproval;
       if (state.sitemap) found.authorizedSitemapRemovals = new Set(currentApproval.sitemapRemovals);
       if (removals.length && !allowDestructive) {
-        const lines = removals.map((o) => `  \u2022 ${o.label} \u2014 ${o.detail}`);
+        // The stop of a save that met a change sent the maker here to see that change: a field somebody added is said to be one.
+        const added = (o) => {
+          const form = o.kind === 'form-field-removal' && state.forms.find((one) => one.formId === o.formId && one.addedMeanwhile);
+          const fields = form ? form.addedMeanwhile(o.fields) : [];
+          return fields.length ? `. Of these someone else, or another build, added ${fields.join(', ')} to the form after this folder had read it` : '';
+        };
+        const lines = removals.map((o) => `  \u2022 ${o.label} \u2014 ${o.detail}${added(o)}`);
         // --authorize names one change it consents to and never approves a removal on this list, so a run that was given one is
         // told so: otherwise "without --allow-destructive" reads as if the key it was given had been ignored.
         const authorizeGiven = [opts.authorizedDestructive, opts.authorizedAdoption, opts.authorizedOverwrite, opts.authorizedWebResourceAdoption, opts.authorizedWebResourceOverwrite, opts.publicationRisk, opts.configurationApprovals, opts.configurationRetirements, opts.authorizedRoleGrants,
