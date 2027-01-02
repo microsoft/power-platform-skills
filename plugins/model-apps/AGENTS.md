@@ -848,7 +848,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   Without `--publish` the same rule holds: each reconcile and the default-view enrichment publish their table
   themselves (`createTablePublication` `one`), a refused one is kept (`build/writer/refused-tables.js`) until a later
   publish of the table, sent after it was refused, is accepted, and a table still refused is sent once more before
-  the next write of the app, which stops with the same halt when it is refused again. A run that writes no app
+  the next write of the app, which stops with the same halt when it is refused again. The line printed at the first refusal says
+  that the build publishes it again, not that it failed. A run that writes no app
   after it ends unfinished (`TABLE_PUBLISH_REFUSED`). The halt carries no owed publish there: the same command
   publishes the table again, also for a view or form it finds unchanged. A build whose publishes are accepted
   sends what it always sent (`publish-table-unknown.test.js`, `sdk-build.test.js`).
@@ -2726,8 +2727,13 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   sample rows or the app's components, refused with 400 `0x80041102`, `0x80040303`, `0x80041103` or `0x80040203` for a table or a
   column this run made and the request itself is about. It is asked at the session's own transport (`sdk-session.js` `REFUSED_WRITES`), above every gate, so what
   is sent again passes them anew; requests refused side by side for one table wait together. A misspelt column was never made, so
-  it stays final. An edit still refused at the end is taken out of the workspace copy, unless the copy was edited since, so the next run makes it again. Not covered:
-  change sets, a dashboard's create and business rules (each sealed to one send), publishes. Pinned by
+  it stays final. An edit still refused at the end is taken out of the workspace copy, unless the copy was edited since, so the next run makes it again. A publish of a table so
+  refused is sent again within the same budget too (`publishLater`, asked for in `publication.js`, above what counts the sends of a publish):
+  there it is enough that this run made the column or the table the answer names. Still refused, the build stops before the app
+  (`metadata-not-ready`); for any other column it stops there at once and names it. The journaled publish of a table that a declared view,
+  chart or form publishes in (`managed-scope-publisher.js`) records such an answer as not started, which leaves its debt owed, and after
+  the wait runs its whole protocol again; any other failed publish stays unconfirmed there. Not covered:
+  change sets, a dashboard's create and business rules (each sealed to one send), and a declared dashboard's own publish. Pinned by `new-column-publish-lag.test.js`,
   `new-metadata-write-lag-real-bundle.test.js` and `new-metadata-write-lag-route.test.js`. Pinned by `new-metadata-lag-real-bundle.test.js`.
 - **One apply of an app at a time in its workspace (the build lease).** Two builds of the same app that overlap both read
   "missing" and both create — measured over the real bundle: two lookups of the generated `<app>_icon`, two creates, two

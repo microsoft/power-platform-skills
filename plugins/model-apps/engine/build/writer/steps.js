@@ -142,10 +142,16 @@ function freshTableReadsStep(callInputs, attemptState) {
   // A WRITE the service refuses because it does not know yet what this build made is sent again (features/tables/new-metadata-lag.js writeLater, loaded once a write of it was answered 400).
   if (callInputs.apply) {
     const { createdTables, refusedEdits } = Object.assign(attemptState, { refusedEdits: [] });
-    const later = (answer, verb, args, send, copyOf) => require('../../features/tables/new-metadata-lag.js').writeLater(answer, verb, args, send, { createdTables, refusedEdits, copyOf, warn: opts.warn, rules: LAG_RULES, takeLag: () => takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag });
+    const common = { createdTables, warn: opts.warn, rules: LAG_RULES, takeLag: () => takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag };
+    const later = (answer, verb, args, send, copyOf) => require('../../features/tables/new-metadata-lag.js').writeLater(answer, verb, args, send, { ...common, refusedEdits, copyOf });
     const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
     const retry = { later, hasNewMetadata: () => createdTables.size > 0 || columnsMade(createdTables).size > 0 };
     for (const slot of slots) slot.retry = retry;
+    // A PUBLISH so refused, above the gates that count what is sent of one (publication.js, managed/managed-scope-publisher.js). `names`: whether an answer is such a refusal.
+    attemptState.publishLater = {
+      names: (outcome) => retry.hasNewMetadata() && require('../../features/tables/new-metadata-lag.js').publishNotKnownYet(outcome, createdTables) !== null,
+      again: (outcome, send) => require('../../features/tables/new-metadata-lag.js').publishLater(outcome, send, common),
+    };
     attemptState.endRefusals = () => { for (const slot of slots) if (slot.retry === retry) slot.retry = null; };
   }
   return undefined;

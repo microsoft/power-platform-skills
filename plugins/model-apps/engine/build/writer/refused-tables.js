@@ -6,6 +6,7 @@
 // They are not in owed.tables: what a halt hands the CLI to publish is what the publish phase was to pay. The same command publishes these again: a reconcile does so for a view or form it
 // finds unchanged too.
 const { failureWords } = require('../../transport/retry-policy.js');
+const { notReadyOf } = require('../../transport/write-outcome.js');
 const { RUN_AGAIN } = require('../../support/publication-withheld-text.js');
 
 function createRefusedTables() {
@@ -29,7 +30,7 @@ function createRefusedTables() {
       const { failed } = await tablePublication.sdk(sent.map(([, target]) => target), null, { observed: 'sdk-before-app' });
       for (const [table, target] of sent) {
         const failure = failed.find((one) => one.target === target);
-        if (failure) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_REFUSED', message: `table ${table}: its publish was refused (${failureWords(failure.error)}), so these changes are saved and not published: ${target[2].join(', ')}. ${RUN_AGAIN}.` });
+        if (failure) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_REFUSED', message: `table ${table}: its publish was refused (${(notReadyOf(failure.error) || failureWords(failure.error)).replace(/\.$/, '')}), so these changes are saved and not published: ${target[2].join(', ')}. ${RUN_AGAIN}.` });
       }
     },
   };

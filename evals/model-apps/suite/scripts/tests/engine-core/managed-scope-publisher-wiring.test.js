@@ -55,7 +55,7 @@ function lease(log, { answer = () => ({ status: 204, body: null }), refuse = fal
   return { publication, workspaces, live };
 }
 
-function publisherOf(log, { wiring, barrier = createPublicationBarrier() } = {}) {
+function publisherOf(log, { wiring, barrier = createPublicationBarrier(), sendLater } = {}) {
   const { store } = openManagedContext({ workspaceDir: makeTempDir('ms-pub-wiring-'), environment: ORIGIN, appUniqueName: 'contoso_Support', solutionUniqueName: 'ContosoSD', barrier });
   const send = barrier.gateRequest(async () => ({ statusCode: 204, headers: {}, body: '' }));
   const client = {
@@ -63,7 +63,7 @@ function publisherOf(log, { wiring, barrier = createPublicationBarrier() } = {})
     // Like the plugin's HTTP client, a request sent through a scoped view of this client carries its scope to the gate.
     post: async (p, body, options) => { log.push(`parent POST ${p}`); const res = await send(transferRequestScope(options, { method: 'POST', url: `${ORIGIN}/api/data/v9.2${p}`, headers: {}, body: JSON.stringify(body) })); return { status: res.statusCode, body: null }; },
   };
-  return { barrier, publisher: createManagedTablePublisher({ store, barrier, client, halt }, ...(wiring === undefined ? [] : [wiring(barrier)])) };
+  return { barrier, publisher: createManagedTablePublisher({ store, barrier, client, halt, sendLater }, ...(wiring === undefined ? [] : [wiring(barrier)])) };
 }
 
 test('wired, each routed table\'s publish opens one managed-table selection, sends ONE PublishXml over its permit\'s facet and closes it; duplicate or mixed-case names coalesce, an unrouted table opens nothing', async () => {
@@ -110,6 +110,20 @@ test('wired, a halted publish names its table failed only once its PublishXml pa
     barrier.route('contoso_task', 'test');
     await assert.rejects(publisher.flush(['contoso_task'], { onHalt: (p) => told.push(p) }), what);
     assert.deepEqual(told, [{ published: [], withheld: [], failed }], what);
+  }
+});
+
+test('wired, a publish refused for a column this build just made is waited for and sent under a selection and a permit of its own; any other refusal is not', async () => {
+  const noColumn = { status: 400, body: { error: { code: '0x80040303', message: "'contoso_Task' entity doesn't contain attribute with Name = 'contoso_due' and NameMapping = 'Logical'" } } };
+  for (const [names, sends] of [[true, 2], [false, 1]]) {
+    const log = [], answers = [noColumn, { status: 204, body: null }];
+    const fake = lease(log, { answer: () => answers.shift() });
+    const sendLater = () => ({ names: () => names, again: async (outcome, send) => { assert.equal(outcome.answered.status, 400); log.push('wait'); return send(); } });
+    const { barrier, publisher } = publisherOf(log, { sendLater, wiring: (b) => ({ publication: fake.publication, workspaces: fake.workspaces, provision: PROVISION, barrier: b }) });
+    barrier.route('contoso_task', 'test');
+    const end = await publisher.flush(['contoso_task']).catch((e) => e.code);
+    assert.deepEqual(end, names ? { published: ['contoso_task'], withheld: [] } : 'managed-publication-unconfirmed');
+    assert.deepEqual(log.map((line) => line.split(' ')[0]), Array.from({ length: sends }, () => ['workspaces', 'register', 'permit', 'facet', 'close']).reduce((all, one) => [...all, 'wait', ...one]));
   }
 });
 
