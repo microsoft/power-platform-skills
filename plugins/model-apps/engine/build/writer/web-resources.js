@@ -102,12 +102,14 @@ async function webResourcesPhase(callInputs, attemptState) {
         result.created.webResources[wr.name] = existing[0].webresourceid;
         const compared = wr.external === true ? null : webResourceContentState(wr, opts.appDir, existing[0].content);
         if (compared && compared.state === 'differs') {
-          const { judgeOwnWebResource, leftAsItIs } = require('../../features/web-resources/own-web-resource.js'); // only where there is a difference to judge
+          const { judgeOwnWebResource, leftAsItIs, tablesLoading } = require('../../features/web-resources/own-web-resource.js'); // only where there is a difference to judge
           const id = existing[0].webresourceid;
           const options = webResourceOpts(wr, opts.appDir);
           const held = written.of(wr.name);
           const judged = await judgeOwnWebResource({ webResource: wr, options, id, live: existing[0].content, held, publish, reads: webResourceReads(requestClientOf(provision)) });
           let why = judged.why;
+          // One the spec declared before has a binding, and a change of somebody else's is then approved as an overwrite, not as taking it over.
+          const left = async () => leftAsItIs(wr.name, why, { approval: await lookupBinding(featureCtx, 'web-resource', wr.name.toLowerCase()) ? 'overwrite' : 'adopt', tables: tablesLoading(spec, wr.name) });
           if (judged.write) {
             await runner.run('web-resources', `web resource ${wr.name} (${wr.type || 'js'}) (content updated from the App Spec)`, async () => {
               const refused = await updateOwnWebResource(provision, written, sol, options, { id, content: judged.holds, sent: contentHashOf(options) });
@@ -116,10 +118,9 @@ async function webResourcesPhase(callInputs, attemptState) {
               return 'refused, left as it is';
             });
           } else {
-            runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse${why ? '; its deployed content differs from the App Spec\'s and is left as it is' : ''})`);
+            runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse${why ? `; ${(await left()).skip}` : ''})`);
           }
-          // One the spec declared before has a binding, and a change of somebody else's is then approved as an overwrite, not as taking it over.
-          if (why && typeof opts.warn === 'function') opts.warn(leftAsItIs(wr.name, why, await lookupBinding(featureCtx, 'web-resource', wr.name.toLowerCase()) ? 'overwrite' : 'adopt'));
+          if (why && typeof opts.warn === 'function') opts.warn((await left()).warning);
         } else if (compared && compared.state === 'unknown') {
           runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse; its content was not compared: ${compared.reason})`);
         } else {

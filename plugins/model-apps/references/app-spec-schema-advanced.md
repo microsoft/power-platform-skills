@@ -45,10 +45,14 @@ Reference from a column via `"globalChoice": "new_priority"` (built before the c
   content to the same row and publishes it. Any other is left as it is, and a warning says why and how to go on:
   - somebody changed it since: put their content into the spec to keep it, or replace it with
     `reconcile: "declared"` and its approval (below);
-  - it holds a saved change that is not published: publish or discard that in Power Apps first;
+  - it holds a saved change that is not published: publish that in Power Apps first. **A script that a form loads is
+    another matter:** Dataverse publishes what is saved in it together with the form's table, and the build publishes
+    that table, with and without `--publish`. So somebody's saved change goes live then; the build says so before it
+    does. Put that change into the spec to keep it, or replace it with the approval below;
   - the workspace has no record that a build of this app made it (another maker's, one built from another
     workspace, or one built before this was recorded): `reconcile: "declared"` with its approval once, or
-    `external: true` for a shared one. After one approved build, later edits are applied without either.
+    `external: true` for a shared one. After one approved build, take
+    `reconcile` out again: later edits are then applied without an approval.
   A build whose update was interrupted, or not confirmed as published, stops; the next one with `--publish` finishes
   it, unless somebody changed the web resource meanwhile: then it is left as it is, as above.
   The build never deletes it, and do not delete it yourself to change it: Dataverse refuses that while a command
@@ -68,8 +72,8 @@ Reference from a column via `"globalChoice": "new_priority"` (built before the c
   empties the content of a web resource that has content also needs `--allow-destructive`, which the
   adoption approval does not imply; the halt names it. A row whose content already matches needs no
   approval. A row holding a saved change that is not published stops the build before its content is read or
-  written, even with the approval or after an interrupted build: publish that web resource in Power Apps to keep
-  the change, or discard it, then rebuild. A declared web resource that is refused, whose write is not confirmed, or that cannot join
+  written, even with the approval or after an interrupted build: publish that web resource in Power Apps,
+  then rebuild. A declared web resource that is refused, whose write is not confirmed, or that cannot join
   the app's solution stops the build at once; it is not retried automatically. Its name must be its own:
   validation refuses a declared web resource when another entry's name differs from it only in letter case
   (Dataverse matches web resource names without regard to case, so both would be one row). Not allowed with

@@ -4580,7 +4580,7 @@
      {
       "key": "contoso_/scripts/form.js",
       "code": "web-resource-saved-change-pending",
-      "message": "web resource 'contoso_/scripts/form.js' (11111111-1111-1111-1111-111111111111): its saved and published versions differ. This build did not read or write its content. Review the saved change in Power Apps; publish this web resource to keep it (an earlier interrupted build can also leave one), or discard the change, then rebuild."
+      "message": "web resource 'contoso_/scripts/form.js' (11111111-1111-1111-1111-111111111111): its saved and published versions differ. This build did not read or write its content. Review the saved change in Power Apps and publish this web resource (an earlier interrupted build can also leave one), then rebuild."
      }
     ],
     "unknown": [],
@@ -7953,7 +7953,7 @@
      {
       "key": "contoso_/scripts/form.js",
       "code": "web-resource-saved-change-pending",
-      "message": "web resource 'contoso_/scripts/form.js' (11111111-1111-1111-1111-111111111111): its saved and published versions differ. This build did not read or write its content. Review the saved change in Power Apps; publish this web resource to keep it (an earlier interrupted build can also leave one), or discard the change, then rebuild."
+      "message": "web resource 'contoso_/scripts/form.js' (11111111-1111-1111-1111-111111111111): its saved and published versions differ. This build did not read or write its content. Review the saved change in Power Apps and publish this web resource (an earlier interrupted build can also leave one), then rebuild."
      }
     ],
     "unknown": [],

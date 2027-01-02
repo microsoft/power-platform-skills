@@ -35,8 +35,8 @@ const spec = (webResources) => ({
 
 // The real bundle over the stateful fake of helpers/fake-app-build-org.js: a web resource has a saved and a published layer, and a plain read
 // of it answers the published one. Only the web-resources phase runs.
-function scenario() {
-  const org = createFakeBuildOrg({ entities: {}, emptyContentAsNull: true, savedContentRead: true });
+function scenario(entities = {}) {
+  const org = createFakeBuildOrg({ entities, emptyContentAsNull: true, savedContentRead: true });
   // What uses a web resource: a form, whose library it is. An approval to take it over names this.
   org.intercept((c) => c.path.startsWith('/RetrieveDependentComponents('), () => ({ status: 200, headers: {}, body: { value: [{ dependentcomponenttype: 60, dependentcomponentobjectid: '33333333-0000-4000-8000-000000000001' }] } }));
   const dir = tempDir();
@@ -46,9 +46,9 @@ function scenario() {
     const mark = org.calls.length;
     const warnings = [];
     const events = [];
-    const outcome = await runSdkBuild(built, { sdk, apply: true, publish: true, phases: ['web-resources'], workspaceDir: dir, appDir: dir, env: org.origin, warn: (w) => warnings.push(String(w)), emit: (e) => events.push(e), ...more });
+    const outcome = await runSdkBuild(built, { sdk, apply: true, publish: true, phases: ['web-resources'], workspaceDir: dir, appDir: dir, env: org.origin, warn: (w) => { warnings.push(String(w)); org.calls.push({ method: 'WARN', path: String(w) }); }, emit: (e) => events.push(e), ...more });
     const calls = org.calls.slice(mark);
-    return { outcome, warnings, calls, writes: calls.filter((c) => c.method !== 'GET'), skips: events.filter((e) => e.status === 'skip').map((e) => e.label) };
+    return { outcome, warnings, calls, writes: calls.filter((c) => !['GET', 'WARN'].includes(c.method)), skips: events.filter((e) => e.status === 'skip').map((e) => e.label) };
   }
   const row = (name) => [...org.resources.values()].find((r) => r.name === name);
   // What somebody does to the web resource in Power Apps: saves another content, and publishes it unless `saved` alone.
@@ -63,10 +63,10 @@ function scenario() {
 }
 
 const KEPT = (name) => `web resource ${name} (exists — reuse; its deployed content differs from the App Spec's and is left as it is)`;
-const REPLACE = (name) => `To replace it with the App Spec's, add "reconcile": "declared" to this web resource in the App Spec (with "minimumPluginVersion": "2.21.0" or later) and build again with --authorize adopt:webresource:${name}`;
+const REPLACE = (name) => `To replace it with the App Spec's, add "reconcile": "declared" to this web resource in the App Spec (with "minimumPluginVersion": "2.21.0" or later), build again with --authorize adopt:webresource:${name}, and take "reconcile" out again afterwards`;
 const LEFT = (name, why, how) => `web resource ${name}: its deployed content differs from the App Spec's and is left as it is: ${why}. ${how}.`;
 const script = (content, more = {}) => spec([{ name: SCRIPT, type: 'js', content, ...more }]);
-const asked = (calls) => calls.map((c) => `${c.method} ${c.path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '<id>').split('?')[0]}`);
+const asked = (calls) => calls.filter((c) => c.method !== 'WARN').map((c) => `${c.method} ${c.path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '<id>').split('?')[0]}`);
 const inSpec = (built) => ({ ...built, minimumPluginVersion: '2.21.0', webResources: built.webResources.map((w) => ({ ...w, reconcile: 'declared' })) });
 const approved = { authorizedWebResourceAdoption: new Set([SCRIPT]) };
 
@@ -121,8 +121,51 @@ test('a change somebody saved and did not publish is not written over', async ()
   s.edit(SCRIPT, 'draft();', { saved: true });
   const kept = await s.build(script(NEW_CODE));
   assert.deepEqual(kept.writes, []);
-  assert.deepEqual(kept.warnings, [LEFT(SCRIPT, 'it holds a saved change that is not published', 'Publish that change in Power Apps, or discard it, and build again')]);
+  assert.deepEqual(kept.warnings, [LEFT(SCRIPT, 'it holds a saved change that is not published', 'Publish that change in Power Apps and build again')]);
   assert.equal(s.row(SCRIPT).content, base64('draft();'));
+  assert.equal(s.row(SCRIPT).publishedContent, base64(OLD_CODE), 'and it is not published');
+});
+
+// A script a form of the build loads: publishing the form's table publishes what somebody saved in the script, whoever did, as it did before this. The build says so
+// before it does, and does not say that the script stays as it is.
+test('a change somebody saved in a script a form loads is not written over, and the build says before it publishes the table that it goes live with it', async () => {
+  const s = scenario({ contoso_item: { schemaName: 'contoso_item', primaryIdAttribute: 'contoso_itemid', primaryNameAttribute: 'contoso_name', attributes: ['contoso_name'] } });
+  const withForm = (content) => ({ ...script(content), forms: [{ entity: 'contoso_item', type: 'main', name: 'Item', fields: ['contoso_name'], events: [{ event: 'onload', library: SCRIPT, function: 'Form.onLoad' }] }] });
+  const full = (content, more) => s.build(withForm(content), { phases: ['web-resources', 'forms', 'publish'], ...more });
+  const LIVE = 'goes live when the build publishes table contoso_item, whose form loads it';
+  const KEEP = `To keep it, put it into the App Spec. ${REPLACE(SCRIPT)}`;
+  await full(OLD_CODE);
+  for (const [more, warning] of [
+    [{}, `web resource ${SCRIPT}: its deployed content differs from the App Spec's and this build does not replace it: somebody saved a change in it and did not publish it. That change ${LIVE}. ${KEEP}.`],
+    [{ publish: false }, `web resource ${SCRIPT}: its deployed content differs from the App Spec's and this build does not replace it: a build without --publish does not write it. A change that somebody saved in it and did not publish ${LIVE}. Build again with --publish.`],
+  ]) {
+    s.edit(SCRIPT, 'draft();', { saved: true });
+    const kept = await full(NEW_CODE, more);
+    assert.deepEqual(kept.warnings, [warning]);
+    assert.ok(kept.skips.includes(`web resource ${SCRIPT} (exists — reuse; its deployed content differs from the App Spec's and this build does not replace it)`));
+    const published = kept.calls.findIndex((c) => c.path === '/PublishXml' && /<entity>contoso_item</.test(c.body.ParameterXml));
+    const said = kept.calls.findIndex((c) => c.method === 'WARN');
+    assert.ok(said >= 0 && said < published, `said at ${said}, published at ${published}`);
+    assert.equal(s.row(SCRIPT).publishedContent, base64('draft();'), 'it is live now, as it was said');
+    s.edit(SCRIPT, OLD_CODE);
+  }
+  // The way on the warning names ends with a verify that passes, and "reconcile" is taken out again.
+  s.edit(SCRIPT, 'draft();');
+  await full(NEW_CODE);
+  await s.build(inSpec(script(NEW_CODE)), approved);
+  const later = await full(OLD_CODE);
+  assert.deepEqual([later.warnings, (await s.verify(script(OLD_CODE))).ok], [[], true]);
+});
+
+test('an update of an emptied web resource that was interrupted is finished: no content is null in one answer and left out of the other', async () => {
+  const s = scenario();
+  await s.build(script(OLD_CODE));
+  await s.build(inSpec(script('')), { ...approved, allowDestructive: true });
+  let refuse = true;
+  s.org.intercept((c) => refuse && c.path === '/PublishXml', () => { refuse = false; return { status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'missing prvPublishCustomization privilege' } } }; });
+  await assert.rejects(s.build(script(NEW_CODE)));
+  const next = await s.build(script(NEW_CODE));
+  assert.deepEqual([next.warnings, (await s.verify(script(NEW_CODE))).ok], [[], true]);
 });
 
 test('one this workspace has no record of is never written and costs no request; the ways on are an approval, or to call it shared', async () => {
@@ -264,7 +307,7 @@ test('an emptied content, a build that does not publish, and a record that is no
   const s = scenario();
   await s.build(script(OLD_CODE));
   const empty = await s.build(script(''));
-  assert.deepEqual([empty.writes, empty.warnings], [[], [LEFT(SCRIPT, 'the App Spec empties it', `${REPLACE(SCRIPT)} --allow-destructive`)]]);
+  assert.deepEqual([empty.writes, empty.warnings], [[], [LEFT(SCRIPT, 'the App Spec empties it', REPLACE(SCRIPT).replace(', and take', ' --allow-destructive, and take'))]]);
   const quiet = await s.build(script(NEW_CODE), { publish: false });
   assert.deepEqual([quiet.writes, quiet.warnings], [[], [LEFT(SCRIPT, 'a build without --publish changes nothing that is live', 'Build again with --publish')]]);
   const folder = path.join(s.dir, 'written-web-resources');

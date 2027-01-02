@@ -93,7 +93,10 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
         app.componentstate = 0;
         appVersion += 1;
       }
-      for (const [, id] of String(body.ParameterXml).matchAll(/<webresource>([^<]+)<\/webresource>/g)) {
+      // Publishing a table publishes the saved version of every script its forms load (measured live; publishing the app does not).
+      const forms = entitiesOf(body).flatMap((table) => fake.rows('systemforms').filter((form) => form.data.objecttypecode === table).map((form) => String(form.data.formxml)));
+      const loaded = [...resources.values()].filter((row) => row.version !== row.publishedVersion && forms.some((xml) => xml.includes(row.name))).map((row) => row.webresourceid);
+      for (const id of [...[...String(body.ParameterXml).matchAll(/<webresource>([^<]+)<\/webresource>/g)].map((m) => m[1]), ...loaded]) {
         const row = resources.get(id.toLowerCase());
         if (row) {
           row.publishedContent = row.content;
@@ -179,7 +182,11 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
       const layer = saved ? { ...row, content: savedContentRead ? row.content : row.publishedContent } : publishedRow(row);
       const token = tag(saved ? row.version : row.publishedVersion);
       const out = { '@odata.etag': token, webresourceid: row.webresourceid };
-      for (const c of columns) if (c in layer) out[c] = c === 'content' ? nullable(layer.content) : layer[c];
+      // A column without a value: the plain read answers it as null, RetrieveUnpublished leaves the property out (measured).
+      for (const c of columns) {
+        const value = c === 'content' ? nullable(layer.content) : (layer[c] ?? null);
+        if (value !== null || !saved) out[c] = value;
+      }
       return { status: 200, headers: { etag: token }, body: out };
     }
     if (method === 'GET' && /^\/webresourceset\?/.test(p)) {

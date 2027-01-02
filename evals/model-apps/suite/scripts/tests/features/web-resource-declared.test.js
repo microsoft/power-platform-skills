@@ -209,7 +209,7 @@ function assertPending(r) {
   assertNeverHalt(r, 'web-resource-saved-change-pending');
   noResourceWrite(r);
   for (const s of [`'${NAME}' (${ROW})`, 'its saved and published versions differ', 'This build did not read or write its content',
-    'Review the saved change in Power Apps; publish this web resource to keep it (an earlier interrupted build can also leave one), or discard the change, then rebuild']) {
+    'Review the saved change in Power Apps and publish this web resource (an earlier interrupted build can also leave one), then rebuild']) {
     assert.ok(r.halt.message.includes(s), `${s} — ${r.halt.message}`);
   }
   assert.doesNotMatch(r.halt.message, /publish(ing)? the app/i);

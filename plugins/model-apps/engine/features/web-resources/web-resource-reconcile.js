@@ -131,13 +131,13 @@ function webResourceReads(client) {
       return { state: 'present', content: a.body.content };
     },
     // What a saved change can be in: the content and the two texts, of the saved layer and of the published one. Only for a row this build has to read its own interrupted
-    // write in, since a read of the content can replace a saved change (planWebResourceUpdate): { saved: [content, displayname, description], published: [...] }, or null.
+    // write in, since a read of the content can replace a saved change (planWebResourceUpdate): { saved: [content, displayname, description], published: [...] }, or null. A column without a value is null in the plain read and left out of RetrieveUnpublished's answer (measured live: `{ "description": null }` beside `{}`, and so with an emptied content): the two are the same here.
     async layers(id) {
       const one = async (path) => {
         const a = await answerOf(`${path}?$select=webresourceid,content,displayname,description`);
-        const b = a.state === 'ok' && normalizeGuid(a.body.webresourceid) === normalizeGuid(id) ? a.body : {};
-        const content = b.content === null ? '' : b.content;
-        return typeof content === 'string' ? [content, b.displayname, b.description] : null;
+        if (a.state !== 'ok' || normalizeGuid(a.body.webresourceid) !== normalizeGuid(id)) return null;
+        const { content = null, displayname = null, description = null } = a.body;
+        return content === null || typeof content === 'string' ? [content || '', displayname, description] : null;
       };
       const saved = await one(`/webresourceset(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`);
       const published = saved && await one(`/webresourceset(${id})`);
@@ -323,7 +323,7 @@ async function planWebResourceUpdate({ webResource, options, reads, readDependen
   // own rerun too, and the message says so.
   const stop = await savedChangeStop(reads, plan.id, key, sampled);
   if (stop && stop.pending) {
-    return refuse('web-resource-saved-change-pending', `web resource '${plan.name}' (${plan.id}): its saved and published versions differ. This build did not read or write its content. Review the saved change in Power Apps; publish this web resource to keep it (an earlier interrupted build can also leave one), or discard the change, then rebuild.`);
+    return refuse('web-resource-saved-change-pending', `web resource '${plan.name}' (${plan.id}): its saved and published versions differ. This build did not read or write its content. Review the saved change in Power Apps and publish this web resource (an earlier interrupted build can also leave one), then rebuild.`);
   }
   if (stop) {
     return unknown('web-resource-saved-change-unchecked', `web resource '${plan.name}' (${plan.id}): whether it holds a saved change that is not published could not be checked (${stop.unchecked}). This build did not read or write its content. Run the build again; if this stop repeats, check the web resource in Power Apps (a web resource that was never published must be published first).`);
