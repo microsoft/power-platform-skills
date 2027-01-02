@@ -70,11 +70,17 @@ const cannotJoinApp = (names) => {
     ? `${renamed(names.table)}: a new table is made, and '${names.table}' stays as it is, with its rows.${names.isNeeded ? '' : ` Or ${out}.`}` : `${out[0].toUpperCase()}${out.slice(1)}, and build again.`}`;
 };
 // The app of an earlier run that did not get to its end. The build finishes it by what that run was to send, whatever the spec says by now, so no change of what the app
-// holds is a way out. Its site map stays when it is deleted, and keeps the name the next one needs (live-verified: the create of that one is then answered 400), so that has to go too. Nobody is told to delete what somebody has worked on since (`changed`, in words; '' where nobody has).
-const cannotFinishApp = (names, { appId, mapOf, isInSpec, changed }) => `${shares(names)} An earlier run began the app (app id ${appId}) and did not finish it. To finish it the build would put '${names.table}' into it, and the other table could come in instead. ${changed
-  ? `${changed} So look at it in Power Apps, and ask whoever works on it, before you decide what becomes of it. To leave it as it is, give the app another name in the spec (app.name) and build again: a new app is made beside it.`
-  : `Delete that app first (in Power Apps: Apps > More actions > Delete)${mapOf ? `, and its site map, which stays behind (Solutions > Default Solution > Site maps > ${mapOf} > Delete from this environment)` : ''}. It was never published.`} ${isInSpec
-  ? `Then follow the next message of the build for '${names.table}'.` : `Then ${changed ? 'the new app is made' : 'build again: the app is made anew,'} as the spec has it now.`}`;
+// holds is a way out. Its site map stays when it is deleted, and keeps the name the next one needs (live-verified: the create of that one is then answered 400), so that has to go too. Nobody is told to delete what somebody has worked on since (`changed`, in words; '' where the build saw nothing), and as
+// its navigation can be edited after the build looked at it, the one who would delete it is always told to look first. An app is found by its unique name (contract/app-unique-name.js): the one the
+// spec states (`isStated`), or else the letters and digits of its name.
+const cannotFinishApp = (names, { appId, mapOf, isInSpec, isStated, changed }) => {
+  const beside = `leave the app as it is and give the app in the spec another ${isStated ? 'app.uniqueName, with the same prefix (another app.name alone changes nothing)' : 'app.name, one with other letters or digits'}: a new app is then made beside it`;
+  const wayOut = changed
+    ? `${changed} So look at the app and its navigation in Power Apps, and ask whoever works on them. To go on, ${beside}.`
+    : `First look at the app and its navigation in Power Apps. If anybody has worked on them, ${beside}. Only if nobody has, delete the app, which was never published (Apps > More actions > Delete)${mapOf ? `, and its site map, which stays behind (Solutions > Default Solution > Site maps > ${mapOf} > Delete from this environment)` : ''}.`;
+  return `${shares(names)} An earlier run began the app (app id ${appId}) and did not finish it. To finish it the build would put '${names.table}' into it, and the other table could come in instead. ${wayOut} Then build again${isInSpec
+    ? `, and follow what it says of '${names.table}' next.` : ': the app is made as the spec has it now.'}`;
+};
 const isShared = (names) => `${shares(names)} The build goes on. But rows that people add or change in an app can be written to the other table. To end that, one of the two has to be made again under another schemaName.`;
 
 // A table of an app goes by its collection name: of `contoso_boxes(<id>)` Dataverse reads the name alone, whatever the id says, and answers 204 (live-verified). The SDK
@@ -218,7 +224,7 @@ async function checkCollectionNames({ spec, makesTables, addsRows, provision, wr
     if (held !== null && inApp.includes(names.id) && !held.has(names.id)) {
       const isOfDraft = inDraft.includes(names.id);
       if (isOfDraft) changed ??= await changedSince(client, draftApp);
-      stops.push(isOfDraft ? cannotFinishApp(names, { appId: draftApp.id, mapOf: draftApp.hasMap ? `'${spec.app.name}' (${require('../../contract/app-unique-name.js').appUniqueName(spec)})` : null, isInSpec: inSpec.includes(names.id), changed }) : cannotJoinApp(names));
+      stops.push(isOfDraft ? cannotFinishApp(names, { appId: draftApp.id, mapOf: draftApp.hasMap ? `'${spec.app.name}' (${require('../../contract/app-unique-name.js').appUniqueName(spec)})` : null, isInSpec: inSpec.includes(names.id), isStated: Boolean(spec.app.uniqueName), changed }) : cannotJoinApp(names));
     }
     else if (filled.has(names.id)) stops.push(cannotTakeRows(names, { alone }));
     else if (own.includes(names.id) && !warnings.has(names.name)) warnings.set(names.name, isShared(names));

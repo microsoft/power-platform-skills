@@ -211,59 +211,73 @@ test('what the app holds is asked only where a name is shared, a table the spec 
   }
 });
 
-test('an app an earlier run began: one that got its table goes on, and for one that did not the printed way ends green', async () => {
-  for (const [name, cut, holds] of [['after its tables were put in', /\/AddAppComponents$/, true], ['before that', /\/sitemaps(?:\?.*)?$/, false], ['before its site map was made', /\/appmodules(?:\?.*)?$/, false]]) {
-    const { org, build, setOf, killedAfter } = organization();
-    const earlier = specOf(['contoso_Visit', 'contoso_Box']);
-    earlier.app.name = 'Stock';
-    await build(earlier);
-    const spec = specOf(['contoso_Visit']);
-    await killedAfter(spec, cut);
-    setOf('contoso_box').EntitySetName = 'contoso_visits';
-    const next = await build(spec);
-    if (holds) {
-      assert.deepEqual([next.ok, next.warnings.length, tablesOfDesk(org)], [true, 1, ['contoso_visit']], next.error);
-      continue;
+// An app 'Desk' of one table that a run began and was killed at `cut`; the collection name of its table is shared since. `unique`: the unique name the spec states, if it does.
+async function begun(cut, unique) {
+  const world = organization();
+  const { org, build, setOf, killedAfter } = world;
+  const desk = (name, { table: of = 'contoso_Visit', uniqueName = unique } = {}) => { const spec = specOf([of]); Object.assign(spec.app, { name }, uniqueName ? { uniqueName } : {}); return spec; };
+  const earlier = specOf(['contoso_Visit', 'contoso_Box']);
+  earlier.app.name = 'Stock';
+  await build(earlier);
+  await killedAfter(desk('Desk'), cut);
+  setOf('contoso_box').EntitySetName = 'contoso_visits';
+  const app = [...org.rowsOf('appmodules').values()].find((row) => row.data.name === 'Desk');
+  assert.equal(app.data.uniquename, unique ?? 'contoso_desk');
+  return { ...world, desk, app, maps: [...org.rowsOf('sitemaps').values()].filter((row) => row.data.sitemapname === 'Desk') };
+}
+const UNIQUE = [undefined, 'contoso_workplace'];
+const stops = async (build, spec, says, options) => {
+  const { ok, writes, error } = await build(spec, options);
+  assert.deepEqual([ok, writes], [false, []]);
+  assert.match(error, says);
+  return error;
+};
+// 'Leave it as it is', followed: another name of the kind the stop asks for, then what the next one says of the table.
+async function besideIt({ org, build, desk, app, error, unique }) {
+  assert.match(error, unique ? /give the app in the spec another app\.uniqueName, with the same prefix \(another app\.name alone changes nothing\)/ : /give the app in the spec another app\.name, one with other letters or digits/);
+  await stops(build, desk(unique ? 'Desk two' : 'Desk!'), /An earlier run began the app/); // what it says would not do
+  const other = unique ? ['Desk', { uniqueName: `${unique}2` }] : ['Desk two', {}];
+  await stops(build, desk(...other), /The app does not hold 'contoso_Visit' yet.*Give 'contoso_Visit' another schemaName/);
+  assert.equal((await build(desk(other[0], { ...other[1], table: 'contoso_Trip' }))).ok, true);
+  assert.ok(org.rowsOf('appmodules').has(app.id));
+}
+
+test('an app an earlier run began that got its table goes on', async () => {
+  const { org, build, desk } = await begun(/\/AddAppComponents$/);
+  const next = await build(desk('Desk'));
+  assert.deepEqual([next.ok, next.warnings.length, tablesOfDesk(org)], [true, 1, ['contoso_visit']], next.error);
+});
+
+test('an app an earlier run began that did not get its table: it is to be looked at before it is deleted, and each way ends green, with a stated unique name and without', async () => {
+  for (const unique of UNIQUE) {
+    for (const [cut, count] of [[/\/sitemaps(?:\?.*)?$/, 1], [/\/appmodules(?:\?.*)?$/, 0]]) {
+      for (const isDeleted of [true, false]) {
+        const world = await begun(cut, unique);
+        const { org, build, desk, app, maps } = world;
+        assert.equal(maps.length, count);
+        const error = await stops(build, desk('Desk'), new RegExp(`began the app \\(app id ${app.id}\\) and did not finish it\\..* First look at the app and its navigation in Power Apps\\. If anybody has worked on them, leave the app as it is .* Only if nobody has, delete the app, .*Delete\\)${count ? `, and its site map, .* 'Desk' \\(${maps[0].data.sitemapnameunique}\\) > Delete from this environment\\)` : ''}\\. Then build again, and follow what it says of 'contoso_Visit' next`));
+        if (!isDeleted) { await besideIt({ ...world, error, unique }); continue; }
+        // Another table in the spec alone is no way: the build would finish that app with what it was begun with.
+        const renamed = desk('Desk', { table: 'contoso_Trip' });
+        await stops(build, renamed, /Only if nobody has, delete the app, .* Then build again: the app is made as the spec has it now/);
+        org.rowsOf('appmodules').delete(app.id);
+        for (const map of maps) org.rowsOf('sitemaps').delete(map.id);
+        await stops(build, desk('Desk'), /Give 'contoso_Visit' another schemaName/);
+        assert.deepEqual([(await build(renamed)).ok, tablesOfDesk(org)], [true, ['contoso_trip']]);
+      }
     }
-    assert.deepEqual([next.ok, next.writes], [false, []], name);
-    const app = [...org.rowsOf('appmodules').values()].find((row) => row.data.name === 'Desk');
-    const maps = [...org.rowsOf('sitemaps').values()].filter((row) => row.data.sitemapname === 'Desk');
-    assert.equal(maps.length, name === 'before that' ? 1 : 0);
-    assert.match(next.error, new RegExp(`An earlier run began the app \\(app id ${app.id}\\) and did not finish it\\..*Delete that app first \\(.*\\)${maps.length ? `, and its site map, .* 'Desk' \\(${maps[0].data.sitemapnameunique}\\) > Delete` : '\\. It was'}`));
-    // Another name in the spec alone is no way: the build would finish that app with what it was begun with.
-    const renamed = specOf(['contoso_Trip']);
-    const still = await build(renamed);
-    assert.deepEqual([still.ok, still.writes], [false, []]);
-    assert.match(still.error, /Delete that app first .* It was never published\. Then build again/);
-    org.rowsOf('appmodules').delete(app.id);
-    for (const map of maps) org.rowsOf('sitemaps').delete(map.id);
-    const fresh = await build(spec);
-    assert.match(fresh.error, /Give 'contoso_Visit' another schemaName/);
-    assert.deepEqual([(await build(renamed)).ok, tablesOfDesk(org)], [true, ['contoso_trip']]);
   }
 });
 
 test('an unfinished app somebody has changed since is not said to be deleted, and the way that leaves it as it is ends green', async () => {
   for (const change of [(row) => { row.data.description = 'the version of a colleague'; }, (row) => Object.assign(row.data, { _createdby_value: '11111111-0000-4000-8000-00000000000a', _modifiedby_value: '11111111-0000-4000-8000-00000000000b' }), (_, seen) => { seen.refused = /_modifiedby_value/; }]) {
-    const { org, seen, build, setOf, killedAfter } = organization();
-    const earlier = specOf(['contoso_Visit', 'contoso_Box']);
-    earlier.app.name = 'Stock';
-    await build(earlier);
-    await killedAfter(specOf(['contoso_Visit']), /\/sitemaps(?:\?.*)?$/);
-    setOf('contoso_box').EntitySetName = 'contoso_visits';
-    const app = [...org.rowsOf('appmodules').values()].find((row) => row.data.name === 'Desk');
-    change(app, seen);
-    const stopped = await build(specOf(['contoso_Visit']), { allowDestructive: true });
-    assert.deepEqual([stopped.ok, stopped.writes], [false, []]);
-    assert.match(stopped.error, /(?:It was changed since: (?:its description was changed|somebody else has saved it \(last saved by user 11111111-0000-4000-8000-00000000000b)|Whether somebody has changed it since could not be read \(.*HTTP 403).*ask whoever works on it.*give the app another name in the spec/);
-    assert.doesNotMatch(stopped.error, /[Dd]elete that app/);
-    const beside = specOf(['contoso_Visit']);
-    beside.app.name = 'Desk two';
-    assert.match((await build(beside)).error, /Give 'contoso_Visit' another schemaName/, 'the next message, as it says');
-    const renamed = specOf(['contoso_Trip']);
-    renamed.app.name = 'Desk two';
-    assert.equal((await build(renamed)).ok, true);
-    assert.ok(org.rowsOf('appmodules').has(app.id));
+    for (const unique of UNIQUE) {
+      const world = await begun(/\/sitemaps(?:\?.*)?$/, unique);
+      change(world.app, world.seen);
+      const error = await stops(world.build, world.desk('Desk'), /(?:It was changed since: (?:its description was changed|somebody else has saved it \(last saved by user 11111111-0000-4000-8000-00000000000b)|Whether somebody has changed it since could not be read \(.*HTTP 403).*look at the app and its navigation in Power Apps, and ask whoever works on them\. To go on, leave the app as it is/, { allowDestructive: true });
+      assert.doesNotMatch(error, /delete the app/i);
+      await besideIt({ ...world, build: (spec) => world.build(spec, { allowDestructive: true }), error, unique });
+    }
   }
 });
 
