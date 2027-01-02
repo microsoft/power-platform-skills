@@ -264,6 +264,14 @@ test('On and NotOn with a time in the value: the spec check names the rule, the 
   assert.match(noteOf('On', '2026-03-15T10:30:00Z', { dataType: 'String' })[0], /^business rule 'A rule': .*leave dataType out\. 'On' compares the day/, 'neither note hides the other');
   // The value it names is one it is quiet about, and a moment is compared with the other operators.
   for (const [operator, value] of [['On', '2026-03-15'], ['NotOn', '2026-03-15'], ['Equals', '2026-03-15T10:30:00Z'], ['IsGreaterThan', '2026-03-15T10:30:00Z']]) assert.deepEqual(noteOf(operator, value), [], `${operator} ${value}`);
+  // Live-measured: midnight acts the whole day on every kind of date column, and a date-only column cuts the time. Neither is named, unless
+  // the zone moves the value to another day than the one written.
+  const dateOnly = COLUMNS.map((c) => (c.schemaName === 'new_due' ? { ...c, dateTimeBehavior: 'DateOnly' } : c));
+  const onDateOnly = (value) => notesOf(ruleOf({ field: 'new_due', operator: 'On', value }), { columns: dateOnly });
+  for (const value of ['2026-03-15T00:00', '2026-03-15T00:00:00Z', '2026-03-15T00:00:00.000Z']) assert.deepEqual([noteOf('On', value), noteOf('NotOn', value), onDateOnly(value)], [[], [], []], value);
+  assert.deepEqual(onDateOnly('2026-03-15T10:30:00Z'), []);
+  for (const value of ['2026-03-15T00:00:00+02:00', '2026-03-14T20:00:00-04:00']) assert.match(noteOf('On', value)[0], new RegExp(`write ${value.slice(0, 10)}`), value);
+  assert.match(onDateOnly('2026-03-15T23:30:00-05:00')[0], /write 2026-03-15/);
   const bad = noteOf('On', 'today');
   assert.match(bad[0], /"today" is not a date: write it as 2026-03-15\. A build does not create/, 'the form with a time is not offered for On');
 });

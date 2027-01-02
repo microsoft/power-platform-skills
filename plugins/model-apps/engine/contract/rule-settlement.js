@@ -213,8 +213,11 @@ function dateParts(text) {
   return { date, time, seconds, fraction, zone, utc: new Date(at.getTime() - offset * 60000).toISOString().slice(0, 19) };
 }
 // Live-measured: with a time of day in its value, On matched no record, on a user-local and on a time-zone-independent column; with the day
-// alone it acts. NotOn is its negative. The value is sent as it is written all the same: which day is meant is the maker's to say.
+// alone, or midnight, it acts the whole day, and a date-only column cuts the time. NotOn is its negative. The value is sent as it is written
+// all the same: which day is meant is the maker's to say.
 const BY_DAY = ['On', 'NotOn'];
+// Whether such a value stands for the day it is written with: a zone can move it to another one (2026-03-15T23:30:00-05:00 is sent as the 16th).
+const isItsDay = ({ date, utc, fraction }, dateOnly) => (dateOnly ? utc.startsWith(date) : utc === `${date}T00:00:00` && !/[1-9]/.test(fraction));
 function dateText(text, condition) {
   const parts = dateParts(text);
   if (!parts) return { problem: `is not a date: write it as 2026-03-15${BY_DAY.includes(condition) ? '' : ', or as 2026-03-15T10:30:00Z with a time'}` };
@@ -281,7 +284,7 @@ function declaredColumnTypes(spec, table) {
     if (entity.primaryAttribute) declare(entity.primaryAttribute.schemaName, 'Text');
     for (const c of listOf(entity.columns)) {
       const type = c.type || (entity.existing === true ? null : 'Text');
-      declare(c.schemaName, type, type === 'Choice' ? { ...declaredOptions(c, spec), own: !c.globalChoice } : undefined);
+      declare(c.schemaName, type, type === 'Choice' ? { ...declaredOptions(c, spec), own: !c.globalChoice } : { dateOnly: c.dateTimeBehavior === 'DateOnly' });
     }
   }
   return types;
@@ -382,8 +385,8 @@ function literalFor(node, column, operator) {
     literal.note = `dataType "${node.dataType}" does not fit the column, which holds ${values.words}. The column decides; ${values.token ? `write dataType "${values.token}" or leave it out` : 'leave dataType out'}`;
   }
   if (values.code === '2' && !problem && BY_DAY.includes(operator)) {
-    const { date, time } = dateParts(authored.text.trim());
-    if (time) Object.assign(literal, { byDay: true, note: `${literal.note ? `${literal.note}. ` : ''}'${operator}' compares the day, and with a time in its value it can ${operator === 'On' ? 'match no record' : 'match every record'}: write ${date}` });
+    const parts = dateParts(authored.text.trim());
+    if (!isItsDay(parts, column.dateOnly)) Object.assign(literal, { byDay: true, note: `${literal.note ? `${literal.note}. ` : ''}'${operator}' compares the day, and with a time in its value it can ${operator === 'On' ? 'match no record' : 'match every record'}: write ${parts.date}` });
   }
   return literal;
 }
