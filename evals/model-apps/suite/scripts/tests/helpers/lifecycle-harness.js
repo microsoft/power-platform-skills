@@ -233,7 +233,7 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
     if (usesConfiguration(spec)) await sdk.initWorkspace();
     const genpage = makeGenpageSdk(org.origin, { httpClient: client });
     const warnings = [];
-    const log = [];
+    const log = (admitted.takes || []).map((m) => `\u26a0 ${m}`); // the command prints them before the build begins (engine/build/apply-run.js)
     try {
       const result = await buildModelApp(spec, admitted.opts, {
         sdk, provisionSdk, genpage, ...(admitted.runBuild ? { runBuild: admitted.runBuild } : {}), ...(publicationBarrier ? { publicationBarrier } : {}), ...(publicationSettle ? { publicationSettle } : {}), ...(sendObserver ? { sendObserver } : {}), ...(managedCreateGate ? { managedCreateGate } : {}), ...(workflowEffectGate ? { workflowEffectGate } : {}), connections: connections ? async () => connections.map(connectionRowFromSdk) : async () => { throw new Error('the connections of the environment are not read in this test'); }, sleep: observer.attempt ? async (ms) => { observer.attempt(ms); await sleep(ms); } : sleep, warn: (m) => { line('warn', m); warnings.push(String(m)); }, log: (m) => { line('log', m); log.push(String(m)); }, provisionedLanguages: async () => org.pageServer.languages.provisioned,

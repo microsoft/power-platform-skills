@@ -235,7 +235,7 @@ function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}, intern
       const handle = Object.freeze(Object.create(null));
       decisions.set(handle, answer.verdict);
       invocation.admitted.add(answer.verdict);
-      return Object.freeze({ handle });
+      return Object.freeze({ handle, takes: Object.freeze([...(answer.takes || [])]) });
     }
     // The decision a handle stands for in this pair, or none: anything else handed as `grantAdmission` is replaced by none.
     const decisionOf = (opts) => (owns(opts, 'grantAdmission') ? { grantAdmission: isObject(opts.grantAdmission) ? decisions.get(opts.grantAdmission) : undefined } : {});

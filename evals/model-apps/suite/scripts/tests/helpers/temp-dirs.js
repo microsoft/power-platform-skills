@@ -17,11 +17,21 @@ const path = require('node:path');
 const { removeTreeSync } = require('./remove-tree.js');
 
 const made = [];
+const usingFolders = new Set();
 
-test.after(() => {
+test.after(async () => {
+  // node:test can report a timeout before the async test body has finished unwinding.
+  await Promise.allSettled(usingFolders);
   // A folder a child process just used can refuse its removal for a moment on Windows (helpers/remove-tree.js).
   for (const dir of made.splice(0)) removeTreeSync(dir);
 });
+
+function beforeTempCleanup(work) {
+  usingFolders.add(work);
+  const done = () => usingFolders.delete(work);
+  work.then(done, done);
+  return work;
+}
 
 /**
  * A new, empty folder under the OS temp folder, removed after the last test of the file that loaded this module.
@@ -75,4 +85,4 @@ function ownConfigDir() {
   return process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR;
 }
 
-module.exports = { makeTempDir, childConfigDir, ownConfigDir, withoutPath };
+module.exports = { makeTempDir, childConfigDir, ownConfigDir, withoutPath, beforeTempCleanup };

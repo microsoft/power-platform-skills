@@ -1,6 +1,6 @@
 'use strict';
 // app.read REPLAYED FROM THE COMMAND LINE'S OWN DOWNLOAD, for the proofs that compare the registered operation with it
-// (scripts/tests/strict-app-read.test.js, and the app.read row of the engine parity eval, evals/model-apps/engine).
+// (scripts/tests/download/strict-app-read.test.js, and the app.read row of the engine parity eval, evals/model-apps/engine).
 //
 //   recordDownload({ root, spec, guessedPage, orgOptions, seed })
 //                                          builds `spec` (default: the kitchen-sink app) into the stateful fake environment

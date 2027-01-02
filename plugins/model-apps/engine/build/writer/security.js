@@ -17,7 +17,7 @@ const { RETRY, retryPolicyFor, refusal } = require('../../transport/retry-policy
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { personaRoleSpecFor } = require('../../features/app/persona-role-spec.js');
-const { resolveRoleBusinessUnit, roleBuClause } = require('../../features/security/role-lookup.js');
+const { resolveRoleBusinessUnit, roleBuClause, isUnitBelow, notInSolutionLine } = require('../../features/security/role-lookup.js');
 const { BuildHalt, roleGrantLabel } = require('./common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
@@ -82,6 +82,11 @@ async function ensureAppNotAvailableToRole(sdk, appId, roleId) {
   } catch (err) {
     if (!isBenignAssociationError(err, 'dissociate')) throw err;
   }
+}
+
+// Whether a persona's role is in a business unit below the root one. Asked only of a persona that names a unit.
+async function personaIsBelow(provision, persona) {
+  return Boolean(persona.businessUnitId) && await isUnitBelow((e, o) => familiesOf(provision).records.queryRecords(e, o), persona.businessUnitId);
 }
 
 // Resolve the EXISTING role a `roleGrants[]` entry extends. AB#6686429.
@@ -223,8 +228,12 @@ async function securitySteps(callInputs, attemptState, boundary) {
         // access in the target env, so it fails the phase fail-closed - same as the app/sitemap adds.
         // A role the SDK just created cannot be a member yet, so only a REUSED one consults the membership read.
         if (sol && sol.uniqueName) {
-          if (rr.reused) await ensureInSolution(rr.roleId, COMPONENT_TYPE.role);
-          else await provision.addSolutionComponent({ componentId: rr.roleId, componentType: COMPONENT_TYPE.role, solutionUniqueName: sol.uniqueName });
+          // A role of a business unit below the root one cannot be in a solution (role-lookup.js isUnitBelow): it stays out, and that is said. Only a persona that names a unit is asked about, and a new role
+          // only once its add was refused, so a role of the root unit asks nothing more.
+          const outside = rr.reused && persona.businessUnitId && !(await attemptState.solutionMembers.has(rr.roleId, COMPONENT_TYPE.role)) && await personaIsBelow(provision, persona);
+          const added = outside ? false : await (rr.reused ? ensureInSolution(rr.roleId, COMPONENT_TYPE.role) : provision.addSolutionComponent({ componentId: rr.roleId, componentType: COMPONENT_TYPE.role, solutionUniqueName: sol.uniqueName }))
+            .then(() => true, async (error) => { if (await personaIsBelow(provision, persona)) return false; throw error; });
+          if (!added && typeof callInputs.opts.warn === 'function') callInputs.opts.warn(notInSolutionLine(roleName, persona.businessUnitId, sol.uniqueName));
         }
         // Reconcile app availability to match `appAccess`: associate so the app appears for the persona
         // (default), or DISSOCIATE when the persona opted out - otherwise a role flipped true->false would

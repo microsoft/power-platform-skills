@@ -58,13 +58,14 @@
 // Without `signing` the policy is the engine-signed one above, unchanged.
 //
 // The policy is the OPERATION's: `app.read` is held to the download's shapes above, `app.teardown.plan` to the preview's own closed
-// list of targets, on the SDK's one API root, with the read options and headers its code sends (teardown-read-shapes.js). The two
+// list of targets, on the SDK's one API root, with the read options and headers its code sends (teardown-read-shapes.js), and a hosted
+// engine's `data.plan` to the reads of the tables it plans (data-plan-reads.js). They
 // share the checks before the path - the method, the body, the origin, the characters, the API root - and the header rule's
 // refusals of a credential, a tunnelled method and a framing header. A session is made for one operation, and nothing a request
 // carries can move it to the other's.
 
 const { FORBIDDEN_REQUEST_HEADERS, FRAMING_REQUEST_HEADERS, METHOD_OVERRIDE_HEADERS, BOUND_READ_RULES, takeBoundRead } = require('../ports/http.js');
-const { teardownReadOf, TEARDOWN_PLAN_TARGETS, TEARDOWN_PLAN_HEADERS, TEARDOWN_PLAN_API_ROOT } = require('./teardown-read-shapes.js');
+const { teardownReadOf, TEARDOWN_PLAN_TARGETS, TEARDOWN_PLAN_HEADERS, TEARDOWN_PLAN_API_ROOT, TEARDOWN_PLAN_SURFACE } = require('./teardown-read-shapes.js');
 
 const WRITE_REFUSED = 'READ_ONLY_SESSION_WRITE_REFUSED';
 
@@ -187,6 +188,17 @@ const MANAGED_READS = Object.freeze({
   targets: MANAGED_READ_TARGETS,
   refusal: (root, path, query, headers, signed) => pathRefusal(path, MANAGED_READ_TARGETS) || queryRefusal(query) || headersRefusal(headers, signed, READ_HEADERS),
 });
+// The hosted sample-data plan's (build/live-data-plan.js). Its reads are judged by data-plan-reads.js, made for each run with the tables
+// it plans (native-views.js), so there is no list of targets here: the entity sets are the ones that session is told of.
+const DATA_PLAN_TARGETS = Object.freeze({ entitySets: Object.freeze([]) });
+const DATA_PLAN_HEADERS = Object.freeze(READ_HEADERS.filter((name) => name !== 'mscrm.includeunpublished'));
+// What the plan is handed of the SDK (read-only-session.js): the Dataverse client's reads alone. It reads a delivered failure by its
+// status, as the teardown preview does, so the client's marks on one are left out alike.
+const DATA_PLAN_SURFACE = Object.freeze({
+  members: Object.freeze([]),
+  dataverse: Object.freeze(['apiUrl', 'get', 'getAbsolute']),
+  answerMarks: TEARDOWN_PLAN_SURFACE.answerMarks,
+});
 // Each operation a read-only session is made for, with its own rule for what is left of a read once the checks every read shares
 // have passed (the method, the body, the origin, the characters, a Web API root): `targets` its list (the entity sets of which a
 // continuation folds the case: continuation-chain.js), `refusal(root, path, query, headers, signed)` why the rest is not a read of
@@ -204,6 +216,10 @@ const OPERATION_READS = Object.freeze({
       return teardownReadOf(path, query).refusal || headersRefusal(headers, signed, TEARDOWN_PLAN_HEADERS);
     },
   }),
+  'data.plan': Object.freeze({
+    targets: DATA_PLAN_TARGETS,
+    refusal: (root, path, query, headers, signed, reads) => reads.refusal(root, path, query) || headersRefusal(headers, signed, DATA_PLAN_HEADERS),
+  }),
 });
 const OPERATIONS = Object.freeze(Object.keys(OPERATION_READS));
 const READ_TARGETS = Object.freeze(Object.fromEntries(OPERATIONS.map((operation) => [operation, OPERATION_READS[operation].targets])));
@@ -219,10 +235,12 @@ const READ_TARGETS = Object.freeze(Object.fromEntries(OPERATIONS.map((operation)
 //     whose reads retried a reset read too (answer-evidence.js mayResendSafeRead): this policy admits only bodyless GETs, so a
 //     repeat cannot apply anything.
 // A HOSTING host stands for no older command: app.read draws its waits from the run's budget, the engine's own rule; the preview
-// keeps the command line's waits wherever it runs, its plan being the same plan.
+// keeps the command line's waits wherever it runs, its plan being the same plan. data.plan reads through a session on a hosted engine
+// only, so it has the one rule: a reset read is tried again, and its waits come out of the run's budget.
 const SESSION_SETTINGS = Object.freeze({
   'app.read': freezeAll({ local: { resendSafeReads: false, throttleBudget: false }, hosting: { resendSafeReads: false, throttleBudget: true } }),
   'app.teardown.plan': freezeAll({ local: { resendSafeReads: true, throttleBudget: false }, hosting: { resendSafeReads: true, throttleBudget: false } }),
+  'data.plan': freezeAll({ hosting: { resendSafeReads: true, throttleBudget: true } }),
 });
 
 // Why the metadata path is not a listed metadata read, or null.
@@ -397,10 +415,11 @@ function pairList(headers) {
  * @param {{ origin: string, signed: boolean | 'host' | 'host-caller', operation: string }} at `origin` the pinned environment origin;
  *   `signed` whether the request is the one leaving (exactly one Authorization) or the caller's (none), or 'host' / 'host-caller'
  *   the same two of a read its host signs (none either way); `operation` whose targets (OPERATION_READS);
- *   one that is not listed, or none, is refused; `managed` (app.read only) adds a managed restore's targets (MANAGED_READ_ADDITIONS)
+ *   one that is not listed, or none, is refused; `managed` (app.read only) adds a managed restore's targets (MANAGED_READ_ADDITIONS);
+ *   `reads` (data.plan only) is its session's own (data-plan-reads.js createDataPlanReads)
  * @returns {string | null}
  */
-function readShapeRefusal(request, { origin, signed, operation, managed = false }) {
+function readShapeRefusal(request, { origin, signed, operation, managed = false, reads = null }) {
   if (typeof operation !== 'string' || !own(OPERATION_READS, operation)) return `no read policy is made for ${String(operation)}`;
   if (managed !== false && (managed !== true || operation !== 'app.read')) return `no managed read policy is made for ${operation}`;
   if (request === null || typeof request !== 'object') return 'it is not a request';
@@ -416,7 +435,7 @@ function readShapeRefusal(request, { origin, signed, operation, managed = false 
   const question = target.indexOf('?');
   const path = question < 0 ? target : target.slice(0, question);
   const query = question < 0 ? '' : target.slice(question + 1);
-  return (managed ? MANAGED_READS : OPERATION_READS[operation]).refusal(root[0], path, query, headers, signed);
+  return (managed ? MANAGED_READS : OPERATION_READS[operation]).refusal(root[0], path, query, headers, signed, reads);
 }
 
 /**
@@ -426,33 +445,37 @@ function readShapeRefusal(request, { origin, signed, operation, managed = false 
  *   the policy is made. `profile` the host's (default hosting), which picks how the session retries and waits (SESSION_SETTINGS).
  *   `managed` adds the managed restore's targets (MANAGED_READ_ADDITIONS), only to app.read on the local profile (the explicit
  *   managed download's): anything else asking for it is refused when the policy is made, so a hosting run is never widened.
+ *   `reads` (data.plan only, and always) its run's own (data-plan-reads.js createDataPlanReads): the policy then has `observe(url, answer)`, told each answer.
  *   `signing` { mode: 'host', issuanceId } for a hosting run its host signs (see the header); none for the engine's own
  * @returns {Readonly<{ origin: string, operation: string, entitySets: ReadonlyArray<string>, resendSafeReads: boolean,
  *   throttleBudget: boolean, admitCall(scope: unknown, request: object): void, admitSend(scope: unknown, request: object): void,
  *   linkRefusal(url: string): (string | null), admitImage?(scope: unknown, image: object): void }>}
  */
-function createReadPolicy({ origin, operation, makeError, profile = 'hosting', managed = false, signing = undefined } = {}) {
+function createReadPolicy({ origin, operation, makeError, profile = 'hosting', managed = false, signing = undefined, reads = null } = {}) {
   if (typeof origin !== 'string' || !/^https:\/\/[^/]+$/.test(origin)) throw new TypeError('createReadPolicy: origin is a pinned https origin');
   if (typeof operation !== 'string' || !own(OPERATION_READS, operation)) throw new TypeError(`createReadPolicy: operation is ${OPERATIONS.join(' or ')}`);
   if (typeof makeError !== 'function') throw new TypeError('createReadPolicy: makeError is required');
   if (profile !== 'local' && profile !== 'hosting') throw new TypeError('createReadPolicy: profile is local or hosting');
+  if (!own(SESSION_SETTINGS[operation], profile)) throw new TypeError(`createReadPolicy: ${operation} has no read session under the ${profile} profile`);
   if (managed !== false && !(managed === true && operation === 'app.read' && profile === 'local')) {
     throw new TypeError('createReadPolicy: only a local app.read reads for a managed restore');
   }
   const hostSigned = hostSigning(signing, profile);
+  if ((operation === 'data.plan') !== (reads !== null)) throw new TypeError(`createReadPolicy: ${operation} ${reads === null ? 'needs the reads of the tables it plans' : 'takes no reads of its own'}`);
+  const pinned = { origin, operation, managed, reads };
   const refuse = (why) => {
     const error = makeError(WRITE_REFUSED, `This operation only reads: a request was refused before it was sent (${why}).`);
     throw error;
   };
   const admit = (signed) => (scope, request) => {
-    const why = readShapeRefusal(request, { origin, signed, operation, managed });
+    const why = readShapeRefusal(request, { ...pinned, signed });
     if (why !== null) refuse(why);
   };
   const { resendSafeReads, throttleBudget } = SESSION_SETTINGS[operation][profile];
   // `linkRefusal(url)`: why a GET of `url` would be refused here, or null - the URL rules admitCall applies, as a pure answer that
   // throws and records nothing. A pager asks it before it follows a response-controlled `@odata.nextLink` (managed/later-pages.js),
   // so a link this session would refuse ends that read as incomplete instead of faulting the session; the sends are judged as before.
-  const linkRefusal = (url) => readShapeRefusal({ method: 'GET', url }, { origin, signed: false, operation, managed });
+  const linkRefusal = (url) => readShapeRefusal({ method: 'GET', url }, { ...pinned, signed: false });
   // `admitImage(scope, image)`, host signing only: the BOUND READ the http port is handed (ports/http-signed.js), judged at the
   // hand-off of every attempt by the port's own taker - one owned snapshot, every member read once by descriptor, its numbers and
   // cancel signal checked, naming the run's issuance, a GET for Dataverse with no body - and then that snapshot held to the same
@@ -460,14 +483,14 @@ function createReadPolicy({ origin, operation, makeError, profile = 'hosting', m
   // admitted: SIGNER_BINDING_MISMATCH, which ends the run (host-signed-run.js `judge`), never the caller's WRITE_REFUSED.
   const admitImage = (scope, image) => {
     const taken = takeBoundRead(image, { issuanceId: hostSigned.issuanceId });
-    const why = taken.ok ? readShapeRefusal({ method: taken.read.method, url: taken.read.url, headers: taken.read.headers }, { origin, signed: 'host', operation, managed }) : taken.why;
+    const why = taken.ok ? readShapeRefusal({ method: taken.read.method, url: taken.read.url, headers: taken.read.headers }, { ...pinned, signed: 'host' }) : taken.why;
     if (why !== null) throw makeError(SIGNER_BINDING_MISMATCH, `The read about to leave is not the one its session admitted (${why}); nothing was sent.`);
   };
   return Object.freeze({
-    origin, operation, entitySets: (managed ? MANAGED_READS : OPERATION_READS[operation]).targets.entitySets, resendSafeReads, throttleBudget, admitCall: admit(hostSigned ? 'host-caller' : false),
+    origin, operation, entitySets: reads ? reads.entitySets : (managed ? MANAGED_READS : OPERATION_READS[operation]).targets.entitySets, resendSafeReads, throttleBudget, admitCall: admit(hostSigned ? 'host-caller' : false),
     admitSend: admit(hostSigned ? 'host' : true),
     linkRefusal,
-    ...(hostSigned ? { admitImage } : {}),
+    ...(hostSigned ? { admitImage } : {}), ...(reads ? { observe: reads.observe } : {}),
   });
 }
 
@@ -508,5 +531,5 @@ const readsThroughSession = (operation) => typeof operation === 'string' && own(
 module.exports = {
   createReadPolicy, signingOf, readShapeRefusal, readsThroughSession, READ_TARGETS, API_VERSIONS, READ_QUERY_OPTIONS, READ_HEADERS, TUNNEL_HEADERS,
   READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, READ_POLICY_OPERATIONS: OPERATIONS, READ_SESSION_SETTINGS: SESSION_SETTINGS,
-  MANAGED_READ_ADDITIONS,
+  MANAGED_READ_ADDITIONS, DATA_PLAN_SURFACE,
 };

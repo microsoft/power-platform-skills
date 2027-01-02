@@ -742,7 +742,7 @@ upload. A name is stored exactly as written — a straight double quote (`"`) or
 Before the upload, the script reads the deployed page and compares it with the base marker next to the code file. A refusal is a stop, not a warning:
 
 - `no-base` — no marker, or the marker is for a different page or app. The file was not recorded after a download or a previous upload of this page.
-- `deployed-changed` — the deployed page no longer matches the marker. The result includes `lines` (`added` / `removed`) and `deployedCopy`, a copy of the deployed page written next to the code file.
+- `deployed-changed` — the deployed page no longer matches the marker. The result includes `lines` (`added` / `removed`) and `deployedCopy`, a copy of the deployed page written next to the code file. An update run again after its publish failed also stops so when someone changed a setting it would write (the model, the tables, the name, the bindings) or the page's compiled output: that result has no `lines` or `deployedCopy`; `error` names what changed and gives the command for each choice.
 - `deployed-unreadable` — the deployed page could not be read. The upload does not guess that it is unchanged.
 
 **Attended:** show the summary and ask exactly: "Overwrite the deployed changes" or "Stop so I can merge". Only an explicit "Overwrite the deployed changes" may be re-run with `--overwrite-deployed`. Record the answer as its own line in `workflow-log.md`, before the upload command, exactly `Choice: Overwrite the deployed changes` or `Choice: Stop so I can merge`. **Unattended:** STOP and report the code, the summary, and `deployedCopy` when present. Never pass `--overwrite-deployed` — suppressing a prompt never authorizes an overwrite.

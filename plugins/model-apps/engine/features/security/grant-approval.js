@@ -154,6 +154,18 @@ function parseGrantKey(token) {
   return { selector, table, pair: `${selector}/${table}` };
 }
 
+// The approval of taking over a role that is there and not this app's (build/role-takeover.js): the persona, as its grants name it, and the id of the one role it is for.
+//   replace:role:clerk@root/00000000-0000-4000-8000-000000000001
+const replaceKey = (target, roleId) => `replace:role:${roleSelector(target)}/${fold(roleId)}`;
+const personaTarget = (p) => ({ name: p.persona.trim(), ...(p.businessUnitId ? { businessUnitId: p.businessUnitId } : {}) });
+// What is wrong with such a key for `spec`, or null. Whether the role id is the right one is only known once the role is read, and any other approves nothing.
+function replaceKeyProblem(spec, token) {
+  const m = /^replace:role:(.+)\/([^/]+)$/.exec(String(token));
+  if (!m || !GUID_RE.test(m[2])) return 'is not replace:role:<role>@<business unit>/<role id> (give the whole approval the stop printed)';
+  const personas = (Array.isArray(spec && spec.personas) ? spec.personas : []).filter((p) => p && typeof p.persona === 'string' && p.persona.trim());
+  return personas.some((p) => roleSelector(personaTarget(p)) === m[1]) ? null : 'names no persona of this App Spec';
+}
+
 // Check the given `grant:role:` tokens against the spec's declared grants (no live facts needed). Returns
 // { approved: Set<key>, problems: string[] }: a token must be one of the spec's keys, whole; a well-formed token for a declared
 // (role, table) pair whose vector differs is refused with the key the spec needs now, and one naming no declared pair is refused.
@@ -164,6 +176,12 @@ function checkGrantTokens(spec, tokens) {
   const approved = new Set();
   const problems = [];
   for (const token of tokens || []) {
+    // The approval of a role that is there and not this app's (build/role-takeover.js), beside those of the grants.
+    if (String(token).startsWith('replace:')) {
+      const problem = replaceKeyProblem(spec, token);
+      if (problem) problems.push(`--authorize ${token} ${problem}`); else approved.add(String(token));
+      continue;
+    }
     // Read first, then compare: a token approves only when it is a well-formed key AND the whole of one the spec prints, so a spec
     // that slipped past validation cannot make a malformed token approve anything.
     const parsed = parseGrantKey(token);
@@ -226,4 +244,4 @@ function grantPlanLine(g, declaredNew, live) {
   return `${g.label}${role ? ` (${role})` : ''}: ${describeAccesses(g)}. ${approval}`;
 }
 
-module.exports = { exposesNoPrivileges, linkTables, KEY_PREFIX, ACCESS_ORDER, SCOPE_ORDER, TABLE_RE, encodeSegment, roleSelector, serializeGrantKey, declaredGrants, parseGrantKey, checkGrantTokens, describeAccesses, hasGrants, grantPlanLines };
+module.exports = { exposesNoPrivileges, linkTables, KEY_PREFIX, ACCESS_ORDER, SCOPE_ORDER, TABLE_RE, encodeSegment, roleSelector, serializeGrantKey, declaredGrants, parseGrantKey, replaceKey, personaTarget, checkGrantTokens, describeAccesses, hasGrants, grantPlanLines };
