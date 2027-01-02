@@ -222,4 +222,7 @@ const fullReadPrivileges = (data) => (data && Array.isArray(data.RolePrivileges)
 // Dataverse retains these at Global depth even when ReplacePrivilegesRole does not name them.
 const SERVICE_ROLE_PRIVILEGES = Object.freeze(['prvCreateSharePointData', 'prvReadSharePointData', 'prvReadSharePointDocument', 'prvWriteSharePointData']);
 
-module.exports = { bareGuid, userPrivilegesPath, fullReadPrivileges, classifyPersonaRow, privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK, SERVICE_ROLE_PRIVILEGES };
+// What the service puts into a role at its create beside those, and takes out at the first replacement (measured: grant-standing.js). Nobody gave them, so nobody is told.
+const NEW_ROLE_PRIVILEGES = Object.freeze(['prvReadPluginAssembly', 'prvReadPluginType', 'prvReadSdkMessage', 'prvReadSdkMessageProcessingStep', 'prvReadSdkMessageProcessingStepImage']);
+
+module.exports = { NEW_ROLE_PRIVILEGES, bareGuid, userPrivilegesPath, fullReadPrivileges, classifyPersonaRow, privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK, SERVICE_ROLE_PRIVILEGES };

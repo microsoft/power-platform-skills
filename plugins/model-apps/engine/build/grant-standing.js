@@ -152,10 +152,10 @@ const namedPersonas = (spec) => (spec.personas || []).filter((p) => p && typeof 
  * the service keeps there. A role's rows carry ids only, and an id is told by its name, so the names are read: only when nothing but
  * those extras differs, they are no more than there can be, and each is at organization depth. An answer that does not name every one
  * asked for settles nothing. `known` keeps what was answered of each id (true: the service keeps it), so one build asks once of each. No
- * answer is not kept there but in `missed`, which is one role's: that role is not asked about again, and the next one may ask once more:
+ * answer is not kept there but in `missed`, which is one role's (`named` takes the names, for what is said of a role): that role is not asked about again, and the next one may ask once more:
  *   GET privileges?$select=privilegeid,name&$filter=privilegeid eq <id> or ...  ->  { "value": [ { "privilegeid": "<id>", "name": "prvReadSharePointData" }, ... ] }
  */
-async function holdsExactly(read, wanted, live, added = new Map(), known = new Map(), missed = new Set()) {
+async function holdsExactly(read, wanted, live, added = new Map(), known = new Map(), missed = new Set(), named = new Map()) {
   if (samePrivileges(wanted, live, added)) return true;
   const extras = live ? [...live].filter(([id]) => !wanted.has(id) && !added.has(id)) : [];
   const ids = new Set(extras.map(([id]) => id));
@@ -168,7 +168,7 @@ async function holdsExactly(read, wanted, live, added = new Map(), known = new M
   try { rows = rowsOf(await read(`privileges${query([['$select', 'privilegeid,name'], ['$filter', unnamed.map((id) => `privilegeid eq ${odataGuid(id)}`).join(' or ')]])}`)); } catch { return false; }
   const names = new Map((rows || []).map((r) => [bareGuid(r && r.privilegeid), r && r.name]));
   if (!rows || rows.length !== unnamed.length || new Set(names.values()).size !== unnamed.length || !unnamed.every((id) => typeof names.get(id) === 'string' && names.get(id))) return false;
-  for (const id of unnamed) known.set(id, SERVICE_ROLE_PRIVILEGES.includes(names.get(id)));
+  for (const id of unnamed) { known.set(id, SERVICE_ROLE_PRIVILEGES.includes(names.get(id))); named.set(id, names.get(id)); }
   return [...ids].every((id) => known.get(id));
 }
 

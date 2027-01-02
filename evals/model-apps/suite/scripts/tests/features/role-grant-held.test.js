@@ -84,12 +84,13 @@ test('an unchanged rebuild needs no key and sends no privilege request; the memb
 
 // The platform keeps four privileges in every role, at organization depth, whatever a replacement names (helpers/fake-lifecycle-org.js
 // SERVICE_ROLE_PRIVILEGES). Only exactly those, told by their names, are passed over when a role is compared with its persona's set.
+// Where the comparison needs no name (the second and third row), they are asked for once all the same: for what is said of the rights a replacement takes out.
 const NAMES = /\/privileges\?/;
 const seedHeld = (org, name, mask) => org.seedRow('roleprivilegescollection', { roleid: dispatcherId(org), privilegeid: SERVICE_ROLE_PRIVILEGES.find((p) => p.name === name).id, privilegedepthmask: mask });
 for (const [what, before, answer, asked] of [
   ['holds one more that the platform does not keep', (org) => { org.rowsOf('roleprivilegescollection').delete(serviceRow(org, 'prvReadSharePointData')[0]); seedHeld(org, 'prvReadPluginType', 8); }, undefined, 1],
-  ['holds five beside its set', (org) => seedHeld(org, 'prvReadPluginType', 8), undefined, 0],
-  ['holds one of the four at another depth', (org) => { serviceRow(org, 'prvReadSharePointData')[1].data.privilegedepthmask = 1; }, undefined, 0],
+  ['holds five beside its set', (org) => seedHeld(org, 'prvReadPluginType', 8), undefined, 1],
+  ['holds one of the four at another depth', (org) => { serviceRow(org, 'prvReadSharePointData')[1].data.privilegedepthmask = 1; }, undefined, 1],
   ['has names that cannot be read', () => {}, (req, res) => ({ ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }), 1],
   ['has a name left out of the answer', () => {}, (req, res) => rowsOf(res, (rows) => rows.slice(1)), 1],
 ]) {

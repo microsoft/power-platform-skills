@@ -308,7 +308,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     lines.push(...lackingLines(missing.filter((g) => !unread.includes(g.label)), facts));
     if (unread.length) lines.push(`What this holds now could not be read completely, so this build cannot tell whether the access is new: ${unread.join(', ')}.`);
     lines.push(`Once you approve every grant above, run the same command again with these flags added: ${missing.map((g) => `--authorize ${g.key}`).join(' ')}`);
-    return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, lines, brand) };
+    return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, lines, brand), asked: missing };
   }
   const calls = callRecordOf(spec, facts, grants, { approved, conditional, held, personaRole, roleGrantTarget });
   if (calls.refusal) return guard(ROLE_GRANT_UNAUTHORIZED, calls.refusal);
@@ -406,7 +406,7 @@ function lackingLines(missing, facts) {
   const lacking = there.filter((g) => !unchecked(g));
   const unknown = there.filter(unchecked);
   return [
-    ...(gone.length ? [`Not in this environment now, so it holds none of this access: ${said(gone)}. If an earlier build made it, it was deleted since; if that build stopped early, it was never made. This build makes it.`] : []),
+    ...(gone.length ? [`Not in this environment now, so it holds none of this access: ${said(gone)}. If an earlier build made it, it was deleted or renamed since; if that build stopped early, it was never made. This build makes a new one. A renamed role keeps its rights and the people who hold it.`] : []),
     ...(lacking.length ? [`Does not hold this access now, whatever an earlier build gave it: ${said(lacking)}.`] : []),
     ...(unknown.length ? [`Could not be checked, so this build cannot tell whether the access is new: ${said(unknown)}. The table, or the depth the role holds on it, did not read back; running the same command again may be enough.`] : []),
   ];
@@ -518,8 +518,8 @@ async function admitSecurity(spec, { read, callerId, approved, brand, environmen
   try {
     const recorded = firstBuild ? firstBuild() : null; // read first: the facts then hold where these tables' rows are
     const facts = await readGrantFacts(spec, { ...ports, keyed: !!(approved && approved.size), rows: !!recorded });
-    const { verdict, refusal } = await settleGrantDecision(spec, facts, ports, { approved, brand, environment, made: recorded ? await firstBuildTables(spec, facts, { read: ports.read, approved, recorded }) : undefined });
-    return refusal ? { refusal } : { verdict };
+    const { verdict, refusal, asked, facts: settled } = await settleGrantDecision(spec, facts, ports, { approved, brand, environment, made: recorded ? await firstBuildTables(spec, facts, { read: ports.read, approved, recorded }) : undefined });
+    return !refusal ? { verdict } : { refusal: asked ? refusalOf(refusal.code, await require('./grant-reach.js').withReach(refusal.lines, asked, spec, settled, ports.read), brand) : refusal };
   } catch (e) {
     return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, [GUARD_HEADLINE, `The roles and tables this build grants on could not be read: ${e && e.message ? e.message : e}`], brand) };
   }

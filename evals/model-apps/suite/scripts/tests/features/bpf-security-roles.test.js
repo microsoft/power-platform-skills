@@ -685,11 +685,12 @@ const privilegeWrites = (run) => run.sent.filter((r) => r.method === 'POST' && /
 async function flowBuilt() {
   const route = flowRoute();
   seedFlow(route.org, 'contoso_ticketprocess');
-  const run = (s = base({ securityRoles: { personas: ['Dispatcher'] } })) => route.apply(s, { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined });
+  const said = [];
+  const run = (s = base({ securityRoles: { personas: ['Dispatcher'] } })) => { said.length = 0; return route.apply(s, { phases: FLOW_PHASES, emit: () => undefined, warn: (line) => said.push(line) }); };
   const first = await run();
   assert.ok(first.result && first.result.ok, String((first.error || first.refusal || {}).message));
   const held = () => route.org.find('roleprivilegescollection', (r) => r.roleid === route.roleOf('Dispatcher')).map((r) => `${r.privilegeid}=${r.privilegedepthmask}`).sort();
-  return { ...route, run, first, held };
+  return { ...route, run, first, held, said };
 }
 const heldAfter = async (app, run) => { assert.ok(run.result && run.result.ok, String((run.error || run.refusal || {}).message)); return app.held(); };
 
@@ -713,9 +714,13 @@ test('a role that holds the persona\'s set but not its flow\'s access is only gi
   const flowTable = new Set(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.map((p) => String(p.PrivilegeId).toLowerCase()));
   const rows = app.org.rowsOf('roleprivilegescollection');
   for (const [id, row] of [...rows]) if (flowTable.has(String(row.data.privilegeid).toLowerCase())) rows.delete(id);
+  // Measured live: with no approval to ask for, nothing said that whoever had been given the role meanwhile got the flow's access too.
+  app.org.seedRow('systemusers', { systemuserid: '12121212-0000-4000-8000-000000000012', fullname: 'A user', domainname: 'user@contoso.com', _businessunitid_value: app.org.IDS.businessUnit });
+  await app.org.request({ method: 'POST', url: `${app.org.origin}/api/data/v9.2/systemusers(12121212-0000-4000-8000-000000000012)/systemuserroles_association/$ref`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ '@odata.id': `${app.org.origin}/api/data/v9.2/roles(${app.roleOf('Dispatcher')})` }) });
   const again = await app.run();
   assert.deepStrictEqual(await heldAfter(app, again), before);
   assert.deepStrictEqual(privilegeWrites(again), ['AddPrivilegesRole']);
+  assert.ok(app.said.includes("This build gives persona role 'Dispatcher' more rights: create, read, write, delete on contoso_ticketprocess (organization). Held by 1 person, who gets them too."), app.said.join('\n'));
 });
 
 test('a role that holds anything beyond the persona\'s set and its flow\'s access is replaced once, with the flow\'s access in the replacement', async () => {

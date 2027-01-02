@@ -442,7 +442,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // no stable-identity module.
 // 816 with engine/contract/rule-settlement.js, which that record and verify take a rule's identity from (app-spec.js loads it already), and
 // engine/teardown/rule-delete.js, the re-send of a rule's delete, beside the rest of the teardown - no stable-identity module.
-const TODAYS_ROUTE = { modules: 816, sha256: '85958d4a4952e25f54a6245d81d455a9cb4dae00066ab1cfd65c90a78a83d857' };
+// 819 with what is said of a role that was there before the run: engine/features/security/role-holders.js and engine/build/grant-reach.js, lazy edges taken for an
+// approval that is asked for or a role that changes, and engine/build/writer/grant-changes.js, a part of the grants' write boundary - no stable-identity module.
+const TODAYS_ROUTE = { modules: 819, sha256: 'aac3a464e4a8859c37f9a839609cee1e39c8f66915c50ab80902ce6afbb7ccc4' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

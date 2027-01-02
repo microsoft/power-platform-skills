@@ -56,4 +56,12 @@ const unheldReason = ({ unheld, unread }) => {
     : `this role no longer holds the access to ${tables} it held when this build checked it, so granting it needs approval`;
 };
 
-module.exports = { is2xx, PARTIAL, LOST_CREATE, outcomeText, answerOutcome, thrownOutcome, createText, unheldReason };
+class GrantBoundaryRefusal extends Error {
+  constructor(message) {
+    super(`the build withheld this request: ${message}`);
+    this.name = 'GrantBoundaryRefusal';
+    this.code = 'GRANT_BOUNDARY_REFUSED';
+  }
+}
+
+module.exports = { GrantBoundaryRefusal, is2xx, PARTIAL, LOST_CREATE, outcomeText, answerOutcome, thrownOutcome, createText, unheldReason };

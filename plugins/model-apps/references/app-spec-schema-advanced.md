@@ -543,6 +543,8 @@ for the example above:
 --authorize grant:role:contoso%20pm%20-%20viewer@root/contoso_projectbaseline/read=organization
 ```
 
+The refusal also says how many people and teams hold the role now, and so does the build right before it gives the access: they all get it.
+
 A `roleId` grant is keyed `id:<role id>`; a `businessUnitId` replaces `root`. When a key is missing, or a role, business unit or
 table cannot be read completely, the build stops before it sends anything. When a table the build was to create cannot be
 confirmed as created, or the role loses the access before the build reaches it, the grant is withheld and the run ends incomplete.
