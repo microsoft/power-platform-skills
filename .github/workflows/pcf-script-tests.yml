@@ -65,6 +65,7 @@ on:
             - "evals/model-apps/suite/scripts/tests/helpers/az-guard.js"
             - "evals/model-apps/suite/scripts/tests/helpers/scaling-times.js"
             - "evals/model-apps/suite/scripts/tests/helpers/node-test-suite.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/stall-watch.js"
             - "evals/model-apps/suite/scripts/tests/helpers/node-entry-check.js"
             - "evals/model-apps/suite/scripts/tests/helpers/node-entry-probe.js"
             # The test selector scripts/run-tests.js reads for --area and --changed.
