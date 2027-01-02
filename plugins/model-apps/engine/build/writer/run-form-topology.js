@@ -85,7 +85,7 @@ function setupFormTopology(run) {
     const claimedTabs = new Set();
     const claimedSections = new Map(); // column pointer -> Set(index)
     const claimedIn = (key) => { if (!claimedSections.has(key)) claimedSections.set(key, new Set()); return claimedSections.get(key); };
-    const warn = (message) => { if (typeof opts.warn === 'function') opts.warn(message); };
+    const warn = (message) => run.sayOnceSaved(formId, message);
     // Every tab is matched - or created - before any section is touched, so that the tabs can be put in
     // the layout's order first: the section pass records section pointers under their tab's index, and
     // ordering the tabs after it would shift those.
@@ -219,10 +219,8 @@ function setupFormTopology(run) {
             shiftRecordedSectionPointers(global.pointer);
             // Moving a section a maker may have dragged there on purpose is the spec winning, as it does
             // for a section's columns and label - so it is reported, never silent.
-            if (typeof opts.warn === 'function') {
-              opts.warn(`form ${def.name}: moved section '${wantSection.name}' from tab '${fromTab}' (form-column ${fromColumn}) `
-                + `to tab '${liveTab.name || `#${tabIndex + 1}`}' (form-column ${ci + 1}), where the layout places it.`);
-            }
+            warn(`form ${def.name}: moved section '${wantSection.name}' from tab '${fromTab}' (form-column ${fromColumn}) `
+              + `to tab '${liveTab.name || `#${tabIndex + 1}`}' (form-column ${ci + 1}), where the layout places it.`);
             form = await familiesOf(provision).session.getArtifact('form', formId) || {};
             const moved = ((((form.tabs || [])[tabIndex] || {}).columns || [])[ci] || {}).sections || [];
             global = { pointer: columnPointer + '/sections/' + index, section: moved[index] || global.section };
@@ -485,11 +483,21 @@ function setupFormTopology(run) {
   // A layout change the build declined to make. Reported, AND recorded on the result: a stderr line
   // alone is invisible to a non-interactive run, and `--verify` does not check every route - an
   // auto layout's topology is never verified, so a skipped `fieldOptions` span would pass silently.
-  const reportLayoutSkip = (message) => {
+  // `formId`: of a line that also says what was done instead, which waits for the form's save (sayOnceSaved, below).
+  const reportLayoutSkip = (message, formId) => {
     result.skipped.layout.push(message);
-    if (typeof opts.warn === 'function') opts.warn(message);
+    if (formId) run.sayOnceSaved(formId, message); else if (typeof opts.warn === 'function') opts.warn(message);
   };
   run.reportLayoutSkip = reportLayoutSkip;
+
+  // What a pass has changed of a form is changed in the workspace copy only until the form is saved, and a run can stop in between (a change somebody made is asked about). So while a form is
+  // reconciled, a line that says something as done waits for the save (sayDone), and a form that is not saved never says it. By form: several are built side by side.
+  const notSaved = new Map();
+  const keyOf = (formId) => String(formId).replace(/[{}]/g, '').toLowerCase();
+  const warn = (message) => { if (typeof opts.warn === 'function') opts.warn(message); };
+  run.sayOnceSaved = (formId, message) => { const lines = notSaved.get(keyOf(formId)); if (lines) lines.push(message); else warn(message); };
+  run.awaitSave = (formId) => { notSaved.set(keyOf(formId), []); };
+  run.sayDone = (formId) => { for (const message of notSaved.get(keyOf(formId)) || []) warn(message); notSaved.delete(keyOf(formId)); };
 }
 
 module.exports = { setupFormTopology };

@@ -206,13 +206,14 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   // This is a REPLAY harness: it re-composes the apply's admission and build in the order the command runs them, for tests that read the
   // build's own result and recordings. It is not the product entry — the controls that the command itself refuses before any write,
   // whatever this composition does, run through runApplyCommand (grant-apply-entry.test.js).
-  async function build(spec, { authorize = [], apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = true, sendObserver, configurationBindings, connections, baselineSpec, publicationSettle, workflowGate = false, nonInteractive = false, allowDestructive = false, sleep = async () => {} } = {}) {
+  async function build(spec, { authorize = [], authorizedOverwrite, phases = PHASES, apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = true, sendObserver, configurationBindings, connections, baselineSpec, publicationSettle, workflowGate = false, nonInteractive = false, allowDestructive = false, sleep = async () => {} } = {}) {
     if (sendObserver && !gated) throw new Error('lifecycle-harness: a send observer sits inside the publication barrier; pass gated: true with it');
     const buildOpts = {
-      apply, publish, sampleData, verify, phases: PHASES, profile: apply ? 'deploy' : 'plan', nonInteractive, ...(allowDestructive ? { allowDestructive } : {}),
+      apply, publish, sampleData, verify, phases, profile: apply ? 'deploy' : 'plan', nonInteractive, ...(allowDestructive ? { allowDestructive } : {}),
       appDir: appFolder, env: org.origin, workspaceDir: workspace, preResolvedLanguageCode: apply ? languageCode : undefined,
       ...(configurationBindings ? { configurationBindings } : {}),
       ...(baselineSpec ? { baselineSpec } : {}),
+      ...(authorizedOverwrite ? { authorizedOverwrite: new Set(authorizedOverwrite) } : {}),
     };
     const admitted = await admitForTest(spec, buildOpts, client, org.origin, authorize);
     if (admitted.refusal) return { result: { ok: false, code: admitted.refusal.code, error: admitted.refusal.message }, warnings: [], log: [] };

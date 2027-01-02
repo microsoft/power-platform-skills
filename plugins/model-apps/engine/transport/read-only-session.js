@@ -39,7 +39,7 @@
 const { scopeOf, transferRequestScope } = require('../context/request-scope.js');
 const { recarry, refusingEntry, CALL_ENTRY, LAYER, mintLayer, forwardFrom } = require('../context/scope-lineage.js');
 const { pathOnly } = require('../support/readonly-operations.js');
-const { READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED } = require('./read-policy.js');
+const { READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, DATA_PLAN_SURFACE } = require('./read-policy.js');
 const { clonePlain, recordOf, READ_RESULT_LIMITS } = require('../support/clone.js');
 const { withoutClientMarks } = require('./client-marks.js');
 const { isNativePromise } = require('../support/teardown.js');
@@ -68,7 +68,7 @@ const THEMED_READ_SURFACE = Object.freeze({
   members: Object.freeze(['getAppTheme']),
   dataverse: Object.freeze(['get']),
 });
-// The teardown preview's surface (TEARDOWN_PLAN_SURFACE) is defined with its reads, in teardown-read-shapes.js.
+// The teardown preview's surface (TEARDOWN_PLAN_SURFACE) is defined with its reads, in teardown-read-shapes.js; the data plan's in read-policy.js.
 // What the explicit managed download's restore (scripts/lib/declared-*-io.js) uses besides app.read's own: `getArtifact`, the
 // workspace copy of a declaration it has just fetched, which it proves against the store, and `getEntityPrivileges`, a table's
 // privileges, which a persona's role proof reads (engine/features/app/persona-restore.js; the managed-persona golden). Handed only to a session made
@@ -77,11 +77,11 @@ const MANAGED_READ_SURFACE = Object.freeze({
   members: Object.freeze([...READ_MODEL_APP_SURFACE.members, 'getArtifact', 'getEntityPrivileges']),
   dataverse: READ_MODEL_APP_SURFACE.dataverse,
 });
-const APPROVED_SURFACES = Object.freeze([READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE, MANAGED_READ_SURFACE]);
+const APPROVED_SURFACES = Object.freeze([READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE, MANAGED_READ_SURFACE, DATA_PLAN_SURFACE]);
 // The surface each read-only operation's root session hands out; a theme capture's child scope is THEMED_READ_SURFACE's.
 const OPERATION_SURFACES = Object.freeze(Object.assign(Object.create(null), {
   'app.read': READ_MODEL_APP_SURFACE,
-  'app.teardown.plan': TEARDOWN_PLAN_SURFACE,
+  'app.teardown.plan': TEARDOWN_PLAN_SURFACE, 'data.plan': DATA_PLAN_SURFACE,
 }));
 
 // What each member of the surfaces is called with, in order: `text` a string, required; `options` absent (undefined) or a plain
@@ -275,7 +275,7 @@ function createCheckedTransport(client, { makeError, policy, refusedRead, refuse
       if (claimed.error) return refuseRead(url, snapshot.value, claimed.error.message, claimed.error);
       const send = () => Reflect.apply(get, client, [url, snapshot.value]);
       return tracker.run(() => Promise.resolve(layer ? forwardFrom(layer, snapshot.value, client, send, { method: 'GET', url }) : send()).then((answer) => {
-        chains.settle(claimed, url, answer);
+        chains.settle(claimed, url, answer); if (typeof policy.observe === 'function') policy.observe(url, answer); // what a later read of the session is held to (read-policy.js)
         return withoutClientMarks(answer);
       }, (failure) => {
         chains.failed(claimed);

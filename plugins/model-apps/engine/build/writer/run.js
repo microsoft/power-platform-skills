@@ -52,6 +52,7 @@ const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp, finishPinHalt } = require('./run-publish-app.js');
 const { setupNotes } = require('./run-notes.js');
+const { setupSaveConflicts } = require('./run-save-conflicts.js');
 const { setupFormGrids } = require('./run-form-grids.js');
 const { setupFormFields } = require('./run-form-fields.js');
 const { setupFormTopology } = require('./run-form-topology.js');
@@ -59,6 +60,7 @@ const { setupFormCells } = require('./run-form-cells.js');
 const { setupFormReconcile } = require('./run-form-reconcile.js');
 const { setupArtifacts } = require('./run-artifacts.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { unpublishedLabels } = require('../../transport/write-outcome.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const { startAttempt, dryRun } = attemptOver({
@@ -294,6 +296,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   run.sayViewLabel = sayViewLabel;
   run.preflightResolved = undefined;
   if (has('solution') || has('data-model')) run.preflightResolved = await preflightViewLabels(spec, provision, sayViewLabel);
+  setupSaveConflicts(run);
   setupPublishAndApp(run);
   const { appPublication } = run;
   setupNotes(run);
@@ -460,6 +463,11 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // (no client to publish with) leaves the build incomplete, its debt kept in the store.
   if (managedTables && owed.barrier.routedWanted().length) await tablePublication.managed(owed.barrier.routedWanted(), { phase: 'publish', path: 'managed publication', observed: 'managed-end-of-build' });
   for (const logical of owed.barrier.routedWanted()) markIncomplete({ phase: 'publish', code: 'managed-publication-owed', message: (pubRecovery && pubRecovery.says(logical)) || `table ${logical}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it` });
+  // Without a publish phase: a table whose own publish was refused, and which no write of the app sent again.
+  if (run.refusals.tables?.size) await run.refusals.tables.settle({ tablePublication, barrier: owed.barrier, markIncomplete });
+  if (attemptState.createdTables && unpublishedLabels(attemptState.createdTables).size) await require('./refused-tables.js').settleLabels(unpublishedLabels(attemptState.createdTables), { tablePublication, client: requestClientOf(provision), barrier: owed.barrier, markIncomplete, spec, whole: has('app-shell') });
+  // A table whose publish was refused: whether what this build saved there is live all the same.
+  if (attemptState.refusedPublishes && attemptState.refusedPublishes.size) await require('./publication.js').settleRefusedPublishes(attemptState.refusedPublishes, { client: requestClientOf(provision), warn: opts.warn, markIncomplete, checked: Boolean(commandStateRun) });
   // An app publish the customization lock refused (whichever step sent it) and no publish the service took since.
   if (result.skipped.appPublishLocked) markIncomplete({ phase: 'publish', code: 'APP_PUBLISH_LOCKED', message: `app ${(spec.app && spec.app.name) || result.created.app}: its publish was refused${result.skipped.appPublishLocked}; the change is saved, and ${require('../../support/publication-withheld-text.js').NOT_CONFIRMED}; re-run the build to publish it` });
   // An app row is { id, code, why? } (`why`: what made the build withhold the publish); a scope row (a table) is { kind, id, code, reasons }.

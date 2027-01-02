@@ -106,4 +106,149 @@ function guardTableLists(client, makeError = (code, message) => Object.assign(ne
   });
 }
 
-module.exports = { requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE, TABLE_LIST_READ, tablesUnreadableMessage };
+// --- the table of a form, view or chart ------------------------------------------------------------------------------------------------------------------------------------------------------------
+// Where the service does not say it, at the same client.
+//
+// Each of these rows names its table in one column. Read moments after the table was made, from a server that has not got the table in its metadata cache yet, the row comes back without it (seen live, a first build):
+//   GET systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,...   ->  { "formid": "<id>", "objecttypecode": "none", "name": "Project", "type": 2, ... }
+// "none" is no error to the SDK: its copy of the form then names `none`, publishes by it
+//   POST PublishXml { "ParameterXml": "<importexportxml><entities><entity>none</entity>..." }   ->  400 0x80041102 "The entity with a name = 'none' ... was not found in the MetadataCache"
+// and a save of a view or a chart sends it back as the row's table. The bundle is vendored and is not edited, so the row is completed here, on the one answer, before the SDK takes it.
+//
+// What the table is, the run knows: from its own create of the row, from having found the row by its table and name, or from an answer that did name it. Nothing is asked for it. A row it knows nothing of stays as it was
+// answered: a dashboard is a systemform of no table, and `none` is right for it. The default views of a table are listed by the table alone and have a rule of their own in the SDK, which stops and reads them again
+// (build/writer/view-defs.js defaultViewStop), so such a list teaches nothing.
+const ROWS = Object.freeze({
+  systemforms: ['formid', 'objecttypecode'],
+  savedqueries: ['savedqueryid', 'returnedtypecode'],
+  savedqueryvisualizations: ['savedqueryvisualizationid', 'primaryentitytypecode'],
+});
+const ROW_PATH = /\/(systemforms|savedqueries|savedqueryvisualizations)(?=[(/?]|$)/;
+const PUBLISH_PATH = /\/PublishXml(?:\?|$)/;
+const ENTITY = /<entity>([^<]*)<\/entity>/gi;
+const GUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+
+const isRow = (value) => value !== null && typeof value === 'object';
+// No table is called `none`: the name of every table a maker makes starts with a publisher's prefix.
+const namesNone = (value) => value === null || (typeof value === 'string' && ['', 'none'].includes(value.trim().toLowerCase()));
+const idOf = (value) => (GUID.exec(String(value)) || [''])[0].toLowerCase();
+const ok = (response) => Boolean(response) && response.status >= 200 && response.status < 300;
+const rowsIn = (body) => (!isRow(body) ? [] : Array.isArray(body.value) ? body.value.filter(isRow) : [body]);
+// The table a lookup by table and name asks for, or undefined where its filter does not say one table for every row it answers: only a filter that is wholly understood says it, a list of `<column> eq <value>` terms joined by
+// `and`, one of them the name and no other the table. An apostrophe in a literal is written twice: `objecttypecode eq 'contoso_task' and name eq 'Maker''s view' and type eq 2`.
+const TERM = String.raw`(\w+) eq (?:'((?:[^']|'')*)'|[\w-]+)`;
+const WHOLE_FILTER = new RegExp(`^${TERM}(?: and ${TERM})*$`);
+function askedTable(url, column) {
+  const option = String(url).split(/[?&]/).find((part) => /^(?:\$|%24)filter=/i.test(part));
+  let filter;
+  try { filter = option && decodeURIComponent(option.slice(option.indexOf('=') + 1).replace(/\+/g, ' ')); } catch { return undefined; }
+  if (!filter || !WHOLE_FILTER.test(filter)) return undefined;
+  const terms = [...filter.matchAll(new RegExp(`(?:^| and )${TERM}(?= and |$)`, 'g'))];
+  const table = terms.filter(([, name]) => name === column);
+  return table.length === 1 && table[0][2] && terms.some(([, name]) => name === 'name') ? table[0][2].toLowerCase() : undefined;
+}
+// Answered in the service's place, as the service answers it, so whoever publishes treats it as the refusal it is: nothing was published, and nothing is unknown.
+const NOT_SENT = () => ({ status: 400, headers: {}, body: { error: { code: '0x80041102', message: 'Dataverse did not say which table a form, view or chart is on, so its publish names no table and was not sent. Run the same command again: the table is known then' } } });
+
+/**
+ * The key under which the client answers which rows this run wrote: `has(row)`, and `mayHave(row, table)` where only a lost answer would say, a row being `<collection>(<id>)`. Every create and change of a form, view or
+ * chart passes here, whoever sends it, so it is what this run saved and nothing else (build/writer/publication.js settleRefusedPublishes). A registered symbol, so it is read through every layer over the client.
+ */
+const WRITTEN_ROWS = Symbol.for('model-apps.written-rows');
+// An answer that says the write was not done: a 4xx. Not 408, and not 409 or 412: the client sends a write again after a 502 (http-client.js TRANSIENT), and the second can be refused for what the first one did.
+const refusedClearly = (response) => Boolean(response) && response.status >= 400 && response.status < 500 && ![408, 409, 412].includes(response.status);
+
+/**
+ * What this run wrote. A row counts from the moment its write is handed over, since an answer can be lost after Dataverse has done it, and a write that was clearly refused is taken back; the writes are counted, so a row that
+ * another write of the run put there stays. A create whose body names no id says it in its answer only: with that lost, every row of its collection and table may be the one.
+ */
+function writtenRows() {
+  const writes = new Map(), unnamed = new Set();
+  const placeOf = (set, table) => `${set} ${String(table).trim().toLowerCase()}`;
+  const count = (row, by) => { if (row) writes.set(row, (writes.get(row) || 0) + by); };
+  return {
+    has: (row) => writes.get(row) > 0,
+    mayHave: (row, table) => unnamed.has(placeOf(String(row).split('(')[0], table)),
+    handed: (row) => count(row, 1),
+    // `made`: the row a create's answer names, '' for none. `place`: the collection and table of a create.
+    answered(row, response, made = '', place = undefined) {
+      if (made !== row) count(made, 1);
+      if (refusedClearly(response)) count(row, -1);
+      else if (!row && !made && place) unnamed.add(placeOf(...place));
+    },
+  };
+}
+
+/** What the SDKs of one run know of its forms, views and charts: `<collection>(<id>)` -> its table, and which of them the run wrote. */
+const rowMemory = () => ({ tables: new Map(), written: writtenRows() });
+
+/**
+ * `client` with two additions: the table of a form, view or chart that an answer leaves out is filled in where the run knows it, and a PublishXml that would name no table is not sent. Every other request and answer is
+ * the client's own: the promise it gave is handed on, so a request this has nothing to do with settles when it always did. Put over the client of an apply's two SDKs, and of no other (sdk-session.js `rowTables`), with one `memory` for both (scripts/host/build-root-bases.js).
+ * @param {object} client - the SDK's HttpClient
+ * @param {ReturnType<typeof rowMemory>} memory
+ */
+function nameRowTables(client, { tables, written } = rowMemory()) {
+  // A row is its collection and its id: two rows of different kinds may have one id.
+  const keyOf = (set, id) => (set && idOf(id) ? `${set}(${idOf(id)})` : '');
+  const learn = (set, id, table) => { if (keyOf(set, id) && typeof table === 'string' && !namesNone(table)) tables.set(keyOf(set, id), table.trim().toLowerCase()); };
+  const named = (row, set, [key, column]) => {
+    if (!Object.hasOwn(row, column)) return row;
+    if (!namesNone(row[column])) { learn(set, row[key], row[column]); return row; }
+    const table = tables.get(keyOf(set, row[key]));
+    return table ? { ...row, [column]: table } : row;
+  };
+  const completed = (response, url, set) => {
+    if (!ok(response) || !isRow(response.body)) return response;
+    const columns = ROWS[set];
+    const asked = askedTable(url, columns[1]);
+    const rows = rowsIn(response.body);
+    if (asked) for (const row of rows) learn(set, row[columns[0]], asked);
+    const filled = rows.map((row) => named(row, set, columns));
+    if (filled.every((row, i) => row === rows[i])) return response;
+    return { ...response, body: Array.isArray(response.body.value) ? { ...response.body, value: response.body.value.map((row) => { const i = rows.indexOf(row); return i < 0 ? row : filled[i]; }) } : filled[0] };
+  };
+  const get = (url, ...rest) => {
+    const [, set] = ROW_PATH.exec(String(url).split('?')[0]) || [];
+    const answer = client.get(url, ...rest);
+    return set ? answer.then((response) => completed(response, url, set)) : answer;
+  };
+  // A write is only noted: its answer is the client's own, and the note, asked for first, is made before whoever sent the write goes on.
+  const noted = (answer, note) => { answer.then(note, () => note(undefined)); return answer; };
+  const post = (url, body, ...rest) => {
+    const path = String(url).split('?')[0];
+    if (PUBLISH_PATH.test(path) && isRow(body) && [...String(body.ParameterXml).matchAll(ENTITY)].some(([, name]) => namesNone(name))) return Promise.resolve(NOT_SENT());
+    const [, set] = ROW_PATH.exec(path) || [];
+    if (!set || path.includes('(') || !isRow(body)) return client.post(url, body, ...rest);
+    const [key, column] = ROWS[set], row = keyOf(set, body[key]);
+    learn(set, body[key], body[column]);
+    written.handed(row);
+    return noted(client.post(url, body, ...rest), (response) => {
+      const id = ok(response) && isRow(response.body) ? response.body[key] : '';
+      learn(set, id, body[column]);
+      written.answered(row, response, keyOf(set, id), [set, body[column]]);
+    });
+  };
+  // A change of a row: PATCH systemforms(<id>), whichever of the two methods sends it.
+  const change = (method) => (url, ...rest) => {
+    const [, set, id] = /\/(systemforms|savedqueries|savedqueryvisualizations)\(([^)]+)\)/.exec(String(url).split('?')[0]) || [];
+    const row = keyOf(set, id);
+    if (!row) return client[method](url, ...rest);
+    written.handed(row);
+    return noted(client[method](url, ...rest), (response) => written.answered(row, response));
+  };
+  const own = { get, post, patch: change('patch'), patchRaw: change('patchRaw') };
+  // A delegating Proxy over an empty target, for the reasons requireCollectionAnswers gives: every other member is the client's own at the moment it is read, and runs with the client as its receiver.
+  return new Proxy({}, {
+    get: (_, member) => {
+      if (member === WRITTEN_ROWS) return written;
+      const value = client[member];
+      if (typeof value !== 'function') return value;
+      return Object.hasOwn(own, member) ? own[member] : value.bind(client);
+    },
+    has: (_, member) => member === WRITTEN_ROWS || member in client,
+    getPrototypeOf: () => Object.getPrototypeOf(client),
+  });
+}
+
+module.exports = { nameRowTables, rowMemory, WRITTEN_ROWS, requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE, TABLE_LIST_READ, tablesUnreadableMessage };

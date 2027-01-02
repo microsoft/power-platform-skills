@@ -120,7 +120,7 @@ function setupFormCells(run) {
       await provision.updateElement('form', formId, location.cellPointer, patch);
       reportLayoutSkip(`form section at ${location.sectionPointer}: the span change on '${field}' was applied, `
         + 'but its row still overflows the grid and was NOT re-flowed \u2014 that would move a cell into a '
-        + 'row-spanning cell\'s reservation. Adjust the layout in the maker.');
+        + 'row-spanning cell\'s reservation. Adjust the layout in the maker.', formId);
       return;
     }
     await provision.updateElement('form', formId, location.cellPointer, patch);
@@ -320,7 +320,7 @@ function setupFormCells(run) {
       // width of a cell whose width the spec leaves to the maker.
       await convergeCellSpans(formId, settledForm, settled, { ...wantCell, colspan: landing.colspan }, { ...(rawSpan || {}), colspan: landing.colspan });
       const destination = (sectionAt(settledForm, settled.sectionPointer) || {}).name || settled.sectionPointer;
-      warnNarrowedField(formName, logical, destination, landing);
+      warnNarrowedField(formId, formName, logical, destination, landing);
       return;
     }
     await convergeCellSpans(formId, settledForm, settled, wantCell, rawSpan);
@@ -348,12 +348,9 @@ function setupFormCells(run) {
   };
   run.landingSpans = landingSpans;
 
-  const warnNarrowedField = (formName, logical, destination, landing) => {
-    if (typeof opts.warn === 'function') {
-      opts.warn(`form ${formName}: '${logical}' spanned ${landing.liveColspan} columns, wider than the ${landing.gridWidth}-column `
-        + `section '${destination}' the layout moves it to, so it now spans ${landing.colspan}. Declare its colspan to choose the width.`);
-    }
-  };
+  const warnNarrowedField = (formId, formName, logical, destination, landing) => run.sayOnceSaved(formId,
+    `form ${formName}: '${logical}' spanned ${landing.liveColspan} columns, wider than the ${landing.gridWidth}-column `
+      + `section '${destination}' the layout moves it to, so it now spans ${landing.colspan}. Declare its colspan to choose the width.`);
   run.warnNarrowedField = warnNarrowedField;
   // A new Notes host carries the control id `notescontrol`, the one Dynamics renders a timeline under (see
   // engine/contract/form-timeline.js). A form that already has a control by that id - a maker's own timeline, or a host an
@@ -380,7 +377,7 @@ function setupFormCells(run) {
     const sectionsPointer = firstColumnSectionsPointer(form);
     if (!sectionsPointer || timelineCreationBlocked(form, def.name)) return;
     await provision.addElement('form', formId, sectionsPointer, notesSectionIntent(NOTES_CLASS_ID));
-    if (typeof opts.warn === 'function') opts.warn(`form ${def.name}: added the Notes section (timeline) the spec asks for.`);
+    run.sayOnceSaved(formId, `form ${def.name}: added the Notes section (timeline) the spec asks for.`);
   };
   run.addTimelineHost = addTimelineHost;
 
@@ -417,7 +414,6 @@ function setupFormCells(run) {
   // written for it; `auto` goes in only with the conversion of an old cell (see timelineRepairPlan).
   const repairTimelineHost = async (formId, def) => {
     if (!def.__notes) return;
-    const warn = (message) => { if (typeof opts.warn === 'function') opts.warn(message); };
     const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const host = findSectionLocation(form, 'section_notes', (s) => !!timelineInSection(s));
     if (!host) return;
@@ -451,7 +447,7 @@ function setupFormCells(run) {
     }
     for (let i = 0; i < (plan.addRows || 0); i += 1) rows.push({ cells: [] });
     await provision.updateElement('form', formId, host.rowsPointer, rows);
-    warn(`form ${def.name}: repaired the Notes section's timeline in place to the shape Dynamics renders \u2014 control id '${TIMELINE_CONTROL_ID}', `
+    run.sayOnceSaved(formId, `form ${def.name}: repaired the Notes section's timeline in place to the shape Dynamics renders \u2014 control id '${TIMELINE_CONTROL_ID}', `
       + `a ${cell.rowspan}-row cell and ${rows.length - 1 - found.rowIndex} empty row(s) under it.`);
   };
   run.repairTimelineHost = repairTimelineHost;

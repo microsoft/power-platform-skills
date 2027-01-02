@@ -82,12 +82,9 @@ const { textSha256, textByteLength } = require('./text-digest.js');
 const {
   canonicalJson,
   isApproved,
-  projectionBaseline,
-  partsDriftVerdict,
-  pushChecked, wroteNothingAnswer,
-  pushIfChanged,
-  normalizeGuid,
-  rulesOf, withWriteReceipt,
+  projectionBaseline, partsDriftVerdict,
+  pushChecked, wroteNothingAnswer, pushIfChanged,
+  normalizeGuid, rulesOf, withWriteReceipt,
 } = require('../../contract/declared-reconcile.js');
 const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 // Loaded lazily, by the one accessor below: reseedBag runs only for a declared dashboard's create, and a default build must not
@@ -137,6 +134,8 @@ function stop(code, message, details = {}) {
 // The maker's workspace SDK: the scope's source when the settle has a workspace scope (dashboard-recovery-workspace.js),
 // whose `currentSdk` may be an isolated one; the settle's own SDK otherwise.
 const sourceSdkOf = (s) => (s.workspaceScope && s.workspaceScope.sourceSdk) || s.sdk;
+// What a run does about an edit that was sent and never answered (dashboard-lost-edit.js, loaded only for an attempt still pending); null without one.
+const pendingEditOf = (s) => { try { if (!s.store.readGroup(KIND, s.key).pending) return null; } catch { return null; } return require('./dashboard-lost-edit.js').lostEditOf(s, { projectDashboard, preservationMatches, savedSnapshot, sourceSdkOf }); };
 
 /** Owned value of a parameter, normalized the way the platform compares it. */
 function paramValue(name, value) {
@@ -1002,7 +1001,7 @@ function requireOriginalDeclaration(key, { committed, pending }) {
  *     root, the pending root, the pin, the name lookup and the catalog id. Every read here fetches with overwrite, so
  *     such a copy is checked before the first one. `create-completion-required`, category `workspace-copy-unsent-edits`:
  *     the maker saves the edit into the spec or discards the copy; an identical rerun stops the same way.
- *     A copy the SDK cannot diff reads as edited (hasUnsyncedEdits fails open), so a doubtful copy is never dropped.
+ *     A copy the SDK cannot diff reads as edited, so a doubtful copy is never dropped. One of a pending edit may be replaced where nothing in it is lost (dashboard-lost-edit.js).
  *     The one exception is this build's own create draft, retained when a run stopped after the service acknowledged
  *     the create and before the SDK recorded it (retainedCreateDraft): with a workspace scope, the copy is left as it
  *     is and the rest of the settle reads and writes through an isolated workspace (`s.sdk` from here on).
@@ -1017,7 +1016,7 @@ async function preflightDashboard(s, { committed, pending, effects }) {
   try { ids.push(catalog.identityFor(KIND, key).derivedId); } catch { /* not in the catalog: resolve stops it */ }
   let isolate = null;
   for (const id of [...new Set(ids.map(normalizeGuid).filter(Boolean))]) {
-    if (!(await hasUnsyncedEdits(sdk, KIND, id))) continue;
+    if (!(await hasUnsyncedEdits(sdk, KIND, id)) || (s.lostEdit && await s.lostEdit.covers(sdk, id))) continue;
     const draftSha256 = await retainedCreateDraft(s, id, { committed, pending, effects });
     if (!draftSha256) {
       throw stop('create-completion-required', (await (0, s.env.recovery.unsentCopyMessage)(key, id, pending, sdk)) || `the workspace copy of dashboard "${key}" holds edits that were never sent; save them into the spec or discard the copy before the build reconciles it`, { category: 'workspace-copy-unsent-edits', id });
@@ -1756,6 +1755,7 @@ function createDashboardReconcile(ports) {
     let id = null;
     let run, runner;
     try {
+      if ((s.lostEdit = pendingEditOf(s))) await s.lostEdit.approved(halt, label);
       // On the engine route the scope's bound runner (runnerOf), which supplies the owner itself: no owner or observer is handed.
       run = await ((runner = (0, env.recovery.runnerOf)(s.workspaceScope)) || env.contract.runManagedFeature)({
         phase: 'dashboards', family: KIND, key, label, knownScopes: [], knownIds, store, barrier, halt,
@@ -1813,7 +1813,7 @@ function createDashboardReconcile(ports) {
       if (ids.length && typeof barrier.quarantine === 'function') {
         try { barrier.quarantine(ids.map(scopeOf), ids, `${label} (it did not settle)`); } catch { /* the halt below still stops the build */ }
       }
-      throw err;
+      throw s.lostEdit ? await s.lostEdit.worded(err, halt, label) : err;
     }
     return { ...run, key, id: id || (run.committedGroup && run.committedGroup.root.id) || null };
   }

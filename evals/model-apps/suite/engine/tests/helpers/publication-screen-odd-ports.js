@@ -3,7 +3,7 @@
 // answer what Node's never do: a url parse that throws or answers no URL facts (a non-object, no pathname, a pathname that is not
 // text), a hostBytes reader that throws on one body, and a url port handed to pinPathReader without a callable parse. Plain data
 // out, so the same rows are compared on Node (engine/tests/publication-pin-screen.test.js) and in the bare-V8 realm
-// (scripts/tests/publication-pin-screen-golden.test.js) against ODD_PORT_EXPECTED below.
+// (scripts/tests/build/publication-pin-screen-golden.test.js) against ODD_PORT_EXPECTED below.
 const { makePublicationPinScreen, pinPathReader } = require('../../../../../../plugins/model-apps/engine/gates/publication-pin-screen.js');
 const { makeWithholdAllBatch } = require('../../../../../../plugins/model-apps/engine/gates/withhold-all-batch.js');
 const { engineHostBytes } = require('../../../../../../plugins/model-apps/engine/ports/host-bytes.js');

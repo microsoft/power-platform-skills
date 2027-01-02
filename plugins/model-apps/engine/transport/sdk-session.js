@@ -17,7 +17,7 @@
 //   table lists   engine/transport/collection-answers.js: the read of the environment's table list must answer a list. The SDK's findTables()
 //                 used to read a 2xx with no `value` list - a sign-in or proxy page, `{}`, `null` - as "no tables", and every caller turns "no
 //                 tables" into a conclusion (a table is missing, create it; nothing clashes; delete it). The bundled SDK now refuses such an answer
-//                 itself, but as a ConnectionError with no word of what to do; this answers first with TABLES_UNREADABLE and its remedy.
+//                 itself, but as a ConnectionError with no word of what to do; this answers first with TABLES_UNREADABLE and its remedy. Beside it, for an apply's SDKs alone (`rowTables`, nameRowTables): the known table of each form, view and chart.
 //   app header    engine/transport/app-header-writes.js: a PATCH of an app module row whose name or description is not a string - through `patch`,
 //                 `patchRaw`, or in a change set sent raw - is refused before it is sent (APP_HEADER_NOT_PLAIN_TEXT). The SDK's push of an app writes
 //                 every text its copy holds whenever its own comparison read cannot be made, so the request is the last place to stop one.
@@ -49,7 +49,7 @@
 // as the retired SDK's one object; the decorator above decorates that object's factory.
 
 const { guardPageNesting } = require('../support/page-nesting.js');
-const { guardTableLists } = require('./collection-answers.js');
+const { guardTableLists, nameRowTables } = require('./collection-answers.js');
 const { guardAppHeaderWrites } = require('./app-header-writes.js');
 const { scrubStoredText } = require('./stored-text-scrub.js');
 const { keepSensitiveConfigurationInMemory, legacyCopyWarning, holdAppRecords, HOLD_APP_RECORD, APP_SENT_RECORD } = require('./sensitive-configuration.js');
@@ -147,7 +147,7 @@ function createSessionDecorator(host) {
 
   function decorate(create) {
     return (options) => {
-      const { connectivity, themeReads, ...forSdk } = options || {};
+      const { connectivity, themeReads, rowTables, ...forSdk } = options || {};
       const made = { typescript: () => guardPageNesting(loadCompiler(), makeError), ...forSdk };
       let themeGuard = null;
       let theme = null;
@@ -156,7 +156,7 @@ function createSessionDecorator(host) {
         theme = loadThemeReads();
         made.httpClient = themeGuard = theme.guardAppThemeReads(made.httpClient, makeError);
       }
-      if (made.httpClient) made.httpClient = guardTableLists(made.httpClient, makeError);
+      if (made.httpClient) made.httpClient = guardTableLists(rowTables ? nameRowTables(made.httpClient, rowTables) : made.httpClient, makeError);
       if (made.httpClient) made.httpClient = guardAppHeaderWrites(made.httpClient, makeError, { parseUrl });
       if (made.workspaceStorage) {
         const own = made.workspaceStorage;
@@ -299,7 +299,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // asks the callback only of a publish (http-client.js isPublishRequest) that was not answered 2xx, so every other write and every 2xx is
   // sent and read exactly as before, and the classifier is not loaded.
   const watches = new Set();
-  let starting = null; const refusals = { retry: null, copyOf: (folder, id) => storage.readText([folder, `${id}.json`]) }; // REFUSED_WRITES; `copyOf`: the workspace's copy as it is on the disk, which waits for no call of the session
+  let starting = null; const refusals = { retry: null, heard: null, copyOf: (folder, id) => storage.readText([folder, `${id}.json`]) }; // REFUSED_WRITES; `heard(verb, args)` is told each write as it is sent; `copyOf`: the workspace's copy as it is on the disk, which waits for no call of the session
   const publishOf = (options) => { const call = publishCallOf(options) || starting; return watches.has(call) ? call : null; };
   const governAnswer = (...args) => require('./governed-answer.js').rule(...args);
   // `watch`: the one publish being watched, when it alone is: the callback then also keeps, on it, what the classifier answered last, and
@@ -325,7 +325,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
         return (...args) => {
           assertLive();
           // Each watch counts the writes made while it runs, a write made while another publish is watched as two: one write is its own.
-          for (const watch of watches) { if (watch.dispatch) watch.dispatch(false, key, args); watch.writes += watches.size; }
+          for (const watch of watches) { if (watch.dispatch) watch.dispatch(false, key, args); watch.writes += watches.size; } if (refusals.heard) refusals.heard(key, args);
           const publish = key === 'post' && watches.size ? publishOf(args[2]) : null, sole = publish && watches.size === 1 ? publish : null;
           const slot = fillSeats(seatWrite(watches), publish ? govern(args, sole) : null);
           let sent; try { sent = value.apply(target, args); } finally { disarmPreflight(slot); }
