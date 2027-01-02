@@ -28,7 +28,7 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { creationsOf } = require('../../transport/write-outcome.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { odataFilterLiteral } = require('../../contract/odata.js');
-const { guid, newRecord, parseRecord, withCreations } = require('../../contract/creation-record.js');
+const { guid, derivedId, recordIdOf, newRecord, parseRecord, withCreations } = require('../../contract/creation-record.js');
 const { postPublishXml, saysPublished } = require('../../codec/publish-xml.js');
 const { encodeBase64, decodeBase64 } = require('../../support/base64.js');
 const { encodeUtf8, decodeUtf8, UTF8_MODES } = require('../../support/utf8.js');
@@ -43,7 +43,7 @@ const LOCK_WAIT_MS = 10000;
 const LOCKED = 'something else was being published';
 const TOO_LONG = 'it took too long';
 const DISPLAY_NAME = 'App builder: list of what it created';
-const DESCRIPTION = 'Lists the tables, links between tables, process flows and apps that the app builder created in this solution, so that a later clean-up can tell '
+const DESCRIPTION = 'Lists the tables, links between tables, process flows, apps and some of their parts that the app builder created in this solution, so that a later clean-up can tell '
   + 'them from what other people added. No app uses this file. You can delete it: nothing in your apps changes, but a clean-up can then prove less and may ask you more.';
 
 const LEFT_ALONE = Object.freeze({
@@ -64,13 +64,6 @@ const ok = (answer) => !!answer && answer.status >= 200 && answer.status < 300;
 const codeOf = (answer) => String((answer && answer.body && answer.body.error && answer.body.error.code) || '').toLowerCase();
 const refused = (what, answer) => listFailure(`${what} answered ${(answer && answer.status) || 'nothing'}${codeOf(answer) ? ` ${codeOf(answer)}` : ''}`);
 
-// A UUID (version 8, RFC 9562 section 5.8: the maker's own layout) from a digest: the record's from what it belongs to, and a run's from the first thing it made and when.
-// A run draws none from the host: every id a build sends and keeps is then the one it was without the record.
-function derivedId({ sha256Hex }, parts) {
-  const hex = sha256Hex(JSON.stringify(parts));
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-}
-
 // Which organization and solution the run writes to, by id. The run has read both already on the usual path: the sign-in check's WhoAmI and the
 // solution step. A run without either (a stage with no solution step) asks once.
 async function placeOf({ spec, opts, ports }, { solutionId, sol }, requests) {
@@ -84,7 +77,7 @@ async function placeOf({ spec, opts, ports }, { solutionId, sol }, requests) {
     solution = Array.isArray(rows) && rows.length === 1 ? guid(rows[0].solutionid) : null;
     if (!solution) throw listFailure('the solution could not be read');
   }
-  const id = derivedId(ports.hash, ['model-apps-creation-record', 1, organization, solution]);
+  const id = recordIdOf(ports.hash.sha256Hex, { organization, solution });
   return { organization, solution, id, name: `${spec.solution.publisherPrefix}_buildrecord_${id.slice(0, 8)}` };
 }
 
@@ -182,7 +175,7 @@ function accountOf({ spec, ports }, attemptState, openFile, solution = guid(atte
   const app = guid(attemptState.result.created.app) || (created.find((c) => c.kind === 'app') || { id: null }).id;
   // Both once, when the create is first seen: nothing later fills or changes them.
   for (const c of created) if (!c.at) Object.assign(c, { at: new Date(ports.clock.now()).toISOString(), answeredAt: (state.answered && state.answered.get(c.id)) || null });
-  if (created.length && !state.run) state.run = derivedId(ports.hash, ['model-apps-creation-record-run', created[0].id, created[0].at]);
+  if (created.length && !state.run) state.run = derivedId(ports.hash.sha256Hex, ['model-apps-creation-record-run', created[0].id, created[0].at]);
   const own = created.map((c) => ({ ...c, run: state.run, appName, app }));
 
   const file = openFile(created.length > 0);

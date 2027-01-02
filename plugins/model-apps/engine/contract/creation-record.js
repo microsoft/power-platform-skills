@@ -1,7 +1,7 @@
 'use strict';
 // The creation record: a web resource in the solution that lists what builds created in it - tables, the links between them, process flows
 // and apps - each by the id the service answered its create with. This module is its shape and its rules, with no request and no clock.
-// The writer is build/writer/creation-record.js; nothing reads the record to decide anything.
+// The writer is build/writer/creation-record.js; a teardown reads it (teardown/creation-proof.js), and it is never enough to delete.
 //
 //   { "format": "model-apps-creation-record", "version": 1, "about": "<what it is, for whoever opens it>",
 //     "organization": "<organization id>", "solution": "<solution id>",
@@ -33,6 +33,19 @@ const orNull = (value, ok) => value === null || ok(value);
 
 const isEntry = (e) => isRecord(e) && text(e.kind) && (e.table === undefined || orNull(e.table, text)) && GUID.test(e.id) && text(e.name) && text(e.at) && (e.answeredAt === undefined || orNull(e.answeredAt, text)) && GUID.test(e.run)
   && orNull(e.appName, text) && orNull(e.app, (id) => GUID.test(id));
+
+// A UUID (version 8, RFC 9562 section 5.8: the maker's own layout) from a digest: the record's from what it belongs to, and a run's from the first thing it made and when.
+// A run draws none from the host: every id a build sends and keeps is then the one it was without the record.
+function derivedId(sha256Hex, parts) {
+  const hex = sha256Hex(JSON.stringify(parts));
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+// The id of the web resource that holds the record of a solution: never looked up by name (see the writer).
+const recordIdOf = (sha256Hex, { organization, solution }) => derivedId(sha256Hex, ['model-apps-creation-record', 1, organization, solution]);
+
+// The file in which a build's workspace keeps what it still owes the record (state/creation-record-file.js), one for each environment, solution and app.
+const OWED_FILE = /^creation-record\.[0-9a-f]{64}\.json$/;
+const owedFileName = (sha256Hex, { origin, solution, app }) => `creation-record.${sha256Hex(JSON.stringify([origin, solution, app].map((part) => String(part).toLowerCase())))}.json`;
 
 const newRecord = ({ organization, solution }) => ({ format: FORMAT, version: VERSION, about: ABOUT, organization, solution, entries: [] });
 
@@ -71,4 +84,4 @@ function withCreations(record, entries, run) {
   return changed ? { ...record, entries: next } : record;
 }
 
-module.exports = { FORMAT, VERSION, guid, isEntry, newRecord, parseRecord, withCreations };
+module.exports = { FORMAT, VERSION, guid, derivedId, recordIdOf, OWED_FILE, owedFileName, isEntry, newRecord, parseRecord, withCreations };

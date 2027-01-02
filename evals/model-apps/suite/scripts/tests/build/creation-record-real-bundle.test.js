@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
-const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+const { createLifecycleHarness, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('../helpers/lifecycle-harness.js');
 
 const table = (name) => ({ schemaName: `contoso_${name}`, displayName: name, pluralName: `${name}s`, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] });
 const specOf = (app, tables, more = {}) => ({
@@ -104,7 +104,43 @@ test('a record a build could not publish is brought up by the next build from it
   assert.deepEqual((await build(grown)).sent, []);
 });
 
-test('a download and a teardown neither read, name nor change the list: the one leaves it out of what it writes, the other leaves it behind, alone', async () => {
+test('a dashboard, a command button and a column visualization are in the list by their ids; a form, a view and a chart are not', async () => {
+  const org = createLifecycleOrg({ webResourceLayers: true });
+  // The organization does not keep a visualization's column, which the SDK finds it by: its rows are made and answered here.
+  const ask = org.request.bind(org);
+  org.request = async (req) => {
+    const on = new URL(req.url).pathname.endsWith('/controlconfigurations');
+    if (on && req.method === 'GET' && /expand=Attribute/.test(decodeURIComponent(req.url))) return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: org.find('controlconfigurations', () => true).map((row) => ({ ...row, Attribute: { name: 'Rating', logicalname: 'contoso_rating' } })) }) };
+    if (!on || req.method !== 'POST') return ask(req);
+    const { name, uniquename, metadatajson, entitylogicalname } = JSON.parse(req.body);
+    org.seedRow('controlconfigurations', { name, uniquename, metadatajson, entitylogicalname, controlconfigurationid: 'cccccccc-0000-4000-8000-000000000001' });
+    return { statusCode: 204, headers: { 'odata-entityid': `${req.url}(cccccccc-0000-4000-8000-000000000001)`, date: 'Thu, 01 Oct 2026 00:00:00 GMT' }, body: '' };
+  };
+  const harness = createLifecycleHarness(org, makeTempDir('creation-record-kinds-'));
+  const spec = kitchenSinkSpec();
+  spec.entities.find((one) => !one.existing).columns.push({ schemaName: 'contoso_rating', displayName: 'Rating', type: 'Integer', visualization: 'StarRating' });
+  const { result } = await harness.build(spec, { authorize: KITCHEN_SINK_GRANT_KEYS });
+  assert.equal(result.ok, true, JSON.stringify(result.error || result.errors));
+  const { entries } = JSON.parse(Buffer.from(recordRows(org)[0].content, 'base64').toString('utf8'));
+  const made = (kind) => entries.filter((entry) => entry.kind === kind);
+  for (const [kind, set, key, mine, of] of [
+    ['dashboard', 'systemforms', 'formid', (row) => row.type === 0, null],
+    ['button', 'appactions', 'appactionid', () => true, 'contextvalue'],
+    ['visualization', 'controlconfigurations', 'controlconfigurationid', () => true, 'entitylogicalname'],
+  ]) {
+    const rows = org.find(set, mine);
+    assert.ok(rows.length, `the app has a ${kind}`);
+    assert.deepEqual(made(kind).map((entry) => [entry.id, entry.table]).sort(), rows.map((row) => [row[key], of && row[of]]).sort(), kind);
+    assert.ok(made(kind).every((entry) => entry.app && entry.answeredAt), `${kind}: with its app and the time of the answer`);
+  }
+  assert.deepEqual(['form', 'view', 'chart'].flatMap(made), []);
+  const teardown = (await harness.teardown(spec)).result;
+  assert.equal(teardown.ok, true, JSON.stringify(teardown.errors));
+  assert.equal(teardown.offer, undefined, 'each is proved by the list');
+  assert.equal(org.find('controlconfigurations', () => true).length, 0);
+});
+
+test('a download and a teardown neither name nor change the list: the one leaves it out of what it writes, the other reads it and leaves it behind, alone', async () => {
   const org = createLifecycleOrg({ webResourceLayers: true });
   const harness = createLifecycleHarness(org, makeTempDir('creation-record-after-'));
   const seed = org.inventory();
@@ -120,7 +156,8 @@ test('a download and a teardown neither read, name nor change the list: the one 
   for (const file of written) assert.doesNotMatch(fs.readFileSync(path.join(out, file), 'utf8'), /buildrecord/, file);
   const teardown = await done(() => harness.teardown(grown));
   for (const step of [download, teardown]) {
-    assert.ok(!org.requests.slice(step.mark, step.end).some((r) => r.path.includes(record.webresourceid)));
+    const named = org.requests.slice(step.mark, step.end).filter((r) => r.path.includes(record.webresourceid)).map((r) => r.method);
+    assert.deepEqual(named, step === teardown ? ['GET'] : [], 'a teardown reads what it proves (engine/teardown/creation-proof.js)');
     assert.doesNotMatch(JSON.stringify(step.value), /buildrecord/);
   }
   assert.deepEqual(org.creationRecords().map((r) => JSON.stringify(r)), [before], 'as the build left it');

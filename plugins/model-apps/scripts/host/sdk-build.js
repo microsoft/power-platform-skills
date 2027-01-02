@@ -230,7 +230,7 @@ function nodeWriterPorts() {
     } }),
     // One file per environment, solution and app, found with one look at the disk: a build that made nothing and finds none loads nothing for it.
     creationRecordFile: Object.freeze({ open: ({ workspaceDir, environment, solution, app, create }) => {
-      const name = `creation-record.${node.hash.sha256Hex(JSON.stringify([new URL(environment).origin, solution, app].map((part) => String(part).toLowerCase())))}.json`;
+      const name = require('../../engine/contract/creation-record.js').owedFileName(node.hash.sha256Hex, { origin: new URL(environment).origin, solution, app });
       if (!create) {
         try { files.lstat(files.join(workspaceDir, name)); } catch { return undefined; }
       }

@@ -77,7 +77,7 @@ const TABLE_PROPS = ['MetadataId', 'LogicalName', 'SchemaName', 'EntitySetName',
   'IsCustomEntity', 'IsManaged', 'IsActivity', 'IsIntersect', 'TableType', 'OwnershipType', 'HasNotes', 'HasActivities', 'DisplayName',
   'DisplayCollectionName', 'Description', 'PrimaryIdAttribute', 'PrimaryNameAttribute', 'PrimaryImageAttribute', 'IconVectorName',
   'IconSmallName', 'IconMediumName', 'IconLargeName', 'ChangeTrackingEnabled', 'IsQuickCreateEnabled', 'Privileges', 'IsBPFEntity',
-  'IsDuplicateDetectionEnabled', 'SyncToExternalSearchIndex', 'CanEnableSyncToExternalSearchIndex'];
+  'IsDuplicateDetectionEnabled', 'SyncToExternalSearchIndex', 'CanEnableSyncToExternalSearchIndex', 'CreatedOn'];
 // The table flags the download's --include-capabilities reads (engine/features/tables/schema-feature-contract.js readTableFlags) and a
 // definition here does not store: answered, only when a `$select` names them, as the platform answers a new custom table, e.g.
 //   { "IsDuplicateDetectionEnabled": { "Value": false, "CanBeChanged": true }, "SyncToExternalSearchIndex": false,
@@ -87,11 +87,13 @@ const TABLE_SELECT_DEFAULTS = {
   IsDuplicateDetectionEnabled: { Value: false, CanBeChanged: true },
   SyncToExternalSearchIndex: false,
   CanEnableSyncToExternalSearchIndex: { Value: true, CanBeChanged: false },
+  // When a table, or a column, was made: only where it is asked for, so that a whole definition that a build reads and writes back is the one recordings have.
+  CreatedOn: '2026-10-01T00:00:00Z',
 };
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributemetadata
 const ATTRIBUTE_BASE = ['MetadataId', 'LogicalName', 'SchemaName', 'EntityLogicalName', 'AttributeType', 'AttributeTypeName', 'DisplayName',
   'Description', 'RequiredLevel', 'IsCustomAttribute', 'IsCustomizable', 'IsManaged', 'IsPrimaryId', 'IsPrimaryName', 'IsLogical',
-  'IsValidForCreate', 'IsValidForRead', 'IsValidForUpdate', 'AttributeOf', 'SourceType', 'IsSecured'];
+  'IsValidForCreate', 'IsValidForRead', 'IsValidForUpdate', 'AttributeOf', 'SourceType', 'IsSecured', 'CreatedOn'];
 // What each derived column type adds; the enum-valued ones (a choice, a Boolean, a state or status) also navigate to their option set.
 const ATTRIBUTE_PROPS = {
   AttributeMetadata: [],
@@ -580,7 +582,7 @@ function createMetadataStore({ baseLanguage = 1033, userLanguage = baseLanguage,
     if (def['@odata.type']) out['@odata.type'] = def['@odata.type'];
     if (select) {
       for (const name of new Set(['MetadataId', ...select])) {
-        const unset = type.kind === 'table' && def[name] === undefined && Object.hasOwn(TABLE_SELECT_DEFAULTS, name) ? TABLE_SELECT_DEFAULTS[name] : null;
+        const unset = (type.kind === 'table' || name === 'CreatedOn') && def[name] === undefined && Object.hasOwn(TABLE_SELECT_DEFAULTS, name) ? TABLE_SELECT_DEFAULTS[name] : null;
         out[name] = def[name] === undefined ? clone(unset) : clone(def[name]);
       }
     } else {

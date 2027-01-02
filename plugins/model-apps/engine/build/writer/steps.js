@@ -166,7 +166,7 @@ function freshTableReadsStep(callInputs, attemptState) {
     const { createdTables, refusedEdits } = Object.assign(attemptState, { refusedEdits: [] });
     const later = (answer, verb, args, send, copyOf) => require('../../features/tables/new-metadata-lag.js').writeLater(answer, verb, args, send, { createdTables, refusedEdits, copyOf, warn: opts.warn, rules: LAG_RULES, takeLag: () => takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag });
     const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
-    const retry = { later, answered: (sent) => noteAnswer(createdTables, sent), hasNewMetadata: () => createdTables.size > 0 || columnsMade(createdTables).size > 0 };
+    const retry = { later, answered: (sent, part) => noteAnswer(createdTables, sent, part), hasNewMetadata: () => createdTables.size > 0 || columnsMade(createdTables).size > 0 };
     for (const slot of slots) slot.retry = retry;
     attemptState.endRefusals = () => { for (const slot of slots) if (slot.retry === retry) slot.retry = null; };
   }

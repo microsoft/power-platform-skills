@@ -125,6 +125,7 @@ const { createMetadataStore } = require('./fake-lifecycle-metadata.js');
 const { withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');
 const { FakeGenPageServer, API: PAGE_API, sqlGuidOrder } = require('./fake-genpage-server.js');
 const { declareRoutes, firstResource } = require('./fake-routes.js');
+const { dependentsOf } = require('./fake-lifecycle-dependents.js');
 
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 const GUID_TEXT = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -149,6 +150,8 @@ const SYSTEM_TABLES = {
   webresource: { set: 'webresourceset', id: 'webresourceid', name: 'name', otc: 9333, componentType: 61 },
   workflow: { set: 'workflows', id: 'workflowid', name: 'name', otc: 4703, componentType: 29 },
   appaction: { set: 'appactions', id: 'appactionid', name: 'name', otc: 10129 },
+  // Its rows only, without a definition: one would take ids of the seeded stream, which recordings name.
+  controlconfiguration: { set: 'controlconfigurations', id: 'controlconfigurationid', name: 'name', otc: 10130, rowsOnly: true },
   role: { set: 'roles', id: 'roleid', name: 'name', otc: 1036, componentType: 20 },
   roleprivileges: { set: 'roleprivilegescollection', id: 'roleprivilegeid', name: null, otc: 1037 },
   privilege: { set: 'privileges', id: 'privilegeid', name: 'name', otc: 1023 },
@@ -208,7 +211,7 @@ const PAGE_PATH = /^\/(uxagentprojects|uxagentprojectfiles|agentconversationmess
 // `privilegeobjecttypecodeses` is declared UNSERVED: it is answered 404, as a live environment answers it (see `dispatch`).
 const ROUTES = declareRoutes({
   served: ['WhoAmI', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
-    'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch',
+    'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch', 'RetrieveDependenciesForDelete', 'RetrieveTotalRecordCount',
     'CreateCustomerRelationships', 'EntityDefinitions', 'RelationshipDefinitions', 'GlobalOptionSetDefinitions',
     ...[SYSTEM_TABLES, FIELD_SECURITY_TABLES, CONFIGURATION_TABLES].flatMap((tables) => Object.values(tables).map((t) => t.set)), 'fileattachments', 'imagedescriptors'],
   unserved: ['privilegeobjecttypecodeses'],
@@ -227,7 +230,7 @@ const AUDIT = ['createdon', 'modifiedon', 'versionnumber'];
 const RECORD_SCHEMA = {
   solution: { fields: ['solutionid', 'uniquename', 'friendlyname', 'version', 'ismanaged', 'isvisible', '_publisherid_value', ...AUDIT], nullable: ['description'], lookups: { publisherid: 'publishers' }, expands: { publisherid: 'publishers' } },
   publisher: { fields: ['publisherid', 'uniquename', 'friendlyname', 'customizationprefix', 'customizationoptionvalueprefix', ...AUDIT], nullable: ['description'] },
-  solutioncomponent: { fields: ['solutioncomponentid', '_solutionid_value', 'objectid', 'componenttype', ...AUDIT], nullable: ['rootcomponentbehavior'], lookups: { solutionid: 'solutions' } },
+  solutioncomponent: { fields: ['solutioncomponentid', '_solutionid_value', 'objectid', 'componenttype', ...AUDIT], nullable: ['rootcomponentbehavior'], lookups: { solutionid: 'solutions' }, expands: { solutionid: 'solutions' } },
   savedquery: { fields: ['savedqueryid', 'name', 'returnedtypecode', 'querytype', 'isdefault', 'isquickfindquery', 'isprivate', 'fetchxml', 'layoutxml', 'statecode', 'statuscode', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description'] },
   systemform: { fields: ['formid', 'formidunique', 'name', 'objecttypecode', 'type', 'formxml', 'isdefault', 'formactivationstate', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'formpresentation', 'istabletenabled', 'uniquename', 'publishedon'] },
   savedqueryvisualization: { fields: ['savedqueryvisualizationid', 'name', 'primaryentitytypecode', 'datadescription', 'presentationdescription', 'isdefault', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'charttype', 'type'] },
@@ -236,6 +239,7 @@ const RECORD_SCHEMA = {
   sitemap: { fields: ['sitemapid', 'sitemapidunique', 'sitemapname', 'sitemapnameunique', 'sitemapxml', 'ismanaged', 'componentstate', ...AUDIT], nullable: [] },
   webresource: { fields: ['webresourceid', 'name', 'displayname', 'webresourcetype', 'content', 'ismanaged', 'iscustomizable', 'canbedeleted', ...AUDIT], nullable: ['description'] },
   workflow: { fields: ['workflowid', 'name', 'category', 'type', 'primaryentity', 'statecode', 'statuscode', 'ismanaged', ...AUDIT], nullable: ['description', 'uniquename', 'xaml', 'clientdata', 'businessprocesstype', 'processorder', 'mode', 'scope'] },
+  controlconfiguration: { fields: ['controlconfigurationid', 'name', 'uniquename', 'entitylogicalname', ...AUDIT], nullable: ['metadatajson', '_attribute_value'] },
   appaction: { fields: ['appactionid', 'name', 'uniquename', 'context', 'contextvalue', 'location', 'type', 'ismanaged', 'statecode', 'statuscode', ...AUDIT], nullable: ['buttonlabeltext', 'sequence', 'onclickeventtype', 'onclickeventjavascriptfunctionname', 'onclickeventjavascriptparameters', 'grouptitle', 'isgrouptitlehidden', '_contextentity_value', '_parentappactionid_value', '_onclickeventjavascriptwebresourceid_value', '_iconwebresourceid_value', '_appmoduleid_value'], lookups: { parentappactionid: 'appactions' }, expands: { OnClickEventJavaScriptWebResourceId: 'webresourceset', IconWebResourceId: 'webresourceset' } },
   role: { fields: ['roleid', 'name', '_businessunitid_value', '_parentrootroleid_value', 'ismanaged', 'iscustomizable', '_createdby_value', '_modifiedby_value', ...AUDIT], nullable: ['description', '_parentroleid_value', '_roletemplateid_value'], lookups: { businessunitid: 'businessunits', parentrootroleid: 'roles', parentroleid: 'roles' }, navigations: { appmoduleroles_association: 'appmodules' } },
   roleprivileges: { fields: ['roleprivilegeid', 'roleid', 'privilegeid', 'privilegedepthmask', ...AUDIT], nullable: [] },
@@ -1027,7 +1031,7 @@ function createLifecycleOrg(options = {}) {
   function recordPrivileges(table) {
     for (const p of table.Privileges || []) insertRow('privileges', { privilegeid: p.PrivilegeId, name: p.Name, accessright: p.PrivilegeType, canbebasic: p.CanBeBasic, canbelocal: p.CanBeLocal, canbedeep: p.CanBeDeep, canbeglobal: p.CanBeGlobal });
   }
-  for (const [logical, info] of Object.entries(systemTables)) seedSystemTable(logical, info);
+  for (const [logical, info] of Object.entries(systemTables)) if (!info.rowsOnly) seedSystemTable(logical, info);
   for (const p of SERVICE_ROLE_PRIVILEGES) placeRow('privileges', p.id, { name: p.name, accessright: /^prv(Create|Read|Write)/.exec(p.name)[1], canbebasic: false, canbelocal: false, canbedeep: false, canbeglobal: true });
   // The two stock tables the platform relates every File and Image column to (fake-lifecycle-metadata.js mediaRelationshipOf), as
   // definitions only: nothing reads or writes their rows. MEASURED: `fileattachment` reads back `IsCustomEntity: false`.
@@ -1249,6 +1253,14 @@ function createLifecycleOrg(options = {}) {
       }
       return noContent();
     }
+    // Who uses a component (fake-lifecycle-dependents.js), and how many rows tables hold, which the service counts about once a day.
+    const dependents = /^\/RetrieveDependenciesForDelete\(ObjectId=([0-9a-f-]{36}),ComponentType=(\d+)\)$/i.exec(p);
+    if (method === 'GET' && dependents) return json(200, { value: dependentsOf({ rowsOf, metadata, appComponentsOf }, dependents[1], Number(dependents[2])) });
+    const counted = /^\/RetrieveTotalRecordCount\(EntityNames=\[([^\]]*)\]\)$/.exec(p);
+    if (method === 'GET' && counted) {
+      const names = counted[1].split(',').map((name) => name.replace(/'/g, ''));
+      return json(200, { EntityRecordCountCollection: { Count: names.length, IsReadOnly: false, Keys: names, Values: names.map((name) => rowsOf(metadata.tables.get(name).EntitySetName).size) } });
+    }
     const unpublished = /^\/([A-Za-z_]\w*)\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)$/.exec(p);
     if (method === 'GET' && unpublished) {
       const { info } = checkRead(unpublished[1], query, 'unpublished', p).schema;
@@ -1416,7 +1428,8 @@ function createLifecycleOrg(options = {}) {
     if (!m) throw new Unmodelled(`${method} ${p}`);
     const [, set, key, rest] = m;
     const info = infoOfSet(set);
-    if (!info) throw new Unmodelled(`${method} ${p}: no table has the entity set ${set}`);
+    // The SDK finds a visualization by its column (`$expand=Attribute`), which these rows do not hold: refused in the words of a set that is not there.
+    if (!info || (info.rowsOnly && query.$expand)) throw new Unmodelled(`${method} ${p}: no table has the entity set ${set}`);
     if (key !== undefined) idOf(key, `${method} ${p}`);
     // Column security is modelled for reading only: a write to a profile, a permission or a profile's links is not modelled.
     if (method !== 'GET' && Object.values(FIELD_SECURITY_TABLES).some((t) => t.set === set)) throw new Unmodelled(`${method} ${p}: a write to column security is not modelled`);
@@ -1709,6 +1722,8 @@ function createLifecycleOrg(options = {}) {
     try {
       const answer = paged(method, where, url, await dispatch(method, where, parsedBody, headers));
       recorded.status = answer && answer.statusCode;
+      // The service says when it answered a create, on its own clock: everything here is made at one moment.
+      if (method === 'POST' && answer && answer.headers && answer.headers['odata-entityid']) answer.headers.date = 'Thu, 01 Oct 2026 00:00:00 GMT';
       return answer;
     } catch (error) {
       if (error && error.refusal) { recorded.status = error.refusal.statusCode; return error.refusal; }
