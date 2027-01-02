@@ -6,6 +6,10 @@ const assert = require('node:assert/strict');
 const { answer } = require('../helpers/publish-once-env.js');
 const { KITCHEN_SINK_GRANT_KEYS } = require('../helpers/lifecycle-harness.js');
 const { world, finished } = require('../helpers/new-lag-world.js');
+const ENGINE = '../../../../../../plugins/model-apps/engine';
+const { switchLater } = require(`${ENGINE}/features/process-flows/busy-switch.js`);
+const { makeThrottleBudget } = require(`${ENGINE}/transport/throttle-budget.js`);
+const { createCancelController } = require(`${ENGINE}/ports/cancel.js`);
 
 const LOCKED = () => answer(429, '0x80071151', 'Cannot start another [WorkflowSetState] because there is a previous [WorkflowSetState] running at this moment.');
 const GATEWAY = (retryAfter) => () => ({ statusCode: 503, headers: { 'content-type': 'text/html', ...(retryAfter ? { 'retry-after': retryAfter } : {}) }, body: '<html><body>Service Unavailable</body></html>' });
@@ -17,6 +21,17 @@ const rulesOf = (w) => w.org.find('workflows', (r) => r.category === 2).map((r) 
 const switches = (run) => run.posts(SWITCH, /"statecode":1/);
 const fault = (how, more = {}) => ({ when: SWITCH, methods: ['PATCH'], body: /"statecode":1/, how, ...more });
 const ON = [['Hide headcount', 1]];
+const LOOK = /^\/workflows\([^)]+\)$/;
+// The switch and the look at the rule are on one address: `how` is asked for both, and told which it is.
+const switchAndLook = (how, more = {}) => {
+  let looks = 0;
+  let sent = 0;
+  return { when: LOOK, methods: ['PATCH', 'GET'], times: Infinity, ...more, how: (n, forward, req) => {
+    const isLook = req.method === 'GET' && /statecode,statuscode/.test(decodeURIComponent(req.url));
+    if (!isLook && !/"statecode":1/.test(req.body || '')) return forward();
+    return how({ isLook, n: isLook ? (looks += 1) : (sent += 1) }, forward, req);
+  } };
+};
 
 for (const [name, how, waits] of [['the customization lock', LOCKED, null], ['a gateway that says when to come again', GATEWAY('7'), 7000]]) {
   test(`${name}: the build waits and switches the rule on again, at the version it read`, async () => {
@@ -49,6 +64,82 @@ test('it arrives late, after the look: the second one is refused by its conditio
   }, { times: 2 }), APPROVED);
   finished(run);
   assert.deepEqual([rulesOf(w), switches(run).length], [ON, 2]);
+});
+
+test('somebody saves the draft during the wait: it is not switched on, and the build says so', async () => {
+  for (const how of [LOCKED, GATEWAY('7')]) {
+    const w = environment();
+    let states = null;
+    const run = await w.run(switchAndLook(({ isLook, n }, forward) => (!isLook && n === 1 ? how() : forward()), {
+      onWait: () => {
+        const [row] = w.org.find('workflows', (r) => r.category === 2);
+        const [stored] = [...w.org.rowsOf('workflows').values()].filter((r) => r.data.workflowid === row.workflowid);
+        stored.version += 100000;
+        stored.data.versionnumber = stored.version;
+        stored.data.description = 'changed by a colleague';
+        states ||= stored;
+      },
+    }), APPROVED);
+    assert.match(String(run.halt?.message), /business-rules failed/);
+    assert.deepEqual([switches(run).length, rulesOf(w), states.data.description], [1, [['Hide headcount', 0]], 'changed by a colleague']);
+    assert.match(run.said, /somebody changed it in the meantime/);
+  }
+});
+
+test('the draft the SDK takes back after such a stop is deleted at the version that was read', async () => {
+  const w = environment();
+  const deletes = [];
+  const run = await w.run({ when: LOOK, methods: ['PATCH', 'DELETE'], times: Infinity, how: (n, forward, req) => {
+    if (req.method === 'DELETE') deletes.push(req.headers['If-Match'] ?? req.headers['if-match']);
+    return /"statecode":1/.test(req.body || '') ? LOCKED() : forward();
+  } }, APPROVED);
+  assert.match(String(run.halt?.message), /business-rules failed/);
+  assert.deepEqual([deletes.length, rulesOf(w)], [1, []]);
+  assert.match(deletes[0], /^W\/"\d+"$/);
+});
+
+test('the rule can not be read when the busy answer comes: nothing is waited for, and nothing sent again', async () => {
+  const w = environment();
+  const run = await w.run(switchAndLook(({ isLook, n }, forward) => (isLook || n === 1 ? GATEWAY('7')() : forward())), APPROVED);
+  assert.match(String(run.halt?.message), /business-rules failed/);
+  assert.deepEqual([switches(run).length, run.waits], [1, []]);
+});
+
+test('a Retry-After that is a date is kept to, and one that does not fit in the budget ends the wait', async () => {
+  const at = (ms) => new Date(Date.now() + ms).toUTCString();
+  for (const [ms, isSwitched] of [[9000, true], [10 * 60000, false]]) {
+    const w = environment();
+    const run = await w.run(fault((n, forward) => (n === 1 ? GATEWAY(at(ms))() : forward()), { times: 2 }), APPROVED);
+    assert.equal(switches(run).length, isSwitched ? 2 : 1);
+    if (isSwitched) { finished(run); assert.ok(run.waits.some((wait) => wait > 7000), String(run.waits)); } else assert.deepEqual([/business-rules failed/.test(run.halt?.message), run.waits], [true, []]);
+  }
+});
+
+test('the look is answered busy too: it is waited for in the same budget, and the rule is switched on', async () => {
+  const w = environment();
+  const run = await w.run(switchAndLook(({ isLook, n }, forward) => ((isLook && n > 1 && n < 12) || (!isLook && n === 1) ? GATEWAY('9')() : forward())), APPROVED);
+  finished(run);
+  assert.deepEqual([rulesOf(w), switches(run).length, run.waits.filter((ms) => ms >= 9000).length], [ON, 2, 11]);
+  const late = environment();
+  const never = await late.run(switchAndLook(({ isLook, n }, forward) => ((isLook && n > 1) || !isLook ? GATEWAY('9')() : forward())), APPROVED);
+  assert.match(String(never.halt?.message), /business-rules failed/);
+  const waited = never.waits.reduce((sum, ms) => sum + ms, 0);
+  assert.ok(waited > 4 * 60000 && waited <= 5 * 60000, String(waited));
+});
+
+test('the run is cancelled during the wait: the wait ends at once, and the closed session refuses what would follow', async () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  const cancel = createCancelController();
+  const throttle = makeThrottleBudget({});
+  throttle.endWith(cancel.signal); // as the transport of the run does
+  const looks = [];
+  const session = { dataverse: { get: async (path) => { looks.push(path); return { status: 200, body: { workflowid: id, statecode: 0, statuscode: 1, '@odata.etag': 'W/"7"' } }; } } };
+  const args = [`https://contoso.crm.dynamics.com/api/data/v9.0/workflows(${id})`, { statecode: 1, statuscode: 2 }, {}];
+  const closed = Object.assign(new Error('This session was closed; nothing was sent.'), { code: 'SESSION_CLOSED' });
+  const ended = switchLater({ status: 429, headers: {}, body: {} }, args, async () => { throw closed; }, { session, throttle, lag: { now: () => 0, random: () => 0, sleep: () => new Promise(() => {}) } });
+  setImmediate(() => cancel.cancel());
+  await assert.rejects(ended, closed);
+  assert.deepEqual([looks.length, args[2].headers['If-Match']], [1, 'W/"7"']);
 });
 
 test('a service that stays busy: the wait ends with the budget of the run, and the build stops as it did', async () => {

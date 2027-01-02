@@ -5,14 +5,18 @@
 //   429 { "error": { "code": "0x80071151", "message": "Cannot start another [WorkflowSetState] because there is a previous [WorkflowSetState] running at this moment." } }
 //   503 with a Retry-After
 // The HTTP client sends again only what a service protection limit refused, for neither of these proves that the request did not run
-// (transport/answer-evidence.js), and the SDK hands such an answer on. So here the build waits inside its one budget (transport/throttle-budget.js) and then looks:
+// (transport/answer-evidence.js), and the SDK hands such an answer on. So here the build waits inside its one budget (transport/throttle-budget.js) and looks:
 //   GET /workflows(<id>)?$select=workflowid,statecode,statuscode  ->  { "@odata.etag": "W/\"4412345\"", "workflowid": "<id>", "statecode": 0, "statuscode": 1 }
-// In the state that was asked for, it is done. Otherwise the request is sent again on the condition (If-Match) that the row is still at the version just read: one
-// of the two can take effect, and no change somebody made in between is written over.
+// In the state that was asked for, it is done. Otherwise the request is sent again, on the condition (If-Match) that the row is still at ITS version: the one the
+// caller named, or else the one read at once when the busy answer came. So one of the two requests can take effect, and what somebody saves during the wait is not
+// switched on. What a caller without a condition leaves open is the time of its first request, as ever.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
 // Loaded only once such an answer came.
 const { retryAfterMs, throttleBackoffMs } = require('../../transport/http-client.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
+const { GRANT_ONCE } = require('../../transport/answer-evidence.js');
+const { scopeOf } = require('../../context/request-scope.js');
+const { parseHttpDate } = require('../../support/time.js');
 
 const ID = /\/workflows\(([0-9a-f-]{36})\)$/i;
 const isState = (body) => body !== null && typeof body === 'object' && Object.keys(body).sort().join() === 'statecode,statuscode';
@@ -23,46 +27,90 @@ const isBusy = (answer) => Boolean(answer) && (answer.status === 429 || (answer.
  * @param {{ status: number, headers?: object, body?: unknown }} answer the answer to the request, a 429 or a 503
  * @param {Array} args the request as the session was handed it: its url, its body and its options. `send` sends these
  * @param {() => Promise<object>} send
- * @param {{ session: object, throttle: object, lag: { now: Function, sleep: Function, random: Function } }} run the session to look through, the budget and the clock of the run
+ * @param {{ session: object, slots?: Array<object>, throttle: object, warn?: (line: string) => void, lag: { now: Function, sleep: Function, random: Function } }} run the session to look through, what the sessions ask before a write (sdk-session.js REFUSED_WRITES), the budget and the clock of the run
  * @returns {Promise<object>} the answer the request ends with; the busy one where the budget is used up, or nothing can be proved
  */
-async function switchLater(answer, args, send, { session, throttle, lag }) {
+async function switchLater(answer, args, send, { session, slots = [], throttle, warn, lag }) {
   const [url, body, options] = args;
   const id = ID.exec(String(url))?.[1];
   if (!id || !isState(body) || !isBusy(answer)) return answer;
-  const given = Object.entries((options && options.headers) || {}).find(([name]) => name.toLowerCase() === 'if-match')?.[1];
-  let last = answer;
-  for (let attempt = 0; ; attempt += 1) {
+  const isDone = (row) => Boolean(row) && row.statecode === body.statecode && row.statuscode === body.statuscode;
+  const moved = (last) => {
+    if (typeof warn === 'function') warn(`Dataverse was busy when the business rule or process flow ${id} was to be switched ${body.statecode === 1 ? 'on' : 'off'}, and somebody changed it in the meantime. It was not switched by this build; look at it in Power Apps before you run the same command again.`);
+    return last;
+  };
+  let version = Object.entries((options && options.headers) || {}).find(([name]) => name.toLowerCase() === 'if-match')?.[1];
+  let attempt = 0;
+  const done = (row) => { keepDraftAt(slots, url, null); return { status: 200, headers: {}, body: row }; };
+  // Takes the next wait `busy` asks for out of the budget: 'over' once it has run, 'cancelled' where the run ended in it, 'refused' where it does not fit.
+  const waitFor = async (busy) => {
     const at = lag.now();
-    const asked = retryAfterMs(last.headers, at, Infinity, () => NaN);
+    const asked = retryAfterMs(busy.headers, at, Infinity, (text) => { const date = parseHttpDate(text, { now: at }); return date.kind === 'time' ? date.ms : NaN; });
     const wait = Math.max(throttleBackoffMs(attempt, lag.random), asked);
+    attempt += 1;
     if (!throttle.fits(wait, at)) {
       throttle.decline({ askedMs: asked, waitMs: wait });
-      return last;
+      return 'refused';
     }
     const added = throttle.spend(wait, at);
-    throttle.announce(`Dataverse was busy when a business rule or a process flow was to be switched ${body.statecode === 1 ? 'on' : 'off'} (HTTP ${last.status}); waiting ${Math.ceil(wait / 1000)} s before doing it again (${throttle.note()})`, added);
-    await lag.sleep(wait);
-    const isDone = (row) => row !== null && row.statecode === body.statecode && row.statuscode === body.statuscode;
-    let row = await rowNow(session, id);
-    if (isDone(row)) return { status: 200, headers: {}, body: row };
-    // Where it can not be read, or somebody changed the row the request was for, nothing says what became of the first one.
-    if (row === null || (given !== undefined && given !== row['@odata.etag'])) return last;
-    args[2] = { ...options, headers: { ...(options && options.headers), 'If-Match': row['@odata.etag'] } };
+    throttle.announce(`Dataverse was busy when a business rule or a process flow was to be switched ${body.statecode === 1 ? 'on' : 'off'} (HTTP ${busy.status}); waiting ${Math.ceil(wait / 1000)} s before doing it again (${throttle.note()})`, added);
+    return (await throttle.wait(lag.sleep, wait)) ? 'cancelled' : 'over';
+  };
+  if (version === undefined) {
+    // Asked once: a version read after a wait could be that of somebody's new draft.
+    const { row } = await lookAt(session, id);
+    if (isDone(row)) return done(row);
+    if (!row) return answer;
+    version = row['@odata.etag'];
+    args[2] = { ...options, headers: { ...(options && options.headers), 'If-Match': version } };
+  }
+  keepDraftAt(slots, url, version);
+  let last = answer;
+  for (let busy = answer; ;) {
+    const waited = await waitFor(busy);
+    if (waited === 'refused') return last;
+    // The session is closed with the run: it refuses this in its own words, unsent.
+    if (waited === 'cancelled') return send();
+    let look = await lookAt(session, id);
+    if (look.busy) { busy = look.busy; continue; }
+    if (isDone(look.row)) return done(look.row);
+    if (!look.row) return last;
+    if (look.row['@odata.etag'] !== version) return moved(last);
     const next = await send();
-    if (isBusy(next)) { last = next; continue; }
-    if (next.status !== 412) return next;
+    if (isBusy(next)) { last = busy = next; continue; }
+    if (next.status !== 412) {
+      if (next.status < 300) keepDraftAt(slots, url, null);
+      return next;
+    }
     // The row moved since the look: by the first request, which is then done, or by somebody else.
-    row = await rowNow(session, id);
-    return isDone(row) ? { status: 200, headers: {}, body: row } : last;
+    look = await lookAt(session, id);
+    return isDone(look.row) ? done(look.row) : look.row ? moved(last) : last;
   }
 }
 
-async function rowNow(session, id) {
+// The SDK deletes a rule it has just made when it can not switch it on, and asks no version for that. Once the build has waited, the rule can hold what somebody
+// saved meanwhile: so that delete is sent on the condition that the row is still at `version`, and Dataverse refuses it (412) where it is not. Any other write
+// of the row ends this, and so does a switch that worked (`version` null).
+function keepDraftAt(slots, url, version) {
+  const draftAt = version === null ? null : (verb, args) => {
+    const [, options] = args;
+    if (args[0] !== url || scopeOf(options)) return args; // one that carries a scope is a gate's own, let through as it is
+    if (verb !== 'delete') { keepDraftAt(slots, url, null); return args; }
+    if (Object.keys((options && options.headers) || {}).some((name) => name.toLowerCase() === 'if-match')) return args;
+    return [url, { ...options, headers: { ...(options && options.headers), 'If-Match': version } }];
+  };
+  for (const slot of slots) slot.draftAt = draftAt;
+}
+
+// { row } as it is now, { busy: answer } where the service is busy for the look too, or {}: nothing is known. The look is marked as sent once, or the HTTP client
+// would wait out a 503 to it by itself, outside of the budget; the mark only ever lowers how often a request is sent (transport/answer-evidence.js GRANT_ONCE).
+async function lookAt(session, id) {
   try {
-    const { status, body } = await requestClientOf(session).get(`/workflows(${id})?$select=workflowid,statecode,statuscode`);
-    return status === 200 && body && String(body.workflowid).toLowerCase() === id.toLowerCase() && /^W\/"\d+"$/.test(body['@odata.etag']) ? body : null;
-  } catch { return null; }
+    const answer = await requestClientOf(session).get(`/workflows(${id})?$select=workflowid,statecode,statuscode`, { [GRANT_ONCE]: true });
+    const { status, body } = answer;
+    if (status === 429 || status === 503) return { busy: answer };
+    return status === 200 && body && String(body.workflowid).toLowerCase() === id.toLowerCase() && /^W\/"\d+"$/.test(body['@odata.etag']) ? { row: body } : {};
+  } catch { return {}; }
 }
 
 module.exports = { switchLater };

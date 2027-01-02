@@ -40,6 +40,7 @@ function makeThrottleBudget({ totalMs = THROTTLE_BUDGET_MS, warn } = {}) {
   let declinedAskMs = 0;
   let declinedWaitMs = 0;
   let saidWaitMs = 0;
+  let cancel = null;
   // What a wait of `ms` adds to what the run has waited. A wait that is placed (`at` is a moment) adds only what runs past the end of the waits placed before it - it may overlap them, and what is waited together is waited once; one that is not
   // placed is added whole.
   const addedBy = (ms, at) => (Number.isFinite(at) ? Math.max(0, at + ms - Math.max(placedUntil, at)) : ms);
@@ -72,6 +73,15 @@ function makeThrottleBudget({ totalMs = THROTTLE_BUDGET_MS, warn } = {}) {
     },
     // How many waits did not fit, and the longest the service asked and the longest wait among them: what the build reads to say that the budget stopped a request.
     declined: () => ({ count: declines, askedMs: declinedAskMs, waitMs: declinedWaitMs }),
+    // A layer above the HTTP client that waits for a throttle (features/process-flows/busy-switch.js) has the budget and a plain sleep, and no signal. The run's own
+    // cancel, given here by the run's transport, ends its wait as it ends the client's; a budget of no run has none, and a wait runs to its end.
+    endWith(signal) { cancel = signal; },
+    // Waits `ms` with `sleep`, or until the run is cancelled; answers whether it was.
+    async wait(sleep, ms) {
+      if (cancel === null) await sleep(ms);
+      else if (!cancel.isCancelled()) await backoffUntilClosed(sleep, ms, cancel);
+      return cancel !== null && cancel.isCancelled();
+    },
     // How much of the budget is gone, in the words of the line that announces a wait.
     note: () => spentNote(budget),
   };
@@ -99,4 +109,21 @@ function refusedWait(budget, { askedMs = 0, waitMs }) {
   return `${lead} in what is left of the ${sizeOf(budget.totalMs)} a run allows itself for waiting out a throttled service (${seconds(budget.spentMs())} are spent), so it was not sent again.`;
 }
 
-module.exports = { THROTTLE_BUDGET_MS, QUIET_WAIT_MS, makeThrottleBudget, waitDoesNotFit, refusedWait, spentNote };
+// A caller's backoff wait, ended early by `signal`: it resolves once the wait does or the signal is cancelled, whichever is first.
+function backoffUntilClosed(sleep, ms, signal) {
+  return new Promise((resolve, reject) => {
+    let unsubscribe = null;
+    let done = false;
+    const end = (settle) => (value) => {
+      if (done) return;
+      done = true;
+      if (unsubscribe) unsubscribe();
+      settle(value);
+    };
+    unsubscribe = signal.subscribe(end(resolve));
+    if (done) { unsubscribe(); return; }
+    Promise.resolve().then(() => sleep(ms)).then(end(resolve), end(reject));
+  });
+}
+
+module.exports = { THROTTLE_BUDGET_MS, QUIET_WAIT_MS, makeThrottleBudget, waitDoesNotFit, refusedWait, spentNote, backoffUntilClosed };

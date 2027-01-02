@@ -113,9 +113,9 @@ function httpStatus(err) {
 
 // Detect if an SDK error is a "not found" (404-like) - used to treat already-gone artifacts
 // as skips rather than failures. The SDK throws typed errors with status codes.
-function isNotFound(err) {
-  if (!err || isAnsweredInBetween(err)) return false; // a proxy's page is no word of Dataverse: what it is said of can still be there
-  if (httpStatus(err) === 404) return true;
+const isNotFound = (err) => saysNotFound(err) && !isAnsweredInBetween(err); // a proxy's page is no word of Dataverse: what it is said of can still be there
+function saysNotFound(err) { // whoever says it: only for a step that then asks Dataverse itself (`confirmAbsent`), whose answer decides, for a delete can go through with its own answer lost
+  if (!err || httpStatus(err) === 404) return Boolean(err);
   const msg = String((err && err.message) || '').toLowerCase();
   // "...but 0 were found" is Dataverse's signal that the record targeted for delete (e.g. a
   // RelationshipDefinitions metadata id that no longer resolves - already cascaded away) does not
@@ -347,7 +347,7 @@ async function deleteStep(sdk, handler, items, ctx, run = {}) {
         else deletedIds.push(item.id);
         continue;
       }
-      if (isNotFound(err)) {
+      if (isNotFound(err) || (typeof handler.confirmAbsent === 'function' && saysNotFound(err))) {
         // Already gone (e.g. cascade) - tolerate.
         //
         // EXCEPT where the handler can check. For a dependency ROOT a 404 is ambiguous: it means
@@ -498,7 +498,7 @@ function createTeardownApply(ports) {
           // dependents must go too (`appDeleted`, as for a cascade-cleanup failure below). It stays an
           // error, because what failed after the delete cannot be known from here. A 404 is left to
           // deleteStep, which asks the same question and treats a confirmed absence as a clean delete.
-          if (isNotFound(err) || !(await KIND_HANDLERS.app.confirmAbsent(sdk, item))) throw err;
+          if (saysNotFound(err) || !(await KIND_HANDLERS.app.confirmAbsent(sdk, item))) throw err;
           const e = new Error(`app "${item.name}" was deleted, but the delete call then failed: ${errMsg(err)} \u2014 its dependents are torn down anyway`);
           e.cause = err;
           e.appDeleted = true;

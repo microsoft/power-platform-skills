@@ -176,3 +176,12 @@ test('REAL BUNDLE: every other answer to the delete of a rule is sent once, and 
     assert.equal(s.table, true);
   }
 });
+
+test('REAL BUNDLE: a proxy answers the delete sent again with a page of its own: the rule is not counted as gone', async () => {
+  for (const [status, page] of [[404, 'Not Found'], [400, 'the host was not found'], [403, 'The page does not exist']]) {
+    const s = await world({ deletes: { [RULE]: [LOST, { status, headers: { 'content-type': 'text/html' }, body: `<html><body>${page}</body></html>` }] } });
+    assert.deepEqual(s.result.errors.map((e) => e.step), ['business rule "Lock closed orders" (new_order)']);
+    assert.match(s.result.errors[0].message, new RegExp(`HTTP ${status}`));
+    assert.deepEqual([s.rows.has(RULE), s.table], [true, true]);
+  }
+});

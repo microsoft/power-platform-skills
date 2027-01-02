@@ -82,7 +82,7 @@ const { uuidV4FromBytes } = require('../ports/entropy.js');
 const { createHttpClient } = require('./http-client.js');
 const { markParsed } = require('../support/clone.js');
 const { composeAdmission } = require('./send-hooks.js');
-const { makeThrottleBudget } = require('./throttle-budget.js');
+const { makeThrottleBudget, backoffUntilClosed } = require('./throttle-budget.js');
 const { createGateBinding } = require('./gate-binding.js');
 
 const HOST_SIGNING_UNSUPPORTED = 'SESSION_HOST_SIGNING_UNSUPPORTED';
@@ -172,23 +172,6 @@ function takeEffectGates(effectGates) {
   return (options) => Reflect.apply(make, effectGates, [options]);
 }
 
-// A caller's backoff wait, ended early by `signal`: it resolves once the wait does or the signal is cancelled, whichever is first.
-function backoffUntilClosed(sleep, ms, signal) {
-  return new Promise((resolve, reject) => {
-    let unsubscribe = null;
-    let done = false;
-    const end = (settle) => (value) => {
-      if (done) return;
-      done = true;
-      if (unsubscribe) unsubscribe();
-      settle(value);
-    };
-    unsubscribe = signal.subscribe(end(resolve));
-    if (done) { unsubscribe(); return; }
-    Promise.resolve().then(() => sleep(ms)).then(end(resolve), end(reject));
-  });
-}
-
 /**
  * @param {object} parts
  * @param {object} parts.http       the `http` port, 'engine' credentials, serving the 'dataverse' audience (or HOST-SIGNED READS)
@@ -260,6 +243,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   const reader = createLegacyRequest({ http, deadlineMs, maxResponseBytes, cancel, ...answerOptions, ...(hostSigns ? { signing: host.refusal } : {}) }, readings);
   const throttle = parts.throttle === undefined ? makeThrottleBudget({ warn: parts.warn }) : parts.throttle;
   if (!THROTTLE_MEMBERS.every((name) => throttle && typeof throttle[name] === 'function')) throw new TypeError('createRunTransport: throttle is a throttle budget (throttle-budget.js)');
+  if (typeof throttle.endWith === 'function') throttle.endWith(cancel); // a wait the build itself takes out of this budget ends with the run too, as the sessions' own do
   const observers = Object.freeze([...(parts.onDispatch || [])]);
   if (!observers.every((fn) => typeof fn === 'function')) throw new TypeError('createRunTransport: onDispatch is a list of functions');
 

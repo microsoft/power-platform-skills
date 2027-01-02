@@ -119,10 +119,10 @@ const CAUSE_WRAPPER_CODES = Object.freeze(new Set(['WEB_RESOURCE_UNVERIFIED']));
 // is recorded as its `code` and its `message` - the only two members the rule ever reads (answeredErrorOf, isDeadlockVictimAnswer), each kept only when it is a string - so the code decides here exactly as it
 // does for the same answer reaching the build as the SDK's ConnectionError, which keeps the body as its cause. An `answered` that is not an object (a string, a list) records nothing, and a code that is only
 // MENTIONED - in the message, in the plugin's sentence - is not the code. The record is not one of the error's enumerable properties, so the error prints, serializes and compares as it did.
-const RECORDED_ANSWER = Symbol('the OData error of an answer the plugin read itself');
+const RECORDED_ANSWER = Symbol('the OData error of an answer the plugin read itself'), ASKED_BY_THE_ENGINE = Symbol('the status is that of an answer the plugin read itself');
 function serviceFailure(message, { status, words, cause, answered } = {}) {
   const error = new Error(message, cause === undefined ? undefined : { cause });
-  if (Number.isInteger(status) && status > 0) error.statusCode = status;
+  if (Number.isInteger(status) && status > 0) { error.statusCode = status; Object.defineProperty(error, ASKED_BY_THE_ENGINE, { value: true }); }
   if (words !== undefined) error.retryText = String(words);
   if (isObject(answered) && !Array.isArray(answered)) {
     const recorded = {};
@@ -234,7 +234,7 @@ function serviceCodeOf(error) {
   const answered = answeredErrorOf(error);
   return answered && typeof answered.code === 'string' && answered.code ? answered.code.toLowerCase() : null;
 }
-/* Whether a 4xx is not Dataverse's own: that has a code, in `error` or on some surfaces `Error`, and a page of a proxy (`<html>Not Found</html>`) has none and proves nothing. */ const isAnsweredInBetween = (error) => isConnectionError(error) && error.statusCode >= 400 && error.statusCode < 500 && serviceCodeOf(error) === null && !(isObject(error.cause) && isObject(error.cause.Error) && error.cause.Error.code);
+/* Whether a 4xx is not Dataverse's own: that has a code, in `error` or on some surfaces `Error`, and a page of a proxy (`<html>Not Found</html>`) has none and proves nothing. */ const isAnsweredInBetween = (error) => (isConnectionError(error) || error[ASKED_BY_THE_ENGINE] === true) && error.statusCode >= 400 && error.statusCode < 500 && serviceCodeOf(error) === null && !(isObject(error.cause) && isObject(error.cause.Error) && error.cause.Error.code);
 
 // The conditions the service names by the code of its answer, and that a run again can ride out whatever status carries them: another customization or solution operation holds the lock, SQL gave up waiting, a
 // concurrent request holds the record. These are the conditions the build's retry was always written for, which it used to find by their words anywhere in an answer (`CustomizationLockException`, "another solution
