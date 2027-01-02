@@ -318,6 +318,41 @@ test('a label counts only among all the options: an answer that is part, doubled
   wire.script(optionsAsked, { statusCode: 200, body: { '@odata.count': 1, value: [choiceRow(closed, { 'Options@odata.count': 1 })] } });
   assert.deepEqual((await green(specWith([rule]), { wire })).creates.map(comparisons), [[['new_status', '10', '7']]], 'control: a whole answer');
 });
+const LABEL_NUMBER = (b) => b.warnings.filter((w) => /number of none/.test(w));
+async function overOptions(spec, answer = { statusCode: 200, body: { value: [choiceRow([option(100000000, '5'), option(7, 'Closed')])] } }) {
+  const wire = createWorkflowWire();
+  wire.script(optionsAsked, answer);
+  const b = await green(spec, { wire, deployed: { new_status: 'Picklist' } });
+  return { ...b, asked: b.log.filter(optionsAsked).length, said: LABEL_NUMBER(b), sent: b.creates.flatMap(comparisons) };
+}
+for (const [name, shape] of PATHS) {
+  for (const [kind, only] of [['whose shared list the spec only names', { type: 'Choice', globalChoice: 'new_state' }], ['the spec lists without a type', {}]]) {
+    test(`${name}: a quoted number that is the label of an option, of a choice ${kind}, is named by the build, which alone can know it`, async () => {
+      const more = { columns: COLUMNS.map((c) => (c.type === 'Choice' ? { schemaName: c.schemaName, displayName: 'Status', ...only } : c)), entity: { existing: true } };
+      const rule = (value) => shape(ruleOf(when('new_status', value)));
+      const spec = (value) => specWith([rule(value)], more);
+      assert.deepEqual(notesOf(rule('5'), more), [], 'the spec check cannot know');
+      const b = await overOptions(spec('5'));
+      assert.deepEqual(b.said, ['business rule "A rule" on new_ticket: the condition on \'new_status\': "5" is the label of an option and the number of none, and is sent as a number: write the number of the option']);
+      assert.deepEqual([b.asked, b.sent], [1, [['new_status', '10', '5']]]);
+      const again = await green(spec('5'), { wire: b.wire, dir: b.dir, deployed: { new_status: 'Picklist' } });
+      assert.deepEqual([again.log.filter(optionsAsked).length, LABEL_NUMBER(again)], [0, []], 'a rule that is there');
+      // The number of an option; a bare number, which needs no request; and a list nobody could read, which stops nothing.
+      const number = await overOptions(spec('7'));
+      assert.deepEqual([number.asked, number.said, number.sent], [1, [], [['new_status', '10', '7']]]);
+      const bare = await overOptions(spec(7));
+      assert.deepEqual([bare.asked, bare.said, bare.sent], [0, [], [['new_status', '10', '7']]]);
+      const dark = await overOptions(spec('5'), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
+      assert.deepEqual([dark.said, dark.sent], [[], [['new_status', '10', '5']]]);
+    });
+  }
+  test(`${name}: what the spec check has said of a choice the build does not say again`, async () => {
+    const more = { columns: COLUMNS.map((c) => (c.type === 'Choice' ? { ...c, options: ['5', 'Closed'] } : c)) };
+    const rule = shape(ruleOf(when('new_status', '5')));
+    assert.equal(notesOf(rule, more).length, 1);
+    assert.deepEqual((await overOptions(specWith([rule], more))).said, []);
+  });
+}
 test('the options of a table this run made are read again while the platform does not know the table, and a failure is not kept for the next rule', async () => {
   const columns = COLUMNS.map((c) => (c.type === 'Choice' ? { schemaName: c.schemaName, displayName: 'Status', type: 'Choice', globalChoice: 'new_state' } : c));
   const globalChoices = [{ name: 'new_state', displayName: 'State', options: ['New', 'Closed'] }];

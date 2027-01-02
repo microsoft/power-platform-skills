@@ -49,7 +49,7 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
   }
 
   // The options of a table's choice columns as the environment has them, one request for the table, and only when a rule that is created names
-  // one by its label. The spec's own numbering is not enough: a build leaves the options of a column or a shared choice that is there as they
+  // one by its label, or by a quoted number the spec lists no option for, which may be a label. The spec's own numbering is not enough: a build leaves the options of a column or a shared choice that is there as they
   // are, so an option added or moved since has another number there. Only a column of a table this very run made has the spec's numbers.
   // An answer that is not whole answers nothing: a label is unique only among ALL the options.
   //   { "value": [ { "LogicalName": "new_status", "OptionSet": { "Options": [ { "Value": 1, "Label": {...} } ], "Options@odata.nextLink": "..." } } ] }
@@ -83,21 +83,24 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
     const declared = declaredColumnTypes(spec, table);
     const { columns, known, differ, why } = await deployedOf(table, names);
     for (const d of differ) sayOnce(differText(table, d));
-    const typeAt = (map, name) => (map.get(name) || {}).type;
-    // What the spec alone shows was said by the spec check; only what the environment adds is said here.
-    for (const { node, what, operator } of ruleLiterals(rule)) {
-      const name = lower(node.field);
-      const { note } = known.has(name) && typeAt(columns, name) !== typeAt(declared, name) ? literalFor(node, columns.get(name), operator) : {};
-      if (note) sayOnce(`business rule "${rule.name}" on ${table}: ${what}: ${note}`);
-    }
     const isLive = (column, name) => known.has(name) && column && column.type === 'Choice' && !(column.own && madeThisRun(table));
-    const named = ruleLiterals(rule).filter(({ node, operator }) => isLive(columns.get(lower(node.field)), lower(node.field)) && literalFor(node, { type: 'Choice' }, operator).cannot); // with no options to look in, a label is the one problem
+    const unlisted = ({ value }, { numbers }) => typeof value === 'string' && !(numbers && numbers.includes(Number(value))); // "5" may be a label; a bare 5 is a number
+    const named = ruleLiterals(rule).filter(({ node, operator }) => {
+      const column = columns.get(lower(node.field));
+      return isLive(column, lower(node.field)) && (unlisted(node, column) || literalFor(node, { type: 'Choice' }, operator).cannot); // with no options to look in, a label is the one problem
+    });
     const live = named.length ? await optionsOf(table) : null;
     const seen = new Map(columns);
     for (const { node } of ruleLiterals(rule)) if (!known.has(lower(node.field))) seen.set(lower(node.field), { type: null, ...columns.get(lower(node.field)), unread: why || 'the environment does not name its type' });
     for (const { node } of named) {
       const column = lower(node.field);
       seen.set(column, { type: 'Choice', ...(live.columns && live.columns.get(column)), unreadable: live.why || 'the environment does not show its options' });
+    }
+    // What the spec alone shows was said by the spec check; only what the environment adds is said here.
+    for (const { node, what, operator } of ruleLiterals(rule)) {
+      const noteBy = (map) => literalFor(node, map.get(lower(node.field)), operator).note;
+      const note = noteBy(seen);
+      if (note && note !== noteBy(declared)) sayOnce(`business rule "${rule.name}" on ${table}: ${what}: ${note}`);
     }
     return ruleValues(rule, seen);
   }

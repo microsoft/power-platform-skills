@@ -688,7 +688,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (`features/process-flows/rule-column-types.js`). Where the two differ the environment wins, with one warning; one that cannot be read proves nothing, whatever the spec says: a new rule
   with a value for that column is left out, and the next build creates it. `dataType` counts only for a column of a kind that has no code here. The code is kept beside the rule, never in it: a
   declared rule's hash and edits compare what the maker wrote. Dates are compared as moments (`comparableDate`), since the platform gives one back in another form. A choice named by its label takes the number the ENVIRONMENT gives that label (one request per table, only when a rule that is created
-  names one), from a complete list only; with two options of that label, or none, the rule is left out, never guessed.
+  names one, or a quoted number the spec lists no option for: if that is a label there, the build says so), from a complete list only; with two options of that label, or none, the rule is left out, never guessed.
   `On` and `NotOn` compare the day: with a time in the value `On` matched no record (live-measured), so the spec check, or the build of a new rule whose column only the environment knows, warns and names the day to
   write. The value is sent as written, and a rule that is there is not judged for it.
   **A new rule that cannot be written right is left out** (`newRuleProblems`, `build/writer/business-rule-values.js`), and the build goes on: named by the spec check (a warning), at the end of the build
