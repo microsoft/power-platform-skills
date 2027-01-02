@@ -533,7 +533,9 @@ required`.
   "schemaName": "new_ticket",            // publisher-prefixed; logical name is its lowercase
   "displayName": "Ticket",
   "pluralName": "Tickets",               // optional (defaults to "<displayName>s")
-  "hasNotes": true,                       // optional — enables the Notes/timeline on the table + form
+  "hasNotes": true,                       // optional — enables the Notes/timeline on the table + form.
+                                          //   Notes can't be turned off again, and a table that was there
+                                          //   before the app is only named, not changed (see `notes` below)
   "quickCreate": true,                    // optional — enable "Allow quick create" (IsQuickCreateEnabled)
                                           //   on the table, so the inline "+ New" (from a lookup or a
                                           //   sub-grid's + New) opens a Quick Create form instead of the
@@ -1166,6 +1168,11 @@ why they need naming here at all.
   form is read-only (no sub-grids, no events). Sub-grids/Notes are Main-form only. Every section on a
   `QuickCreate` or `QuickView` form is one column: the platform refuses a wider one, so an authored
   `columns` above 1 is built as 1, and the auto layout stays one column however many fields it holds.
+- **`hasNotes: true`** on the table also gives the table its notes, without which the Timeline takes none. A
+  table a build of this app made gets them, one an older plugin version made without them too. Any other
+  table is named and left alone, because notes can never be turned off again: turn on *Enable attachments
+  (including notes and files)* in its properties in Power Apps. `notes: true` on a form alone draws the
+  Timeline and changes nothing on the table. `--verify` says when a table that asks for notes has none.
 - **`notes`** *(optional, boolean, Main forms only)* — or **`hasNotes: true`** on the table — adds the Notes
   section: `section_notes`, labelled "Notes", at the end of the first tab's first form-column, holding the
   form's **Timeline** control. The timeline is written in the shape Dynamics renders: the fixed control id

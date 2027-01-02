@@ -3013,7 +3013,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       if (applied.refused.length) throw refusedOf(applied.refused);
     });
   }
-
+  if (spec.entities.some((e) => e.hasNotes === true)) await require('./table-notes.js').setTableNotes({ runner, provision, spec, warn, unprovenTables, createdTables, runBestEffort }); // 2e. Notes, after every labelled create: the definition is read with its labels.
   // A changed column or table definition reaches model-driven apps only once its table is published (see publishRelabelledTables, which
   // this follows: one envelope, best-effort, a warning that says how to show the change). Only tables a schema-feature change altered.
   const defs = publicationBarrier ? publicationBarrier.allowTables([...changedDefinitions], 'definition change') : [...changedDefinitions];

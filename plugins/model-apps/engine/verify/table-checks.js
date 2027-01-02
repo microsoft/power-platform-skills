@@ -103,6 +103,12 @@ function registerEntities(ctx) {
       if (Object.keys(declaredTableFlags(e)).length && typeof read.tableFlags === 'function') {
         reportFeatureChecks(verifyTableFlags(e, await readOrNull(() => read.tableFlags(logical))), add, unverified);
       }
+      // Notes the App Spec asks for: without them the Timeline takes none. Inside a build its own step has read them and said so (table-notes.js).
+      if (e.hasNotes === true && !opts.insideBuild && typeof read.tableNotes === 'function') {
+        const notes = await readOrNull(() => read.tableNotes(logical));
+        if (typeof notes !== 'boolean') unverified.push(`table-notes:${e.schemaName} (whether the table has notes could not be read)`);
+        else add('table-notes', e.schemaName, notes, notes ? '' : 'hasNotes is true in the App Spec and the table has no notes, so the Timeline takes none');
+      }
       // Quick Find: the declared find list, held to the table's Quick Find view (quickFindCheck). Only for a table that declares
       // one, so a spec without quickFind sends no request for it.
       if (e.quickFind && Array.isArray(e.quickFind.findColumns)) {

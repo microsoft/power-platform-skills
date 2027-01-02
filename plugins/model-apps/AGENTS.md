@@ -250,6 +250,12 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   other attribute and child kept. Verify checks every cell too, saying where one is wrong ("in the form header",
   "in the footer of tab 'x'"). See the
   [form-layout contract](references/app-spec-schema.md).
+  **Notes on a table** (`features/tables/table-notes.js`, `hasNotes: true`): Dataverse drops `HasNotes` from a create
+  without activities and says nothing, so step 2e of the data model turns them on with a PUT of the whole definition
+  and reads them back. They can't be turned off again: only for a table that asks, and only one this run or an earlier
+  build made (held whole by the app's solution, and not older than it); any other is named. A failure is a warning.
+  One scalar read a build for such a table, nothing for any other.
+
   **The Notes timeline** (#680, `contract/form-timeline.js` — one definition shared by the compiler, the
   build's repair and verify) is written in the shape Dynamics renders: the fixed control id
   `notescontrol` in a 23-row cell with `auto="false"` (its `auto`/spelled-out `showlabel`/`colspan`/

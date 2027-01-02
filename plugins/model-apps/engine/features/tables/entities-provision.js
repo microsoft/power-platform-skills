@@ -29,6 +29,7 @@ function computeTotal(input, opts) {
     // buildPlan below, or [n/total] drifts. This CLI's input has no forms[], so quickCreateEnabledFor
     // fires only on an explicit entities[].quickCreate === true.
     if (quickCreateEnabledFor(input, e)) total += 1;
+    if (e.hasNotes === true) total += 1; // its notes step (table-notes.js)
     total += (e.columns || []).filter((c) => c.type !== 'Lookup').length; // columns (Lookup comes from relationships)
     total += (e.statusReasons || []).length; // status reasons
     total += (e.alternateKeys || []).length; // alternate keys
@@ -88,6 +89,7 @@ function buildPlan(input, opts) {
   for (const e of input.entities || []) {
     if (askedPrimaryNameLength(e) !== undefined) plan.push(`primary column length ${e.schemaName}.${e.primaryAttribute.schemaName}`);
   }
+  for (const e of input.entities || []) if (e.hasNotes === true) plan.push(`notes ${e.schemaName}`);
   // Then the alternate keys over a name column whose length is set: the apply makes such a key once that length is right
   // (keyWaitsForNameLength, which depends on what the key's label is sent as and not on the language), where a table it creates has it.
   // A key labelled in several languages that the environment made the name column too long to fit beside is made there too, which only the

@@ -405,6 +405,7 @@
       "engine/features/tables/schema-metadata.js": 0,
       "engine/features/tables/status-reason-targets.js": 0,
       "engine/features/tables/status-reasons-keys.js": 0,
+      "engine/features/tables/table-notes.js": 0,
       "engine/features/tables/unkeyed-sample-rows.js": 0,
       "engine/features/views/assignment.js": 0,
       "engine/features/views/default-view-enrich-step.js": 0,
