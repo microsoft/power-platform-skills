@@ -11,9 +11,9 @@ const NOT_CACHED = (id) => answer(400, '0x80041102', `The entity with EntityId =
 
 // One environment and one app folder. `run(fault)`: a build whose request `fault.when` meets is answered by `fault.how`, `fault.times` times, before the fake sees it.
 // `posts`: the writes of the run by path and body; `waits`: the waits the build took, which take no time here: the clock is moved on by them (and by `fault.takes`, for each answer). `fault.hold`: real milliseconds each lasts, for what is
-// sent side by side to be refused within one.
-function world(change = () => {}) {
-  const org = createLifecycleOrg();
+// sent side by side to be refused within one. `fault.onWait(n)`: what happens in the environment during the nth wait.
+function world(change = () => {}, kind = {}) {
+  const org = createLifecycleOrg(kind);
   const forward = org.request;
   let state = null;
   org.request = async (req) => {
@@ -26,14 +26,14 @@ function world(change = () => {}) {
     state.clock += fault.takes || 0;
     return fault.how(state.met, () => forward(req), req);
   };
-  const harness = createLifecycleHarness(org, makeTempDir('new-lag-'));
+  const harness = createLifecycleHarness(org, makeTempDir('new-lag-'), { observer: { line: (kind, text) => { if (kind === 'warn' && state) state.warned.push(text); } } });
   const spec = () => { const s = kitchenSinkSpec(); change(s); return s; };
   const w = {
     org,
     tableId: (logical) => org.metadata.tables.get(logical).MetadataId,
     rows: (set, column) => [...org.rowsOf(set).values()].map((r) => r.data[column]).sort(),
     async run(fault = null, options = {}) {
-      state = { fault, met: 0, sent: [], clock: 0 };
+      state = { fault, met: 0, sent: [], warned: [], clock: 0 };
       const waits = [];
       // The host's waits for a new table's lag are Node's own timer and clock, looked up when they are called (scripts/host/sdk-build.js nodeWriterPorts).
       const own = { setTimeout: globalThis.setTimeout, now: Date.now };
@@ -41,6 +41,7 @@ function world(change = () => {}) {
         if (!(ms >= 1000 && ms <= 10000)) return own.setTimeout(fn, ms, ...rest);
         waits.push(ms);
         state.clock += ms;
+        if (state.fault && state.fault.onWait) state.fault.onWait(waits.length);
         return own.setTimeout(fn, (state.fault && state.fault.hold) || 0, ...rest);
       };
       Date.now = () => own.now() + state.clock;
@@ -48,7 +49,7 @@ function world(change = () => {}) {
       let out;
       try { out = await harness.build(options.spec || spec(), options); } catch (error) { halt = error; } finally { globalThis.setTimeout = own.setTimeout; Date.now = own.now; }
       const posts = (when, body) => state.sent.filter((r) => when.test(r.where) && (!body || body.test(r.body)));
-      return { halt, out, waits, posts, met: state.met, said: [...(out ? out.warnings : []), ...(out ? out.log : [])].join('\n') };
+      return { halt, out, waits, posts, met: state.met, said: [...state.warned, ...(out ? out.log : [])].join('\n') };
     },
   };
   return w;

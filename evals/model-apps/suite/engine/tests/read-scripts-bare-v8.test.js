@@ -6,7 +6,7 @@
 // operation calls the same methods with the same arguments in the same order and answers the same envelope as on Node — under the
 // `local` profile (full diagnostics) and the `hosting` one (safe) — and leaves nothing behind in the realm. The host's collation
 // (compareNames) is bound to the same code-unit order on both sides; the url service is Node's WHATWG parser behind the bridge.
-// What the command line sends for the same reads is pinned by scripts/tests/reads-pinned.test.js.
+// What the command line sends for the same reads is pinned by scripts/tests/cli/reads-pinned.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registeredEngine } = require('./helpers/registered-engine.js');

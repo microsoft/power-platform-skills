@@ -1,0 +1,14 @@
+{
+  "about": "What surface.js finds between the released version and the one under test that is meant, on Windows. lib/lists.js says how a row reads.",
+  "since": "50849340dded6a3f9d448bd96f615af2ed7942ad",
+  "reasons": {
+    "keep-change": {"why":"The check of a page takes a new switch, --keep, and its usage line names it. After an upload stopped over someone's change, it records that the maker keeps the page as it is now, so the next upload goes on.","affected":"Nobody has to change anything: without the switch the command checks and answers as before. Only who reads its usage text sees another line.","changelog":"Uploading a page again after a failed publish","test":"page-republish-rule.test.js"}
+  },
+  "rows": [
+    ["keep-change",["entry-genpage-base","help-genpage-base"],"stdout","removed","{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}",1],
+    ["keep-change",["entry-genpage-base","help-genpage-base"],"stdout","added","{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}",1],
+    ["keep-change",["entry-genpage-base","help-genpage-base"],"stderr","removed","       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>",1],
+    ["keep-change",["entry-genpage-base","help-genpage-base"],"stderr","added","       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]",1],
+    ["keep-change",["model-apps-inventory"],"scenario","added","model-apps genpage-base check --keep",1,null,"switch"]
+  ]
+}

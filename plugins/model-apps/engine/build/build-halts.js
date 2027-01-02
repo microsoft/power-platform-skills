@@ -159,7 +159,8 @@ function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, w
   const nameOf = (t) => (Array.isArray(t[2]) && t[2].length ? t[2].join(', ') : `${t[0]} ${t[1]}`);
   const publishes = (Array.isArray(owedPublishes) ? owedPublishes : []).filter((t) => Array.isArray(t) && t[0] && t[1]);
   if (publishes.length) {
-    say(`the build stopped before its publish phase and sends nothing more in this run; ${who} saved and did not publish ${publishes.map(nameOf).join('; ')} \u2014 the change is SAVED but the runtime still serves the previously published copy until the next build publishes it`);
+    // Not read here, so not said: one of its publishes may have been sent, and answered as lost or refused, and have taken effect all the same.
+    say(`the build stopped and sends nothing more in this run; ${who} saved ${publishes.map(nameOf).join('; ')} \u2014 the change is SAVED, and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}; the next build publishes it`);
   }
   for (const d of (Array.isArray(owedLengths) ? owedLengths : []).filter((x) => x && typeof x.table === 'string' && x.tried !== true)) {
     say(`table ${d.table}, which ${who} created, may not have its name column ${d.column} at ${d.asked} characters: the environment may have given it another length, and this run did not check (it sends nothing more); a later build leaves the column of a table it finds as it is, so check ${d.column} in Maker and set it to ${d.asked} characters if it differs`);

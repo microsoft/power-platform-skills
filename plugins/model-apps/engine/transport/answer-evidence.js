@@ -563,9 +563,9 @@ function rateLimitedCreate(error, kind, name, id) {
 // (http-client.js `call`) sends a marked write ONCE, but for: the service protection refusal that asked for a wait (refusedUnstarted: HTTP 429,
 // one of SERVICE_PROTECTION_CODES, and a positive `Retry-After` - the documented answer to a request the service did not run, see the link
 // above; a 429 asking no wait is not that answer, so nothing proves it did not start); a 401, refused before it ran (the token is refreshed and
-// the write sent again, as any request is); and a send proved never to have left (provedNotDispatched). Every other answer - lost, 408, 5xx (a
-// deadlock victim's included), the customization lock's 429 - is handed back as it came. The vendored bundle answers no typed outcome, so
-// nothing is marked and the client sends exactly as it always did.
+// the write sent again, as any request is); a send proved never to have left (provedNotDispatched); and a publish or an app delete that SQL chose as
+// a deadlock victim, which were measured to be safe to send again (http-client.js DEADLOCK_WAITS_MS). Every other answer - lost, 408, 5xx (another
+// write's deadlock victim included), the customization lock's 429 - is handed back as it came.
 // A registered symbol: the facade and the client are loaded from different files (and the client's tests load it in a bare context), so the
 // mark must be the same key in each. Read as an own DATA property only, so an accessor runs no caller code.
 const WRITE_ONCE = Symbol.for('power-platform-skills.model-apps.typed-write-once');

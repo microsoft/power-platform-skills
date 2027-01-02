@@ -3,7 +3,7 @@
 // (helpers/registered-engine.js), evaluated in a strict realm that throws on any Node global (helpers/strict-sdk-realms.js
 // engineRealm) — over the in-memory environment port (helpers/memory-environment.js) evaluated in the same realm, and the requests
 // that leave that port are compared with the ones the command line sent for the same input under Node, as
-// scripts/tests/page-write-scripts-pinned.test.js recorded them (golden/page-write-pins-*.json, the socket-level entries): method,
+// scripts/tests/cli/page-write-scripts-pinned.test.js recorded them (golden/page-write-pins-*.json, the socket-level entries): method,
 // URL, headers, body, order and count — a retry is one more. Both runs serve the same scripted environment
 // (scripts/tests/helpers/page-pin-cases.js), and port-conformance/environment.js holds the in-memory port and the Node port to one
 // behaviour, retries and waits included.

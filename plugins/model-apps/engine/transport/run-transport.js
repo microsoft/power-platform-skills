@@ -259,7 +259,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   const readings = new WeakMap(); // each attempt's ONE reading, the drain's and its request's alike (legacy-request.js readingOf)
   const reader = createLegacyRequest({ http, deadlineMs, maxResponseBytes, cancel, ...answerOptions, ...(hostSigns ? { signing: host.refusal } : {}) }, readings);
   const throttle = parts.throttle === undefined ? makeThrottleBudget({ warn: parts.warn }) : parts.throttle;
-  if (!THROTTLE_MEMBERS.every((name) => throttle && typeof throttle[name] === 'function')) throw new TypeError('createRunTransport: throttle is a throttle budget (throttle-budget.js)');
+  if (!THROTTLE_MEMBERS.every((name) => throttle && typeof throttle[name] === 'function')) throw new TypeError('createRunTransport: throttle is a throttle budget (throttle-budget.js)'); throttle.endWith?.(cancel); // a wait the build itself takes out of it ends with the run too, as the sessions' own do
   const observers = Object.freeze([...(parts.onDispatch || [])]);
   if (!observers.every((fn) => typeof fn === 'function')) throw new TypeError('createRunTransport: onDispatch is a list of functions');
 

@@ -13,13 +13,17 @@
 // https://nodejs.org/api/process.html#processgetactiveresourcesinfo
 //
 // Waits made through node:timers/promises or a synchronous Atomics.wait are not seen and stay real.
+//
+// `maxSkippedMs`: the most time the process may skip in all. Waited out, a back-off that grew from 8 s to an hour, or a retry that never
+// stops, ran into its test's timeout; skipped, it passes in no time. So a caller says how much waiting its run is known to take, and past
+// that the clock drops every timer still armed (none may keep the process alive) and throws, which fails the test that waits.
 const SETTLE = 3;
 const POLL_MS = 1;
 // The waits worth reporting: a throttle's backoff is a second or more, while the product's short pauses (a 100 ms lock retry, the
 // 0 ms hand-offs of a stream) are not what a test pins.
 const REPORTED_MS = 500;
 
-function installVirtualClock({ busy = () => false } = {}) {
+function installVirtualClock({ busy = () => false, maxSkippedMs = Infinity } = {}) {
   const real = { setTimeout: global.setTimeout, clearTimeout: global.clearTimeout, setInterval: global.setInterval, clearInterval: global.clearInterval, Date: global.Date };
   const RealDate = real.Date;
   const realNow = RealDate.now;
@@ -75,7 +79,12 @@ function installVirtualClock({ busy = () => false } = {}) {
     for (const [handle, entry] of pending) if (!first || entry.due < first[1].due) first = [handle, entry];
     if (!first) return;
     const [handle, entry] = first;
-    offset += Math.max(0, entry.due - now());
+    const skip = Math.max(0, entry.due - now());
+    if (offset + skip > maxSkippedMs) {
+      for (const armed of [...pending.keys()]) global.clearTimeout(armed);
+      throw new Error(`virtual-clock: a wait of ${entry.delay} ms would bring the time skipped to ${Math.round((offset + skip) / 1000)} s, over the ${maxSkippedMs / 1000} s this run is known to wait`);
+    }
+    offset += skip;
     if (!entry.every) real.clearTimeout(handle);
     fire(handle, true);
   }
