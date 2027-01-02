@@ -26,7 +26,7 @@ const KINDS = {
   },
   dashboard: {
     spec: () => org.spec({ ...base, dashboards: [{ name: 'Status board', reconcile: 'declared', tiles: [{ key: 'status', type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] }] }),
-    list: 'dashboards', set: 'systemforms',
+    list: 'dashboards', set: 'systemforms', fix: (x) => { x.tiles.push({ key: 'other', type: 'iframe', url: 'https://contoso.example/other', name: 'Other' }); }, holds: (row) => /contoso\.example\/other/.test(row.formxml), key: 'status board',
   },
 };
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
@@ -68,8 +68,10 @@ async function world(t, kind, how, ownKey = null) {
     if (first && made && req.method === 'GET' && own && ((how === 'its read after it lost' && w.publishes === w.before) || (how === 'its publish read lost' && publishedOnce))) return refused(400, '0x80048306');
     if (first && made && how === 'its publish read lost' && /^\/PublishXml/.test(url) && (kind === 'form' ? /contoso_item/ : /<dashboard>/).test(text)) { const res = await send(req, text); publishedOnce = true; return res; }
     if (!made) w.before = w.publishes;
+    if (req.method === 'PATCH' && w.loseChange && url.startsWith(`/${K.set}(${w.id})`)) { w.loseChange = false; await send(req, text); throw lost(); }
     if (req.method !== 'GET') return null;
     const other = w.read && !first ? w.read(url) : null;
+    if (w.beforeRead && !first) await w.beforeRead();
     const res = other || stored(await send(req, text));
     // `w.afterLook`: what a colleague does right after the build's first look at the row.
     if (w.afterLook && !first && url.startsWith(`/${K.set}(${w.id})/Microsoft.Dynamics.CRM.RetrieveUnpublished`)) { const act = w.afterLook; w.afterLook = null; await act(); }
@@ -129,8 +131,7 @@ for (const kind of ['view', 'chart', 'form']) {
     const change = (spec) => fresh.K.fix(spec[fresh.K.list][0]);
     const next = await fresh.build({ change });
     assert.deepEqual(ended(next), DONE, next.said.slice(0, 1500));
-    if (!fresh.K.holds(await fresh.row())) await fresh.build({ change });
-    assert.ok(fresh.K.holds(await fresh.row()), 'the corrected entry is there');
+    assert.ok(fresh.K.holds(await fresh.row()), 'the corrected entry is there, in the run that said so');
   });
 
   test(`a ${kind} somebody changed since asks once, before anything is written, for exactly what was shown; undone, it asks nothing`, async (t) => {
@@ -217,6 +218,55 @@ for (const kind of ['view', 'chart', 'form']) {
       stopsBeforeWriting(await w.build({ approve: shown }), [column === 'name' ? /the name, now "A colleague wrote this"/ : /the description/]);
     });
   }
+}
+
+// A form or a dashboard is settled as it was declared when it was sent, and then planned again as it is declared now: what a run says is done is done by that run.
+const ownWrites = (w, r) => r.writes.filter((x) => x.includes(w.id));
+for (const kind of ['form', 'dashboard']) {
+  test(`a ${kind} whose create was made and not seen done, its entry corrected since: the same run settles it and writes the correction, once, and puts it live`, async (t) => {
+    const w = await world(t, kind, HOW[2]);
+    const change = (spec) => w.K.fix(spec[w.K.list][0]);
+    const next = await w.build({ change });
+    assert.deepEqual(ended(next), DONE, next.said.slice(0, 1500));
+    assert.deepEqual([ownWrites(w, next).length, w.K.holds(await w.row()), w.K.holds(await w.live())], [1, true, true]);
+    const again = await w.build({ change });
+    assert.deepEqual([ended(again), ownWrites(w, again)], [DONE, []]);
+  });
+
+  // A dashboard's lost change stops at its local copy, and says so.
+  if (kind === 'form') test(`a ${kind} whose change was made and its answer lost, its entry corrected again since: the same run settles the one and writes the other`, async (t) => {
+    const w = await world(t, kind, HOW[2]);
+    assert.deepEqual(ended(await w.build()), DONE);
+    const change = (spec) => w.K.fix(spec[w.K.list][0]);
+    const corrected = (spec) => { change(spec); const x = spec[w.K.list][0]; x.tabs[0].sections[0].fields.reverse(); };
+    w.loseChange = true;
+    const stopped = await w.build({ change });
+    assert.deepEqual([stopped.ok, w.loseChange, w.K.holds(await w.row())], [false, false, true], stopped.said.slice(0, 1500));
+    const next = await w.build({ change: corrected });
+    assert.deepEqual(ended(next), DONE, next.said.slice(0, 1500));
+    assert.equal(ownWrites(w, next).length, 1);
+    assert.match((await w.live()).formxml, /contoso_kind[\s\S]*contoso_name/);
+    assert.deepEqual(ownWrites(w, await w.build({ change: corrected })), []);
+  });
+
+  test(`a ${kind} a colleague changes between the settling and the correction keeps that change: the build stops and writes nothing over it`, async (t) => {
+    const w = await world(t, kind, HOW[2]);
+    let changed = null;
+    w.read = (url) => {
+      if (changed || !url.startsWith(`/${w.K.set}(${w.id})`)) return null;
+      const store = JSON.parse(fs.readFileSync(w.storeFile(), 'utf8'));
+      if (!store.groups.some((g) => g.family === kind) || store.attempts.some((a) => a.family === kind)) return null;
+      // Settled and committed: this is the first read of the second plan.
+      changed = w.row().then((row) => { const formxml = kind === 'form' ? row.formxml.replace(/<control [^>]*datafieldname="contoso_name"[^>]*?\/>/, '') : row.formxml.replace('contoso.example/status', 'contoso.example/theirs'); assert.notEqual(formxml, row.formxml); return w.edit({ formxml }).then(() => formxml); });
+      return null;
+    };
+    w.beforeRead = () => changed;
+    const next = await w.build({ change: (spec) => w.K.fix(spec[w.K.list][0]) });
+    assert.ok(changed, 'the colleague saved it meanwhile');
+    assert.deepEqual([next.ok, ownWrites(w, next)], [false, []], next.said.slice(0, 1500));
+    assert.match(next.said, kind === 'form' ? /the cell of 'contoso_name' this form was built with is gone or was replaced/ : /drift/);
+    assert.equal((await w.row()).formxml, await changed);
+  });
 }
 
 for (const [kind, pin, idOf] of [['view', 'viewId', 'savedqueryid'], ['form', 'formId', 'formid']]) {

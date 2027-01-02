@@ -1710,7 +1710,7 @@ function stillProven(children, lastChildren, tabs) {
  *   `adopted` at any id, and the cells this build adds to it are `created`. The plan answers the authored declaration
  *   (declarationOf), which the attempt records before anything is sent; the commit keeps it as the group's originalDeclaration
  *   and as consumerState.declaration (what verify and download restore), a recovery's included. runFeature: the handed-in runManagedFeature, or the engine route's bound runner.
- * Answers { key, formId, action: 'noop'|'noChange'|'update'|'create'|'recovered', continued?, resumed?, group }. Every refusal, unknown
+ * Answers { key, formId, action: 'noop'|'noChange'|'update'|'create'|'recovered', continued?, resumed?, group, correctedSince? }. `correctedSince`: what was recovered was sent for another declaration than today's, which is not planned yet; the caller calls again. Every refusal, unknown
  * outcome or failed proof throws the error the halt factory makes (the build stops; the form's table is withheld).
  */
 async function reconcileDeclaredForm(input, ctx, runFeature) {
@@ -2049,6 +2049,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
   return {
     key, formId, action, ...(result.continued ? { continued: true } : {}), ...(result.resumed ? { resumed: true } : {}),
     group: committedGroup || null,
+    ...(result.recovered && intentSha256(committedGroup.consumerState ? committedGroup.consumerState.declaration : null) !== declarationSha256 ? { correctedSince: true } : {}),
   };
 }
 

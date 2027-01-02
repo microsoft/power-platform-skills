@@ -1707,7 +1707,7 @@ function createDashboardReconcile(ports) {
    *                        `() => readProvisionedLanguages(env)`, dataverse-auth.js) or the list itself. Read only when the
    *                        write creates a tile; without a usable answer such a write stops before it is sent;
    *   ctx                  { appUniqueName, environmentFingerprint } the records are written for.
-   * Answers runManagedFeature's { result, committedGroup } plus { key, id }. Every failure throws the build's halt, and
+   * Answers runManagedFeature's { result, committedGroup } plus { key, id }, and `correctedSince: true` where what was recovered was sent for another declaration than today's, which is not planned yet: the caller calls again. Every failure throws the build's halt, and
    * every id this dashboard is known by stays quarantined for the run (no dashboard publish, no app publish of it).
    *
    * What an answer means, by how this build came to hold the dashboard:
@@ -1815,7 +1815,7 @@ function createDashboardReconcile(ports) {
       }
       throw err;
     }
-    return { ...run, key, id: id || (run.committedGroup && run.committedGroup.root.id) || null };
+    return { ...run, ...(run.result.recovered && sha(run.committedGroup.originalDeclaration) !== sha(canonicalDeclaration(dashboard)) ? { correctedSince: true } : {}), key, id: id || (run.committedGroup && run.committedGroup.root.id) || null };
   }
 
   // The SDK's publishArtifact answers by VALUE, never by a throw. Its PublishResult, as this path receives it:

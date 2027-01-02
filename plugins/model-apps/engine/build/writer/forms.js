@@ -122,7 +122,9 @@ async function formsPhase(callInputs, attemptState) {
           const { createIntentCatalog } = require('../../contract/creates-catalog.js');
           formCatalog = createIntentCatalog(declaredDefs.map((x) => formCatalogIntent(x.f, { solution: sol && sol.uniqueName })), { incarnations: storeIncarnations(bindingGroups && bindingGroups.store) });
         }
-        const out = await reconcileDeclaredForm({
+        // Once more where the first time only finished what an earlier build had sent, as the entry was THEN: it is planned and written as it is now.
+        let out;
+        for (let again = true; again; again = out.correctedSince === true) out = await reconcileDeclaredForm({
           form: f,
           spec,
           def,

@@ -3590,7 +3590,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   create. The one comparison is `contract/sent-create.js`, and only two measured rewrites count as equal: a view's `fetchxml` is stored
   with the row's `savedqueryid` and a space before `/>`, and an empty description reads back as null. **Add nothing to that list
   that was not measured.** It is a look and no answer (`foundRow`), so the read that proves the create compares the row again, and what is owed a publish is the row that read compared
-  (`exactRead`, no request more). A record of an older version has no `sentCreate`, so it asks: a local draft is no proof of what was sent. An older
+  (`exactRead`, no request more). What an earlier build sent is settled as it was declared then; an entry changed since is planned again in the same run, for a form and a dashboard (`correctedSince`) as for a view and chart (`creates-stable-build.js` `settle`), so a ✓ stands for the entry as it is now. A record of an older version has no `sentCreate`, so it asks: a local draft is no proof of what was sent. An older
   plugin version refuses a store file that holds one while the attempt is pending.
   Where the row **differs**, the build stops before it writes anything, says in what, and asks once with `adopt:<kind>:<key>`. The approval
   counts only for the row that was shown, by its id and its content (`shownRow`, its hash in the store; asked again right before anything is prepared), and the row is then taken over as it is, as one the
