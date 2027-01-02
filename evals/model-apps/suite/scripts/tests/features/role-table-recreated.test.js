@@ -327,6 +327,13 @@ for (const [what, change] of [
   ['somebody else has changed one of its sample rows', ({ org }) => { Object.assign(aTicket(org).data, { new_ticketname: 'Actual order', _modifiedby_value: SOMEBODY, modifiedon: '2026-10-02T00:00:00Z' }); }],
   ['a sample row was changed since its create, by this account last', ({ org }) => { aTicket(org).data.modifiedon = '2026-10-02T00:00:00Z'; }],
   ['it holds more rows than the sample ones, all by this account', ({ org }) => { org.seedRow('new_tickets', { new_ticketname: 'Imported' }); }],
+  // Two tables can have one collection name, which then leads to the one or to the other (live-verified). The read of the rows asks for the key column of this table, which
+  // the other one does not have, so the other one's rows are never counted as this one's: it answers 400, and nothing is granted without a question.
+  ['somebody else has a row in it, and its address leads to another table', (b) => {
+    aTicket(b.org).data._createdby_value = SOMEBODY;
+    b.hooks.answer = async (req) => (req.method === 'GET' && /\/new_tickets\?\$select=new_ticketid,_createdby_value/.test(decodeURIComponent(req.url))
+      ? { statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80060888', message: "Could not find a property named 'new_ticketid' on type 'Microsoft.Dynamics.CRM.new_tickete'." } }) } : null);
+  }],
   ['this account sees only its own rows in it', ({ org }) => { org.callerPrivileges.set('prvReadnew_ticket', [{ Depth: 'Basic' }]); }],
   ['this account sees it through a record filter', ({ org }) => { org.callerPrivileges.set('prvReadnew_ticket', [{ Depth: 'Global', RecordFilterId: SOMEBODY }]); }],
   ['what this account can see does not read', refusing(/RetrieveUserSetOfPrivilegesByNames/)],
