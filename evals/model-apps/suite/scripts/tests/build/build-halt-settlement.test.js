@@ -248,7 +248,7 @@ test('a final halt of a spec that asks no name column length records no length d
 // The debt the halts below carry: a table an earlier attempt created whose name column length no attempt set.
 const DEBT = { table: TABLE, column: 'contoso_name', asked: 200, tried: false, tableId: '6e1d2b3c-0000-4000-8000-0000000000c1' };
 const OWED_VIEW = ['view', '6e1d2b3c-0000-4000-8000-0000000000d1', ['view Owed Projects']];
-const STOPPED_SAYS = ['the build stopped before its publish phase and sends nothing more in this run; an earlier attempt of this run saved and did not publish view Owed Projects',
+const STOPPED_SAYS = ['the build stopped and sends nothing more in this run; an earlier attempt of this run saved view Owed Projects',
   `table ${TABLE}, which an earlier attempt of this run created, may not have its name column contoso_name at 200 characters`];
 
 test('a halt that stops service writes sends nothing after the body and asks for no lease, says what the barrier withheld and keeps what it owed', { timeout: 120000 }, async (t) => {
@@ -480,7 +480,7 @@ test('the writer\'s own pin halt on a first attempt carries the attempt\'s incom
     { same: true, cause: true, phase: 'app-shell', code: 'APP_PIN_UNCONFIRMED', message: PIN_WORDS, recoverable: true, retry: 'never', transient: false }, `${NAMED_FACTS}: its cause, words and policy`);
   assert.deepStrictEqual([out.attempts, out.retries, out.exit, out.leases.filter((kind) => kind !== 'attempt')], [1, 0, 1, []], 'one attempt, no lease to settle');
   // The steps that owe them run concurrently, so the order of the tables named is not fixed.
-  assert.ok(out.warnings.some((l) => l.includes('this build saved and did not publish') && l.includes('view Open Projects') && l.includes('view Open Tasks')), `the owed publishes are said of this build\n${out.stderr}`);
+  assert.ok(out.warnings.some((l) => l.includes('this build saved ') && l.includes('view Open Projects') && l.includes('view Open Tasks')), `the owed publishes are said of this build\n${out.stderr}`);
   assert.ok(out.warnings.includes(`\u26a0 ${REMEDY}`), `the manual column length remedy\n${out.stderr}`);
 });
 
@@ -511,10 +511,10 @@ test('a pin halt on the second attempt, after an unrelated transient one, is not
   // The halt the attempt threw is finished as on a first attempt; the run's own halt, said again, carries its facts.
   assert.deepStrictEqual([out.preRewrap.retry, out.preRewrap.transient, out.preRewrap.recoverable], ['never', false, true], 'the attempt\'s own halt');
   assert.deepStrictEqual(carriedFacts(halt, out), expectedFacts(out), NAMED_FACTS);
-  // What attempt 1 owed is in this run's ledger and its words: its view among what this build saved and did not publish, and the length,
+  // What attempt 1 owed is in this run's ledger and its words: its view among what this build saved, and the length,
   // handed to attempt 2, left as the spec now asks (it asks the column for no length).
-  const owedSaid = out.warnings.find((l) => l.includes('the build stopped before its publish phase'));
-  assert.ok(owedSaid && owedSaid.includes('this build saved and did not publish') && owedSaid.includes(carried.view[2][0]) && owedSaid.includes('view Open Projects'), `attempt 1's view is said of this build\n${out.stderr}`);
+  const owedSaid = out.warnings.find((l) => l.includes('the build stopped and sends nothing more'));
+  assert.ok(owedSaid && owedSaid.includes('this build saved ') && owedSaid.includes(carried.view[2][0]) && owedSaid.includes('view Open Projects'), `attempt 1's view is said of this build\n${out.stderr}`);
   assert.ok(out.warnings.some((l) => l.includes('did not set the length of the primary name column contoso_project.contoso_name to 200')), `attempt 1's length is accounted for\n${out.stderr}`);
   assert.ok(out.warnings.includes(`\u26a0 ${REMEDY}`), `the manual column length remedy\n${out.stderr}`);
   assert.ok(!out.warnings.some((l) => l.includes('an earlier attempt of this run')), 'nothing is said of an earlier attempt alone');

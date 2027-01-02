@@ -46,7 +46,7 @@
 // An error that carries none of this - an SDK or transport error that reaches the build as it is - is read by the rule above, as it always was.
 // The platform's signature of a SQL deadlock victim, the one the HTTP client already sends requests again on (engine/transport/http-client.js): `Sql Number: 1205`.
 // Taken from the engine's policy itself, not its Node wrapper (host/sdk-http-client.js): the policy reads nothing of a socket or a token, so neither is loaded for it. Its publish test reads a URL with the parser it is handed (the `url` port).
-const { SQL_DEADLOCK_VICTIM, HTTP_RETRY_AFTER, isPublishRequest } = require('./http-client.js');
+const { SQL_DEADLOCK_VICTIM, swallowedDeadlock, HTTP_RETRY_AFTER, isPublishRequest } = require('./http-client.js');
 // The policies themselves are the engine's (an engine feature raises failures that carry one); this is the same frozen object.
 const { RETRY } = require('../support/retry.js');
 // An error that says a run again cannot change it (`refusal` makes one; `neverRetry` marks one that exists): engine/support/refusal.js, re-exported below.
@@ -277,7 +277,8 @@ const serviceWordsOf = (error) => {
   if (recorded) return typeof recorded.message === 'string' ? recorded.message : '';
   return answerOf(error);
 };
-const isDeadlockVictimAnswer = (error) => serviceCodeOf(error) === GENERIC_SQL_ERROR_CODE && SQL_DEADLOCK_VICTIM.test(serviceWordsOf(error));
+const isDeadlockVictimAnswer = (error) => (serviceCodeOf(error) === GENERIC_SQL_ERROR_CODE && SQL_DEADLOCK_VICTIM.test(serviceWordsOf(error)))
+  || (swallowedDeadlock(answeredErrorOf(error)) && require('./governed-answer.js').deadlocked(error)); // its other form: of a publish alone, as the client's account of its sends says
 
 // The lag of a column the build has only just created. A view pushed moments after the relationship that adds its lookup is refused with a 400 whose answer says the table has no such attribute, and a run again succeeds
 // (live-captured, from a view pushed right after the build created the relationship):

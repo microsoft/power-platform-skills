@@ -7577,7 +7577,8 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   and a publish (`PublishXml`, `PublishAllXml`), which it sends ONCE but for a 401 (the token is refreshed), a
   429 of the service protection limits (`0x80072322`/`21`/`26`, waited out inside the run's budget) and a
   deadlock victim (3 s / 6 s / 12 s, four sends at most, as the delete of an app, and for a typed SDK's publish and app
-  delete too; its other writes keep their one send): a publish the customization lock refused (429
+  delete too; its other writes keep their one send; for a publish alone also the deadlock's other form, HTTP 500 `0x80040255` with
+  exactly the words of `swallowedDeadlock`, which says itself that it may have been committed): a publish the customization lock refused (429
   `0x80071151`) is not shown to change nothing — measured under the lock, a later accepted publish published a
   web resource's OLD content, and an accepted re-send answered 204 while publishing old content — so it reaches
   the caller as it came. A row create at the organisation's `savedqueries` or `systemforms` collection (an exact,

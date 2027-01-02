@@ -15,6 +15,9 @@ const PUBLISH = /\/PublishXml$/;
 const answer = (statusCode, code, message) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message } }) });
 const UNAVAILABLE = () => answer(503, '0x80040216', 'An unexpected error occurred.');
 const DEADLOCK = () => answer(500, '0x80044150', ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205');
+// The same deadlock in its other form, live-captured on a publish (http-client.js swallowedDeadlock), and its code with other words, which is not one.
+const SWALLOWED = () => answer(500, '0x80040255', 'The transaction of the SQL command has already been rolled back or committed; this is usually caused by a swallowed SQL deadlock exception.');
+const NOT_SWALLOWED = () => answer(500, '0x80040255', 'The transaction of the SQL command has already been rolled back or committed.');
 // The customization lock's refusal, with the wait it asks for: not the service protection refusal, and no proof the publish did not run.
 const LOCKED = () => {
   const refused = answer(429, '0x80071151', 'Cannot start another [PublishXml] because there is a previous [Import] running at this moment.');
@@ -131,4 +134,4 @@ function assertOwedStop(run, env, mark, which) {
   assert.match(run.halt.message, /it was not sent again/);
 }
 
-module.exports = { PUBLISH, answer, UNAVAILABLE, DEADLOCK, LOCKED, cut, PROTECTED, QUOTES_DEADLOCK, environment, publishesSince, sendsInARow, scopes, build, ORDER, SHAPES, assertOwedStop };
+module.exports = { PUBLISH, answer, UNAVAILABLE, DEADLOCK, SWALLOWED, NOT_SWALLOWED, LOCKED, cut, PROTECTED, QUOTES_DEADLOCK, environment, publishesSince, sendsInARow, scopes, build, ORDER, SHAPES, assertOwedStop };

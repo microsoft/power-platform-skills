@@ -2035,7 +2035,7 @@ for (const retry of [false, true]) {
       assert.ok(halts[0].owed && halts[0].owed.length, 'the first attempt owed its table publish');
       assert.match(error.message, /That is attempt 2 of this run: an earlier attempt ended on a transient failure and was retried, and what it had already sent stays as it is; nothing more is sent in this run\./);
       assert.deepEqual(error.findings.map((f) => f.key), [KEY]);
-      assert.ok(warnings.some((w) => /an earlier attempt of this run saved and did not publish .*Other Item.* until the next build publishes it/.test(w)), warnings.join('\n'));
+      assert.ok(warnings.some((w) => /an earlier attempt of this run saved .*Other Item.* whether it was published is not confirmed; the next build publishes it/.test(w)), warnings.join('\n'));
       // The debt stays recoverable: the next invocation reads the store afresh, keeps the form it finds, and publishes the table.
       const next = await build(org, dir, spec, { phases: ['forms', 'app-shell', 'publish'], publish: true });
       assert.equal(next.err, undefined, chainText(next.err));

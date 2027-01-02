@@ -1651,7 +1651,7 @@ test('a halt that stops service writes settles neither the publish nor the lengt
   assert.match(out.error.message, /the build stopped before writing anything, and the next build reads it again/);
   assert.match(out.error.message, /That is attempt 2 of this run: an earlier attempt ended on a transient failure and was retried, and what it had already sent stays as it is; nothing more is sent in this run\.$/);
   assert.strictEqual(out.warnings.length, 2, out.warnings.join('\n'));
-  assert.match(out.warnings[0], /^the build stopped before its publish phase and sends nothing more in this run; an earlier attempt of this run saved and did not publish view Open Tickets — the change is SAVED but the runtime still serves the previously published copy until the next build publishes it$/);
+  assert.match(out.warnings[0], /^the build stopped and sends nothing more in this run; an earlier attempt of this run saved view Open Tickets — the change is SAVED, and whether it was published is not confirmed; the next build publishes it$/);
   assert.match(out.warnings[1], /^table new_ticket, which an earlier attempt of this run created, may not have its name column new_name at 120 characters: .*this run did not check .* check new_name in Maker and set it to 120 characters if it differs$/);
 });
 

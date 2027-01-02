@@ -51,8 +51,7 @@ const HTTP_RETRY_AFTER = Symbol.for('power-platform-skills.http-retry-after');
 // The most distinct ambiguous writes one client remembers (see `ambiguousSends`). A build sends a few hundred writes at most, so this is far above any real use; it
 // exists only so the ledger's memory has a hard bound, not to be reached.
 const MAX_AMBIGUOUS_SENDS = 1000;
-// How Dataverse reports that SQL Server chose a request's transaction as a deadlock VICTIM and rolled
-// it back. Two live captures, both HTTP 500 (a process-flow delete during a teardown, and PublishXml):
+// How Dataverse reports that SQL Server chose a request's transaction as a deadlock VICTIM and rolled it back. Two live captures, both HTTP 500 (a process-flow delete during a teardown, and PublishXml):
 //   HTTP 500 from .../api/data/v9.0/workflows(<id>):  Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205
 //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
 // Only the SQL number identifies it; the code and message text are shared with every other SQL error. (The build's own retry, host/retry-policy.js, reads this same marker - and only in an answer that also carries that code.)
@@ -64,7 +63,7 @@ const MAX_AMBIGUOUS_SENDS = 1000;
 // as the next number, so a message that repeats the marker tens of thousands of times is read in linear time, not quadratic.
 // This client is the ONE layer that re-sends a deadlock victim. The vendored SDK re-sends one too - reads, an app, form, view and publisher create, PublishXml, an opted-in workflow delete and each delete of a
 // row-summary removal - unless its connection is made with `deadlockResend: false`, which model-apps sets when it opens an SDK session: the SDK then sends each of those once and hands the answer back as it came, so
-// two layers never multiply on one deadlock. Both judge a deadlock the same way: by the LAST `Sql Number:` the answer gives (above). What this client re-sends of it:
+// two layers never multiply on one deadlock. Both judge one by the LAST `Sql Number:` the answer gives (above). What this client re-sends of it:
 //   - a read or a create (any request that is not a record delete, a $batch or a publish): every 5xx, six attempts in all (TRANSIENT, below);
 //   - a record DELETE: a 500 whose last SQL number is 1205, or a 400 that is a plugin's wrapping of the same deadlock (isDeleteDeadlockVictim), three re-sends 1 s / 2 s / 4 s apart - the SDK's own schedule;
 //   - a conditional-delete $batch whose every operation lost the deadlock (isBatchDeadlockVictim), on the same schedule;
@@ -74,12 +73,14 @@ const MAX_AMBIGUOUS_SENDS = 1000;
 // send again, and NO proof that nothing was published (governed-answer.js deadlocked). Both are re-sent for a typed SDK too, which marks each write to be sent once (answer-evidence.js writesOnce); its other writes are not
 // measured, and go back to it as they came.
 // The SDK still re-sends an app delete for a different answer - the platform's search-index race (HTTP 400, SQL 547) - which this client never re-sends, so the two never act on the same one. All of it is pinned against
-// the real bundle in sdk-resend-layers.test.js.
-//
-// The one other `$batch` this client sends again is a change set that only CREATES columns (a new table's ordinary columns, see isColumnCreateBatch), and only after a 429: the platform refused to start it, so nothing in it
+// the real bundle in sdk-resend-layers.test.js. The one other `$batch` this client sends again is a change set that only CREATES columns (a new table's ordinary columns, see isColumnCreateBatch), and only after a 429: the platform refused to start it, so nothing in it
 // committed (a change set is atomic) and it goes out again on the throttle schedule. After any other answer, a deadlock included, it is sent once, because a change set can commit behind a lost or failed answer; the SDK has
 // no re-send of its own for it, so the layers never multiply here either. Pinned through the real client and bundle in table-columns-in-create.test.js and in sdk-http-client.test.js.
 const SQL_DEADLOCK_VICTIM = /\bSql Number:\s*1205\b(?:(?!\bSql Number:\s*\d)[\s\S])*$/i;
+// The same deadlock in another form, HTTP 500 with no SQL number, as 7 of 9 builds met it on a publish beside app creates. By its own words the publish may have been COMMITTED, so only a publish is sent again for it. The code without these words is anything:
+//   {"error":{"code":"0x80040255","message":"The transaction of the SQL command has already been rolled back or committed; this is usually caused by a swallowed SQL deadlock exception."}}
+const SWALLOWED = /^\s*The transaction of the SQL command has already been rolled back or committed; this is usually caused by a swallowed SQL deadlock exception\.?\s*$/i;
+const swallowedDeadlock = (error) => !!error && String(error.code).toLowerCase() === '0x80040255' && SWALLOWED.test(String(error.message));
 // At most this many re-sends of a deadlock victim, 1 s / 2 s / 4 s apart - the SDK's own schedule.
 const DEADLOCK_RESENDS = 3;
 // The waits before each re-send of a publish and of an app delete (one app's row: .../api/data/v9.0/appmodules(<id>)), 21 s for one request, and what one client waits so in all, however many publishes lose a deadlock. A
@@ -273,8 +274,7 @@ function isColumnCreateBatch(body) {
  *   --batchresponse_<id>--
  * The answer is read part by part (batchResults), and it proves the rollback only when it is a complete, well-formed envelope (its outer boundary closed, every change set in it declared, opened and closed, every part a complete response with a
  * status line and no transfer coding, and no part with no response in it), it answers at least one operation, and EVERY operation's own part is a 500 whose answer ends in the deadlock marker (SQL_DEADLOCK_VICTIM: the LAST SQL number it gives is
- * 1205). Anything else (one success, another failure, an operation whose part does not name the deadlock itself, a
- * truncated answer, an answer that closes its outer boundary and is incomplete inside) is returned as it came.
+ * 1205). Anything else (one success, another failure, an operation whose part does not name the deadlock itself, a truncated answer, an answer that closes its outer boundary and is incomplete inside) is returned as it came.
  */
 function isBatchDeadlockVictim(res) {
   const results = batchResults(res);
@@ -968,7 +968,7 @@ function createHttpClient(orgUrl, deps, options) {
       const sendKey = keysOfSend();
       const history = { sends: attempt + 1, earlierAmbiguous: earlierSendAmbiguous(sendKey) }, classed = publishOnce && !res.error && !(res.statusCode >= 200 && res.statusCode < 300) ? answerClass(options, res, history, now) : null;
       // A publish that ended as a deadlock victim may be sent again, here and by the build, so it is no send in doubt; the history says that there was one, for what is said of the published copy.
-      const publishVictim = publishOnce && !res.error && (classed ? classed === 'victim' : isSqlDeadlockVictim(res));
+      const publishVictim = publishOnce && !res.error && (classed ? classed === 'victim' : isSqlDeadlockVictim(res) || (res.statusCode === 500 && swallowedDeadlock((parseBody(res.body) || {}).error)));
       if (publishVictim || publishDeadlocked) publishDeadlocked = history.deadlocked = true;
       if (isWrite && (classed ? classed === 'lock' || classed === 'unknown' : !publishVictim && isAmbiguousAnswer(res))) rememberAmbiguousSend(sendKey);
       if (res.error) {
@@ -1092,4 +1092,4 @@ function createHttpClient(orgUrl, deps, options) {
   };
 }
 
-module.exports = { createHttpClient, REQUIRED_HOST, HTTP_SEND_HISTORY, MAX_AMBIGUOUS_SENDS, SQL_DEADLOCK_VICTIM, DEADLOCK_RESENDS, isSqlDeadlockVictim, isDeleteDeadlockVictim, isBatchDeadlockVictim, batchResults, isBatchThrottled, completeBatchStatus, batchRetryAfterMs, isConditionalDeleteBatch, isColumnCreateBatch, isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, retryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS, scrub, scrubAnswer, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, HTTP_RETRY_AFTER, isPublishRequest };
+module.exports = { createHttpClient, REQUIRED_HOST, HTTP_SEND_HISTORY, MAX_AMBIGUOUS_SENDS, SQL_DEADLOCK_VICTIM, DEADLOCK_RESENDS, isSqlDeadlockVictim, swallowedDeadlock, isDeleteDeadlockVictim, isBatchDeadlockVictim, batchResults, isBatchThrottled, completeBatchStatus, batchRetryAfterMs, isConditionalDeleteBatch, isColumnCreateBatch, isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, retryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS, scrub, scrubAnswer, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, HTTP_RETRY_AFTER, isPublishRequest };

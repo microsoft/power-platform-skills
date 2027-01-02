@@ -102,7 +102,7 @@ test('a dashboard the lock may have published is not said to be unpublished', ()
 
 // A place that claims it must ask for the proof first, so a new one is met here. Where each asks: publication.js after publishWitnessed (leftOpen; it says so
 // to publishedCopy by its second argument, `true`), page-upload-ways.js and
-// pages-deployment.js after maybeApplied, retry-policy.js publishedCopy itself; build-halts.js names publishes this run never sent.
+// pages-deployment.js after maybeApplied, retry-policy.js publishedCopy itself. build-halts.js says it no more: it reads nothing, and one of its publishes may have been sent.
 test('the places that say the published copy is the old one, or that a write was refused before it was applied, are the ones that ask', () => {
   const found = {};
   for (const file of fs.readdirSync(ENGINE, { recursive: true }).filter((name) => name.endsWith('.js'))) {
@@ -110,7 +110,7 @@ test('the places that say the published copy is the old one, or that a write was
     if (lines.length) found[file.replace(/\\/g, '/')] = lines.length;
   }
   assert.deepEqual(found, {
-    'build/build-halts.js': 1, 'build/writer/pages-deployment.js': 1, 'build/writer/publication.js': 1, 'features/pages/page-upload-ways.js': 1, 'managed/push-outcome.js': 1, 'transport/retry-policy.js': 1,
+    'build/writer/pages-deployment.js': 1, 'build/writer/publication.js': 1, 'features/pages/page-upload-ways.js': 1, 'managed/push-outcome.js': 1, 'transport/retry-policy.js': 1,
   });
 });
 

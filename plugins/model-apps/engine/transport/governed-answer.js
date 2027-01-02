@@ -25,6 +25,8 @@
 //                doubt                                                         (http-client.js)      published again on their own), and
 //                                                                                                    never says that nothing was
 //                                                                                                    published (deadlocked, below)
+//                or 500 + 0x80040255 + the words of a swallowed deadlock
+//                (http-client.js swallowedDeadlock), under the same rule
 //   protection   429 + a service protection code + a valid positive delay     the client's own      the client's throttle handling;
 //                (whole seconds > 0, or an HTTP date still ahead) + no         bounded throttle      a wait the run's budget declines
 //                earlier send in doubt                                         resend                takes the caller's refused path
@@ -46,6 +48,7 @@ const { isBytes } = require('../support/bytes.js');
 const { UTF8_MODES, decodeUtf8 } = require('../support/utf8.js');
 const { CUSTOMIZATION_LOCK_CODES, GOVERNED_EVIDENCE, refusedFor, notDispatchedFor } = require('./send-hooks.js');
 const { answerRetryAfter, RAW_REQUEST } = require('./answer-evidence.js');
+const { swallowedDeadlock } = require('./http-client.js');
 
 const CLASSED = Symbol('the class of a governed publish answer');
 const HTTP_SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
@@ -124,7 +127,7 @@ function classify(status, body, res, history, now) {
     if (envelope && CUSTOMIZATION_LOCK_CODES.has(envelope.code)) return 'lock';
     return envelope && PROTECTION_CODES.has(envelope.code) && !doubted && asksPositiveWait(res, now) ? 'protection' : 'unknown';
   }
-  if (status === 500) return envelope && envelope.code === DEADLOCK_CODE && envelope.message !== null && VICTIM_TRAILER.test(envelope.message) && !doubted ? 'victim' : 'unknown';
+  if (status === 500) return envelope && envelope.message !== null && !doubted && ((envelope.code === DEADLOCK_CODE && VICTIM_TRAILER.test(envelope.message)) || swallowedDeadlock(envelope)) ? 'victim' : 'unknown';
   return status >= 500 || !(status >= 400) ? 'unknown' : 'definitive';
 }
 
@@ -221,7 +224,7 @@ const lockHeld = (failure, owner) => classOf(failure, owner) === 'lock';
 
 /**
  * Whether SQL chose a send of the publish that failed with `failure` as a deadlock victim. Such a publish may be made again (provedUnapplied, leftOpen), but it
- * is no proof that nothing was published: of 19 tables whose publish was answered so, one form read back published (http-client.js, MEASURED). So a line about the
+ * is no proof that nothing was published: of 19 tables whose publish was answered so, one form read back published (http-client.js, MEASURED), and the other form of the answer says itself that it may have been committed. So a line about the
  * published copy never says that the old one is still served (retry-policy.js publishedCopy).
  */
 function deadlocked(failure) {

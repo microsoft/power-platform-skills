@@ -447,7 +447,7 @@ test('build: an unconfirmed pin on a retried attempt is said again with its fact
   assert.equal(halted.stopsServiceWrites, true);
   assert.equal(halted.incomplete, pin.incomplete);
   assert.match(halted.message, /^App Membership: the build could not confirm all intended app components\. .* That is attempt 2 of this run: /);
-  assert.ok(warned.includes('the build stopped before its publish phase and sends nothing more in this run; this build saved and did not publish view Open Items \u2014 the change is SAVED but the runtime still serves the previously published copy until the next build publishes it'), warned.join('\n'));
+  assert.ok(warned.includes('the build stopped and sends nothing more in this run; this build saved view Open Items \u2014 the change is SAVED, and whether it was published is not confirmed; the next build publishes it'), warned.join('\n'));
   assert.ok(warned.some((m) => m.startsWith('table contoso_item, which this build created, may not have its name column contoso_name at 120 characters')), warned.join('\n'));
 });
 
