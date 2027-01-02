@@ -28,7 +28,7 @@ const UNFINISHED = new Set(['publish', 'place']);
 //
 // `settings` is what this maker knows of the page's settings (page-content-marks.js SETTINGS): a hash of each as they last GAVE it to an upload or DOWNLOADED it, null for one known to be
 // empty. A setting that is not there is one nothing is known of, as in the marker of an earlier release, which has no `settings`. It is never what the page was merely found to hold, which may be
-// someone else's, but for a page its maker keeps as it is (keepPage). A value that cannot be read is no page's (readSettings). An earlier release ignores the key, and drops it with the next marker it writes.
+// someone else's, but for a page its maker keeps as it is (keepPage). A value that cannot be read is no page's (readSettings). An earlier release ignores the key, and drops it with the next marker it writes. So it does with `runtime`, the hash of the compiled output the last answered upload left (page-content-marks.js outputLeft), absent where that is not known.
 // `settingsSent`, beside it: for each update sent whose outcome nobody learned, { source, settings, runtime }, the page as that write leaves it (`runtime`, its compiled output, where the SDK could still say it). An upload writes a page in one change set, so only a
 // page that holds that very source can be that write's. An entry that cannot be read vouches for nothing and is left out; the next answered write drops them all.
 //
@@ -74,10 +74,10 @@ const sentOf = ({ sent, later }) => (areMarks(sent) ? { sent, ...(later === unde
 const unfinishedOf = (marker) => (marker && UNFINISHED.has(marker.unfinished) ? { unfinished: marker.unfinished, ...sentOf(marker) }
   : marker && marker.publishOwed === true && areMarks(marker.sent) ? { publishOwed: true, ...sentOf(marker) } : {});
 
-const settingsOf = ({ settings, settingsSent } = {}) => {
+const settingsOf = ({ settings, settingsSent, runtime } = {}) => {
   const sent = (Array.isArray(settingsSent) ? settingsSent : []).filter((write) => write && SHA256_RE.test(write.source) && write.settings && typeof write.settings === 'object')
     .map((write) => ({ source: write.source, settings: readSettings(write.settings), ...(SHA256_RE.test(write.runtime) ? { runtime: write.runtime } : {}) }));
-  return { ...(settings === undefined ? {} : { settings: readSettings(settings) }), ...(sent.length ? { settingsSent: sent } : {}) };
+  return { ...(settings === undefined ? {} : { settings: readSettings(settings) }), ...(sent.length ? { settingsSent: sent } : {}), ...(SHA256_RE.test(runtime) ? { runtime } : {}) };
 };
 
 // A marker that is not a regular file with one name is absent, not a base. A symlink would be
@@ -207,7 +207,7 @@ function keepPage({ codeFile, pageId, appId, page, localSha256 }, ports) {
     const without = leftOut(changed);
     return { code: 'deployed-changed', error: `the page's source was changed too, and your file does not have that change: take it into the file, and then upload it with --overwrite-deployed${without ? ` added and ${without}, or it writes over what you want to keep` : ''}. Nothing was recorded.` };
   }
-  try { writeMarker(codeFile, { ...rest, deployedSha256: source, ...(inFile ? { localSha256: source } : {}), settings: now, ...(rest.publishOwed ? { sent: contentMarks(page, sha256Of(ports)) } : {}) }, ports); } catch (e) { return { error: `the base marker could not be written (${(e && e.message) || e}), so nothing was kept` }; }
+  try { writeMarker(codeFile, { ...rest, deployedSha256: source, ...(inFile ? { localSha256: source } : {}), settings: now, runtime: contentMarks(page, sha256Of(ports)).runtime, ...(rest.publishOwed ? { sent: contentMarks(page, sha256Of(ports)) } : {}) }, ports); } catch (e) { return { error: `the base marker could not be written (${(e && e.message) || e}), so nothing was kept` }; }
   return null;
 }
 
@@ -222,7 +222,7 @@ function finishMarker({ codeFile, pageId, appId, page }, ports) {
   const now = { ...contentMarks(page, sha256Of(ports)), source: pageHash(page.source, ports) };
   const states = [{ ...sent, source: rest.deployedSha256 }, ...later.filter(areMarks)];
   const nearest = states.map((state) => ({ state, kept: keysDiffering(state, now, Object.keys(state)) })).reduce((best, next) => (next.kept.length <= best.kept.length ? next : best));
-  writeMarker(codeFile, { ...rest, pageId, appId, deployedSha256: nearest.state.source, settings: settingsMarks(page, SETTINGS, sha256Of(ports)) }, ports);
+  writeMarker(codeFile, { ...rest, pageId, appId, deployedSha256: nearest.state.source, settings: settingsMarks(page, SETTINGS, sha256Of(ports)), runtime: now.runtime }, ports);
   return { kept: nearest.kept };
 }
 

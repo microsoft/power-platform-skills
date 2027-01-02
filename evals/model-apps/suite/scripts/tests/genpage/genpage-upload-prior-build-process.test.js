@@ -46,10 +46,10 @@ function asRecorded(sent) {
   for (let i = 1; i < out.length; i += 1) if (PAIR[1].test(out[i - 1]) && PAIR[0].test(out[i])) { [out[i - 1], out[i]] = [out[i], out[i - 1]]; i += 1; }
   return out;
 }
-// The base marker also says what is known of the page's settings (engine/state/genpage-base.js), which the earlier build's did not; the rest of it is as it was.
+// The base marker also says what is known of the page's settings, and which compiled output the upload left (engine/state/genpage-base.js), which the earlier build's did not; the rest of it is as it was.
 const withoutSettings = (files = {}) => Object.fromEntries(Object.entries(files).map(([name, text]) => {
   if (!name.endsWith('.genpage-base.json') || !JSON.parse(text).settings) return [name, text];
-  const { settings, ...rest } = JSON.parse(text);
+  const { settings, runtime, ...rest } = JSON.parse(text);
   return [name, `${JSON.stringify(rest, null, 2)}\n`];
 }));
 const run = (name, env, options = {}) => {

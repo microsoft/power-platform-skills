@@ -212,4 +212,7 @@ function failedWrite(e, { updating, turnId, unrecorded, given, leaveUnfinished, 
   return (e && e.message ? e.message : String(e)) + (turnId && e && e.code === 'GENPAGE_CREATE_DIVERGED' ? anotherTurn : '') + unrecorded;
 }
 
-module.exports = { uploadWays, changedSource, failedWrite, notOnRecord, placePage, joinSolution };
+// Said by an upload that had nothing to compile, over a compiled output its maker's last upload did not leave. Most often that is the same code compiled elsewhere, with nobody's work in it, so nothing stops.
+const outputKept = (pageId, flags) => `page ${pageId} does not hold the compiled output your last upload left: its code was compiled again (in Maker, by a build or by another tool), or someone replaced the output. It was left as it is. To have the page compiled from its code again, run this same command again with --overwrite-deployed added${flags['turn-id'] ? ' and --turn-id left out' : ''}.`;
+
+module.exports = { uploadWays, outputKept, changedSource, failedWrite, notOnRecord, placePage, joinSolution };

@@ -80,7 +80,22 @@ function ownLostWrite(marker, page, source) {
   return write ? { ...marker, deployedSha256: source, settings: write.settings, arrived: true } : null;
 }
 
+// The compiled outputs the base marker `marker` has on record as this maker's uploads' own: what the last answered one left (`runtime`; of an unfinished page or an owed publish of an earlier
+// release, what it sent), and those of writes without an answer. None when that first one is not on record: nothing can then be said of the page's.
+function outputsOf({ runtime, sent, later = [], settingsSent = [] }) {
+  const last = runtime || (sent && sent.runtime);
+  return last ? [last, ...[...later, ...settingsSent].map((write) => write.runtime).filter(Boolean)] : [];
+}
+
+// What an upload's marker keeps of the compiled output of the page as it left it (`marks`), by whether that run compiled it (`made`, undefined when that is not known): its hash where it is this maker's,
+// and the one on record (`ours`, outputsOf) where the page was merely found with another (`theirs`), so that one is never taken for theirs later.
+function outputLeft({ made }, marks, ours) {
+  if (!marks) return {};
+  if (made || ours.includes(marks.runtime)) return { runtime: marks.runtime };
+  return made === false && ours.length ? { runtime: ours[0], theirs: true } : {};
+}
+
 // A list of marks and one more, which is not added twice.
 const withOne = (list = [], marks) => (list.some((one) => JSON.stringify(one) === JSON.stringify(marks)) ? list : [...list, marks]);
 
-module.exports = { ownLostWrite, withOne, contentMarks, keysDiffering, namesOf, marksDiffering, areMarks, NO_PAGES_VALUE, SETTINGS, GIVEN_BY, leftOut, settingsMarks, readSettings, settingsOfConfig };
+module.exports = { ownLostWrite, outputsOf, outputLeft, withOne, contentMarks, keysDiffering, namesOf, marksDiffering, areMarks, NO_PAGES_VALUE, SETTINGS, GIVEN_BY, leftOut, settingsMarks, readSettings, settingsOfConfig };

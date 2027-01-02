@@ -12,8 +12,8 @@
 const { takePorts } = require('../../support/required-ports.js');
 const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
 const { dataSourcesOf, createdFieldsOf, contentFieldsOf } = require('./content.js');
-const { contentMarks, settingsMarks, SETTINGS, withOne, ownLostWrite } = require('../../state/page-content-marks.js');
-const { uploadWays, changedSource, failedWrite, notOnRecord } = require('./page-upload-ways.js');
+const { contentMarks, settingsMarks, SETTINGS, withOne, ownLostWrite, outputsOf, outputLeft } = require('../../state/page-content-marks.js');
+const { uploadWays, outputKept, changedSource, failedWrite, notOnRecord } = require('./page-upload-ways.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
@@ -185,8 +185,7 @@ async function deploy(context) {
   let deployed = null; // what the update's probe read: the page as the SDK projects it
   let probedText = null;
   let owedMarker = null, known = {}; // known: this page's marker as this run found it
-  // The page's id as soon as it is known, kept outside the write's try: an update names it up front, and a create learns it from the backend - from its answer, or from the
-  // error it raises once it has sent (`pageId`). Whatever fails after that, the failure carries it.
+  // The page's id as soon as it is known, kept outside the write's try: an update names it up front, and a create learns it from the backend - from its answer, or from the error it raises once it has sent (`pageId`). Whatever fails after that, the failure carries it.
   let knownPageId = flags['page-id'] || null;
   // The solution the page joins (--solution), read before anything is read for the update or written: a name that is no unmanaged solution, or an environment that
   // cannot say the page table's component type, refuses the upload with nothing made. A system solution is not read (the backend answers it from its name).
@@ -388,6 +387,7 @@ async function deploy(context) {
   const settings = updating ? { ...known.settings, ...settingsMarks(contentFieldsOf({ ...sentContent, ...(clearDataSources ? { dataSources: [] } : {}) })) } : settingsMarks(createdFieldsOf(sentContent), SETTINGS);
   // The write's answer, outside the try: a failure after it still reports the turn it was made under.
   let written;
+  const ours = outputsOf(known.pageId ? known : completing || {}); // the compiled outputs on record as this maker's
 
   // The page is written from the bytes checked above - `checkedText` is what the Griffel check, the comparison with the deployed page and the base marker's hash were made on -
   // and never from a new read of the file, which may have been saved again since. There is no copy of it to stage for a process to read: the SDK takes the text.
@@ -405,7 +405,7 @@ async function deploy(context) {
         caller: 'upload',
         appId: flags['app-id'],
         sourceFile: flags['code-file'],
-        ...finishingWrite, ...(completing || owedMarker || overwriteDeployed ? {} : { known }),
+        ...finishingWrite, ...(completing || owedMarker ? {} : !overwriteDeployed ? { known } : ours.length ? { replaces: ours } : {}),
         ...draftAsk,
         ...turnArgs,
       })
@@ -436,13 +436,13 @@ async function deploy(context) {
     const placementWanted = addToSitemap && !!flags['app-id'];
     // After the write, not before it is reported: the readback inside recordObservedBase is a read like any other, and the backend is disposed only when this returns.
     const unfinished = finishing ? (placementWanted ? 'place' : (publishFailed ? 'publish' : undefined)) : undefined;
-    // What the run that finishes it is held to: the page as this one leaves it (`held`, the backend's), the compiled output included.
-    // A backend that cannot say it leaves the fields as they were given; for an update, which gives only some, nothing. A draft over a publish that is owed leaves it owed, for the page as the draft leaves it - but for a field someone changed that it left alone, which it did not send (`sending`): the
-    // next upload would publish that one unseen, or write over it. One that replaces the page takes it as it is, as its words say, also with nothing to write; any other that wrote nothing leaves the marker as it is.
+    // What the run that finishes it is held to: the page as this one leaves it (`held`, the backend's), the compiled output included. A backend that cannot say it leaves the fields as they were given; for an update, which gives only some, nothing. A draft over a publish that is owed leaves it owed, for the page as the draft leaves it - but for a field someone changed that it left alone, which it did not send (`sending`): the next upload would publish that one unseen, or write over it. One that replaces the page takes it as it is, as its words say, also with nothing to write; any other that wrote nothing leaves the marker as it is.
     const owed = draft && owedMarker;
-    const held = ((updating && overwriteDeployed) || (!draft && (unfinished || publishFailed))) && written.held ? await written.held().catch(() => null) : null;
-    const left = { settings: (updating && overwriteDeployed && held) || settings, ...(unfinished ? { unfinished, sent: held || contentMarks(createdFieldsOf(sentContent)) } : publishFailed && held || owed ? { publishOwed: true, sent: held || sending || owed.sent } : {}) };
+    const now = written.held ? await written.held().catch(() => null) : null, { runtime, theirs } = outputLeft(written, now, ours);
+    const held = (updating && overwriteDeployed) || (!draft && (unfinished || publishFailed)) ? now : null;
+    const left = { settings: (updating && overwriteDeployed && held) || settings, runtime, ...(unfinished ? { unfinished, sent: held || contentMarks(createdFieldsOf(sentContent)) } : publishFailed && held || owed ? { publishOwed: true, sent: held || sending || owed.sent } : {}) };
     const recorded = owed && written.unchanged && !overwriteDeployed ? owed : pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, left }) : null;
+    if (theirs && !warnings.some((w) => w.includes('compiled output'))) warnings.push(outputKept(pageId, flags));
     const tables = clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || []);
     const reads = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;
     const ways = uploadWays({ flags, pageId, solution: joins, draft, creating, finishing, recorded: !!recorded, turn: !!turnContext, placing: placementWanted, reads });
@@ -549,7 +549,7 @@ async function deploy(context) {
       ...(flags['app-id'] ? { appId: flags['app-id'] } : {}),
       ...(overwroteDeployed ? { overwroteDeployed: true } : {}),
       updated: updating,
-      ...(written && written.unchanged ? { unchanged: true } : {}),
+      ...(written && written.unchanged && !theirs ? { unchanged: true } : {}),
       ...(placement && placement.added && placement.added.length ? { addedToSitemap: true } : {}),
       // A draft's answer is the backend's, as it gave it (see the header): nothing here reads `draftFingerprint` as a publish, and no `fingerprint` is made from it.
       // `pendingPublish` is the page's, or true when the page saved nothing new and the placement did save something that waits for a publish.

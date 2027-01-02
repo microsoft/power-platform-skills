@@ -515,8 +515,8 @@ function createGenpageBackend(host) {
     // What the answer to this push proved when it was a change set the service refused AS A WHOLE ({ status, outer, url }, as watchThrottles heard it): cleared with `asked`, and read only through provenRefusal.
     let refusal = null;
     // The marks of what the page holds after this write (state/page-content-marks.js), for the caller's own record of it: read from the SDK's copy of THIS page, which a push
-    // leaves as what it sent, the compiled output included. Not enumerable, and local: nothing is sent.
-    const withHeld = (answer, sdk) => Object.defineProperty(answer, 'held', { enumerable: false, value: async () => finishingPage().contentMarks(await familiesOf(sdk).session.getArtifact('genPage', answer.pageId), sha256Of) });
+    // leaves as what it sent, the compiled output included. Not enumerable, and local: nothing is sent. `made`: whether this call compiled that output (false: it kept the page's; undefined: not known).
+    const withHeld = (answer, sdk, made) => Object.defineProperty(Object.defineProperty(answer, 'made', { enumerable: false, value: made }), 'held', { enumerable: false, value: async () => finishingPage().contentMarks(await familiesOf(sdk).session.getArtifact('genPage', answer.pageId), sha256Of) });
     const random = deps.random || ambient.currentMathRandom();
     // The clock `retryNotBefore` is stamped on: the moment before which nothing may be sent, for the layer that runs the build again. A test seam, with `sleep` and `random`.
     const clock = deps.now || ambient.currentDateNow();
@@ -1052,11 +1052,11 @@ function createGenpageBackend(host) {
         // The end of a create whose page is written: a draft is left unpublished; any other is published and the publish proven. `pushed`: the send that wrote it, when this call made one.
         const finish = async (pushed, warnings) => {
           if (draft) {
-            return { pageId: id, name, publish: draftPublish(), saved: true, pendingPublish: true, draftFingerprint: fingerprint, ...turnOut, warnings: [...warnings, ...warningsOf(pushed, draftPublish(), `page ${label(name, id)}`)] };
+            return withHeld({ pageId: id, name, publish: draftPublish(), saved: true, pendingPublish: true, draftFingerprint: fingerprint, ...turnOut, warnings: [...warnings, ...warningsOf(pushed, draftPublish(), `page ${label(name, id)}`)] }, sdk, Boolean(pushed));
           }
           const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
           const published = await publish(sdk, 'genPage', id, { verify: true });
-          return withHeld({ pageId: id, name, publish: published, fingerprint, ...turnOut, ...(runtimeSha256 ? { runtimeSha256 } : {}), warnings: [...warnings, ...warningsOf(pushed, published, `page ${label(name, id)}`)] }, sdk);
+          return withHeld({ pageId: id, name, publish: published, fingerprint, ...turnOut, ...(runtimeSha256 ? { runtimeSha256 } : {}), warnings: [...warnings, ...warningsOf(pushed, published, `page ${label(name, id)}`)] }, sdk, Boolean(pushed));
         };
         // Under a turn, a page already under the id is read BEFORE anything is staged. A workspace that knows the page (this backend wrote or read it before) sends a staged create
         // as a change to that page, which succeeds - so nothing would read the page, and the binding lists would replace its entries whatever mode the turn bound. Read first, a
@@ -1073,7 +1073,7 @@ function createGenpageBackend(host) {
             const done = await takeOver(found.page, messageOf(open[0]), warnings, budgetOf(args), true);
             if (done) return done;
             // Nothing to write: THE RULE (finishing-page.js). This run sent no create, so it lost no answer, and of a page that is live, or saved as the draft it was to be, there is nothing to say.
-            if (!draft && await alreadyLive(sdk, id, found.page)) return withHeld({ pageId: id, name, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings }, sdk);
+            if (!draft && await alreadyLive(sdk, id, found.page)) return withHeld({ pageId: id, name, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings }, sdk, false);
             return finish(undefined, draft ? warnings : [...warnings, `page ${who} (${id}) was there already, from an earlier create under this id, and was not live \u2014 so it was not sent again, only published`]);
           }
           try {
@@ -1179,8 +1179,8 @@ function createGenpageBackend(host) {
         // anything is planned or sent. An update a create continues under its own turn was bound by that create.
         const continued = args[TURN_CONTINUATION];
         // A run that finishes what an earlier upload left: what it holds the page to (finishing-page.js heldBy); `owed: true` when that was an update whose publish is owed: with something to write, this one is held to what it writes;
-        // `replace: true` to write over whatever the page holds instead of stopping; and `onSend(marks)`, told what is about to be sent. Not part of a turn's request.
-        const { finishing, known } = args;
+        // `replace: true` to write over whatever the page holds instead of stopping; and `onSend(marks)`, told what is about to be sent. `replaces`: the compiled outputs the caller's uploads left, for one told to replace the page: another is compiled again. Not part of a turn's request.
+        const { finishing, known, replaces } = args;
         const turnReq = !turnRequested(args) ? null : continued !== undefined ? continuedTurnOf(id, args, continued) : await turnRequestOf('update', id, args);
         if (turnReq) args = turnReq.args;
         const fields = contentFieldsOf(args);
@@ -1224,12 +1224,13 @@ function createGenpageBackend(host) {
         if (edits.length && applied) {
           finishingPage().changedSinceSent({ sent: finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), applied: true }, baseline, id, sha256Of);
         }
-        const recompile = held ? finishingPage().remakes(held, baseline, sha256Of) : false;
+        const recompile = held || (replaces && !applied) ? finishingPage().remakes(held || { replace: true, ours: replaces }, baseline, sha256Of) : false; // a turn that was applied is not sent a second time
+        const made = Boolean(recompile) || edits.some(({ key }) => key === 'source' || key === 'dataSources') || (applied ? undefined : false);
         if (!edits.length && !recompile) {
           // A draft of a page that already holds the content saves nothing, and whether the content is live is not known here (see above): not published, and not said to be pending either.
           // It answers as a draft even when the caller also handed in a receipt of a publish - the receipt only ever stops a publish, a draft sends none, and a `fingerprint` in a draft's
           // answer would read as proof of a publish this call never saw.
-          if (draft) return withHeld({ pageId: id, unchanged: true, publish: draftPublish(), saved: false, pendingPublish: null, draftFingerprint: fingerprint, ...turnOut, warnings: [] }, sdk);
+          if (draft) return withHeld({ pageId: id, unchanged: true, publish: draftPublish(), saved: false, pendingPublish: null, draftFingerprint: fingerprint, ...turnOut, warnings: [] }, sdk, made);
           // Already published, by the caller's own record: nothing was written, so there is nothing to publish, and the page is not asked to publish again. A hash from another content,
           // or none, is the answer "not known", and the page is published (see above).
           if (typeof args.publishedFingerprint === 'string' && args.publishedFingerprint === fingerprint) {
@@ -1246,11 +1247,11 @@ function createGenpageBackend(host) {
           }
           // Undone by an earlier run, and nothing to write: THE RULE (finishing-page.js).
           if ((finishing || (known && known.arrived) || (turnReq && turnReq.held)) && await alreadyLive(sdk, id, baseline)) {
-            return withHeld({ pageId: id, unchanged: true, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings }, sdk);
+            return withHeld({ pageId: id, unchanged: true, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings }, sdk, made);
           }
           const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
           const published = await publish(sdk, 'genPage', id, { verify: true });
-          return withHeld({ pageId: id, unchanged: true, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: warningsOf(null, published, `page ${who()}`) }, sdk);
+          return withHeld({ pageId: id, unchanged: true, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: warningsOf(null, published, `page ${who()}`) }, sdk, made);
         }
 
         // Where to look before an update that may have landed is run again.
@@ -1337,11 +1338,11 @@ function createGenpageBackend(host) {
         }
 
         if (draft) {
-          return withHeld({ pageId: id, publish: draftPublish(), saved: true, pendingPublish: true, draftFingerprint: fingerprint, ...turnOut, warnings: [...warnings, ...warningsOf(pushed, draftPublish(), `page ${who()}`)] }, sdk);
+          return withHeld({ pageId: id, publish: draftPublish(), saved: true, pendingPublish: true, draftFingerprint: fingerprint, ...turnOut, warnings: [...warnings, ...warningsOf(pushed, draftPublish(), `page ${who()}`)] }, sdk, made);
         }
         const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
         const published = await publish(sdk, 'genPage', id, { verify: true });
-        return withHeld({ pageId: id, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: [...warnings, ...warningsOf(pushed, published, `page ${who()}`)] }, sdk);
+        return withHeld({ pageId: id, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: [...warnings, ...warningsOf(pushed, published, `page ${who()}`)] }, sdk, made);
       },
 
       // Place pages into an app that exists, as the app designer does: each page becomes a sub-area of the app's navigation (the shape

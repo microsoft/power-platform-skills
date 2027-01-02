@@ -2400,3 +2400,106 @@ test('a create under its turn over a page with other code that no run can name: 
     assert.match(env.server.rowText(page, 'src/pages/page.tsx'), /Theirs/);
   }
 });
+
+// A finished page whose compiled output alone was replaced: nothing of that is a stop, for it is most often the same code compiled by Maker or another tool.
+const OUTPUT = 'src/pages/page.compiled';
+const outputsIn = (env) => layersOf(env, env.page()).map((files) => files[OUTPUT]);
+const replaceOutput = (env) => CHANGES['the compiled output alone'].make(env, env.page());
+const finished = async (...more) => { const env = world(); ok(await env.upload(...PLACED, ...TABLE, ...more)); env.sent = []; env.reads = []; return env; };
+const again = (env, ...more) => env.upload('--page-id', env.page(), ...TABLE, ...more);
+
+// Off (the update not told what the last upload left): --overwrite-deployed publishes their output and says that nothing changed. Off (`theirs` left out): so does an upload without it.
+// Off (the output that was found put on record): the second upload calls it unchanged, and --overwrite-deployed keeps it.
+test('an upload over a finished page whose compiled output someone replaced: it is left and named, never called unchanged, and --overwrite-deployed compiles the page again', async () => {
+  for (const published of [false, true]) {
+    for (const edit of [[], ['--model', 'next-model']]) {
+      const env = await finished();
+      const [ours] = outputsIn(env);
+      replaceOutput(env);
+      if (published) env.server.otherWorkspacePublishes(env.page());
+      const [theirs] = outputsIn(env);
+      for (const time of ['first', 'second']) {
+        const out = ok(await env.upload('--page-id', env.page(), '--data-sources', 'account', ...(edit.length ? edit : ['--model', 'our-model'])));
+        assert.deepStrictEqual([out.unchanged, out.warnings.length, outputsIn(env)], [undefined, 1, [theirs, theirs]], time);
+        assert.match(out.warnings[0], /does not hold the compiled output your last upload left.*It was left as it is\. To have the page compiled from its code again, run this same command again with --overwrite-deployed added\.$/);
+      }
+      env.sent = [];
+      const out = ok(await env.upload('--page-id', env.page(), '--data-sources', 'account', ...(edit.length ? edit : ['--model', 'our-model']), '--overwrite-deployed'));
+      assert.deepStrictEqual([out.unchanged, out.warnings, env.sent, outputsIn(env)], [undefined, undefined, ['postRaw /$batch', 'publish page'], [ours, ours]]);
+      const after = ok(await env.upload('--page-id', env.page(), '--data-sources', 'account', ...(edit.length ? edit : ['--model', 'our-model'])));
+      assert.deepStrictEqual([after.unchanged, after.warnings], [true, undefined]);
+    }
+  }
+});
+
+test('--overwrite-deployed over a page that holds what the last upload left sends and reads what an upload without it does; an edit, a draft and a lost answer leave their own output on record', async () => {
+  const same = async (env) => {
+    const runs = [];
+    for (const flag of [[], ['--overwrite-deployed']]) {
+      env.sent = []; env.reads = [];
+      const out = ok(await again(env, ...flag));
+      assert.deepStrictEqual([out.unchanged, out.warnings], [true, undefined], flag.join());
+      runs.push([env.sent, env.reads]);
+    }
+    assert.deepStrictEqual(runs[1], runs[0]);
+  };
+  const env = await finished();
+  await same(env);
+  ok(await again(env.edit()));
+  await same(env);
+  ok(await again(env.edit('Drafted'), '--draft'));
+  await same(env);
+  env.fault = { at: '/$batch', applied: true, then: (e) => { e.unread = (route) => route.startsWith('/uxagentprojects'); } };
+  failed(await again(env.edit('Lost')));
+  env.unread = null;
+  env.sent = [];
+  assert.strictEqual(ok(await again(env, '--overwrite-deployed')).unchanged, true, 'the write that arrived is this maker\u2019s own');
+  assert.ok(!env.sent.includes('postRaw /$batch'));
+});
+
+test('a marker that does not say what the last upload left, as an earlier release wrote it, changes nothing: their output is kept, with and without --overwrite-deployed', async () => {
+  for (const flag of [[], ['--overwrite-deployed']]) {
+    const env = await finished();
+    const { runtime, ...older } = readMarker(env.file);
+    assert.match(runtime, /^[0-9a-f]{64}$/);
+    writeMarker(env.file, older);
+    replaceOutput(env);
+    const [theirs] = outputsIn(env);
+    for (let run = 0; run < 2; run += 1) {
+      env.sent = [];
+      const out = ok(await again(env, ...flag));
+      assert.deepStrictEqual([out.unchanged, out.warnings, env.sent, outputsIn(env), readMarker(env.file).runtime], [true, undefined, ['publish page'], [theirs, theirs], undefined]);
+    }
+  }
+});
+
+// Off (a turn that was applied not left out): the run sends the messages of its turn a second time.
+test('a turn with --overwrite-deployed: run again once it was applied it sends nothing twice, and the words of one that left the output say to leave the turn ID out', async () => {
+  const env = await finished();
+  const before = readMarker(env.file);
+  const [ours] = outputsIn(env);
+  replaceOutput(env);
+  ok(await again(env.edit(), '--overwrite-deployed', '--turn-id', TURN));
+  writeMarker(env.file, before); // killed before its marker
+  env.sent = [];
+  const out = ok(await again(env, '--overwrite-deployed', '--turn-id', TURN));
+  assert.deepStrictEqual([out.unchanged, out.warnings, env.sent, readMarker(env.file).runtime], [true, undefined, [], undefined], 'whose output it is cannot be told');
+  const next = await finished();
+  replaceOutput(next);
+  const kept = ok(await again(next, '--turn-id', TURN));
+  assert.match(kept.warnings[0], / run this same command again with --overwrite-deployed added and --turn-id left out\.$/);
+  ok(await again(next, '--overwrite-deployed'));
+  assert.deepStrictEqual(outputsIn(next), [ours, ours]);
+});
+
+test('once a page is kept as it is, its compiled output is the one on record: no later upload names it, and --overwrite-deployed leaves it', async () => {
+  const env = await finished();
+  replaceOutput(env);
+  CHANGES['the model they set'].make(env, env.page());
+  const [theirs] = outputsIn(env);
+  ok(await baseMain(['check', '--keep', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', env.page(), '--file', env.file], env.deps));
+  for (const flag of [[], ['--overwrite-deployed']]) {
+    const out = ok(await env.upload('--page-id', env.page(), '--data-sources', 'account', ...flag));
+    assert.deepStrictEqual([out.unchanged, out.warnings, outputsIn(env)], [true, undefined, [theirs, theirs]]);
+  }
+});

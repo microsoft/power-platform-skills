@@ -88,10 +88,11 @@ async function changedAndNotLive(held, page, pageId, hash, nothingToWrite, live)
 }
 
 // Whether a run told to replace what the page holds has its compiled output made again: 'missing', or 'changed' - the SDK would keep that one, so it is taken out of the copy first.
-function remakes({ replace, sent }, page, hash) {
+// `ours`: the outputs on record as the caller's uploads' own, for a page nothing is left to finish of.
+function remakes({ replace, sent, ours = sent.runtime ? [sent.runtime] : [] }, page, hash) {
   if (!replace) return false;
   const { runtime } = contentMarks(page, hash);
-  return runtime === null ? 'missing' : sent.runtime && runtime !== sent.runtime ? 'changed' : false;
+  return runtime === null ? 'missing' : ours.length && !ours.includes(runtime) ? 'changed' : false;
 }
 
 // What the push of the staged page does to its compiled output, as the SDK decides it: `kept`, or the hash of what it compiled. Nothing is written, and the push does not read the tables' columns again.
