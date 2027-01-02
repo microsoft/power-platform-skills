@@ -54,8 +54,7 @@
 //      every note settled before the reply is delivered. A truthy answer, a promise, a cut-off or failed reply is no evidence.
 // The barrier's screens (publishScreen().screen, pinScreen) are trusted to run no caller code; a pin or hold placed from
 // inside a screen is seen by the count of its changes the gate keeps itself (publishScreen().watch tells each one,
-// engine/gates/leave-loop.js), read before the pins and at each exit, and the pass is recomputed - at most leave-loop.js MAX_ROUNDS passes, then refused. A request none of the facets applies to leaves as the fence would hand
-// it: in the same turn, nothing added.
+// engine/gates/leave-loop.js), read before the pins and at each exit, and the pass is recomputed - at most leave-loop.js MAX_ROUNDS passes, then refused. A request none of the facets applies to leaves as the fence would hand it: in the same turn, nothing added.
 //
 // Every refusal is a local final answer (a 409 or the barrier's withheld answers) or a throw, and nothing is sent.
 // Facet failures are kept by the facet (a receipt's error is thrown by runDashboardReceipt), never latched into the
@@ -407,14 +406,15 @@ function createDispatchFacets({ dispatch = null, owner, currentAttempt, viewLine
     }
     if (receipt && !c.noted && receipt.spec.view !== true) marks.push(() => { const m = receiptMark(receipt, c); c.noted = true; return m; });
     if (counts) {
+      // The create of a view, chart or form is written down with its count. Loaded here: a build with no managed write needs none of it.
+      const sent = windows.size ? require('../contract/sent-create.js').sentCreateOf({ method: admission.method, url: admission.url, body: o.body }) : null;
       for (const w of windows) {
         if (c.marked.has(w)) continue;
-        // Asked when its turn comes, not when the list is made: a window an earlier mark ended (the store's code) gets no
-        // note, so a retired store cannot refuse a write it no longer counts; a note already started is not undone.
+        // Asked when its turn comes, not when the list is made: a window an earlier mark ended (the store's code) gets no note, so a retired store cannot refuse a write it no longer counts; a note already started is not undone.
         marks.push(() => {
           if (!windows.has(w)) return undefined;
           c.marked.add(w);
-          return w.store.noteAttemptDispatch(w.token, w.epoch);
+          return w.store.noteAttemptDispatch(w.token, w.epoch, ...(sent ? [undefined, sent] : []));
         });
       }
     }

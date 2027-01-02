@@ -51,7 +51,7 @@
 const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('./managed-send-ports.js');
 const { Lifetime, requestFacet, unusable, scopedView } = require('../context/run-scope-gates.js');
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkCompletionBytes, rootCreateAcknowledged, publicationRemedy, blockedPublication } = require('./binding-facts.js');
-const { canonicalJson } = require('../contract/declared-reconcile.js');
+const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
 const { LAYER_READERS } = require('./layer-readers.js');
 const { PUBLISH_ANSWERED, PUBLISH_NOT_REQUESTED, publishAnswerProvesPublication } = require('./publish-answer.js');
 const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
@@ -258,6 +258,7 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *                               A throw is a required failure (quarantined, the attempt and its hold kept, nothing
  *                               committed). The dashboard feature checks here that the retained local copy it worked
  *                               around is still the one it read (host/dashboard-recovery-workspace.js);
+ *   approvalId?()               the id its adoption approval is printed with (contract/reconcile-common.js approvalIdIn); `key` when absent
  *   sendObserver?               the build's createAttemptSendObserver, already wrapped around its transport (refused
  *                               otherwise). markSending then arms the attempt's send window and `apply` runs inside it,
  *                               so an attempt whose window shows nothing carried out (a local failure before any
@@ -349,23 +350,26 @@ async function runManagedFeature(args, reclaim, env) {
     addIds(knownIds);
     const { committed, pending, effects } = store.readGroup(family, key);
     addIds([committed && committed.root && committed.root.id, pending && pending.root && pending.root.id]);
-    const recovering = !!(pending && pending.expected);
-    if (recovering) {
+    // `takeOver` ({ token, still }): the maker approved taking over the row of this pending create as it was shown (build/writer/sent-creates.js). The feature then plans as
+    // for a row it did not make; the create keeps its hold and its place until the attempt that takes its row over is committed (prepareAttempt `replaces.takeOver`).
+    const taking = pending && args.takeOver && args.takeOver.token === pending.token ? args.takeOver : null;
+    const recovering = !!(pending && pending.expected) && !taking;
+    if (recovering || taking) {
       token = pending.token;
       barrier.hold(token, scopes, ids, `${label} (an earlier change is not yet proved)`);
     }
     // The feature's own checks, on every path and before anything it reads into its workspace or sends: a refusal is a
     // required failure (quarantined) that keeps any attempt and its token, and nothing has been written yet.
     step = 'preflight';
-    await preflight({ committed, pending, recovering, effects });
+    await preflight({ committed, pending: taking ? null : pending, recovering, effects });
     if (recovering) return await recoverManagedAttempt(await settleEarlierPublication(committed), pending, effects);
 
     step = 'resolve';
-    const resolution = await resolve({ committed, pending });
+    const resolution = await resolve({ committed, pending: taking ? null : pending });
     step = 'plan';
     const planned = await plan({ resolution, committed });
     if (!planned || planned.noop === true) {
-      if (pending) {
+      if (pending && !taking) {
         // A prepared attempt that never reached markSending sent nothing, and the plan says nothing is to be sent:
         // retire it (the store refuses anything that may have started) and end its hold, then settle as a no-op.
         step = 'retire';
@@ -387,7 +391,12 @@ async function runManagedFeature(args, reclaim, env) {
     // only its plain-data snapshot is compared and stored from here on, so a refusal keeps the old bytes, token and hold.
     const intent = planned.declaration !== undefined ? { ...planned, declaration: env.checkDeclaration(family, key, planned.declaration) } : planned;
     let baseGeneration = pending ? pending.baseGeneration : committed ? committed.generation : null;
-    if (pending && samePreparedIntent(intent, pending)) {
+    if (taking) {
+      // Exactly the row that was shown, and as it was shown, or nothing.
+      if (!planned.root || normalizeGuid(planned.root.id) !== normalizeGuid(pending.root.id)) throw codedError(CODES.completion, `${label}: the approval counts for ${pending.root.id}, and the plan is for another row; nothing was changed`);
+      await taking.still();
+    }
+    if (pending && !taking && samePreparedIntent(intent, pending)) {
       // A prepared attempt that was never sent is intent only: it is resumed under its own token. Its reservation is
       // made adequate for this plan's estimate at markSending (send), the write before anything is sent: enlarged and
       // admitted there, or refused with the attempt, its token and its hold as they were.
@@ -406,7 +415,7 @@ async function runManagedFeature(args, reclaim, env) {
         publication: intent.publication || null,
         ...(intent.completionBytes !== undefined ? { completionBytes: intent.completionBytes } : {}),
         ...(args.incarnation !== undefined ? { incarnation: args.incarnation } : {}),
-        ...(pending ? { replaces: { token: pending.token, baseGeneration: pending.baseGeneration } } : {}),
+        ...(pending ? { replaces: { token: pending.token, baseGeneration: pending.baseGeneration, ...(taking ? { takeOver: true } : {}) } } : {}),
       });
       // The store ended the old hold after its write when it has the barrier; a barrier passed apart is released here.
       if (pending) barrier.release(pending.token);
@@ -576,7 +585,7 @@ async function runManagedFeature(args, reclaim, env) {
     if (!a || a.token !== token) throw codedError(CODES.notSettled, `${label}: its attempt is no longer on disk`);
     // A child-create receipt is not this: it never acknowledges the root.
     if (rootCreateAcknowledged(a)) return;
-    throw codedError(CODES.adoptionRequired, `${label} was proved on the service, but its create was never acknowledged; binding it needs its adoption approval (${family === 'view' ? require('../contract/cli-failure.js').authorizeFlag(`adopt:view:${key}`) : `${family}:${key}`})`);
+    throw codedError(CODES.adoptionRequired, `${label} was proved on the service, but its create was never acknowledged; binding it needs its adoption approval (${family === 'view' ? require('../contract/cli-failure.js').authorizeFlag(`adopt:view:${args.approvalId ? args.approvalId() : key}`) : `${family}:${key}`})`);
   }
 }
 
@@ -692,9 +701,11 @@ function createAttemptSendObserver(env) {
   const RECEIPT_FACET = 'dashboardCreateReceipt';
   let installed = false;
   // Count `req` on every window now open or trailing, before it leaves. Answers the windows open at that moment.
-  const countOnWindows = () => {
+  // The create of a view, chart or form is written down with it (contract/sent-create.js), so that a later build knows its row again.
+  const countOnWindows = (req) => {
     const counted = [...windows];
-    for (const w of counted) w.store.noteAttemptDispatch(w.token, w.epoch);
+    const sent = counted.length && req ? require('../contract/sent-create.js').sentCreateOf(req) : null;
+    for (const w of counted) w.store.noteAttemptDispatch(w.token, w.epoch, ...(sent ? [undefined, sent] : []));
     return counted.filter((w) => w.state === 'open');
   };
   // A receipt's own 429 (notStartedAnswer) is credited to its owner's window alone - the receipt's attempt token and epoch -
@@ -772,7 +783,7 @@ function createAttemptSendObserver(env) {
         if (!windows.size || method === 'GET' || method === 'HEAD') return transport(req);
         // Which windows were open when the request left: only those may record its not-started answer, and only if they
         // are still open when the answer arrives (noteNotStarted).
-        const openAtSend = countOnWindows();
+        const openAtSend = countOnWindows(req);
         const res = await transport(req);
         noteNotStarted(openAtSend, req, res, scope && scope.view ? scope : undefined);
         return res;

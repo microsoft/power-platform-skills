@@ -43,9 +43,9 @@
 
 const { canonicalJson, intentSha256, normalizeGuid, isApproved } = require('../../contract/declared-reconcile.js');
 const { identityFor } = require('../../contract/creates-catalog.js');
-const { CODES, rootCreateAcknowledged } = require('../../managed/binding-facts.js');
+const { CODES, rootCreateAcknowledged, createRefused } = require('../../managed/binding-facts.js');
 const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
-const { takeUnbound, urlPort, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, isTypedFinal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
+const { takeUnbound, urlPort, createCopyGuard, answeredRefusal, refusedCreateWords, causeChain, leavesOutcomeOpen, isTypedFinal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
 const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
@@ -642,8 +642,8 @@ async function settleRule(hands, input, runFeature = null) {
       const live = await readLive(id);
       if (live.missing) {
         if (failure && answeredRefusal(failure)) {
-          throw coded('create-completion-required', `${label}: the create was refused (${failure.message}) and no row is there now. That answer does not prove the `
-            + `create never started, so it is not sent again from this attempt; a later run reads ${id} again`, { cause: failure });
+          const { attempt, effects } = attemptOf(token);
+          throw coded('create-completion-required', refusedCreateWords(label, id, failure, createRefused(attempt, effects)), { cause: failure });
         }
         throw coded(CODES.pending, `${label}: the create of ${id} has not appeared; it is not sent again, and a later run reads the row again`, { cause: failure });
       }

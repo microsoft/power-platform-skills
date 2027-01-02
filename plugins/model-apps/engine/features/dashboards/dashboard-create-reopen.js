@@ -65,9 +65,15 @@ async function reopenedDraft(s, id, { committed, pending, effects }) {
  * the store proves the attempt never started (provenRefusedCreate), so that the next unchanged build continues it. Otherwise a
  * not-started note failed or went stale, or another send of the attempt may have landed: its 429 is reported, the row may
  * exist, and no retry is promised. The caller adds "Check that ID." and the adoption approval when the receipt allows it.
+ * A create that Dataverse refused for another reason (400 { "error": { "code": "0x80040203", ... } }) was not made either, when the store says so: then
+ * the next build goes on (build/writer/refused-creates.js), and the words name the refusal and what to do about it.
  */
 function rateLimitedWords(failure, key, id, pending, effects) {
-  const limited = rateLimitedCreate(answerBeneath(failure), KIND, key, id);
+  const answer = answerBeneath(failure);
+  const limited = rateLimitedCreate(answer, KIND, key, id);
+  if (!limited && answer && answer.statusCode >= 400 && answer.statusCode < 500 && provenRefusedCreate(pending, effects, key, guid(id))) {
+    return { refused: true, words: `Dataverse refused the create of dashboard '${key}' (${answer && answer.message}). Correct the entry, or take it out of the spec, and run the build again: it reads ${id} first, and goes on when nothing of it is there.` };
+  }
   if (!limited || !limited.refused || provenRefusedCreate(pending, effects, key, guid(id))) return limited;
   return { refused: false, words: `Dataverse rate-limited the create of dashboard '${key}' (HTTP 429), but this workspace does not prove that nothing the attempt sent was carried out, so the row at ${id} may exist. The build stopped rather than sending the create again. Keep the workspace.` };
 }

@@ -2823,7 +2823,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Where a sample-data key problem goes (sampleRowKey; the sampleData gate below; no key at all is always a warning), by the same arrangement: every profile that builds or plans a build keeps it an error, while a release before the
   // check accepted and built such a spec - so the structural profile and read-only verification (`sampleDataKeys: 'warn'`) take it as a
   // warning in the same words. Those two refuse a repeated value only where 2.30.0 did (sample-row-key.js repeatsOlderKey): what it accepted may be deployed.
-  const sampleDataKeyFindings = profile === 'structural' || opts.sampleDataKeys === 'warn' ? warnings : errors;
+  // A plan made with the structural profile that adds the rows says so (`sampleDataLoaded`), and is held to them as the build is.
+  const sampleDataKeyFindings = (profile === 'structural' && opts.sampleDataLoaded !== true) || opts.sampleDataKeys === 'warn' ? warnings : errors;
   // Where a granted table that is no table logical name goes, by the same arrangement: a build refuses it, but 2.30.0 accepted it and stopped only at its security
   // phase, after it had made the tables and the app - so the structural profile and read-only verification (`grantTables: 'warn'`) take it as a warning.
   const grantTableFindings = profile === 'structural' || opts.grantTables === 'warn' ? warnings : errors;
@@ -4422,6 +4423,10 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         if (ent && !opts.deferSampleRowKeys && v.every(isRow)) {
           const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
           if (problem) reportSampleRowKey({ entity: ent, table: k, rows: v, problem, errors, warnings, keyFindings: sampleDataKeyFindings, notLoaded: opts.sampleDataNotLoaded === true, resolved: () => sampleRowsResolved(ent, v, spec) });
+        }
+        // A value no column of its type takes: like the keys, not asked of a run that has not yet decided whether it adds the rows.
+        if (ent && v.length && !opts.deferSampleRowKeys) {
+          require('./sample-row-values.js').reportSampleRowValues({ spec, entity: ent, table: k, rows: v, errors, warnings, refuse: sampleDataKeyFindings === errors, notLoaded: opts.sampleDataNotLoaded === true });
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {

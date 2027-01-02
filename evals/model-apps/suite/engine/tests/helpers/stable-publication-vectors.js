@@ -10,7 +10,7 @@
 //   publishRefused       a PublishXml the service refused: the halt, its finding, what `onHalt` is told; then the same table again;
 //   notComposed          a publisher handed an engine-route wiring with a part missing: refused before any work;
 //   needs                a publisher made without its store: refused at construction;
-//   recoveryProved       an earlier run's lost view publish a fresh read proves: withheld for the run, never read or sent again;
+//   recoveryProved       an earlier run's lost view publish a fresh read proves: no words, and the table is published when it is asked for;
 //   recoveryUnproved     one a fresh read does not prove: the dispatch's approval in every word, the halt the publisher throws;
 //   recoveryUnreadable   one whose read fails: said unproved, nothing sent;
 //   intents              the catalog intents of a spec's declared views and charts (creates-stable-build.js stableIntents);
@@ -156,7 +156,7 @@ async function recoveryAnswers({ createManagedTablePublisher, visit }) {
     const reflushed = await outcomeOf(() => p.flush(['account']));
     out[name] = { units: (units || []).map((u) => `${u.family}/${u.key}`), words, flushed, reflushed, sent: w.sent, store: w.store.trace };
   };
-  await recover('recoveryProved', { saved: [row(SAVED)], published: [row(SAVED)] });
+  await recover('recoveryProved', { saved: [1, 2, 3, 4, 5].map(() => row(SAVED)), published: [1, 2, 3, 4, 5].map(() => row(SAVED)) });
   await recover('recoveryUnproved', { saved: [row(SAVED)], published: [row(LIVE_BEFORE)] });
   await recover('recoveryUnreadable', { saved: [{ throws: true }] });
   {

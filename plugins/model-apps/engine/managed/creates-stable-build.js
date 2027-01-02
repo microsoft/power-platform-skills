@@ -28,7 +28,7 @@
 //
 // WHY AN OBSERVATION IS NOT A BINDING. Nothing about a row at the derived id proves that this build made it or that the maker
 // agreed to manage it: an earlier run whose answer was lost, another workspace, or anyone who created a row with that id. So it is
-// bound only on a create this store saw acknowledged, or with the typed adoption approval (`--authorize adopt:view:<key>`,
+// bound only on a create this store saw acknowledged, or with the typed adoption approval (`--authorize adopt:view:key:<key>`,
 // `adopt:chart:<key>`), or a pinned id. An equal row with neither is left unbound and nothing is written (the build warns with the
 // approval that binds it: sdk-build.js warnUnadopted); a row that differs is
 // refused as unbound (`view-adoption-not-authorized` / `chart-adoption-not-authorized`).
@@ -70,7 +70,7 @@ const { assertCleanContinuation, readLocalCreateState } = require('./creates-loc
 const {
   SHIPPED_KINDS, PROOF_SCHEMA, FAMILY, completionBytesFor, stableIntents, viewIntentOf, isNotFound, notFoundCode, committedRecord, tableOf,
 } = require('./stable-create-facts.js');
-const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../contract/declared-reconcile.js');
+const { intentSha256, normalizeGuid, projectionBaseline, isApproved, approvalIdIn, canonicalJson } = require('../contract/declared-reconcile.js');
 const { proverFor } = require('./stable-create-prove.js'); const { familiesOf } = require('../support/sdk-families.js');
 const { portsOnUse } = require('../support/required-ports.js'); const { diagnosticText } = require('../contract/token-shapes.js');
 
@@ -111,10 +111,10 @@ const coded = (code, message, extra) => Object.assign(new Error(message), { code
  * @param {{ spec: object, sdk: object, store: object|null, barrier?: object|null, basePort: { run: Function }, fallback?: { lookup?: Function, recordApplied?: Function } }} args
  *   sdk       the build's provisioning SDK (listArtifacts, diffArtifact, fetchArtifact and getArtifact are read here);
  *   store     the managed binding store handle (managed-bindings.js openManagedBindings), or null for identity alone;
- *   barrier   the run's publication barrier (publication-barrier.js): an attempt's hold and quarantine, and the route that sends
- *             a committed group's table publish through the managed coverage protocol;
+ *   barrier   the run's publication barrier (publication-barrier.js): an attempt's hold and quarantine, and the route of a committed group's table publish;
  *   basePort  the build's own create port, which every request that is not a protected create goes to;
  *   fallback  the build's own managed-artifacts port, answered for a key that is not protected;
+ *   refusedDraft(kind, key)  the way out of a refused create's local draft (build/writer/refused-creates.js), or null; localCopy(kind, id): the file of a local copy, asked for the words of a stop
  * @param {Function|null} [runFeature] engine route only (today's caller passes nothing): the provision base's bound runner, which
  *   settle and recoverUndeclared run every attempt on; with a store it also gets `lane` (engine/managed/stable-create-lane.js), loaded only then.
  * @param {{run: Function}|null} [creationPort] engine route only: its creation port. A create is refused at plan without one (never pushed by the build's own SDK) and is made only on it (answered as `managedPort`, which the build hands the view and chart reconcilers as theirs).
@@ -124,7 +124,7 @@ const coded = (code, message, extra) => Object.assign(new Error(message), { code
  *   `recoverUndeclared`. With a store: both, so a spec whose last view or chart was removed still gets an adapter whose
  *   `recoverUndeclared` recovers the attempts the store holds.
  */
-function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, basePort, fallback = null } = {}, runFeature = null, creationPort = null) {
+function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, basePort, fallback = null, refusedDraft = () => null, localCopy = null } = {}, runFeature = null, creationPort = null) {
   const hand = handOf(take);
   const refusal = () => hand('refusal');
   if (!basePort || typeof basePort.run !== 'function') throw new TypeError('createStableCreates: basePort must be a create port');
@@ -210,7 +210,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
     const pending = store ? store.readGroup(kind, key).pending : null;
     const atPending = !!pending && normalizeGuid(pending.root.id) === normalizeGuid(id);
     try {
-      await assertCleanContinuation(sdk, kind, id, atPending ? { advice: refusal().pendingAdvice(kind, key, refusedHeld) } : {});
+      await assertCleanContinuation(sdk, kind, id, atPending ? { advice: refusedDraft(kind, key) || refusal().pendingAdvice(kind, key, refusedHeld, approvalIdIn(spec, kind, key)) } : { draft: localCopy });
     } catch (err) {
       // The advice is ordered steps whose last one names an approval only if a later build asks for it; the halt's footer reads this
       // flag (sdk-build.js managedStop) to send the maker through the steps instead of offering that approval as an alternative.
@@ -260,7 +260,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
     } catch (err) {
       refuse(`the create request the draft makes could not be worked out (${diagnosticText((err && err.message) || err).slice(0, 200)})`);
     }
-    if ([...refusedHeld.values()].some((h) => h.viewId === normalizeGuid(id) && h.bodySha256 !== intentSha256(expected))) refuse('the create request is not the one the service protection limits refused');
+    if ([...refusedHeld.values()].some((h) => h.viewId === normalizeGuid(id) && h.bodySha256 !== intentSha256(expected))) refuse('the create request is not the one an earlier build prepared');
     // The pin belongs to the create running this push (the scope port.runScoped hands). Outside one there is no lifetime to tie it to, and a
     // pin nobody releases would hold the row for the rest of the run, so the draft is refused instead.
     const own = createRun;
@@ -284,14 +284,13 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
   // draft. It is never removed here - `deleteArtifact` is not conditional, so whatever check came before it, a draft another
   // process edited in between would be erased with it. Answers the `create-local-draft-kept` finding for the halt when a draft
   // is (or may be) there, null when the workspace holds none.
+  // For a view the store proves unsent, and not refused, whose draft nobody changed, the next build takes the draft up (acceptRefusal): the finding says that.
+  const neverSent = (kind, key, id, a = kind === 'view' && store && store.readGroup(kind, key).pending) => !!a && !!a.sendWindow && !a.sendWindow.notStarted
+    && !draftRefusals.has(draftKey(kind, id)) && hand('bindings').attemptProvenUnsent(a, store.snapshot().envelope.workflowEffects);
   async function keptOwnDraft(kind, key, id, stop = null) {
-    let local;
-    try {
-      local = await readLocalCreateState(sdk, kind, id);
-    } catch {
-      return refusal().keptDraft(kind, key, id, stop);
-    }
-    return local.state === 'pending' ? refusal().keptDraft(kind, key, id, stop) : null;
+    const local = await readLocalCreateState(sdk, kind, id).catch(() => null);
+    if (local && local.state !== 'pending') return null;
+    return refusal().keptDraft(kind, key, id, local && !stop && neverSent(kind, key, id) ? { unsent: true } : stop, approvalIdIn(spec, kind, key));
   }
 
   // A stop the lookup makes is made while planning, before anything is written or sent: it is certified as such (creates-port.js
@@ -350,7 +349,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
    * Answers { plan, r, managed }: `managed` is true when this call committed the group (the result's binding is then the store's),
    * false when the plan settled outside the store (a refusal, an unknown, or nothing to send or bind) and `r` is that plan's result.
    */
-  async function settle({ kind, key, phase, label, planOnce, applyPlan, onUnsettled, ensureMember, halt, client, sendObserver = null, authorizedAdoption, pinned = false }) {
+  async function settle({ kind, key, phase, label, planOnce, applyPlan, onUnsettled, ensureMember, halt, client, sendObserver = null, authorizedAdoption, pinned = false, takeOver = null }) {
     const { runManagedFeature } = hand('featureContract');
     const { CODES } = hand('bindings');
     const fam = FAMILY[kind];
@@ -408,7 +407,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
       };
     };
 
-    const prove = proverFor({ sdk, store, bindings: () => hand('bindings') }, { kind, key, label, client, scope });
+    const prove = proverFor({ sdk, store, bindings: () => hand('bindings') }, { kind, key, label, client, scope, takeOver, unsent: () => !!applied && applied.plan.action === 'noChange' });
     const resumeCreate = (o) => refusal().resumeReader({ client, label, fam, code: CODES.completion, coded, notFoundCode })(o);
 
     const once = () => (runFeature || runManagedFeature)({
@@ -419,13 +418,13 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
       // change is planned and before it is prepared or sent (and before a pending attempt is recovered); a noop plan does not
       // run it. Without a client a feature run has no way to confirm it and only refuses.
       client,
-      adoptionApproved,
-      halt: (ph, lb, code, { cause } = {}) => halt(ph, lb, code, { cause: refusedHeld.has(`${kind}\0${key}`) ? refusal().heldStop(cause) : cause,
+      adoptionApproved, approvalId: () => approvalIdIn(spec, kind, key), ...(takeOver ? { takeOver } : {}),
+      halt: (ph, lb, code, { cause } = {}) => halt(ph, lb, code, { cause: refusedHeld.has(`${kind}\0${key}`) ? refusal().heldStop(cause, refusedHeld.get(`${kind}\0${key}`)) : cause,
         findings: (cause && cause.findings) || [] }),
       preflight: async ({ committed, pending, effects }) => {
         const rec = committedRecord(committed, kind, key);
-        // An unchanged rerun after this view's create was proved refused by the service protection limits (stable-view-refusal.js acceptRefusal).
-        if (!rec && pending && (runFeature || sendObserver)) await refusal().acceptRefusal({ committed, pending, effects, store, sdk, kind, key, label, fam, resume: resumeCreate, stop: (m) => coded(CODES.completion, m), into: refusedHeld });
+        // An unchanged rerun after this view's create was proved refused by the service protection limits, or never sent (stable-view-refusal.js acceptRefusal).
+        if (!rec && pending && (runFeature || sendObserver)) await refusal().acceptRefusal({ committed, pending, effects, store, sdk, kind, key, label, fam, resume: resumeCreate, stop: (m) => coded(CODES.completion, m), into: refusedHeld, approvalId: approvalIdIn(spec, kind, key) });
         await assertContinuable(kind, key, rec ? normalizeGuid(rec.id) : pending ? pending.root.id : composite.identityFor(kind, key).id);
       },
       resolve: async () => ({ source: await planOnce() }),
@@ -455,7 +454,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
           r = await (creates ? applyPlan(planned.source, creates) : applyPlan(planned.source));
         } catch (err) {
           const changed = creating ? changedDraft() : null;
-          const kept = creating ? await keptOwnDraft(kind, key, id) : null;
+          const kept = creating ? await keptOwnDraft(kind, key, id, changed && { changed }) : null;
           if (changed || kept) {
             const was = Array.isArray(err && err.findings) ? err.findings : [{ key: label, code: (err && err.code) || CODES.notSettled, message: (err && err.message) || String(err), ...(err && err.orderedSteps === true ? { orderedSteps: true } : {}) }];
             const findings = [...(changed ? [changedFinding(changed)] : []), ...was, ...(kept ? [kept] : [])];
@@ -481,11 +480,11 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
             // its companion could not be written, the refusal said with the kept draft's remedy (host/stable-view-refusal.js refusedStop).
             stop = changed ? null : refusal().refusedStop({ store, barrier, scope, kind, key, label, id, token, epoch: sendEpoch, r, witness: seen ? seen.hashes : witness, provenUnsent: hand('bindings').attemptProvenUnsent });
             if (stop && stop.definite) throw coded(stop.code, `${stop.code}: ${stop.message}`, { findings: [stop] });
-            kept = await keptOwnDraft(kind, key, id, stop);
+            kept = await keptOwnDraft(kind, key, id, stop || (changed && { changed }));
           }
           // An unsettled create's local copy is its draft, which stays as it is (keptOwnDraft): only an edit's copy is reset.
           if (!creating && typeof onUnsettled === 'function') await onUnsettled(planned.source, r);
-          const findings = [...(changed ? [changedFinding(changed)] : []), ...r.refused, ...(stop ? [stop] : refusal().unproved(r.unknown, key, id)), ...(kept ? [kept] : [])];
+          const findings = [...(changed ? [changedFinding(changed)] : []), ...r.refused, ...(stop ? [stop] : refusal().unproved(r.unknown, key, id, !!kept && kept.unsent === true)), ...(kept ? [kept] : [])];
           throw coded((findings[0] && findings[0].code) || CODES.notSettled, findings.map((f) => `${f.code}: ${f.message}`).join('; '), { findings });
         }
         return { created };
@@ -577,6 +576,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
 
   return {
     port,
+    requestOf: (kind, id, draft) => take('expectedCreateBody').expectedCreateBody(sdk, { kind, collection: FAMILY[kind].collection, idField: FAMILY[kind].idField, load: 'create' }, id, draft), // what the local copy `draft` of a view or chart would send (build/writer/sent-creates.js)
     managed: { lookup, observe },
     ...(store ? { settle, recoverUndeclared } : {}),
     ...(runFeature ? { managedPort: Object.freeze({ creates: creationPort }), ...(store ? { lane: require('./stable-create-lane.js').createStableCreateLane() } : {}) } : {}),
