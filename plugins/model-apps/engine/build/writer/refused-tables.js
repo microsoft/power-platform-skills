@@ -49,12 +49,13 @@ async function sendLabelsAgain(labels, { tablePublication, client, barrier }) {
   for (const table of tables) if (outcome.ok) labels.delete(table); else labels.get(table).outcome = outcome;
 }
 
-async function settleLabels(labels, { tablePublication, client, barrier, markIncomplete, spec }) {
+async function settleLabels(labels, { tablePublication, client, barrier, markIncomplete, spec, whole }) {
   await sendLabelsAgain(labels, { tablePublication, client, barrier });
   const builds = (table) => [...(spec.forms || []), ...(spec.views || [])].some((one) => String(one.entity).toLowerCase() === table);
   for (const [table, { columns, outcome }] of labels) {
-    // The next run finds the label right and has nothing to repair. It publishes the table for a view or form of the spec; for one that is only in the app, when it is asked to publish.
-    const way = builds(table) ? RUN_AGAIN : `Once the cause is cleared, run the same command again with --publish, or publish table ${table} in Power Apps`;
+    // The next run finds the label right and has nothing to repair. It publishes the table for a view or form of the spec; for one that is only in the app, when it is asked to publish. One that
+    // makes the tables alone (`whole` false: --stage data) publishes for neither.
+    const way = whole && builds(table) ? RUN_AGAIN : `Once the cause is cleared, ${whole ? 'run the same command again with --publish' : 'build the whole app with --publish, without --stage data'}, or publish table ${table} in Power Apps`;
     markIncomplete({ phase: 'data-model', code: 'LOOKUP_LABEL_NOT_PUBLISHED', message: `table ${table}: the new label of ${columns.map((column) => `lookup '${table}.${column}'`).join(', ')} is saved and may already be shown, but ${isOpen(outcome) ? 'whether the table was published is not confirmed' : 'the publish of the table was refused'} (${outcome.reason}). ${way}.` });
   }
 }

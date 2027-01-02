@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('../helpers/lifecycle-harness.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { STAGES } = require('../../../../../../plugins/model-apps/engine/support/stages.js');
 
 const LIMIT = { timeout: 240000 };
 const pathOf = (r) => decodeURIComponent(r.url).replace(/^.*\/api\/data\/v9\.\d/, '');
@@ -56,9 +57,9 @@ async function world() {
     return org.request(req);
   };
   const harness = createLifecycleHarness({ ...org, request }, makeTempDir('label-owed-'));
-  const build = async (what, { publish = () => null, meet = null, flag = true } = {}) => {
+  const build = async (what, { publish = () => null, meet = null, flag = true, phases } = {}) => {
     Object.assign(state, { publish, meet, publishes: 0, log: [] });
-    const { result } = await harness.build(what, { authorize: KITCHEN_SINK_GRANT_KEYS, verify: false, publish: flag }).catch((stop) => ({ result: { ok: false, error: stop.message, code: stop.code } }));
+    const { result } = await harness.build(what, { authorize: KITCHEN_SINK_GRANT_KEYS, verify: false, publish: flag, ...(phases ? { phases } : {}) }).catch((stop) => ({ result: { ok: false, error: stop.message, code: stop.code } }));
     return { ok: result.ok, code: result.code, message: String(result.error || (result.errors || []).map((e) => e.message || e).join(' ')), log: state.log, label: await label(), live: state.live };
   };
   const first = await build(spec(OLD));
@@ -106,6 +107,20 @@ test('refused every time, with a view of the table in the spec: the same command
   assert.match(r.message, /Once the cause is cleared, run the same command again\b(?! with --publish)/);
   const again = await build(spec(undefined, { view: true }), { flag: false });
   assert.deepEqual([again.ok, again.label, again.live], [true, NEW, NEW], again.message);
+});
+
+// Off (the words of a whole build): the same command finds the label right, publishes nothing and is complete.
+test('refused every time in a run of the tables alone: it names the whole build or Power Apps, not the same command, and the whole build publishes it', LIMIT, async () => {
+  for (const view of [false, true]) {
+    const build = await world();
+    const wanted = spec(undefined, { view });
+    const r = await build(wanted, { flag: false, phases: STAGES.data, publish: () => NO });
+    assert.deepEqual([r.ok, r.code, r.label, r.live], [false, 'LOOKUP_LABEL_NOT_PUBLISHED', NEW, OLD], r.message);
+    assert.match(r.message, /Once the cause is cleared, build the whole app with --publish, without --stage data, or publish table contoso_task in Power Apps\./);
+    assert.doesNotMatch(r.message, /same command/);
+    const whole = await build(wanted);
+    assert.deepEqual([whole.ok, untilApp(whole.log).includes('publish taken'), whole.live], [true, true, NEW], whole.message);
+  }
 });
 
 test('a publish that may have gone through is not sent again, and the run is not complete', LIMIT, async () => {
