@@ -666,10 +666,10 @@ test('--solution and --unique-name are trimmed as --name is: the platform is ask
   assert.strictEqual(r.def.uniqueName, 'my_app');
 });
 
-test('the limits are inclusive: a name and a unique name of 100 characters and a description of 2000 are accepted', async () => {
-  const r = await run(['create', '--env', ENV, '--name', 'N'.repeat(100), '--solution', 'ContosoCore', '--page-id', PAGE_A, '--description', 'd'.repeat(2000), '--unique-name', 'u'.repeat(100)]);
+test('the limits are inclusive: a name of 100 characters, a unique name of 40 and a description of 2000 are accepted', async () => {
+  const r = await run(['create', '--env', ENV, '--name', 'N'.repeat(100), '--solution', 'ContosoCore', '--page-id', PAGE_A, '--description', 'd'.repeat(2000), '--unique-name', 'u'.repeat(40)]);
   assert.strictEqual(r.exitCode, 0, r.stderr);
-  assert.deepStrictEqual([r.def.name.length, r.def.description.length, r.def.uniqueName.length], [100, 2000, 100]);
+  assert.deepStrictEqual([r.def.name.length, r.def.description.length, r.def.uniqueName.length], [100, 2000, 40]);
 });
 
 test('a solution name with quotes in it is escaped in the filter, so it can only ever name the one solution', async () => {
@@ -951,7 +951,7 @@ const REFUSALS = [
   { why: 'the same page twice (in another letter case)', argv: [...CREATE, '--page-id', PAGE_A.toUpperCase()], code: 'PAGE_ID_DUPLICATE', message: /was given more than once/, sdks: 0 },
   { why: 'a unique name with a space', argv: [...CREATE, '--unique-name', 'has space'], code: 'UNIQUE_NAME_INVALID', message: /not an app unique name/, sdks: 0 },
   { why: 'a unique name with a hyphen', argv: [...CREATE, '--unique-name', 'a-b'], code: 'UNIQUE_NAME_INVALID', message: /letters, digits and underscores/, sdks: 0 },
-  { why: 'a unique name of 101 characters', argv: [...CREATE, '--unique-name', 'a'.repeat(101)], code: 'UNIQUE_NAME_INVALID', message: /1 to 100/, sdks: 0 },
+  { why: 'a unique name of 41 characters', argv: [...CREATE, '--unique-name', 'a'.repeat(41)], code: 'UNIQUE_NAME_INVALID', message: /1 to 40/, sdks: 0 },
   { why: 'a name of 101 characters', argv: ['create', '--env', ENV, '--name', 'N'.repeat(101), '--solution', 'ContosoCore', '--page-id', PAGE_A], code: 'NAME_TOO_LONG', message: /--name is 101 characters/, sdks: 0 },
   { why: 'a description of 2001 characters', argv: [...CREATE, '--description', 'd'.repeat(2001)], code: 'DESCRIPTION_TOO_LONG', message: /--description is 2001 characters/, sdks: 0 },
   { why: 'a solution that does not exist', argv: ['create', '--env', ENV, '--name', 'A', '--solution', 'Nope', '--page-id', PAGE_A], code: 'SOLUTION_NOT_FOUND', message: /no solution with the unique name 'Nope'.*not its display name/is, sdks: 1 },
@@ -1357,16 +1357,16 @@ test('deriveUniqueName is the display name, lower-cased, runs of anything but a-
   assert.strictEqual(deriveUniqueName('\u65e5\u672c\u8a9e', hex), 'app_1a2b3c4d', 'a name with nothing in a-z/0-9 is app_<hex>');
   assert.strictEqual(deriveUniqueName('!!!', hex), 'app_1a2b3c4d');
   const long = deriveUniqueName('x'.repeat(200), hex);
-  assert.strictEqual(long.length, 100);
-  assert.match(long, /^x{91}_1a2b3c4d$/);
+  assert.strictEqual(long.length, 40);
+  assert.match(long, /^x{31}_1a2b3c4d$/);
   assert.match(deriveUniqueName('Account Metrics'), /^account_metrics_[0-9a-f]{8}$/);
   assert.notStrictEqual(deriveUniqueName('Account Metrics'), deriveUniqueName('Account Metrics'), 'two apps of one name differ');
-  for (const name of ['Account Metrics', 'a_b', '9 lives', 'x'.repeat(300)]) assert.match(deriveUniqueName(name), /^[a-z0-9_]{1,100}$/);
+  for (const name of ['Account Metrics', 'a_b', '9 lives', 'x'.repeat(300)]) assert.match(deriveUniqueName(name), /^[a-z0-9_]{1,40}$/);
 });
 
 test('a name cut at the limit does not end in an underscore before the hex digits', () => {
   const { deriveUniqueName } = require('../../../../../../plugins/model-apps/scripts/apps.js');
-  const name = `${'a'.repeat(90)} b`;
+  const name = `${'a'.repeat(30)} b`;
   const unique = deriveUniqueName(name, () => '1a2b3c4d');
-  assert.strictEqual(unique, `${'a'.repeat(90)}_1a2b3c4d`, 'the 91 characters of room end after the 90 a\u2019s and the underscore that follows them is dropped, not doubled');
+  assert.strictEqual(unique, `${'a'.repeat(30)}_1a2b3c4d`, 'the 31 characters of room end after the 30 a\u2019s and the underscore that follows them is dropped, not doubled');
 });

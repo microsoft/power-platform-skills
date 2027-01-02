@@ -208,6 +208,12 @@ test('a recorded manifest is the request of the command that spells it again, an
   for (const [what, input] of same) {
     await t.test(`${what}: no conflict`, () => assert.equal(requestConflict(m, input), null));
   }
+  await t.test('a unique name an earlier release cut at 100 characters: no conflict, so that run can still be settled', () => {
+    const name = `Account ${'x'.repeat(60)}`;
+    const named = (uniqueName) => ({ ...m, app: { ...m.app, name, uniqueName }, sitemap: { ...m.sitemap, name, uniqueName } });
+    assert.equal(requestConflict(named(`account_${'x'.repeat(60)}_1a2b3c4d`), { ...INPUT, name }), null);
+    assert.match(requestConflict(named(`account_${'x'.repeat(50)}_1a2b3c4d`), { ...INPUT, name }).why, /\(\/manifest\/app\/uniqueName\)/);
+  });
   const other = [
     ['another name', { ...INPUT, name: 'Account Totals' }, '/manifest/app/name'],
     ['a description', { ...INPUT, description: 'Totals' }, '/manifest/app/description'],

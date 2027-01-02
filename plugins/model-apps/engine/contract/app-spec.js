@@ -9,6 +9,7 @@ const { AUTO_TAB_NAME, AUTO_SECTION_NAME, placementOf, resolvePlacement } = requ
 const { PAGE_BINDINGS, pageBindingsProblem, statedPageBindings, statableBinding, bindingProblemText } = require('./page-bindings.js');
 const { nearestName } = require('./nearest-name.js');
 const { navigationHolds } = require('./app-navigation.js');
+const { nameLengthProblems, unnamedNavigation } = require('./build-names.js');
 
 // URL scheme allowlist for spec-supplied URLs that the built app will RENDER (iframe dashboard tiles,
 // sitemap URL subareas). Only http(s) is allowed - a `javascript:`, `data:`, `vbscript:`, or `file:`
@@ -2820,6 +2821,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Where a granted table that is no table logical name goes, by the same arrangement: a build refuses it, but 2.30.0 accepted it and stopped only at its security
   // phase, after it had made the tables and the app - so the structural profile and read-only verification (`grantTables: 'warn'`) take it as a warning.
   const grantTableFindings = profile === 'structural' || opts.grantTables === 'warn' ? warnings : errors;
+  // Names Dataverse refuses for their length, by the same arrangement: no build could make such an app, so one that is there has another name - and the structural
+  // profile and read-only verification (`nameLengths: 'warn'`), which only look for what a spec names, still read it. Those two make no app either, so a navigation node without a name is not their business.
+  const readsOnly = profile === 'structural' || opts.nameLengths === 'warn';
   if (!VALIDATION_PROFILES.includes(profile)) {
     return { ok: false, errors: [`unknown validation profile '${profile}' (valid: ${VALIDATION_PROFILES.join(', ')})`], warnings };
   }
@@ -2891,6 +2895,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   if (!spec.app || !spec.app.name) {
     errors.push('app.name is required');
   }
+  (readsOnly ? warnings : errors).push(...nameLengthProblems(spec));
+  if (!readsOnly) warnings.push(...unnamedNavigation(spec));
   validateDescription(spec.solution && spec.solution.description, 'solution', errors);
   // allowEmpty: `app.description: ""` is the established shape (download-model-app emits it).
   validateDescription(spec.app && spec.app.description, 'app', errors, { allowEmpty: true });

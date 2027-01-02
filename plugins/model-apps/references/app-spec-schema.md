@@ -45,6 +45,19 @@ The builder is **idempotent** and runs everything in one pass (no post-build scr
 columns, relationships, web resources, views, charts, forms (+ sub-grids + JS handlers), commands, dashboards, the app,
 sample data (incl. multi-parent junction links + status reasons), and publish.
 
+## Names and their length
+
+Dataverse takes less than some of its own definitions say, so the spec check stops a plan or a build before anything is
+written when one of these is longer. It never shortens a name for you.
+
+| Name | At most |
+|---|---|
+| The app's unique name: `app.uniqueName`, or what is made from `solution.publisherPrefix` + `app.name` | 40 characters, prefix included |
+| `solution.uniqueName` | 50 |
+| `globalChoices[].name` | 225 |
+
+An app may have a longer display name: keep `app.name` and state a shorter `app.uniqueName`.
+
 ## Top-level shape
 
 ```jsonc
@@ -169,8 +182,9 @@ sample data (incl. multi-parent junction links + status reasons), and publish.
 - **`app.uniqueName`** *(optional, download-emitted)* — the app module's **real, immutable** Dataverse
   uniquename (e.g. `crba3_supportdesk`). A **downloaded** spec carries it so a rebuild resolves the
   **existing** app by identity — even after you **rename** the display `app.name` — instead of creating a
-  **duplicate** app. You normally never hand-author this: an authored create-fresh spec omits it, and the
-  build derives the uniquename deterministically from `solution.publisherPrefix` + `app.name`.
+  **duplicate** app. You author it in two cases: the derived name would be longer than 40 characters, or you rename an app
+  that a spec without it built (state the name the app has). Otherwise an authored create-fresh spec omits
+  it, and the build derives the uniquename deterministically from `solution.publisherPrefix` + `app.name`.
   Download recovers the immutable name from the fetched SDK artifact, including an unpublished
   GUID-addressed app, and refuses when it cannot resolve identity; it never derives one from display name.
 - **`app.tables`** *(optional)* — additional app table membership, independent of navigation:
@@ -2064,7 +2078,8 @@ custom control), but the spec validator emits a warning.
   reads — area: `label`, `icon`, `vectorIcon`, `iconDescription`, `groups`; group: `label`,
   `iconDescription`, `subAreas`; subarea: `title`, one target, `icon`, `vectorIcon`, `iconDescription` —
   and anything else is a validation error, so a `title` on an area says "did you mean `label`?" rather
-  than deploying an untitled area.
+  than deploying an untitled area. One that is left out is a warning, not an error: a **new** app then shows
+  "New Subarea" for an entry, "New Group" for a group and "Unknown" with a number for an area.
 - **Rebuilding an existing app keeps what the spec cannot describe.** Each nav entry the spec keeps is
   written onto the live entry it corresponds to (a subarea by its target; an area or group by its
   label), so the live entry's id, its other attributes (`Client`, `Sku`, `AvailableOffline`, …) and its

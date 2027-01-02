@@ -8,8 +8,8 @@
       "modulesInCycles": 17
     },
     "closureSize": {
-      "engine/contract/spec-lint.js": 43,
-      "scripts/host/app-spec.js": 39
+      "engine/contract/spec-lint.js": 45,
+      "scripts/host/app-spec.js": 41
     },
     "hardIoKinds": {
       "engine/bindings.js": 0,
@@ -147,6 +147,7 @@
       "engine/contract/app-verify-ports.js": 0,
       "engine/contract/artifact-intent.js": 0,
       "engine/contract/bpf-settlement.js": 0,
+      "engine/contract/build-names.js": 0,
       "engine/contract/canonical.js": 0,
       "engine/contract/chart-reconcile.js": 0,
       "engine/contract/cli-failure.js": 0,
