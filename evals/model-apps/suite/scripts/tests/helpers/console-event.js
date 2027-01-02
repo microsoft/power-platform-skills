@@ -28,6 +28,7 @@
 const assert = require('node:assert');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const { compiling, compileFolder } = require('./powershell-compile.js');
 
 const WINDOWS = process.platform === 'win32';
 const POWERSHELL = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -37,7 +38,7 @@ const EVENTS = Object.freeze({ CTRL_C: 0, CTRL_BREAK: 1 });
 // See: https://learn.microsoft.com/openspecs/windows_protocols/ms-erref/596a1078-e883-4972-9bbc-49e60bebca55
 const STATUS_CONTROL_C_EXIT = 0xC000013A;
 
-// The PowerShell that does the work. No backtick and no `${` in it: it lives in a template literal.
+// The PowerShell that does the work. No backtick and no `${` in it but for the one that wraps its compile: it lives in a template literal.
 const DRIVER = String.raw`
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -49,6 +50,7 @@ if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
   $unavailable = 'this PowerShell is in ' + $ExecutionContext.SessionState.LanguageMode + ' language mode, which does not allow the helper that sends console events'
 } else {
   try {
+${compiling(String.raw`
     Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
@@ -88,7 +90,7 @@ public static class ConsoleEvents {
   }
   public static void Detach() { FreeConsole(); }
 }
-'@
+'@`)}
     [ConsoleEvents]::EnableCtrlC()
   } catch {
     $unavailable = 'the helper that sends console events could not be compiled: ' + $_.Exception.Message
@@ -148,8 +150,9 @@ function runInConsoles(scenarios) {
   return new Promise((resolve, reject) => {
     const encoded = Buffer.from(DRIVER, 'utf16le').toString('base64');
     const wanted = scenarios.map((scenario) => ({ ...scenario, event: EVENTS[scenario.event] }));
+    const folder = compileFolder();
     const driver = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], {
-      env: { ...process.env, CONSOLE_EVENT_NODE: process.execPath, CONSOLE_EVENT_SCENARIOS: JSON.stringify(wanted) },
+      env: { ...process.env, ...folder.env, CONSOLE_EVENT_NODE: process.execPath, CONSOLE_EVENT_SCENARIOS: JSON.stringify(wanted) },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -159,9 +162,10 @@ function runInConsoles(scenarios) {
     driver.stderr.on('data', (data) => { stderr += data; });
     // A hung driver must not hold the suite: the longest run is a minute for a child that is never ready and 20 seconds for each child that does not end, per scenario.
     const timer = setTimeout(() => driver.kill(), 90 * 1000 + wanted.length * 25 * 1000);
-    driver.once('error', (error) => { clearTimeout(timer); reject(error); });
+    driver.once('error', (error) => { clearTimeout(timer); folder.remove(); reject(error); });
     driver.once('close', (code) => {
       clearTimeout(timer);
+      folder.remove();
       const line = stdout.trim().split(/\r?\n/).pop();
       try {
         const results = JSON.parse(line);

@@ -10,6 +10,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const { runInConsoles, consoleVerdict, controlProblem, STATUS_CONTROL_C_EXIT } = require('../helpers/console-event.js');
 
 const WINDOWS = process.platform === 'win32';
@@ -49,6 +50,29 @@ for (const event of ['CTRL_C', 'CTRL_BREAK']) {
     assert.deepStrictEqual([alive(pid), alive(grandchild)], [false, false], 'nothing is left running');
   });
 }
+
+// What Add-Type writes as it compiles is written beside the test's other files by the .NET it runs on, and can stay there (helpers/powershell-compile.js says when). The temporary folder is watched here
+// while each helper that compiles runs: nothing of a compile may ever be made in it but in the folder that is then removed, whoever runs the tests.
+test('a helper that has PowerShell compile lets it write in a folder of its own, which is gone after it', { skip: !WINDOWS && 'Windows PowerShell is a Windows thing' }, async () => {
+  for (const [helper, use] of [['console-event.js', '.runInConsoles([])'], ['windows-parent-kinds.js', ".notAutoInheritedDir('compile-')"]]) {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'compile-watch-'));
+    dirs.push(temp);
+    const made = new Set();
+    const watcher = fs.watch(temp, { recursive: true }, (_, name) => { if (name) made.add(name.split(path.sep)[0]); });
+    try {
+      const child = spawn(process.execPath, ['-e', `Promise.resolve(require(process.argv[1])${use}).catch((error) => { console.error(error); process.exitCode = 1; })`, path.join(SORTED_TESTS_DIR, 'helpers', helper)],
+        { env: { ...process.env, TEMP: temp, TMP: temp }, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+      let stderr = '';
+      child.stderr.on('data', (data) => { stderr += data; });
+      assert.strictEqual(await new Promise((resolve) => { child.once('close', resolve); }), 0, stderr);
+      for (let waited = 0; waited < 5000 && ![...made].some((name) => name.startsWith('ps-compile-')); waited += 50) await new Promise((resolve) => { setTimeout(resolve, 50); });
+    } finally { watcher.close(); }
+    // PowerShell's own two files of its start are told apart: __PSScriptPolicyTest_d3pujdha.zxa.ps1
+    const others = [...made].filter((name) => !/^(?:ps-compile-|legacy-parent-|__PSScriptPolicyTest_)/.test(name));
+    assert.ok([...made].some((name) => name.startsWith('ps-compile-')), `${helper}: the compile was seen: ${[...made].join(', ')}`);
+    assert.deepStrictEqual([others, fs.readdirSync(temp)], [[], []], helper);
+  }
+});
 
 // --- what a result of the sender says, and what a test does about it (helpers/console-event.js) ---------------------------------------------------------
 
