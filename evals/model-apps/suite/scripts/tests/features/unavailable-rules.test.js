@@ -172,3 +172,36 @@ test('a build of a spec that has no rules any more drops the record', async () =
   await w.build(specOf());
   assert.deepEqual((await w.verify(specOf('Lock A'))).red, ['new_ticket.Lock A']);
 });
+
+// A record of an earlier build that nobody can empty now: every write under the folder, or only that of the record itself, is refused.
+test('a rule that a record names which cannot be emptied is not created in that run: the build says why and ends incomplete, and a verify on its own does not pass for it', async (t) => {
+  for (const [what, refusedWrite] of [['the record alone', (file) => file.endsWith('.json')], ['the whole folder', () => true]]) {
+    const w = workspace();
+    const spec = specOf('Lock A', 'Lock B');
+    await w.build(specOf('Lock A'));
+    const [name] = w.records();
+    const snapshots = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+    const write = snapshots.writeFileAtomic;
+    const locked = t.mock.method(snapshots, 'writeFileAtomic', (file, ...rest) => {
+      if (path.dirname(file).endsWith(DIRECTORY) && refusedWrite(file)) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      return write(file, ...rest);
+    });
+    const sent = [];
+    // Its create would be answered 503, which leaves open whether it ran.
+    const { error } = await w.build(spec, (rule) => { sent.push(rule.name); if (rule.name === 'Lock A') throw Object.assign(new Error('Service Unavailable'), { status: 503 }); });
+    assert.deepEqual(sent, ['Lock B'], `${what}: only the rule the record does not name`);
+    assert.ok(error, `${what}: the run does not end complete`);
+    assert.deepEqual([error.code, error.retry], ['rule-record-not-writable', 'never']);
+    assert.match(error.message, /business rule "Lock A" on new_ticket: it was not created, and nothing was sent for it\. .* Delete the file .*\.json, or make it writable, then run the same command again/);
+    assert.ok(error.message.includes(path.join(w.workspaceDir, DIRECTORY, name)), error.message);
+    if (what === 'the record alone') {
+      const v = await w.verify(spec);
+      assert.deepEqual([v.ok, v.red, v.notHere], [false, ['new_ticket.Lock A'], []], what);
+    }
+    locked.mock.restore();
+    // As the message says: the same command, once the file can be written.
+    const { result } = await w.build(spec, () => {});
+    assert.deepEqual([result && result.ok, (await w.verify(spec)).ok, w.rows.map((row) => row.name).sort()], [true, true, ['Lock A', 'Lock B']]);
+    assert.ok(w.records().every((file) => !file.endsWith('.void')));
+  }
+});

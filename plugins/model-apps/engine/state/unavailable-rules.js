@@ -7,10 +7,14 @@
 //   { "version": 1, "environment": "<fingerprint>", "rules": ["[\"contoso_order\",\"Lock closed orders\"]"] }
 // It holds what the last run of the business-rules phase found: the phase empties it before its first rule and adds each rule it leaves out, so a rule that a
 // build makes, or that fails in another way, is not in it. A record that is missing, does not read back whole or is another environment's or app's names nothing.
+// Where it cannot be emptied (the file is locked or write-protected), it is out of date from then on, and two things keep anybody from relying on it: an empty
+// file `<sha256>.json.void` beside it, where one can be written, makes it name nothing; and the build creates no rule that it names (keepLeftOut `holds`), since
+// a create that ends in doubt would be taken for a rule that was left out.
 const { sha256Of } = require('./hashing.js');
 const { createPageOwnershipRecords } = require('./page-ownership-records.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { ruleIdentity } = require('../contract/rule-settlement.js');
+const { refusal } = require('../support/refusal.js');
 
 const DIRECTORY = 'unavailable-business-rules';
 
@@ -36,16 +40,21 @@ function openUnavailableRules(ports, { workspaceDir, environment, solution, app 
     if (!whole) throw new Error('not a whole record');
     return record.rules;
   };
+  const isThere = (file) => { try { return Boolean(files.lstat(file)); } catch (error) { if (error.code === 'ENOENT') return false; throw error; } };
+  const voidOf = (at) => `${at.file}.void`;
   return {
-    /** Empties the record, if there is one. False when it could not be: what it says may then be out of date. */
+    /** Empties the record, if there is one. False when it could not be: what it says is then out of date, and is marked so where that can be written. */
     clear() {
+      let at = null;
       try {
-        const at = place(false);
-        let there = false;
-        try { there = at !== null && Boolean(files.lstat(at.file)); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-        if (there) write(at, []);
+        at = place(false);
+        if (at !== null && isThere(at.file)) write(at, []);
+        if (at !== null && isThere(voidOf(at))) files.unlink(voidOf(at));
         return true;
-      } catch { return false; }
+      } catch {
+        try { if (at) files.writeAtomic(voidOf(at), ''); } catch { /* as said: the build then creates no rule it names */ }
+        return false;
+      }
     },
     /** Names the rules this run left out so far. A record that cannot be kept is not kept: verify then counts them as missing. */
     keep(rules) {
@@ -53,7 +62,17 @@ function openUnavailableRules(ports, { workspaceDir, environment, solution, app 
     },
     /** The rules the record names, or []. */
     read() {
-      try { const at = place(false); return (at && rulesAt(at)) || []; } catch { return []; }
+      try { const at = place(false); return (at && !isThere(voidOf(at)) && rulesAt(at)) || []; } catch { return []; }
+    },
+    /** What is in a record that could not be emptied: { file, names(rule) }, every rule where it cannot be read now; null where there is none. */
+    standing() {
+      let at = null;
+      try { at = place(false); if (!at || !isThere(at.file)) return null; } catch { return null; }
+      let text;
+      try { text = files.readText(at.file); } catch { return { file: at.file, names: () => true }; }
+      let rules = [];
+      try { rules = JSON.parse(text) && rulesAt(at); } catch { /* it names nothing, now and later */ }
+      return { file: at.file, names: (rule) => rules.includes(ruleIdentity(rule)) };
     },
   };
 }
@@ -61,20 +80,31 @@ function openUnavailableRules(ports, { workspaceDir, environment, solution, app 
 /**
  * The business-rules phase's way to leave a rule out: named in the run's `skipped` and, where the host keeps records (the writer's unavailableRules port), in the
  * workspace's record, which is emptied here, before the first rule - also for a spec that has no rule any more.
- * @returns {(rule: object) => void}
+ * @returns {((rule: object) => void) & { holds(rule: object, run: object): boolean }} `holds`: whether an absent rule must not be created in this run, which then ends incomplete and says why
  */
 function keepLeftOut(ports, { spec, opts, sol, skipped }) {
   const record = opts.env && ports.unavailableRules // a caller that names no environment has none to record it for
     ? ports.unavailableRules.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: sol.uniqueName, app: appUniqueName(spec) }) : null;
-  if (record && !record.clear() && typeof opts.warn === 'function') {
+  const emptied = !record || record.clear();
+  const standing = emptied ? null : record.standing();
+  if (!emptied && typeof opts.warn === 'function') {
     opts.warn(`could not empty this workspace's record of business rules that are not available in this environment, so a later verify may list a missing rule there by mistake. Delete the folder ${DIRECTORY} in the workspace.`);
   }
   const left = [];
-  return (rule) => {
+  const leaveOut = (rule) => {
     skipped.push(`${String(rule.entity).toLowerCase()}|${rule.name}`);
     left.push(ruleIdentity(rule));
     if (record) record.keep(left);
   };
+  leaveOut.holds = (rule, { runner, markIncomplete }) => {
+    if (!standing || !standing.names(rule)) return false;
+    const label = `business rule "${rule.name}" on ${rule.entity}`;
+    runner.skip('business-rules', `${label} (not created: the record of an earlier build that left it out could not be emptied)`);
+    const { code, message } = refusal(`${label}: it was not created, and nothing was sent for it. An earlier build found that this environment cannot host it, and the record of that could not be emptied: should the create end in doubt now, a later verify would take the rule for one that was left out. Delete the file ${standing.file}, or make it writable, then run the same command again`, { code: 'rule-record-not-writable' });
+    markIncomplete({ phase: 'business-rules', code, message });
+    return true;
+  };
+  return leaveOut;
 }
 
 module.exports = { DIRECTORY, openUnavailableRules, keepLeftOut };

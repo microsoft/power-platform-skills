@@ -40,7 +40,7 @@ const FAILURE_CODES = Object.freeze([
   'pages-manifest-corrupt', 'pages-nav-parity', 'pages-parser-unavailable', 'pages-publish-failed', 'pages-read-throttled',
   'pages-removed', 'pages-requires-app', 'pages-shared-across-apps', 'pages-shared-check-failed', 'pages-sitemap-read-failed',
   'pages-solution-type-unreadable', 'pages-source-not-utf8', 'pages-source-unreadable', 'pages-stray-pageref',
-  'pages-update-identity-mismatch', 'publication-risk-accepted', 'publication-risk-record-unconfirmed', 'publication-withheld',
+  'pages-update-identity-mismatch', 'publication-risk-accepted', 'publication-risk-record-unconfirmed', 'publication-withheld', 'rule-record-not-writable',
   'publish-owed', 'reconciled-publish-failed', 'relationship-name-taken', 'role-grant-duplicate-target', 'role-grant-failed',
   'role-grant-persona-overlap', 'role-grant-unresolved', 'security-role-failed', 'sitemap-removal-unapproved',
   'table-list-unreadable', 'table-probe-inconclusive', 'throttle-budget-exhausted', 'version-conflict', 'view-continuation-refused',

@@ -486,14 +486,14 @@ async function businessRulesPhase(callInputs, attemptState) {
         }
         continue;
       }
+      if (leftOut.holds(rule, attemptState)) continue;
       if (businessRulesSwitchedOff) {
         // The first create showed this environment does not host rules: the rest are not sent (each would be refused the same way).
         leftOut(rule);
         runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (unsupported in this environment)`);
         continue;
       }
-      // Set by the create step when the switched-off answer was checked against a fresh read of this rule's definitions and nothing
-      // was created (refusedCreateWroteNothing); read by the step's skipIf, which is synchronous and cannot read the service itself.
+      // Set by the create step once a fresh read showed that the switched-off answer created nothing (refusedCreateWroteNothing); skipIf is synchronous and cannot read.
       let refusedRuleWroteNothing = false;
       await runner.run('business-rules', `business rule "${rule.name}" on ${rule.entity}`, async () => {
         const def = businessRuleDef(rule);
