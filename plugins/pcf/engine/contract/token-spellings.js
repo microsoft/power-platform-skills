@@ -2,6 +2,7 @@
 // The spellings of an access token a text may hold besides the token itself - base64 of it at each alignment, percent-encoded, HTML
 // escaped - for the redaction rule of host/output-redaction.js (contract/output-redaction.js reads a text for each of them). Split from
 // that rule as its own responsibility; like it, nothing of Node: UTF-8 and base64 come from engine/support, which give Buffer's exact bytes.
+// Also how an Authorization header is spelled (AUTH_HEADER and what follows it).
 // And how a text spells ONE escape, whole (readEscape) or cut between two writes (unfinishedEscape, readOver).
 const { MIN_TOKEN_PART_LENGTH, needlesOf } = require('../support/token-scrub.js');
 // The UTF-8 encoder loads at the first spelling, not with this module: the shape rule (contract/token-shapes.js) requires this module, an
@@ -212,4 +213,33 @@ function readOver(open, unitAt, length) {
   return read;
 }
 
-module.exports = { MIN_TOKEN_LENGTH, spellingsOf, isSpace, DUAL, WIDTH, PRIMARY, LITERAL_FROM, register, readEscape, unfinishedEscape, readOver };
+// ---- How an Authorization header is spelled: the parts of the pattern contract/token-shapes.js reads one by. Plain strings; nothing is read here. ----
+// A case-insensitive spelling of `word` without the `i` flag, which would also make `eyJ` match `eyj` (Node 20 has no inline `(?i:...)`).
+const ci = (word) => word.replace(/[A-Za-z]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
+const SCHEMES = ['Bearer', 'Basic', 'Negotiate', 'NTLM', 'PoP', 'DPoP', 'Kerberos', 'SharedAccessSignature', 'SharedKey', 'SharedKeyLite'].map(ci).join('|');
+const AUTH_GAP = String.raw`[ \t]+["']?(?!\$\{)`;
+const AUTH_VALUE = '[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*';
+// Azure Storage puts `SharedKey account:<signature ending in =>` in the header. Its HMAC-SHA256 is 32 bytes, not a short word or the `/` in `account:/* note */`.
+// https://learn.microsoft.com/rest/api/storageservices/authorize-with-shared-key
+// Canonical Base64 uses 43 characters plus one `=` here, with the low two bits of the final character zero (https://www.rfc-editor.org/rfc/rfc4648#section-3.5).
+// Do not take just the first part of a longer or otherwise differently spelled run.
+const SHARED_KEY_SIGNATURE = String.raw`[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![A-Za-z0-9+/=_~%-]|\.+[A-Za-z0-9])`;
+// What else the header says, beside a scheme of SCHEMES and its value:
+//   - a mark a service put over a part of it, and the rest: `Bearer <token>q7Rt2...`, `SharedKey <token>:q7Rt2...`, `Basic ***q7Rt2...` (AUTH_MARK);
+//   - a list of parameters, whatever the scheme (https://www.rfc-editor.org/rfc/rfc9110#section-11.4): `Digest username="maker", response="6629fae4..."` - two or more, whole;
+//   - after any other scheme, or none, a drawn value (support/url-query.js drawn): `Contoso q7Rt2LmZ9w`. `Authorization: Pending review` and `Authorization: Read, Write on contoso_item2` are words.
+// A word that goes on as a sentence does, or ends one, is no value: `Authorization: Basic is not supported`, `Authorization: Kerberos required`.
+const AUTH_HEADER = `(?:${ci('Proxy-')})?${ci('Authorization')}`;
+const MIXED = String.raw`(?=[A-Za-z0-9+/]{0,1024}[0-9])(?=[A-Za-z0-9+/]{0,1024}[A-Z])(?=[A-Za-z0-9+/]{0,1024}[a-z])`;
+const AUTH_MARK = String.raw`(?:(?:<[a-z-]{2,16}>|\*{2,64}):?${MIXED})`;
+const AUTH_PROSE = String.raw`(?!(?:is|are|was|were|auth|authentication|authorization|schemes?|headers?|tokens?|required|not|and|or|with|for|must|needs|only)[ \t]+[A-Za-z]|(?:required|missing|expected|expired|invalid|denied|refused|rejected|failed|disabled|unsupported)(?![A-Za-z0-9._~+/%&=-]))`;
+const AUTH_WORD = String.raw`[A-Za-z][A-Za-z0-9-]{0,31}[ \t]+`;
+// In a write that may be serialised JSON a quote of the text is known by what follows it: after the quote that ends a JSON string stands `,`, `:`, `}`, `]`, white space or nothing.
+const AUTH_PARAM = (stream) => String.raw`[A-Za-z][A-Za-z0-9-]{0,31}[ \t]{0,4}=[ \t]{0,4}(?:"${stream ? '(?=[A-Za-z0-9+/._-])' : ''}[^"\\\x00-\x1f]{0,1024}"|[^\s"',;<>\\\x00-\x1f]{1,1024})`;
+const AUTH_PARAMS = (stream) => `(?:${AUTH_PARAM(stream)}(?:[ \\t]*,[ \\t]*${AUTH_PARAM(stream)}){1,31})`;
+const AUTH_DRAWN = `${AUTH_MARK}?[A-Za-z0-9+/._~:=-]{8,1024}`;
+// A signature that is not written out to the length above (`SharedKey account:q7Rt2LmZ9w`).
+const SHORT_SIGNATURE = String.raw`${MIXED}[A-Za-z0-9+/]{8,1024}={0,2}(?![A-Za-z0-9+/=_~%-]|\.+[A-Za-z0-9])`;
+
+module.exports = {
+  ci, SCHEMES, AUTH_GAP, AUTH_VALUE, SHARED_KEY_SIGNATURE, AUTH_HEADER, AUTH_MARK, AUTH_PROSE, AUTH_WORD, AUTH_PARAMS, AUTH_DRAWN, SHORT_SIGNATURE, MIN_TOKEN_LENGTH, spellingsOf, isSpace, DUAL, WIDTH, PRIMARY, LITERAL_FROM, register, readEscape, unfinishedEscape, readOver };

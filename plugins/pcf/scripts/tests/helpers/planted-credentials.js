@@ -47,7 +47,7 @@ const NEEDS = {
   name: 'a reader of other names than `AccountKey`, `SharedAccessKey` and `sig`, with the vocabulary of rule A',
   word: 'nothing should: a value that could be a word or an identifier is left, whatever its name says',
   query: 'a reader of a URL\'s query: its parameters, with their names decoded',
-  scheme: 'more Authorization schemes in the shared grammar\'s list',
+  scheme: 'nothing should: a word after a scheme no list names is a word',
   sharedKey: 'a reader that follows a signature separated from `SharedKey <account>:` by an escape',
   line: 'a reader that follows a value onto the next line',
   argument: 'a reader of a command line\'s arguments',
@@ -217,7 +217,7 @@ const FORMS = [
 // ---- ORDINARY: texts that hold no credential ---------------------------------------------------------------------------------------------
 //
 // Each is printed character for character by pcf-inventory.js and verify-pcf.js, and by pcf-push.js exactly as it always printed it.
-// B1 in what says why something failed (`named`): the value a text assigns to the name of an OAuth credential, whatever it looks like. In a row of data each is printed as it stands.
+// B1 in what says why something failed (`named`): the value a text assigns to the name of an OAuth credential, whatever it looks like, and a drawn value under the plain name of a password or an API key. In a row of data each is printed as it stands.
 const NAMED_VALUES = [
   ['The service refused client_secret=hunter2 for this app', 'The service refused client_secret=<redacted> for this app'],
   ['client_assertion: abc123', 'client_assertion: <redacted>'],
@@ -229,6 +229,10 @@ const NAMED_VALUES = [
   ["{'client_secret':'abc123'}", "{'client_secret':'<redacted>'}"],
   ['{"clientSecret": "changeme"}', '{"clientSecret": "<redacted>"}'],
   ['{"clientSecret": "a\'planted8"}', '{"clientSecret": "<redacted>"}'],
+  // Under the plain name of a password or a key only a drawn value: `password: hunter2` and `pwd=Xy_9` are limits below.
+  ['api_key: q7Rt2LmZ9w_x', 'api_key: <redacted>'],
+  ['Endpoint=sb://contoso.servicebus.windows.net/;ApiKey=q7Rt2LmZ9wKd;Version=1.0', 'Endpoint=sb://contoso.servicebus.windows.net/;ApiKey=<redacted>;Version=1.0'],
+  ['GET /api/controls?subscription-key=q7Rt2LmZ9wKd&user=maker', 'GET /api/controls?subscription-key=<redacted>&user=maker'],
 ].map(([line, shown]) => ({ line, shown }));
 const ORDINARY = [
   'password: must be provided',
@@ -345,10 +349,9 @@ const LIMITS_AND_SHARED_KEY = [
   limit(31, (s) => `The Shared Access Key = ${s}`, NEEDS.label),
   limit(32, (s) => `private_key_base64: ${s}`, NEEDS.label),
   limit(33, (s) => `shared_key: '${s}'`, NEEDS.label),
-  limit(34, (s) => `Authorization: ${s}`, NEEDS.label),
+  form('an Authorization header with no scheme', 34, 'B1', (s) => `Authorization: ${s}`, 'Authorization: <redacted>'),
   limit(35, (s) => `(decryptionKey\t=\t${s})`, NEEDS.label),
   limit(26, (s) => `The feed refused AccountKey: ${s}.`, NEEDS.label),
-  limit(7, (s) => `api_key: ${s.slice(0, 20)}-${s.slice(20, 40)}_x`, NEEDS.label),
   // A quoted member inside a text.
   { line: '{"password": "letmein"}', needs: NEEDS.member },
   { line: '"passphrase": "correct"', needs: NEEDS.member },
@@ -362,14 +365,12 @@ const LIMITS_AND_SHARED_KEY = [
   { line: 'AccountKey="hunter"', needs: NEEDS.label },
   limit(2, (s) => `AccountKey="part one ${s}"`, NEEDS.label),
   // Another name, in a connection string or a query; a name that is percent-encoded; a signature after `&&` or `;`.
-  limit(38, (s) => `Endpoint=sb://contoso.servicebus.windows.net/;ApiKey=${s.slice(0, 24)};Version=1.0`, NEEDS.name),
   limit(39, (s) => `Secret=${s.slice(0, 24)};Endpoint=sb://contoso.servicebus.windows.net/`, NEEDS.name),
   limit(40, (s) => `Server=x;ApiKey= ${s.slice(0, 24)};Mode=on`, NEEDS.name),
   limit(41, (s) => `Server=x;Key=${s.slice(0, 24)};Mode=on`, NEEDS.name),
   limit(42, (s) => `key1=${s}`, NEEDS.name),
   limit(6, (s) => `access_key=${s.slice(0, 24)}`, NEEDS.name),
   limit(4, (s) => `key=${s}`, NEEDS.name),
-  limit(27, (s) => `GET /api/controls?subscription-key=${s}&user=maker`, NEEDS.query),
   limit(43, (s) => `https://contosostore.blob.core.windows.net/drop/a.zip?sv=2024-11-04&s%69g=${encoded(s)}#section-2`, NEEDS.query),
   limit(44, (s) => `GET /drop/a.zip?sv=2024-11-04&%73%69%67=${encoded(s)}&se=2030-01-01 was refused`, NEEDS.query),
   limit(45, (s) => `GET /drop?p=1&&SIG=${encoded(s)}#top`, NEEDS.query),
@@ -382,14 +383,12 @@ const LIMITS_AND_SHARED_KEY = [
   { line: 'Bearer FirstPart9<token>RemainingPart9', needs: NEEDS.marker },
   // An Authorization header the grammar does not read, or reads a part of.
   { line: 'Authorization: Custom letmein', needs: NEEDS.scheme },
-  limit(1, (s) => `Authorization: token ${s} was refused`, NEEDS.scheme),
-  limit(12, (s) => `Authorization: DPoP ${s}`, NEEDS.scheme),
-  { line: 'Authorization: Kerberos YIIFabcDefGhIjKlMnOpQrStUvWxYz', needs: NEEDS.scheme },
-  { line: 'Authorization: DPoP YWJjOnRlc3Q=', needs: NEEDS.scheme },
-  { line: 'Authorization: SharedKeyLite AbCdEfGhIjKlMnOpQrStUvWxYz', needs: NEEDS.scheme },
-  limit(14, (s) => `Authorization: SharedKeyLite contoso:${s}`, NEEDS.scheme),
-  limit(15, (s) => `Authorization: Digest username="maker", realm="contoso", response="${s}"`, NEEDS.scheme),
-  limit(16, (s) => `Authorization: Digest username = "maker", response = "${s}"`, NEEDS.scheme),
+  form('a header of a scheme no list names', 1, 'B1', (s) => `Authorization: token ${s} was refused`, 'Authorization: token <redacted> was refused'),
+  form('a DPoP header', 12, 'B1', (s) => `Authorization: DPoP ${s}`, 'Authorization: DPoP <redacted>'),
+  form('a Kerberos header', 13, 'B1', (s) => `Authorization: Kerberos ${s}`, 'Authorization: Kerberos <redacted>'),
+  form('a SharedKeyLite header', 14, 'B1', (s) => `Authorization: SharedKeyLite contoso:${s}`, 'Authorization: SharedKeyLite <redacted>'),
+  form('a Digest header', 15, 'B1', (s) => `Authorization: Digest username="maker", realm="contoso", response="${s}"`, 'Authorization: Digest <redacted>'),
+  form('a Digest header with spaces around each `=`', 16, 'B1', (s) => `Authorization: Digest username = "maker", response = "${s}"`, 'Authorization: Digest <redacted>'),
   sharedKeyForm('a quoted SharedKey header', 17, 'Authorization: "SharedKey ', '"'),
   limit(18, (s) => `Authorization="SharedKey contoso:\\"${s}"`, NEEDS.sharedKey, (s) => `Authorization="SharedKey <redacted>:\\"${s}"`),
   sharedKeyForm('a SharedKey header in parentheses', 19, '(the proxy sent Authorization: SharedKey ', ')'),

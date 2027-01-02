@@ -202,7 +202,7 @@ function positives() {
 const POSITIVES = positives();
 // No word: each misses every rule as well (a near miss, a lookalike, a spelling no rule takes), so they must be skipped AND unchanged.
 const NEAR_MISSES = [SHAPED_JWT.replaceAll('eyJ', 'eyj'), `SIG=${OPAQUE}&next=1`, `?SIG=${OPAQUE}`, `bEaReR ${OPAQUE}`, `\u017Fig=${OPAQUE}&next=1`,
-  `?\u017Fig=${OPAQUE}`, `Author\u0130zation: Basic ${SHAPED_KEY}`, `Author\u0131zation: Basic ${SHAPED_KEY}`, `B\u0435arer ${OPAQUE}`, `Passwords ${SHAPED_KEY}`,
+  `?\u017Fig=${OPAQUE}`, `Author\u0130zation: Basic ${SHAPED_KEY}`, `Author\u0131zation: Basic ${SHAPED_KEY}`, `B\u0435arer ${OPAQUE}`, `Passphrase ${SHAPED_KEY}`,
   `AccountKey:${SHAPED_KEY}`, `sig =${OPAQUE}`, `Auth: Basic ${SHAPED_KEY}`];
 // A word, but no shape (or a placeholder): the full grammar runs and leaves them as they are. A word looked for in lower case is also found where a letter
 // outside ASCII lowers to one (the Kelvin sign to `k`), which no rule takes: the grammar then reads the string, and finds nothing.
@@ -213,9 +213,10 @@ const MIXED = [`Bearer ${SHAPED_JWT}`, `?sig=${SHAPED_JWT}&x=1`, `Authorization:
   `line\\nBearer ${OPAQUE}`, `"quoted Bearer ${OPAQUE}"`, `\u001b[1mBearer ${OPAQUE}\u001b[0m`, `line\nPassword=${SHAPED_KEY};Server=s`,
   'AccountKey=abcdefg', 'AccountKey=abcdefgh', ...[15, 16, 17, 32].map((n) => `Bearer ${'a1'.repeat(n).slice(0, n)}`),
   `${'plain words '.repeat(12)}Bearer ${OPAQUE}`, `${'x'.repeat(5000)}?sig=${OPAQUE}${'y'.repeat(5000)}`];
-// A secret member's name holds no word: only the text form reads it, by its name.
+// The name of a password or an API key: no rule of the data form reads it, but a write to stderr and a member that says what failed are read by it, so these are read.
+const PLAIN_NAMED = [`Passwords ${SHAPED_KEY}`, 'password: required', 'x-api-key: q7Rt2LmZ9w'];
 const MEMBER = '{"password":"member-value-0123"}';
-const PLAIN = ['Project 1', 'contoso_field1', '', '\u00e9 \u2014 \u00fcn\u00efcode', 'x'.repeat(10000), '\u001b[31mred\u001b[0m', '{"name":"value"}', 'C:\\path\\to', 'eye', 'bear', 'passw0rd', MEMBER];
+const PLAIN = ['Project 1', 'contoso_field1', '', '\u00e9 \u2014 \u00fcn\u00efcode', 'x'.repeat(10000), '\u001b[31mred\u001b[0m', '{"name":"value"}', 'C:\\path\\to', 'eye', 'bear', 'passw0rd'];
 
 test('the words: one rule each, ASCII spellings only, no form but data and stream is ever skipped, and no regular expression is run to find them', () => {
   // Each word once, and none that is part of another one found (`client_secret` in `client_secret=`).
@@ -231,6 +232,10 @@ test('the words: one rule each, ASCII spellings only, no form but data and strea
     assert.deepEqual(shapes.shapeSpans(text, 'data'), [], `and no shape: ${text}`);
   }
   for (const text of [...FALSE_POSITIVES, ...MIXED]) assert.equal(shapes.mayHoldShape(text, 'data'), true, text);
+  for (const text of [...PLAIN_NAMED, MEMBER]) {
+    for (const form of ['data', 'stream']) assert.equal(shapes.mayHoldShape(text, form), true, text);
+    assert.deepEqual(shapes.shapeSpans(text, 'data'), [], text);
+  }
   // A regular expression that matches leaves its match in RegExp.lastMatch; the grammar leaves it where it was for a string it finds nothing in, and so must this.
   /(z)z/.exec('zz sentinel');
   for (const text of [...FALSE_POSITIVES, ...NEAR_MISSES, ...PLAIN]) shapes.mayHoldShape(text, 'data');
@@ -252,7 +257,7 @@ test('the text of a result with nothing to look for is the text the replacer wou
     { ok: false, note: JSON.stringify({ [name]: value }) }, { ok: true, data: [{ [name]: value }] }]);
   let changed = 0;
   let clear = 0;
-  for (const value of [...[...POSITIVES, ...NEAR_MISSES, ...FALSE_POSITIVES, ...MIXED, ...PLAIN].flatMap(places), ...INTERNALS.FORM_KEYS.split('|').flatMap(named)]) {
+  for (const value of [...[...POSITIVES, ...NEAR_MISSES, ...FALSE_POSITIVES, ...MIXED, ...PLAIN, ...PLAIN_NAMED, MEMBER].flatMap(places), ...INTERNALS.FORM_KEYS.split('|').flatMap(named)]) {
     const json = JSON.stringify(value);
     const read = JSON.stringify(value, shapes.resultReplacer(DIAGNOSTICS));
     if (read !== json) {
@@ -589,7 +594,7 @@ const DIR = fs.realpathSync(makeTempDir('shape-prefilter-'));
 const PROBE = path.join(DIR, 'probe.js');
 fs.writeFileSync(PROBE, `'use strict';\n(${probe.toString()})();\n`);
 const CASES = path.join(DIR, 'cases.json');
-const STRINGS = [...POSITIVES, ...NEAR_MISSES, ...FALSE_POSITIVES, ...MIXED, ...PLAIN];
+const STRINGS = [...POSITIVES, ...NEAR_MISSES, ...FALSE_POSITIVES, ...MIXED, ...PLAIN, ...PLAIN_NAMED, MEMBER];
 fs.writeFileSync(CASES, JSON.stringify({ strings: STRINGS, bytes: [...MIXED.slice(0, 7), ...PLAIN.slice(0, 7), ...POSITIVES.slice(0, 12)] }));
 const KNOWN = 'knownProcessTokenValueWithoutAnyWord0123456789';
 const SPECS = Object.fromEntries(['small', 'wide'].map((input) => [input, generate(input, path.join(DIR, `in-${input}`))]));
@@ -731,7 +736,7 @@ test('the printers: the same bytes, returns, callbacks and last match bound and 
     if (!word) assert.equal(bound.probed.json[i].s[0], 'zz', `json ${s}: the last match where it was`);
     assert.equal(bound.probed.writes[i].d.stream, word && s !== '' ? readings(s, 'stream') : 0, `write ${s}`);
     assert.equal(bound.probed.text[i].d.anchors, 0, 'the text form never looks for the words');
-    assert.equal(bound.probed.text[i].d.text, s === '' ? 0 : readings(shapes.withoutQueryStrings(s), 'text'), 'a URL loses its query first');
+    assert.equal(bound.probed.text[i].d.text, s === '' ? 0 : readings(shapes.withoutQueryStrings(s), 'words'), 'a URL loses its query first');
   });
   POSITIVES.forEach((s, i) => {
     const printed = bound.probed.json[i].value;

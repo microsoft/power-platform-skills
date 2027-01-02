@@ -325,6 +325,57 @@ test('one bracketed word after a credential\'s name is masked when it can be no 
   }
 });
 
+test('a word with a number at its end in angle brackets is a password, a word of letters and a product\'s name are not', () => {
+  assert.equal(rule.redactShapes('refused client_secret=<Hunter2024> here', 'words'), 'refused client_secret=<token> here');
+  for (const word of ['correcthorse', 'Office365', 'YourSecret2024', 'clientSecret22']) assert.equal(rule.redactShapes(`client_secret=<${word}>`, 'words'), `client_secret=<${word}>`);
+});
+
+test('an Authorization header is masked whatever its scheme, its parameters, or the mark a service put over a part of it, and words after the header\'s name stay', () => {
+  const V = 'q7Rt2LmZ9w';
+  const params = (value) => `username="maker", realm="contoso", response="${value}"`;
+  const masked = [
+    ...['Bearer', 'Basic', 'DPoP', 'Kerberos', 'Negotiate', 'SharedKeyLite', 'Digest', 'ApiKey', 'Contoso-HMAC'].map((scheme) => [`Authorization: ${scheme} ${V}`, `Authorization: ${scheme} <token>`]),
+    [`Authorization: ${V}`, 'Authorization: <token>'],
+    [`Proxy-Authorization: Basic ${V}=`, 'Proxy-Authorization: Basic <token>'],
+    [`Authorization: SharedKey contoso:${V}`, 'Authorization: SharedKey <token>'],
+    [`Authorization: Bearer <token>${V}`, 'Authorization: Bearer <token>'],
+    [`Authorization: SharedKey <token>:${V}`, 'Authorization: SharedKey <token>'],
+    [`Authorization: Basic ***${V}`, 'Authorization: Basic <token>'],
+  ];
+  for (const [text, shown] of masked) {
+    for (const form of ['text', 'data', 'words', 'log']) {
+      assert.equal(rule.redactShapes(`refused ${text} here`, form), `refused ${shown} here`, form);
+      assert.equal(rule.redactShapes(`refused ${shown} here`, form), `refused ${shown} here`, 'read twice, changed once');
+    }
+  }
+  for (const text of [params('6629fae49393a05397450978507c4ef1'), `username = "maker", response = "${V}"`]) for (const form of ['text', 'data', 'stream', 'words', 'log']) assert.equal(rule.redactShapes(`refused Authorization: Digest ${text} here`, form), 'refused Authorization: Digest <token> here', form);
+  // The JSON around a header stays JSON in every form.
+  for (const scheme of ['Digest', 'DPoP', 'ApiKey']) {
+    for (const form of ['text', 'stream', 'log']) assert.deepEqual(JSON.parse(rule.redactShapes(JSON.stringify({ Authorization: `${scheme} ${V}`, after: 1 }), form)), { Authorization: `${scheme} <token>`, after: 1 }, form);
+  }
+  const quoted = JSON.stringify({ message: `refused Authorization: Digest ${params(V)}`, after: true });
+  for (const form of ['stream', 'log']) assert.doesNotThrow(() => JSON.parse(rule.redactShapes(quoted, form)), form);
+  for (const split of [['Authorization: Digest a=', ', b=', ' c'], ['Authorization: Digest a=b, c=', 'd']]) for (const form of ['stream', 'log']) assert.equal(JSON.parse(rule.redactShapes(JSON.stringify(split), form)).length, split.length, 'the quote that ends a string is the JSON\'s');
+  for (const text of [
+    'Authorization: none', 'Authorization: required', 'Authorization: Pending review', 'Authorization: Kerberos required', 'Authorization: Basic is not supported', 'Authorization: Bearer token is missing',
+    'Authorization: Read, Write on contoso_item2', 'Authorization: HTTP 403', 'Authorization: Error 0x80040220', 'Authorization: Contoso.Controls.StarRating_1.0.0 failed', 'Authorization: Phase2Review',
+    "column 'Authorization': value 'Needs review' is not an option", 'Digest algorithm SHA-256 is not supported', 'Authorization: SharedKey <token>:hello', 'Authorization: Bearer <token>',
+  ]) for (const form of ['text', 'data', 'stream', 'words', 'log']) assert.equal(rule.redactShapes(text, form), text, form);
+});
+
+test('after the plain name of a password or an API key a drawn value is masked, in a service\'s words only, and what a maker says of such a column stays', () => {
+  const V = 'q7Rt2LmZ9w';
+  for (const text of [`password=${V} was refused`, `password: ${V}`, `Pwd=${V}`, `--password ${V} here`, `{"password":"${V}"}`, `x-api-key: ${V}`, `api_key="${V}"`, 'Ocp-Apim-Subscription-Key: 0f1e2d3c4b5a69788796a5b4c3d2e1f0']) {
+    const shown = text.replace(/q7Rt2LmZ9w|[0-9a-f]{32}/, '<token>');
+    for (const form of ['words', 'log']) assert.equal(rule.redactShapes(text, form), shown, form);
+    assert.equal(rule.redactShapes(shown, 'words'), shown, 'read twice, changed once');
+  }
+  for (const text of ['password: required', 'field password: Text', '{"format":"password"}', 'password: Phase2Review', 'the column contoso_password is missing', 'password=contoso_item2', 'pwd: /home/maker/projects', 'password: 7f3a1c52-9f0b-4b57-8a2e-0d5f6e7a8b9c', 'apikey: Office365Admin', 'set password=<password> first', 'password = formContext.getAttribute("name")']) {
+    for (const form of ['text', 'data', 'words', 'log']) assert.equal(rule.redactShapes(text, form), text, form);
+  }
+  assert.equal(rule.redactShapes(`password: ${V}`, 'data'), `password: ${V}`, 'a column\'s value in a maker\'s own data');
+});
+
 test('a signature of the stated format is masked in a sentence, and any other text after sig= stays', () => {
   const encoded = `${'Ab1+/'.repeat(8)}Xyz=`;
   for (const spelled of [encoded, encoded.replace(/\+/g, '%2B').replace(/\//g, '%2F').replace('=', '%3D')]) {
@@ -341,6 +392,8 @@ test('a Dataverse request repeated without its host carries no query string eith
     ['<p>systemforms?%24select=formid&amp;$filter=name eq \'Project Card\'&amp;$top=2</p>', '<p>systemforms</p>'],
     ['GET /api/data/v9.2/contoso_projects?fetchXml=%3Cfetch%3E%3C/fetch%3E: too long.', 'GET /api/data/v9.2/contoso_projects: too long.'],
     ['HTTP 403 from https://contoso.example/api/data/v9.0/roles?$select=name: refused (roles?$select=name&$filter=name eq \'Kitchen\'), see roles?$search=Kitchen.', 'HTTP 403 from https://contoso.example/api/data/v9.0/roles: refused (roles), see roles.'],
+    ['GET contacts?fetchXml=<fetch><filter><condition attribute="fullname" operator="eq" value="Anna Kim"/></filter></fetch> was refused', 'GET contacts was refused'],
+    ['GET contacts?fetchXml=<fetch><condition value="Anna Kim"/>\nTry later.', 'GET contacts\nTry later.'],
     // White space inside an option before the filter, or inside the filter itself.
     ["Refused: contacts?$select=name&$orderby=name desc&$filter=name eq 'Open Projects' for you", 'Refused: contacts for you'],
     ["Refused: contacts?$select=name, city&amp;$filter=name eq 'Open Projects'", 'Refused: contacts'],

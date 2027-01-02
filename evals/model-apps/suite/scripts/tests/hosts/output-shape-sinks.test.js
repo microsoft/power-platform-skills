@@ -37,7 +37,6 @@ for (const plugin of ['model-apps', 'pcf']) {
   test(`${plugin} preserves SharedKey lookalikes and account-only forms`, () => {
     const cases = [
       ['SharedKey authorization is required.', 'SharedKey authorization is required.'],
-      [`Authorization: SharedKeyLite ${STORAGE_VALUE}`, `Authorization: SharedKeyLite ${STORAGE_VALUE}`],
       [`account and signature: ${STORAGE_VALUE}`, `account and signature: ${STORAGE_VALUE}`],
       ['Authorization: SharedKey <account>:+/8=', 'Authorization: SharedKey <account>:+/8='],
       ['Authorization: SharedKey ${storageValue}', 'Authorization: SharedKey ${storageValue}'],
@@ -224,8 +223,9 @@ function lintUsage(header, expectedHeader) {
   assert.equal(run.stderr, `${usage}\n`);
 }
 
-test('lint JSON usage diagnostics preserve SharedKeyLite lookalikes and existing markers', () => {
-  for (const header of [`Authorization: SharedKeyLite ${STORAGE_VALUE}`, MASKED_HEADER]) lintUsage(header, header);
+test('lint JSON usage diagnostics mask a SharedKeyLite value and keep an existing marker', () => {
+  lintUsage(MASKED_HEADER, MASKED_HEADER);
+  lintUsage(`Authorization: SharedKeyLite ${STORAGE_VALUE}`, 'Authorization: SharedKeyLite <token>');
 });
 
 test('lint JSON usage diagnostics mask the full SharedKey value', () => {
@@ -386,7 +386,7 @@ test('REAL PROCESS: a service that refuses every request in words that hold a cr
   for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) if (entry.isFile()) assert.ok(!/hunter2|Sample9/.test(fs.readFileSync(path.join(entry.parentPath || entry.path, entry.name), 'utf8')), entry.name);
 });
 
-test('REAL PROCESS: a live build plan whose reads are refused in words that repeat the request says the status, the address and the reason on both streams, and nothing of the query', () => {
+test('REAL PROCESS: a live build plan whose reads are refused in words that repeat the request says the status, the address and the reason on both streams, and nothing of the query or of a credential', () => {
   const dir = makeTempDir('plan-refused-');
   const text = (value) => ({ 1033: value });
   fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({
@@ -400,6 +400,17 @@ test('REAL PROCESS: a live build plan whose reads are refused in words that repe
     for (const [name, printed] of [['stdout', run.stdout], ['stderr', run.stderr]]) {
       assert.ok(/HTTP 403 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/appmodules: Principal lacks a privilege for \S*appmodules\S* here/.test(printed), `${name} keeps the reason: ${printed.slice(-800)}`);
       assert.doesNotMatch(printed, /\$select|\$filter|\$top|uniquename(?: |%20)eq/, name);
+    }
+  }
+  // The credentials a gateway repeats in the same place.
+  for (const [said, shown] of [
+    ['Authorization: DPoP q7Rt2LmZ9w, Authorization: Bearer <token>q7Rt2LmZ9w, client_secret=<Hunter2024>', 'Authorization: DPoP <token>, Authorization: Bearer <token>, client_secret=<token>'],
+    ['password: q7Rt2LmZ9w', 'password: <token>'], ['x-api-key: q7Rt2LmZ9w', 'x-api-key: <token>'], ['Authorization: Digest username="maker", response="q7Rt2LmZ9w"', 'Authorization: Digest <token>'],
+  ]) {
+    const run = spawnSync(process.execPath, ['--require', path.join(SORTED_TESTS_DIR, 'helpers', 'fake-refusal-preload.js'), path.join(SCRIPTS, 'build-model-app.js'), '--env', 'https://contoso.crm.dynamics.com', '--spec', '@app-spec.json', '--workspace', 'workspace'], { cwd: dir, encoding: 'utf8', timeout: 120000, env: { ...ENV, FAKE_REFUSAL: `${refused} ${said} here` } });
+    for (const [name, printed] of [['stdout', run.stdout], ['stderr', run.stderr]]) {
+      assert.ok(printed.includes(`${shown} here`), `${name}: ${printed.slice(-800)}`);
+      assert.doesNotMatch(printed, /q7Rt2LmZ9w|Hunter2024/, name);
     }
   }
 });

@@ -42,12 +42,14 @@ const SCHEME = /\bhttps?:\/\//gi;
 // A request can also be repeated WITHOUT its host - a gateway's page, a service's own words - in any spelling of its path:
 //   The requested URL /api/data/v9.2/savedqueries?$select=savedqueryid&$filter=name%20eq%20%27Open%20Projects%27 was blocked
 //   Bad request: "savedqueries?$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=2"
-// Nothing marks where such an address begins, so only its `?` is looked for, and it opens a query in two cases only: an OData system query option follows it
+// Nothing marks where such an address begins, so only its `?` is looked for, and it opens a query in two cases only: an OData system query option or a FetchXML query follows it
 // (https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_SystemQueryOptions), which no prose holds, or the path of the
 // Web API stands before it (`/api/data/v9.2/contoso_projects?fetchXml=...`). Any other `?` is a sentence's.
 const OPTION = String.raw`(?:\$|%24)(?:select|filter|expand|orderby|top|skip|count|search|format|compute|index|schemaversion|skiptoken|deltatoken|apply)=`;
-const HOSTLESS = new RegExp(String.raw`\?(?:${OPTION}|[^\s"'<>\x60\\?#=&]{1,64}=)`, 'gi');
-const OPTION_FIRST = new RegExp(`^\\?${OPTION}`, 'i');
+// `fetchXml=` and the first bracket of its XML, as it is or encoded: no prose holds this either.
+const FETCH = '(?:fetchxml=(?:<|%3C))';
+const HOSTLESS = new RegExp(String.raw`\?(?:${OPTION}|${FETCH}|[^\s"'<>\x60\\?#=&]{1,64}=)`, 'gi');
+const OPTION_FIRST = new RegExp(`^\\?(?:${OPTION}|${FETCH})`, 'i');
 const API_PATH = /\/api\/data\/v[0-9.]+\/[^\s"<>\x60\\?#]*$/i;
 // The look back from a `?` for the Web API's path goes no further than this, so the time grows with the text.
 const PATH_REACH = 512;
@@ -160,6 +162,8 @@ const NEXT_OPTION = new RegExp(String.raw`[\n\r"<>\x60\\?]|&(?:amp;)?${OPTION}`,
 // An option of a `$expand`, which its brackets hold: `($filter=...;$orderby=...)`.
 const NESTED = /[(;](?:\$|%24)([a-z]{1,16})$/i;
 
+const FETCH_REACH = 65536;
+
 // The reader of one text: answers where the query that begins with the `?` at `query` ends (see above), a sentence's punctuation after it included.
 function queryEndOf(text) {
   const n = text.length;
@@ -201,6 +205,7 @@ function queryEndOf(text) {
     let inOrder = false;
     let named = false;
     let depth = 0;
+    let inXml = false;
     while (end < n) {
       const unit = text.charCodeAt(end);
       if (unit === 0x26) {
@@ -209,6 +214,7 @@ function queryEndOf(text) {
         inOrder = false;
         named = false;
         depth = 0;
+        inXml = false;
         end += 1;
         continue;
       }
@@ -217,6 +223,7 @@ function queryEndOf(text) {
         const name = text.slice(param, end).toLowerCase().replace(/^amp;/, ''); // `&amp;$filter=`: the address as a page of HTML spells it
         inFilter = name === '$filter' || name === '%24filter' || name === 'filter';
         inOrder = name === '$orderby' || name === '%24orderby';
+        inXml = name === 'fetchxml';
         end += 1;
         continue;
       }
@@ -240,6 +247,13 @@ function queryEndOf(text) {
         if (next === -1) next = optionAfter(end);
         if (next === -1) break;
         end = next;
+        continue;
+      }
+      // `fetchXml=<fetch>...</fetch>`, decoded: the value of a condition stands in an attribute of it, so it goes to its last tag, or to the end of the line.
+      if (unit === 0x3c && inXml) {
+        const [xml] = /^[^\n\r]*?(?:<\\?\/fetch>|(?=[\n\r])|$)/i.exec(text.slice(end, end + FETCH_REACH)) || ['<'];
+        end += Math.max(xml.length, 1);
+        inXml = false;
         continue;
       }
       if (endsQuery(unit)) break;
@@ -368,7 +382,9 @@ const anyCase = (word) => word.replace(/[a-z]/g, (c) => `[${c.toUpperCase()}${c}
 const TERMINAL_CODE = String.raw`(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]{0,16}[A-Za-z]`;
 const AFTER_ESCAPE = String.raw`(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=${TERMINAL_CODE})`;
 const NAME_START = `(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})`;
-const NAME = new RegExp(`${NAME_START}(?:${OAUTH_NAMES.map(anyCase).join('|')})`, 'g');
+// A password's or an API key's name is also the name of a column, a field or a setting a maker talks about (`password: required`), so after one of these only a drawn value is masked (drawn).
+const PLAIN_NAMES = ['password', 'passwd', 'pwd', 'api-key', 'api_key', 'apikey', 'subscription-key'];
+const NAME = new RegExp(`${NAME_START}(?:${OAUTH_NAMES.map(anyCase).join('|')}|(?<plain>${PLAIN_NAMES.map(anyCase).join('|')}))`, 'g');
 const CODES = new RegExp(String.raw`(?:\\{0,1023}${TERMINAL_CODE})+`, 'y');
 const QUOTED_REACH = 16384;
 const isBlank = (c) => c === ' ' || c === '\t' || c === '\u00a0';
@@ -484,9 +500,19 @@ function pastBrackets(text, from, to) {
 const NAMES_A_PLACE = /pass|pwd|secret|client|token|key|value|your|name|user|account|server|host|data|tenant|guid|uuid|string|text|place|example|sample|change|insert|enter|here|redact|hidden|mask|base64|sha|utf/i;
 function valueInAngles(text) {
   const word = /^<([A-Za-z0-9_.:-]{8,256})>$/.exec(text);
+  // A word and a number at its end is what a person makes a password of (`<Hunter2024>`). (`365` ends the name of a product.)
+  if (word !== null && /^[A-Za-z]{3,}[0-9]{2,}$/.test(word[1]) && !word[1].endsWith('365') && !NAMES_A_PLACE.test(word[1])) return true;
   if (word === null || !/[A-Z]/.test(word[1]) || !/[0-9][a-z]/.test(word[1]) || !/[0-9][^0-9]+[0-9]/.test(word[1]) || NAMES_A_PLACE.test(word[1])) return false;
   const pieces = word[1].match(/[A-Z]?[a-z]+|[A-Z]+|[0-9]+/g);
   return pieces.length * 2 > word[1].length && pieces.every((piece) => piece.length <= 5 || /[0-9]/.test(piece));
+}
+
+// A drawn value: one a generator makes, which changes between small letters, capitals and digits all the time - 8 characters or more, all three, two runs of digits or more, pieces (`q` `7` `Rt` `2`) shorter
+// than two characters on average - or 32 hexadecimal digits or more. A name, a label and a word with a number in it (`contoso_item2`, `Phase2Review`, `Office365Admin`) are none.
+function drawn(value) {
+  if (/^[0-9A-Fa-f]{32,}$/.test(value)) return true;
+  const pieces = value.match(/[A-Z]?[a-z]+|[A-Z]+|[0-9]+/g) || [];
+  return value.length >= 8 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9][^0-9]+[0-9]/.test(value) && pieces.length * 2 >= value.length && pieces.every((piece) => piece.length <= 5 || /[0-9]/.test(piece));
 }
 
 const NOT_CONFIGURED = /^(?:not|no|non|un)[-_/][A-Za-z_-]+$/i;
@@ -563,11 +589,11 @@ function namedValueSpans(text) {
     from = pastBrackets(text, from, to);
     if (from < 0) continue;
     if (to < 0) to = plainEnd(text, text[from] === '<' ? from + 1 : from);
-    if (to <= from || isNoValue(text, from, to, limit, plainly)) continue;
+    if (to <= from || (match.groups.plain === undefined ? isNoValue(text, from, to, limit, plainly) : !drawn(text.slice(from, to)))) continue;
     spans.push([from, to]);
     NAME.lastIndex = to;
   }
   return spans;
 }
 
-module.exports = { OAUTH_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { OAUTH_NAMES, PLAIN_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, drawn, urlWithoutQuery, withoutQueryStrings, requestErrorText };

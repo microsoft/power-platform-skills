@@ -3,9 +3,9 @@
 // Node built-in, so it runs wherever the rest of engine/contract runs. Read by the output rule (output-redaction.js re-exports it) and by the sinks of host/output-redaction.js that print text the tool
 // composes (its streams, its result, the error that ends a process) - never by a sink that writes a maker's artifact (a page's source, a downloaded file).
 const { TOKEN_MARKER } = require('../support/token-scrub.js');
-const { MIN_TOKEN_LENGTH } = require('./token-spellings.js');
+const { MIN_TOKEN_LENGTH, ci, SCHEMES, AUTH_GAP, AUTH_VALUE, SHARED_KEY_SIGNATURE, AUTH_HEADER, AUTH_MARK, AUTH_PROSE, AUTH_WORD, AUTH_PARAMS, AUTH_DRAWN, SHORT_SIGNATURE } = require('./token-spellings.js');
 // In support, the engine's leaf, so that engine/support/err-msg.js reads an error's text the same way without a require across one tier.
-const { OAUTH_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
+const { OAUTH_NAMES, PLAIN_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, drawn, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
 
 // The output rule (output-redaction.js) finds a token this process OBTAINED, in every spelling. A program the plugin starts signs in on its own - pac keeps its
 // own token - and may print that token in a diagnostic the plugin passes on; it was never noted, so it can be known only by its SHAPE. A shape is read only where
@@ -44,12 +44,9 @@ const { OAUTH_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, u
 // COST: one pass of the regular expression engine. Each shape begins at a fixed word (`eyJ`, a scheme, a key), and every quantified run is bounded by characters
 // that cannot repeat the start, so the time grows with the text.
 
-// A case-insensitive spelling of `word` without the `i` flag, which would also make `eyJ` match `eyj` (Node 20 has no inline `(?i:...)`).
-const ci = (word) => word.replace(/[A-Za-z]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
 const B64U = '[A-Za-z0-9_-]';
 // Where a JWT, a scheme or the Authorization header may begin: not inside a word, or right after an escape (AFTER_ESCAPE).
 const START = `(?:(?<![A-Za-z0-9_-])|${AFTER_ESCAPE})`;
-const SCHEMES = ['Bearer', 'Basic', 'Negotiate', 'NTLM', 'PoP', 'SharedAccessSignature', 'SharedKey'].map(ci).join('|');
 const CS_GENERIC_NAMES = ['Password', 'Pwd', 'ClientSecret'];
 const CS_DISTINCT_NAMES = ['AccountKey', 'SharedAccessKey', 'SharedAccessSignature'];
 const CS_GENERIC = CS_GENERIC_NAMES.map(ci).join('|');
@@ -71,20 +68,13 @@ const LONG_KEY = String.raw`(?:;[ \t]*|(?<![^\s"'(\[{,]))(?:${CS_KEYS})=(?![=\s]
 const longValues = (braced) => [String.raw`${LONG_KEY}\{(?<longBraced>(?![\s<])${braced}{1025,})`, `${LONG_KEY}(?<long>${PLAIN}{1025,})`];
 const FORM_KEYS = 'sig|client_secret|client_assertion|access_token|refresh_token|id_token|password';
 const FORM_VALUE = String.raw`(?!\$\{)[^&#\s"'<>\\\x00-\x1f]+`;
-const AUTH_GAP = String.raw`[ \t]+["']?(?!\$\{)`;
-const AUTH_VALUE = '[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*';
-// Azure Storage puts `SharedKey account:<signature ending in =>` in the header. Its HMAC-SHA256 is 32 bytes, not a short word or the `/` in `account:/* note */`.
-// https://learn.microsoft.com/rest/api/storageservices/authorize-with-shared-key
-// Canonical Base64 uses 43 characters plus one `=` here, with the low two bits of the final character zero (https://www.rfc-editor.org/rfc/rfc4648#section-3.5).
-// Do not take just the first part of a longer or otherwise differently spelled run.
-const SHARED_KEY_SIGNATURE = String.raw`[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![A-Za-z0-9+/=_~%-]|\.+[A-Za-z0-9])`;
 
 // The rules, with a connection string's value read by `value`, and the JSON member that NAMES a secret read only with `member`.
-const rules = (value, member) => [
+const rules = (value, member, stream = false) => [
   // A JWE (five parts, the second may be empty), then a JWS (three).
   String.raw`${START}(?<jwt>eyJ${B64U}{8,}\.(?:${B64U}*\.${B64U}{2,}\.${B64U}{2,}\.${B64U}{2,}|${B64U}{2,}\.${B64U}*))`,
   // The Authorization header, in a header line, a JSON member or a quoted pair. An account with no contiguous signature still takes the usual value rule.
-  String.raw`${START}${ci('Authorization')}["']?[ \t]*[:=][ \t]*["']?(?:${ci('SharedKey')}${AUTH_GAP}(?<sharedKey>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})${AUTH_GAP}(?<auth>${AUTH_VALUE}))`,
+  String.raw`${START}${AUTH_HEADER}["']?[ \t]*[:=][ \t]*["']?(?:${ci('SharedKey')}(?:${ci('Lite')})?${AUTH_GAP}(?<sharedKey>${AUTH_VALUE}:(?:${SHARED_KEY_SIGNATURE}|${SHORT_SIGNATURE}))|(?:${SCHEMES})${AUTH_GAP}${AUTH_PROSE}(?<auth>${AUTH_MARK}?${AUTH_VALUE})|${AUTH_WORD}(?<params>${AUTH_PARAMS(stream)})|(?:${AUTH_WORD})?["']?(?<drawn>${AUTH_DRAWN}))`,
   // `Bearer` in prose.
   String.raw`${START}(?:Bearer|bearer|BEARER)[ \t]+(?<bearer>(?=[A-Za-z0-9._~+/-]*[0-9])(?=[A-Za-z0-9._~+/-]*[A-Za-z])[A-Za-z0-9._~+/-]{${MIN_TOKEN_LENGTH},}=*)`,
   // A connection-string field after `;`.
@@ -185,7 +175,7 @@ const escapedRules = (stream, member) => {
   const of = (source) => new RegExp(source, 'gd');
   return {
     // The Authorization header. No word stands after the credential in its string - `\"Basic auth is required\"` is a sentence - and it is no plain word itself (`\"Bearer token\"`).
-    header: of(String.raw`${START}${ci('Authorization')}${ANY_QUOTE}[ \t]*[:=][ \t]*${ANY_QUOTE}(?:${ci('SharedKey')}[ \t]+${ANY_QUOTE}(?<sharedKeyEsc>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})[ \t]+${ANY_QUOTE}(?!\$\{|(?:[A-Z]?[a-z]+|[A-Z]+)(?:[_-](?:[A-Z]?[a-z]+|[A-Z]+))*(?:${AUTH_END}|[^\sA-Za-z0-9._~+/%&=\\"'\x60-]+${AUTH_END}))(?<authEsc>${AUTH_VALUE})(?![A-Za-z0-9._~+/%&=-]|[ \t]+[^\s\\"'\x60,;)}\]]))`),
+    header: of(String.raw`${START}${AUTH_HEADER}${ANY_QUOTE}[ \t]*[:=][ \t]*${ANY_QUOTE}(?:${ci('SharedKey')}(?:${ci('Lite')})?[ \t]+${ANY_QUOTE}(?<sharedKeyEsc>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})[ \t]+${ANY_QUOTE}(?!\$\{|(?:[A-Z]?[a-z]+|[A-Z]+)(?:[_-](?:[A-Z]?[a-z]+|[A-Z]+))*(?:${AUTH_END}|[^\sA-Za-z0-9._~+/%&=\\"'\x60-]+${AUTH_END}))(?<authEsc>${AUTH_VALUE})(?![A-Za-z0-9._~+/%&=-]|[ \t]+[^\s\\"'\x60,;)}\]])|(?:${AUTH_WORD})?${ANY_QUOTE}(?<drawnEsc>${AUTH_DRAWN}))`),
     fields: [ESCAPED_CS, (n) => ESCAPED_CS(n, 'escaped'), (n) => ESCAPED_CS(n, 'doubled'), ...(stream ? [inString] : [])].map((value) => of(field(value))),
     // A JSON member that names a secret: the name's quotes are the value's.
     member: member ? of(String.raw`(?<!\\)(?=(?<name>\\{1,1023}(?:"|u0022)))\k<name>(?:${FORM_KEYS})\k<name>[ \t]*:[ \t]*(?=\k<name>)${escapedValue('j', '"|u0022')}`) : null,
@@ -237,7 +227,7 @@ const OPAQUE_ONLY = new RegExp(`^(?:${OPAQUE})$`);
 const FORMS = {
   text: [rules(CS_VALUE, true), ...longValues(BRACED)],
   data: [rules(CS_VALUE, false), ...longValues(BRACED)],
-  stream: [rules(CS_STREAM_VALUE, false), ...longValues(String.raw`[^}"\\\x00-\x1f]`)],
+  stream: [rules(CS_STREAM_VALUE, false, true), ...longValues(String.raw`[^}"\\\x00-\x1f]`)],
 };
 const ESCAPED = { text: escapedRules(false, true), data: escapedRules(false, false), stream: escapedRules(true, false) };
 for (const form of Object.keys(FORMS)) FORMS[form] = FORMS[form].map((source) => new RegExp(source, 'gd'));
@@ -273,6 +263,7 @@ function lookFor(words, parts) {
 }
 const holdsPrefix = lookFor(PREFIXES, ['pm_', 'gh', 'b_p']);
 const holdsOauthName = lookFor(OAUTH_NAMES, ['client', 'ken']);
+const holdsName = lookFor([...OAUTH_NAMES, ...PLAIN_NAMES], ['client', 'ken', 'pass', 'pwd', 'key']);
 const holdsConnectionKey = lookFor(CS_WORDS, ['=']);
 
 // Whether a `://` is followed by a `:` and then an `@` with nothing between them that ends a URL's authority. `@odata.etag` or an e-mail address next to a URL is not.
@@ -311,7 +302,7 @@ function issuedIn(text, lower) {
 const MEMBER_WORDS = FORM_KEYS.split('|').flatMap((key) => [`"${key}`, `u0022${key}`]);
 const holdsOtherMember = lookFor(MEMBER_WORDS.filter((word) => /(?:sig|password)$/.test(word)), ['sig', 'pass']);
 
-const VALUE_GROUPS = ['aesc', 'asesc', 'besc', 'bsesc', 'jesc', 'sharedKeyEsc', 'authEsc', 'jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'longBraced', 'long', 'lone', 'form', 'lead', 'json', 'sas', 'aan', 'ban'];
+const VALUE_GROUPS = ['aesc', 'asesc', 'besc', 'bsesc', 'jesc', 'sharedKeyEsc', 'authEsc', 'drawnEsc', 'jwt', 'sharedKey', 'auth', 'params', 'drawn', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'longBraced', 'long', 'lone', 'form', 'lead', 'json', 'sas', 'aan', 'ban'];
 const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 
 /**
@@ -340,7 +331,7 @@ function shapeSpans(text, form = 'text', from = 0) {
     if (left.length > 1024 && holdsConnectionKey(lower)) found = found.concat(...shapesOf.slice(1).map((shapes) => grammarSpans(left, shapes)));
     if (escapes) for (const shapes of escapedIn(left, lower, ESCAPED[read])) found = found.concat(grammarSpans(left, shapes));
     for (const shapes of issuedIn(left, lower)) found = found.concat(issuedSpans(left, shapes));
-    if (found.length === 0 && byName && holdsOauthName(left.toLowerCase())) found = namedValueSpans(left);
+    if (found.length === 0 && byName && holdsName(left.toLowerCase())) found = namedValueSpans(left);
     if (found.length === 0) break;
     spans = merged([...spans, ...found]);
     let kept = 0;
@@ -398,12 +389,18 @@ function grammarSpans(text, shapes) {
     // unquoted connection-string value is the text's, not the value's.
     if (name === 'bearer') while (to > from && text.charCodeAt(to - 1) === 0x2e) to -= 1;
     if (['aun', 'bun', 'long'].includes(name)) while (to > from && isSpace(text.charCodeAt(to - 1))) to -= 1;
+    if (name === 'drawn' || name === 'drawnEsc') {
+      while (to > from && '.:'.includes(text[to - 1])) to -= 1;
+      if (drawn(text.slice(from, to).replace(/^(?:<[a-z-]+>|\*+):?/, ''))) spans.push([from, to]);
+      else shapes.lastIndex = from;
+      continue;
+    }
     if (name === 'aan' || name === 'ban') {
       if (valueInAngles(text.slice(from, to))) spans.push([from, to]);
       else shapes.lastIndex = from;
       continue;
     }
-    if (to > from && (!angle || quotedConnection)) spans.push([from, to]);
+    if (to > from && (!angle || quotedConnection || name === 'auth')) spans.push([from, to]);
   }
   return spans;
 }
@@ -431,8 +428,9 @@ function redactShapes(text, form = 'text', from = 0) {
 
 /**
  * Whether shapeSpans could find a shape in `text` read in the grammar's `form`: false only for a string read in the `data` or the `stream` form that holds
- * none of the words every rule of those forms needs (EXACT_WORDS, FOLDED_WORDS), looked for in the whole string; true for anything else - the `text` form, no
- * form, an unknown one, anything that is not a string - so that a caller asking it before shapeSpans never skips what the grammar would read. It reads; it
+ * none of the words every rule of those forms needs (EXACT_WORDS, FOLDED_WORDS) and no name of a password or an API key (PLAIN_NAMES: a host asks this of a write to
+ * stderr and of a result whose members say what failed, and those are then read by the form `log` or `words`), looked for in the whole string; true for anything
+ * else - the `text` form, no form, an unknown one, anything that is not a string - so that a caller asking it before shapeSpans never skips what the grammar would read. It reads; it
  * masks nothing. No regular expression runs here: one that runs moves RegExp.lastMatch and its kin, which the grammar leaves as they were on a string it finds
  * nothing in - a skipped string must leave them as they were too.
  * @param {unknown} text
@@ -443,7 +441,7 @@ function mayHoldShape(text, form) {
   if (typeof text !== 'string' || (form !== 'data' && form !== 'stream')) return true;
   if (GRAMMAR_WORDS.some((word) => text.includes(word))) return true;
   const lower = text.toLowerCase();
-  return lower.includes('authorization') || holdsConnectionKey(lower) || holdsOauthName(lower) || issuedIn(text, lower).length > 0;
+  return lower.includes('authorization') || holdsConnectionKey(lower) || holdsName(lower) || issuedIn(text, lower).length > 0;
 }
 
 /**
