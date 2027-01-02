@@ -451,6 +451,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 825 with the saves that can meet a change made meanwhile: run-save-conflicts.js, which every build sets up; and by lazy edges, taken only when a folder of
 // such saves is looked for or there, engine/features/app/save-conflict.js, save-conflict-facts.js, save-conflict-note.js and scripts/host/save-conflicts.js - no
 // stable-identity module.
+// 815 with the solution's creation record: engine/build/writer/creation-record.js, its rules (engine/contract/creation-record.js) and the workspace's file for it
+// (engine/state/creation-record-file.js), lazy edges taken only by a build that created something or whose workspace still owes the record - no stable-identity module.
 const TODAYS_ROUTE = { modules: 825, sha256: '968e4b1c3873e311369b7fbd7dd869b24a7fd1cb545d7da94d5a6aa802e53d0b' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {

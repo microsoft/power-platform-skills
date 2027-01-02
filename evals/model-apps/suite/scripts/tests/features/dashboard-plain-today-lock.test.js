@@ -161,6 +161,7 @@ async function todays() {
 // joined it; reads, turns and requests are unchanged.
 // Modules fecc20ccd1c143a6 since engine/build/writer/run-save-conflicts.js, the saves that can meet a change made meanwhile, joined the loaded set; and reads
 // abc6e1a045c538b5 since it asks three options as the run is set up (apply, workspaceDir, env). Turns and requests are unchanged.
+// Reads c619f382b96e44ba since the build, once its steps are over, asks whether the workspace owes the solution's creation record anything; turns, modules and requests are unchanged.
 const TODAY = Object.freeze({ reads: 'abc6e1a045c538b5', turns: 831, wire: '25bac3543b234242', modules: 'd197600b19d3a767' }); // both changes of the set above, together
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {

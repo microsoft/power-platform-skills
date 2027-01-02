@@ -171,7 +171,7 @@ warn view 'My Open Tasks' already exists — its columns and description were up
 s55 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
   <- s55 200 #bd46ad399b8f
 s56 GET /solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value eq <new3> and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 61 or componenttype eq 62 or componenttype eq 80 or componenttype eq 20 or componenttype eq 29 or componenttype eq 1) #-
-  <- s56 200 #efafec458cf1
+  <- s56 200 #ba9fe623207d
 s57 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId,EntitySetName #-
   <- s53 200 #5bf1b508fd94
 s58 GET /savedqueries(4022a791-dd56-442c-b108-bbbb40496416)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-

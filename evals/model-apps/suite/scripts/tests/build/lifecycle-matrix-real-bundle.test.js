@@ -109,7 +109,7 @@ const BUILD_WRITES = {
   'PUT EntityDefinitions': 2, // data model: quick create on the Quick Create form's table; web resources: the table icon
   'POST contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple': 1, // sample data: the parent row first
   'POST contoso_tasks/Microsoft.Dynamics.CRM.CreateMultiple': 1, // sample data: then the child that binds it
-  'POST webresourceset': 4, // the script, the table icon, the generated app icon, the page manifest
+  'POST webresourceset': 5, // the script, the table icon, the generated app icon, the page manifest; and, last, the solution's creation record
   'POST savedqueries': 3, // views
   'PATCH savedqueries': 4, // the default-view enrichment of the two tables with columns to show (Active and Inactive each)
   'POST savedqueryvisualizations': 1, // chart

@@ -113,6 +113,9 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   // any(workspaceDir) -> whether a save the service refused is written down there, thrown when that cannot be told; open({ workspaceDir, environment, approved, warn, flags }) -> { guard, takeCopy, settleDisplaced, waiting }
   // (engine/features/app/save-conflict.js). A host without it leaves the workspace copy of a refused save as it is, and the next run stops at it.
   saveConflicts: Object.freeze(['any', 'open']),
+  // open({ workspaceDir, environment, solution, app, create? }) -> { read(), write(held), drop() }, or undefined where there is none and `create` does not ask for one: what
+  // this workspace's builds of the app owe the solution's creation record (engine/state/creation-record-file.js). A host without it keeps none.
+  creationRecordFile: Object.freeze(['open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the

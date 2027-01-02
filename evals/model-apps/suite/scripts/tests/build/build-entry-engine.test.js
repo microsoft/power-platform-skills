@@ -34,6 +34,7 @@ const realSdkBuild = require('../../../../../../plugins/model-apps/scripts/host/
 const { openBuildBindingGroups } = realSdkBuild;
 const { describeWithheld } = barrierModule;
 const { appFolder } = require('../helpers/build-command-harness.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 const { engineHostOver } = require('../helpers/engine-host-fixture.js');
 const { workspaceParent } = require('../../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 const realJournal = require('../../../../../../plugins/model-apps/scripts/host/build-journal.js');
@@ -178,7 +179,7 @@ function sameShape(wire) {
     if (!ids.has(key)) ids.set(key, `<id${ids.size}>`);
     return ids.get(key);
   });
-  return wire.map((w) => named(`${w.method} ${w.url.replace(/'/g, '%27').replace(/ /g, '%20')}${w.method === 'GET' ? '' : ` ${w.body || ''}`}`));
+  return withoutCreationRecord(wire).map((w) => named(`${w.method} ${w.url.replace(/'/g, '%27').replace(/ /g, '%20')}${w.method === 'GET' ? '' : ` ${w.body || ''}`}`));
 }
 test('on the engine route an undeclared dashboard builds through the real entry: one create, one publish, one solution add, the publish recorded as sent, and today\'s requests in today\'s order', async (t) => {
   const spec = plainDashboardSpec();

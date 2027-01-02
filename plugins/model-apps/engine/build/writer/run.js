@@ -41,7 +41,7 @@ const {
 } = require('./page-checks.js');
 const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
 const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
-const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
+const { BUILD_STEPS, driveBuildSteps, sendCreationRecord } = require('./steps.js');
 const { createCallInputs, attemptOver } = require('./call-inputs.js');
 // Grant admission is loaded only for a build that grants (engine/support/stages.js grantsInBuild), so one that grants nothing loads exactly
 // the modules it always did.
@@ -513,6 +513,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     await commandStateRun.assertComplete();
     result.commandStates = commandStateRun.result();
   }
+  const sending = sendCreationRecord(callInputs, attemptState); // last: nothing below can stop the build
+  if (sending) await sending;
   return result;
 }
 module.exports = { runSdkBuildPhases };

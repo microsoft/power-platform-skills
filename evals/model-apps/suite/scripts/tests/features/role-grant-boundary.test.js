@@ -9,6 +9,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { directWriterRoute, writesOf } = require('../helpers/direct-writer-route.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 const { SERVICE_ROLE_PRIVILEGES } = require('../helpers/fake-lifecycle-org.js');
 
 const REFUSED = 'ROLE_GRANT_UNAUTHORIZED';
@@ -886,7 +887,7 @@ function grantRequest({ method, path }) {
   const one = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,(MetadataId,)?Privileges$/.exec(path);
   return one ? `${one[2] ? 'definition' : 'prepare'} ${one[1]}` : undefined;
 }
-const grantRequests = (sent) => sent.map(grantRequest).filter(Boolean);
+const grantRequests = (sent) => withoutCreationRecord(sent, (q) => ({ url: q.path, body: q.body })).map(grantRequest).filter(Boolean);
 const PERSONAS = ['Dispatcher', 'Planner', 'Auditor', 'Clerk', 'Driver'];
 const personasSpec = (names, extra = {}) => personaSpec({ personas: names.map((persona) => ({ persona, jobs: [{ name: 'Work', privileges: [{ entity: 'new_ticket', access: ['read'] }] }], ...(extra[persona] || {}) })) });
 const keysOf = (names) => names.map((n) => `grant:role:${n.toLowerCase()}@root/new_ticket/read=user`);

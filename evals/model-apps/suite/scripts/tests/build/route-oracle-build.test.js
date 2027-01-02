@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const kit = require('../helpers/route-oracle-kit.js');
+const { ofCreationRecord } = require('../helpers/creation-record-requests.js');
 const reach = require('../helpers/build-reach.js');
 const { recordingsSkip } = require('../helpers/recordings-dir.js');
 const parts = require('../helpers/route-oracle-check-parts.js');
@@ -44,7 +45,8 @@ const OFFERLESS = {
 };
 
 const linesOf = (op, name) => kit.linesOf(path.join(ORACLE, op), name);
-const sendsOf = (op, name) => linesOf(op, name).filter((l) => l.ev === 'send');
+// Without those of the solution's creation record, which a build that creates something sends when its own work is done.
+const sendsOf = (op, name) => linesOf(op, name).filter((l) => l.ev === 'send' && !ofCreationRecord(l));
 const endOf = (op, name) => linesOf(op, name).find((l) => l.ev === 'end');
 // `GET /workflows(…)?$select=…` style: the method and the path below the API root, so a check reads as the request it names.
 const route = (s) => `${s.method} ${s.url.replace(/^https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.\d/, '')}`;
@@ -54,7 +56,7 @@ const sent = (op, name, re) => sendsOf(op, name).filter((s) => re.test(route(s))
 function exchanges(op, name, re) {
   const lines = linesOf(op, name);
   const answers = new Map(lines.filter((l) => l.ev === 'answer').map((l) => [`${l.op}#${l.call}#${l.attempt}`, l]));
-  return lines.filter((l) => l.ev === 'send' && re.test(route(l))).map((s) => {
+  return lines.filter((l) => l.ev === 'send' && re.test(route(l)) && !ofCreationRecord(l)).map((s) => {
     const a = answers.get(`${s.op}#${s.call}#${s.attempt}`);
     return { send: s, call: s.call, attempt: s.attempt, outcome: !a ? 'none' : a.lost ? 'lost' : a.status };
   });
@@ -759,7 +761,7 @@ test('a theme write refused before its handoff stays unreachable — a unit addi
     assert.ok(names.includes(name), name);
     const lines = linesOf('build', name);
     const answers = new Map(lines.filter((l) => l.ev === 'answer').map((l) => [`${l.op}#${l.call}#${l.attempt}`, l]));
-    const writes = lines.filter((l) => l.ev === 'offer' && l.call !== 'get' && THEME_TARGET.test(pathOf(l.url))).map((offer) => {
+    const writes = lines.filter((l) => l.ev === 'offer' && l.call !== 'get' && THEME_TARGET.test(pathOf(l.url)) && !ofCreationRecord(l)).map((offer) => {
       const sends = lines.filter((l) => l.ev === 'send' && l.offer === offer.o);
       assert.equal(sends.length, 1, `${name}: o${offer.o} ${offer.call} ${pathOf(offer.url)} is handed to the transport once`);
       const verdicts = lines.filter((l) => l.ev === 'gate' && l.op === sends[0].op).map((l) => `${l.gate}:${l.verdict}`);

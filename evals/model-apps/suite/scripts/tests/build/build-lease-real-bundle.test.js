@@ -18,6 +18,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, ICON_SVG } = require('../helpers/lifecycle-harness.js');
 const { appUniqueName } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
@@ -244,7 +245,7 @@ const ALONE = {
 //   PATCH /EntityDefinitions(LogicalName='contoso_project')/Attributes(3f…)  ->  'PATCH /EntityDefinitions()/Attributes()'
 const multiset = (requests) => {
   const out = {};
-  for (const r of requests) {
+  for (const r of withoutCreationRecord(requests, (one) => ({ url: one.path, body: one.body }))) {
     const key = `${r.method} ${r.path.replace(/\([^)]*\)/g, '()')}`;
     out[key] = (out[key] || 0) + 1;
   }

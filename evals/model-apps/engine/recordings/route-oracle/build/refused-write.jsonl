@@ -124,6 +124,11 @@
 {"ev":"mark","op":"renameSync","path":"<run>/app/.maker-workspace/build-status.json","from":"<run>/app/.maker-workspace/.build-status.json.<pid>.d9a63567.tmp"}
 {"ev":"barrier","act":"allowTables","args":[[],"lookup label repair"],"answer":[]}
 {"ev":"barrier","act":"allowTables","args":[[],"definition change"],"answer":[]}
+{"ev":"mark","op":"openSync","path":"<run>/app/.maker-workspace/creation-record.1f981b68de7f1d89023f370132c797ce0e907c542d0dc00094f78ee3fe43eb2c.json.<pid>.1735689600000.build.tmp","flags":"w"}
+{"ev":"mark","op":"writeFileSync","path":"<run>/app/.maker-workspace/creation-record.1f981b68de7f1d89023f370132c797ce0e907c542d0dc00094f78ee3fe43eb2c.json.<pid>.1735689600000.build.tmp","data":{"text":"{\"version\":1,\"solution\":\"f0e00000-0000-4000-8000-000000000877\",\"owed\":true,\"saved\":null,\"entries\":[{\"kind\":\"table\",\"id\":\"f0e00000-0000-4000-8000-000000000878\",\"name\":\"contoso_project\",\"at\":\"2025-01-01T00:00:00.000Z\",\"answeredAt\":null,\"run\":\"73f7f3bd-e656-826d-acf1-badc041e3fd7\",\"appName\":\"contoso_oraclebuild\",\"app\":null}]}\n","bytes":325,"sha256":"e9f755bbfcc09f9741221ae2857c680d475ae69878a640b7bd627a7c5782fa04"}}
+{"ev":"mark","op":"fsyncSync","path":"<run>/app/.maker-workspace/creation-record.1f981b68de7f1d89023f370132c797ce0e907c542d0dc00094f78ee3fe43eb2c.json.<pid>.1735689600000.build.tmp"}
+{"ev":"mark","op":"closeSync","path":"<run>/app/.maker-workspace/creation-record.1f981b68de7f1d89023f370132c797ce0e907c542d0dc00094f78ee3fe43eb2c.json.<pid>.1735689600000.build.tmp"}
+{"ev":"mark","op":"renameSync","path":"<run>/app/.maker-workspace/creation-record.1f981b68de7f1d89023f370132c797ce0e907c542d0dc00094f78ee3fe43eb2c.json","from":"<run>/app/.maker-workspace/creation-record.1f981b68de7f1d89023f370132c797ce0e907c542d0dc00094f78ee3fe43eb2c.json.<pid>.1735689600000.build.tmp"}
 {"ev":"stderr","text":"\n▶ views\n"}
 {"ev":"mark","op":"appendFileSync","path":"<run>/app/.maker-workspace/build-log.jsonl","data":{"text":"{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"views\",\"status\":\"start\",\"label\":\"view \\\"Open Projects\\\"\",\"n\":3,\"total\":6}\n","bytes":131,"sha256":"32c8d3bf06610a1095d9f776da3d95361acca6a7edb3daa92ccc085bf16a8e26"}}
 {"ev":"mark","op":"openSync","path":"<run>/app/.maker-workspace/.build-status.json.<pid>.3fa256e4.tmp","flags":"wx"}
@@ -195,6 +200,7 @@
 {"ev":"dir","path":"<run>/app/.maker-workspace/charts"}
 {"ev":"dir","path":"<run>/app/.maker-workspace/commands"}
 {"ev":"dir","path":"<run>/app/.maker-workspace/connection-references"}
+{"ev":"file","path":"<run>/app/.maker-workspace/creation-record.1f981b68de7f1d89023f370132c797ce0e907c542d0dc00094f78ee3fe43eb2c.json","text":"{\"version\":1,\"solution\":\"f0e00000-0000-4000-8000-000000000877\",\"owed\":true,\"saved\":null,\"entries\":[{\"kind\":\"table\",\"id\":\"f0e00000-0000-4000-8000-000000000878\",\"name\":\"contoso_project\",\"at\":\"2025-01-01T00:00:00.000Z\",\"answeredAt\":null,\"run\":\"73f7f3bd-e656-826d-acf1-badc041e3fd7\",\"appName\":\"contoso_oraclebuild\",\"app\":null}]}\n","bytes":325,"sha256":"e9f755bbfcc09f9741221ae2857c680d475ae69878a640b7bd627a7c5782fa04"}
 {"ev":"dir","path":"<run>/app/.maker-workspace/custom-apis"}
 {"ev":"dir","path":"<run>/app/.maker-workspace/dashboards"}
 {"ev":"dir","path":"<run>/app/.maker-workspace/duplicate-rules"}

@@ -67,7 +67,7 @@ function differencesOf(cli, a, b, basePlugin, headPlugin) {
   withVersionOf(b, versionOf(headPlugin), versionOf(basePlugin));
   for (const s of [a, b].flatMap((r) => Object.values(r.scenarios))) for (const at of s.absent ? [] : [s, s.origins && s.origins.marked]) for (const part of DRAWN_IN) if (at && at[part]) at[part] = at[part].map(withoutDrawn);
   const { differences: raw, refused } = cli.compareRenumbered(a, b);
-  return { differences: withoutVolatile(access.apart(namedRecords(raw, [a, b]))), refused };
+  return { differences: withoutVolatile(access.apart(creationRecordNamed(namedRecords(raw, [a, b])))), refused };
 }
 
 /**
@@ -88,6 +88,25 @@ function namedRecords(differences, recordings) {
   return out.map(({ record, ...d }) => d);
 }
 
+/**
+ * Names what a build sends and keeps for the solution's creation record. The record's own id and that of the run in it are derived from ids the fake draws, so what
+ * holds them is not the same in two runs of one version:
+ *   requests added "GET /api/data/v9.0/webresourceset(996a6623-7bc3-88eb-a690-a2861450a143)?$select=webresourceid,name,…", then "POST /api/data/v9.0/webresourceset"
+ *   fileOps added "writeFile fd:<RUN>\\workspace\\creation-record.<64 hex>.json.<pid>.1735689600000.build.tmp data d9be19f5bbdfd9b7 -> ok"
+ * The calls, their order and number, and a file's name and mode stay. What the record says is held by the suite (creation-record.test.js).
+ */
+function creationRecordNamed(differences) {
+  const READ = /(\/webresourceset\()[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}(?=\))/;
+  const read = (d) => d && d.part === 'requests' && READ.test(d.subject);
+  const inFile = (v) => (typeof v === 'string' ? v.replace(/ [0-9a-f]{16}(?= -> | access |$)/, ' <an id derived in the run>') : v);
+  return differences.map((d, i) => {
+    if (d.change === 'added' && read(d)) return { ...d, subject: d.subject.replace(READ, '$1<creation record>'), after: '<creation record>' };
+    const before = differences[i - 1];
+    if (d.change === 'added' && d.part === 'requests' && /^POST \S+\/webresourceset$/.test(d.subject) && read(before) && before.scenario === d.scenario && before.at + 1 === d.at) return { ...d, after: '<creation record>' };
+    if (d.part === 'fileOps' && /^writeFile fd:\S+[\\/]creation-record\.[0-9a-f]{64}\.json\./.test(d.subject)) return { ...d, subject: inFile(d.subject), before: inFile(d.before), after: inFile(d.after) };
+    return d.part === 'files' && /^workspace\/creation-record\.[0-9a-f]{64}\.json$/.test(d.subject) ? { ...d, before: inFile(d.before), after: inFile(d.after) } : d;
+  });
+}
 /**
  * Takes out what differs between two runs of ONE version too: PowerShell's own cache, the bytes of npm's compile cache, and two `az` processes started
  * together that ended in the other order, which the recorder shows as one token line removed and the same line added:
@@ -136,4 +155,4 @@ function judged(cli, all, entries, scenarioIds, { platform = process.platform, w
   return { problems, verdict: { ...verdict, stale: verdict.stale.map(rowOf), overBroad: verdict.overBroad.map(rowOf) } };
 }
 
-module.exports = { differencesOf, stopsOf, withVersionOf, withoutDrawn, entriesWithoutDrawn, namedRecords, withoutVolatile, judged };
+module.exports = { differencesOf, stopsOf, withVersionOf, withoutDrawn, entriesWithoutDrawn, namedRecords, creationRecordNamed, withoutVolatile, judged };

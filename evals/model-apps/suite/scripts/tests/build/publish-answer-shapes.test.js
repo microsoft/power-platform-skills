@@ -387,10 +387,11 @@ const REFRESH_ROWS = [
     `app-shell failed: ${APP_PUSH_LOST} Once the cause is cleared, run the same command again: it finishes the app this build created, or makes it when it is not there. If somebody changed the app since, that run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.`,
   ]],
   ['combined falls back to TA \u2014 refresh unavailable: DWTAETA, exit 0, three credentials', AT.combined, [], 'unavailable for a moment', 'D W T A E T A', 0, 3, [BUILT]],
-  ['combined falls back to TA \u2014 lapsed: exit 0, four credentials, both target warnings', AT.combined, [], 'lapsed', 'D W T A E', 0, 4, TA_WARNINGS],
+  // Once the sign-in has lapsed, the last token asked for is the one for the solution's creation record, which then says that it got no answer.
+  ['combined falls back to TA \u2014 lapsed: exit 0, five credentials, both target warnings', AT.combined, [], 'lapsed', 'D W T A E', 0, 5, TA_WARNINGS],
   // A later 401 of the same publish whose refresh fails: the first refresh is had, the second is not.
   ['combined falls back to TA \u2014 second refresh unavailable: DWTAEETA, exit 0, four credentials', AT.combined, ['token'], 'unavailable for a moment', 'D W T A E E T A', 0, 4, [BUILT]],
-  ['combined falls back to TA \u2014 second refresh lapsed: DWTAEE, exit 0, five credentials, both target warnings', AT.combined, ['token'], 'lapsed', 'D W T A E E', 0, 5, TA_WARNINGS],
+  ['combined falls back to TA \u2014 second refresh lapsed: DWTAEE, exit 0, six credentials, both target warnings', AT.combined, ['token'], 'lapsed', 'D W T A E E', 0, 6, TA_WARNINGS],
   ['sequential fallback warns once and publishes the recovered app once', AT.combined, [], 'first fallback credential refused', 'D W T A E A', 0, 4, [
     targetNoToken('default views of contoso_project, form Project, view Open Projects'), BUILT,
   ]],
@@ -414,7 +415,7 @@ for (const [title, xml, before, signIn, published, exit, azCalls, said] of REFRE
       Object.fromEntries(rows.map((row) => [row.at, { published: row.published.split(' ').map((k) => PUBLISHED[k]), exit: row.exit, tokenRequests: row.azCalls }])),
     );
     rows.forEach((row, n) => {
-      const said = runs[n].stderr.split('\n').filter((l) => /\u26a0|\u2717|\u2713 build complete|failed:|stopped|may still|waiting/.test(l));
+      const said = runs[n].stderr.split('\n').filter((l) => /\u26a0|\u2717|\u2713 build complete|failed:|stopped|may still|waiting/.test(l) && !l.startsWith("\u26a0 The app builder's list of what it created"));
       assert.deepEqual(said, row.said, `${row.at}: what the build said`);
       assert.equal(/publish-owed|may still take effect|waiting \d+ s/.test(runs[n].stderr + runs[n].stdout), false, `${row.at}: ${runs[n].stderr.slice(-800)}`);
     });

@@ -154,6 +154,8 @@ async function todays(spec) {
 // `opts.workspaceDir` and `opts.env`: three reads more at each, with the same turns, requests, order and rows.
 // Known platform collection names now save one lookup (nine turns) per artifact type.
 const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 244;
+// The build asks, once its steps are over, whether the workspace owes the solution's creation record anything: one read more of `env` and `workspaceDir`, with the same
+// turns, requests, order and rows.
 const TODAY = Object.freeze({
   'two views on one table': { reads: 'd4373c7f1a6cfd81', turns: 3985, order: '9bd7e746b7b1a965', requests: 'e98696d3d5c4a510', rows: 'e546e3de0224b5dd' },
   'two views on two tables': { reads: 'd4373c7f1a6cfd81', turns: 4008, order: '9bd7e746b7b1a965', requests: 'b8feff1934d1097b', rows: 'c17f7f2b1987eeba' },

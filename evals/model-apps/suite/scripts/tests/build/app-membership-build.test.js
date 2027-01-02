@@ -52,7 +52,8 @@ for (const publish of [false, true]) {
 test('omitted membership directives cost no component reads or extra publish', async () => {
   const fake = membershipSdk();
   await runSdkBuild(membershipSpec({ hidden: false, mainForms: false }), { sdk: fake.sdk, apply: true, phases: ['app-shell'] });
-  assert.ok(!fake.events.some(([event]) => event === 'get' || event === 'post'));
+  // The build made an app, so the solution's creation record (creation-record.test.js) asks at the end which organization this is; the double does not say, which ends it.
+  assert.deepEqual(fake.events.filter(([event]) => event === 'get' || event === 'post'), [['get', '/WhoAmI()']]);
   assert.equal(fake.pushes[0].components.mainFormsByTable, undefined);
 });
 
