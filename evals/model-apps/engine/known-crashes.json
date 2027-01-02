@@ -1,7 +1,7 @@
 {
   "description": [
     "The App Spec contract corpus specs on which an engine authoring operation throws under both the local and the hosting profile, as \"<fixture> | <operation> | OPERATION_FAILED\" -> the error the operation threw.",
-    "Each is a malformed spec shape (a non-array where a list is expected, a null entry, a name that is not a string) that the renderer or validator does not guard against; the command line crashes on the same specs the same way (scripts/tests/cli-crash-stderr.test.js in the plugin pins what it prints).",
+    "Each is a malformed spec shape (a non-array where a list is expected, a null entry, a name that is not a string) that the renderer or validator does not guard against; the command line crashes on the same specs the same way (scripts/tests/cli/cli-crash-stderr.test.js in the plugin pins what it prints).",
     "run-engine-parity.js counts these apart from the answers that agree. The list only shrinks: a crash missing from it fails the fixture, and so does a listed crash that no longer happens until its line is removed. Do not add to it to make a run pass."
   ],
   "crashes": {}

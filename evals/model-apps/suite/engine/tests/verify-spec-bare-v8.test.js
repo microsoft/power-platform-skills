@@ -1,7 +1,7 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The verify pass (engine/verify/verify-spec.js and its family modules) runs in a bare V8 realm with no Node (helpers/bare-vm.js): every
 // pass recorded from the code before it moved into the engine (scripts/tests/golden/verify-spec-goldens.json.gz; the same records
-// scripts/tests/verify-spec-goldens.test.js replays on Node through the old path) is replayed in the realm over its recorded reads and
+// scripts/tests/build/verify-spec-goldens.test.js replays on Node through the old path) is replayed in the realm over its recorded reads and
 // the host's ports in memory — each answering what the recorded pass's port answered, call by call — and reports what it reported, or
 // throws what it threw, taking the same reads in the same order and every recorded port answer. The app-scope AI proof is the engine's
 // own (engine/features/app/ai-app-settings.js) over a wait that settles at once: its reads are recorded reads too. A module that

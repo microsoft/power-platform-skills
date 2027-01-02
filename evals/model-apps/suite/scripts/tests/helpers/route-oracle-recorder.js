@@ -1220,6 +1220,15 @@ function installChild(configFile) {
       quiet = joinPending.size === 0 ? quiet + 1 : 0;
     }
   };
+  // Nothing of the run is under way: every request it sent is answered, and the join after the last answer brought no new one. A back-off
+  // ends here (route-parity-clock.js), never at a moment of the machine's clock.
+  const runSettled = async () => {
+    for (let last = null; last !== settledChain;) {
+      last = settledChain;
+      await last;
+      await fsSettled();
+    }
+  };
   // What a cancel port's isCancelled() answered, or how it failed: the one fact of it a send depends on.
   const cancelAnswer = (cancelPort) => {
     try { return cancelPort.isCancelled(); } catch (error) { return { threw: (error && error.name) || 'error' }; }
@@ -1355,7 +1364,7 @@ function installChild(configFile) {
     // child freezes Date.now (fixRun), and the engine's node clock re-arms until now() passes a backoff's end, so a retry's wait
     // would never elapse. Only the HTTP client's backoffs are made logical; no file is written (no workDir), so the run's own
     // marks are all it records.
-    if (config.productRoute) require('./route-parity-clock.js').installRouteClock({ Module, pluginDir: config.pluginDir, logical: true, epoch: FIXED.time });
+    if (config.productRoute) require('./route-parity-clock.js').installRouteClock({ Module, pluginDir: config.pluginDir, logical: true, epoch: FIXED.time, settle: config.answerTurn === 'settled' ? runSettled : null });
     const { createNodeRequest } = require('./route-parity-node-request.js');
     require('node:https').request = createNodeRequest({
       origin: config.environment,
@@ -1680,19 +1689,20 @@ function childEnv(dirs, fakeAz, extra) {
   return env;
 }
 
-function spawnChild(args, { cwd, env, dirs }) {
+function spawnChild(args, { cwd, env, dirs, timeoutMs = RUN_LIMIT_MS }) {
   const { spawn } = require('node:child_process');
   const outFd = fs.openSync(dirs.stdout, 'w');
   const errFd = fs.openSync(dirs.stderr, 'w');
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', outFd, errFd], windowsHide: true });
-    const timer = setTimeout(() => child.kill('SIGKILL'), RUN_LIMIT_MS);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = child.kill('SIGKILL'); }, timeoutMs);
     child.on('error', (error) => { clearTimeout(timer); reject(error); });
     child.on('close', (status, signal) => {
       clearTimeout(timer);
       fs.closeSync(outFd);
       fs.closeSync(errFd);
-      resolve({ status, signal });
+      resolve({ status, signal, timedOut });
     });
   });
 }
@@ -1785,7 +1795,7 @@ async function seedInputs({ scenarioModule, scenario, workDir, seed, pluginDir =
  * the build command line's child is given (buildRoutePreloads). `firstPreloads` are `--require`d BEFORE the recorder: an observer that must be
  * in place before the recorder itself loads a module of the plugin (helpers/publish-trace-preload.js).
  */
-async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], firstPreloads = [], deny = [], pluginDir = PLUGIN_DIR, evidence = false, supply = null, buildRoute, credentials = null }) {
+async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], firstPreloads = [], deny = [], pluginDir = PLUGIN_DIR, evidence = false, supply = null, buildRoute, credentials = null, timeoutMs = RUN_LIMIT_MS }) {
   const routePreloads = buildRoutePreloads(header.source.entry, buildRoute);
   const dirs = runFolders(workDir);
   writeInputs(dirs, header.inputs.files);
@@ -1825,17 +1835,19 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   const cwd = path.join(dirs.run, ...header.inputs.cwd.replace(/^<run>\/?/, '').split('/').filter(Boolean));
   // The route preload is the last, outermost loader hook, so a passive witness among `preloads` still observes the selector itself.
   const args = [...firstPreloads.flatMap((p) => ['--require', p]), '--require', recorder, ...[...preloads, ...routePreloads].flatMap((p) => ['--require', p]), entryFile(pluginDir, header.source.entry), ...header.inputs.argv];
-  const exit = await spawnChild(args, { cwd, env, dirs });
+  const exit = await spawnChild(args, { cwd, env, dirs, timeoutMs });
   // The recorder opens the events file as the child starts, so a child with none died before that (a module that failed to load, or
   // a process Windows could not start): say how it ended and what it printed, not only that the file is missing.
   if (!fs.existsSync(dirs.events)) {
     const stderr = fs.existsSync(dirs.stderr) ? fs.readFileSync(dirs.stderr, 'utf8').slice(-2000) : '';
-    throw new Error(`the child wrote no events (status ${exit.status}, signal ${exit.signal}); its stderr: ${stderr || '(empty)'}`);
+    const ended = exit.timedOut ? `deadline ${timeoutMs} ms expired` : `status ${exit.status}, signal ${exit.signal}`;
+    throw new Error(`${header.scenario}: the child wrote no events (${ended}); its stderr: ${stderr || '(empty)'}`);
   }
   const events = fs.readFileSync(dirs.events, 'utf8').split('\n').filter(Boolean).flatMap((line) => {
     try { return [JSON.parse(line)]; } catch { return []; } // a line cut short by a kill is not an event
   });
   await waitForSpawned(events.filter((e) => e.ev === 'spawned').map((e) => e.pid));
+  if (exit.timedOut) throw new Error(`${header.scenario}: recorder deadline ${timeoutMs} ms expired after ${events.filter((e) => e.ev === 'send').length} sends`);
   // A sidecar line a kill cut short is no evidence; the comparison then finds that evidence missing.
   const sidecar = !evidence ? null : (fs.existsSync(config.evidence) ? fs.readFileSync(config.evidence, 'utf8') : '').split('\n').filter(Boolean).flatMap((line) => {
     try { return [JSON.parse(line)]; } catch { return []; }

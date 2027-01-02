@@ -69,12 +69,28 @@ async function unlessPaused(headroomMs, attempt, tries = 6) {
   }
 }
 
+// How long this process stood still since the call, in ms: each gap between two beats that is longer than a timer's own coarseness (about 16 ms on
+// Windows). A bound on real time allows for exactly that and no more, so a slow machine is given what it took and a port is not.
+function watchPauses() {
+  let last = performance.now();
+  let total = 0;
+  const beat = () => { const at = performance.now(); if (at - last > 20) total += at - last; last = at; };
+  const timer = setInterval(beat, 5);
+  return { total: () => { beat(); return total; }, stop: () => clearInterval(timer) };
+}
+
 function registerHttpConformance(label, makeFixture) {
   const call = (fixture, url, overrides = {}) => ({
     method: 'GET', url, headers: {}, audience: fixture.audience, deadlineMs: fixture.now() + 30_000, maxResponseBytes: 1_000_000,
     cancel: createCancelController().signal, ...overrides,
   });
   const shaped = (outcome) => { assert.deepEqual(checkHttpOutcome(outcome), [], `the outcome breaks the contract: ${JSON.stringify(outcome)}`); return outcome; };
+  // An answered call first, so the host holds an open connection to the server and the call a case judges is on the wire at once. The bounds of the cases below
+  // are short, and they hold the making of a connection too: on a busy machine it alone can outlast one (the call is then not-sent, rightly), and the
+  // server's process, which is the case's own, can stand still between accepting a connection and its client hearing of it, which restarts an idle bound that late.
+  const connected = async (f) => { assert.equal(shaped(await f.port.send(call(f, f.serve('ok').url))).kind, 'reply'); };
+  // A bound can also end a call before this process has read the request the host sent: it is given the time to arrive.
+  const arrived = async (f, hits, count = 1) => { for (let waited = 0; hits() < count && waited < 200; waited += 1) await f.elapse(50); assert.equal(hits(), count); };
   const run = (name, body) => test(`${label}: http: ${name}`, async () => {
     const fixture = await makeFixture();
     const expected = { contract: 0, url: 0, unmet: 0 };
@@ -138,32 +154,42 @@ function registerHttpConformance(label, makeFixture) {
   });
 
   run('after a possible dispatch it is never not-sent: a deadline that expires waiting is no-answer timeout', async (f) => {
+    await connected(f);
     const { url, hits } = f.serve('silent');
     const pending = f.port.send(call(f, url, { deadlineMs: f.now() + 200 }));
     await f.elapse(250);
     const outcome = shaped(await pending);
     assert.deepEqual([outcome.kind, outcome.cause, outcome.phase], ['no-answer', 'timeout', 'before-headers']);
-    assert.equal(hits(), 1);
+    await arrived(f, hits);
   });
 
   // idleMs is advisory: a port that declares `idleTimeout: true` honours it, one that declares false (or nothing) ignores it.
   run('an honoured idleMs ends a silent wait as no-answer timeout before the deadline; an ignored one leaves it to the deadline', async (f) => {
+    await connected(f);
     const { url, hits } = f.serve('silent');
     const honoured = f.port.idleTimeout === true;
-    let settled = false;
-    const pending = f.port.send(call(f, url, { deadlineMs: f.now() + 600, idleMs: 100 }));
-    pending.then(() => { settled = true; });
-    await f.elapse(300);
-    assert.equal(settled, honoured, honoured ? 'the idle bound ended the wait' : 'a port that declares no idleTimeout waited on');
-    await f.elapse(400);
-    const outcome = shaped(await pending);
-    assert.deepEqual([outcome.kind, outcome.cause, outcome.phase], ['no-answer', 'timeout', 'before-headers']);
-    assert.equal(hits(), 1);
+    // A deadline far off for a port that honours the bound: whatever the machine does, only the bound can have ended the wait before it.
+    const started = f.now();
+    const deadlineMs = started + (honoured ? 10_000 : 600);
+    const pauses = watchPauses();
+    try {
+      let ended = null;
+      const pending = f.port.send(call(f, url, { deadlineMs, idleMs: 100 }));
+      pending.then(() => { ended = f.now(); });
+      while (ended === null && f.now() < deadlineMs + 100) await f.elapse(25);
+      const outcome = shaped(await pending);
+      assert.deepEqual([outcome.kind, outcome.cause, outcome.phase], ['no-answer', 'timeout', 'before-headers']);
+      const [took, still] = [ended - started, pauses.total()];
+      if (honoured) assert.ok(ended < deadlineMs && took <= 300 + still, `the idle bound of 100 ms ended the wait after ${Math.round(took)} ms, of which this process stood still for ${Math.round(still)} ms`);
+      else assert.ok(ended >= deadlineMs, 'a port that declares no idleTimeout waited on');
+    } finally { pauses.stop(); }
+    await arrived(f, hits);
   });
 
   run('an honoured idleMs bounds inactivity, not the attempt: an answer whose bytes keep arriving inside it is a reply however long it takes', async (f) => {
     const served = f.serve('trickle');
     if (served === null) return; // this fixture cannot make an answer arrive in pieces
+    await connected(f);
     await unlessPaused(TRICKLE.idleMs - TRICKLE.gapMs, async (attempt) => {
       const started = f.now();
       const outcome = shaped(await f.port.send(call(f, served.url, { idleMs: TRICKLE.idleMs })));
@@ -171,28 +197,33 @@ function registerHttpConformance(label, makeFixture) {
       assert.equal(outcome.kind, 'reply', `the trickle ended as ${JSON.stringify(outcome)}`);
       assert.deepEqual([outcome.status, Buffer.from(outcome.body).toString('utf8')], [200, 'x'.repeat(TRICKLE.bytes)]);
       assert.ok(f.now() - started > TRICKLE.idleMs, 'the answer outlasted idleMs, or it proves nothing');
-      assert.equal(served.hits(), attempt);
+      await arrived(f, served.hits, attempt);
     });
   });
 
   run('an honoured idleMs ends an answer whose bytes stop for longer than it: no-answer timeout during the body; an ignored one waits for the rest', async (f) => {
     // The control of the case above: the same answer with one gap of three times idleMs is an idle failure, so a reply there is
-    // not a port that ignores inactivity. A loaded machine cannot turn this one: a pause only makes the gap longer.
+    // not a port that ignores inactivity. Within the body a pause of this process only makes the gap longer; before the answer begins
+    // one can end the wait there, which proves nothing either way.
     const served = f.serve('paused');
     if (served === null) return; // this fixture cannot make an answer arrive in pieces
-    const outcome = shaped(await f.port.send(call(f, served.url, { idleMs: TRICKLE.idleMs })));
-    if (f.port.idleTimeout === true) assert.deepEqual([outcome.kind, outcome.cause, outcome.phase], ['no-answer', 'timeout', 'during-body'], JSON.stringify(outcome));
-    else assert.deepEqual([outcome.kind, outcome.status, Buffer.from(outcome.body).toString('utf8')], ['reply', 200, 'x'.repeat(TRICKLE.bytes)]);
-    assert.equal(served.hits(), 1);
+    await connected(f);
+    await unlessPaused(TRICKLE.idleMs - TRICKLE.gapMs, async (attempt) => {
+      const outcome = shaped(await f.port.send(call(f, served.url, { idleMs: TRICKLE.idleMs })));
+      if (f.port.idleTimeout === true) assert.deepEqual([outcome.kind, outcome.cause, outcome.phase], ['no-answer', 'timeout', 'during-body'], JSON.stringify(outcome));
+      else assert.deepEqual([outcome.kind, outcome.status, Buffer.from(outcome.body).toString('utf8')], ['reply', 200, 'x'.repeat(TRICKLE.bytes)]);
+      await arrived(f, served.hits, attempt);
+    });
   });
 
   run('idleMs never extends deadlineMs: the deadline ends a silent wait however long the idle bound', async (f) => {
+    await connected(f);
     const { url, hits } = f.serve('silent');
     const pending = f.port.send(call(f, url, { deadlineMs: f.now() + 200, idleMs: 3_600_000 }));
     await f.elapse(250);
     const outcome = shaped(await pending);
     assert.deepEqual([outcome.kind, outcome.cause, outcome.phase], ['no-answer', 'timeout', 'before-headers']);
-    assert.equal(hits(), 1);
+    await arrived(f, hits);
   });
 
   run('an idleMs the answer never runs into changes no outcome: the reply and the byte limit are as without it', async (f) => {

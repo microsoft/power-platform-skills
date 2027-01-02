@@ -3,12 +3,13 @@
 // it. It writes a tape: what the process asked of the world that the run's files and output do not show, one JSON line per event, to the
 // file CLI_DIFFERENTIAL_TAPE names (opened here, at load, and written with the fs functions as they were before any other preload).
 //
-// IT OBSERVES, and makes three things deterministic. No listener is added to anything that can emit 'error' (a request with no error
+// IT OBSERVES, and makes four things deterministic. No listener is added to anything that can emit 'error' (a request with no error
 // handler of its own must still crash the command as it does without the recorder), no header is added or changed, no request is delayed
 // or reordered here (the fake service decides when it answers: cli-differential.js answerSequencer). Each observation wraps the call or the
 // `emit` it observes and hands the call on unchanged, with the same receiver, arguments and answer. What it changes, so that two runs of a
 // tree do the same: Math.random is seeded, crypto.randomBytes answers derived bytes, and Date reads a virtual clock (see below), which a
-// child process the command starts gets too (its environment gains NODE_OPTIONS and CLI_DIFFERENTIAL_CLOCK_AT: cli-differential-clock.js).
+// child process the command starts gets too (its environment gains NODE_OPTIONS and CLI_DIFFERENTIAL_CLOCK_AT: cli-differential-clock.js), and a request
+// times out when the scenario says so, never because the machine was slow (NO ANSWER below).
 //
 // What the tape holds, and why:
 //   rand      every Math.random() draw. Math.random is replaced by a seeded generator (CLI_DIFFERENTIAL_SEED; mulberry32): the product's
@@ -38,6 +39,7 @@
 //   request   every node:http / node:https request in the order the command made them (its dispatch order), with the requests of this
 //             process still open at that moment; `sent` its raw header block and body bytes once ended; `response` the status;
 //             `done` how it ended (the answer read to its end, an error and its code, closed early). Open lasts from creation until done.
+//             `timeout` that it was told its socket was quiet for longer than the limit in force (NO ANSWER below).
 //             `settled` that the process has done everything it does in reply (SETTLED below): the fake answers the next request then.
 // Writes are synchronous, so the tape is whole even when the process exits abruptly.
 const fs = require('node:fs');
@@ -173,20 +175,30 @@ if (TAPE) {
     for (const file of before) {
       let text = '';
       try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
-      for (const m of text.matchAll(/^\{"e":"clock","at":(\d+)\}$/gm)) clockAt = Math.max(clockAt, Number(m[1]) + 1);
+      for (const m of text.matchAll(/^\{"e":"clock","at":(\d+)\}$/gm)) clockAt = Math.max(clockAt, Number(m[1]) + (isMainThread ? 1 : 0));
     }
   } catch { clockAt = EPOCH; }
+  // A THREAD is the same process at the same time, so it moves the tape's clock neither by starting nor by its own waits. Whether the process has one can be the machine's doing (the Windows
+  // access helper's thread, by the account's name in an access list): a later command would otherwise read another time there, and so print another digest of a record that holds it.
   const advance = (to) => {
     if (!(to > clockAt)) return;
     clockAt = to;
-    put({ e: 'clock', at: clockAt });
+    if (isMainThread) put({ e: 'clock', at: clockAt });
   };
-  put({ e: 'clock', at: clockAt });
+  if (isMainThread) put({ e: 'clock', at: clockAt });
   // A scenario with `tickingClock` (CLI_DIFFERENTIAL_CLOCK_TICK=1) moves the clock by 1 ms at EVERY read, so how many times a command reads
   // the clock is in what it writes: a time it stamps a second record with is not the first's. Without it a command could read the clock once
   // more between two waits, and the frozen clock would hide it.
   const TICK = process.env.CLI_DIFFERENTIAL_CLOCK_TICK === '1';
-  installVirtualDate(TICK ? () => { advance(clockAt + 1); return clockAt; } : () => clockAt);
+  // Not counted: the Windows access helper's own time limits (scripts/host/windows-access-helper.js). Whether that program is started, and how often it is waited for, is the machine's doing
+  // (the account's name in an access list), and those reads are compared with a limit, never written or printed.
+  const readForALimit = () => {
+    const held = {};
+    Error.captureStackTrace(held, readForALimit);
+    const caller = held.stack.split('\n').slice(1).find((frame) => !frame.includes(__filename) && !/cli-differential-clock\.js/.test(frame));
+    return caller !== undefined && /[\\/]scripts[\\/]host[\\/]windows-access-helper\.js/.test(caller);
+  };
+  installVirtualDate(TICK ? () => { if (!readForALimit()) advance(clockAt + 1); return clockAt; } : () => clockAt);
   const realAtomicsWait = Atomics.wait;
   Atomics.wait = function wait(array, index, value, timeout) {
     const answer = realAtomicsWait.call(Atomics, array, index, value, timeout);
@@ -374,6 +386,28 @@ if (TAPE) {
     check();
   };
 
+  // NO ANSWER. A socket's inactivity limit (the request's `timeout`, its setTimeout, or else the agent's: Node's global agent gives every socket 5 s) runs on the machine's clock, so on a slow one it ran out while the
+  // fake was still to answer, in one run and not in the next. While a request holds the socket its timer therefore says nothing. What runs the limit out is the scenario: a fault with `{ silent: true }` is never
+  // answered, and the fake (memory-budget.js startService) says that with an informational response, which an HTTP client hands to nobody who did not ask for it:
+  //   HTTP/1.1 102 Processing\r\nx-recorder: silent\r\n\r\n
+  // The limit in force then runs out at once, whatever its length, and the recorder's clock moves by it. With no limit nothing happens, as a command without one would wait for good.
+  // https://nodejs.org/api/http.html#httprequesturl-options-callback (timeout), https://nodejs.org/api/net.html#socketsettimeouttimeout-callback, https://nodejs.org/api/http.html#event-information
+  const ranOut = new WeakSet();
+  const quietTimers = new WeakSet();
+  const holdLimit = (socket) => {
+    if (!socket || quietTimers.has(socket)) return;
+    quietTimers.add(socket);
+    const socketEmit = socket.emit;
+    // An idle socket of the agent's pool has no request (`_httpMessage`), and its timer closes it as ever.
+    socket.emit = function emit(event, ...args) { return event === 'timeout' && this._httpMessage && !ranOut.has(this) ? false : socketEmit.call(this, event, ...args); };
+  };
+  const runOut = (socket) => {
+    if (!socket || !(socket.timeout > 0)) return;
+    advance(clockAt + socket.timeout);
+    ranOut.add(socket);
+    try { socket.emit('timeout'); } finally { ranOut.delete(socket); }
+  };
+
   let requested = 0;  const open = new Set();
   const asBuffer = (chunk, encoding) => {
     if (chunk === undefined || chunk === null || typeof chunk === 'function') return null;
@@ -414,6 +448,8 @@ if (TAPE) {
     };
     const realEmit = req.emit;
     req.emit = function emit(event, ...args) {
+      if (event === 'information' && args[0] && args[0].headers && args[0].headers['x-recorder'] === 'silent') { runOut(this.socket); return true; }
+      if (event === 'socket') holdLimit(args[0]);
       if (event === 'response') {
         const res = args[0];
         put({ e: 'response', n, status: res.statusCode });

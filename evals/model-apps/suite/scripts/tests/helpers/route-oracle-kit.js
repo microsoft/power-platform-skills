@@ -258,6 +258,19 @@ fs.promises.writeFile = async function slowWrite(...args) {
 };
 `;
 
+// A slow machine: each turn of the event loop that was asked for costs 400 ms of processor time, so the few turns a run takes between two
+// answers last longer than the first back-off of a refused read (1 s). Seen on a hosted Windows runner. A check must not see it either.
+const SLOW_TURNS = `'use strict';
+const later = global.setImmediate;
+global.setImmediate = Object.assign(function slowTurn(fn, ...args) {
+  return later((...given) => {
+    const until = process.hrtime.bigint() + 400000000n;
+    while (process.hrtime.bigint() < until);
+    fn(...given);
+  }, ...args);
+}, later);
+`;
+
 // The modules a later change deletes with the old route, one plugin-relative path a line, in fixtures/route-oracle/
 // ROUTE_SWITCHED — the file that change adds. Until then there is no marker and nothing to deny; once the marker is there
 // the list must name what was deleted, so a marker with no module in it is refused rather than read as "deny nothing".
@@ -273,5 +286,5 @@ function deniedAfterSwitch(dir = SCENARIOS) {
 
 module.exports = {
   PLUGIN, RUNNER, ORACLE, tempDir, runner, fixtureNames, linesOf, assertRecordingsWellFormed, copyPlugin,
-  lib, wrapTransport, swapUrls, dropIfMatch, LOWERCASE_MAXVERSION, wrapProductRequest, swapProductUrls, dropProductIfMatch, dropProductBatchHeader, LOWERCASE_PRODUCT_MAXVERSION, DROP_FIRST_FSYNC, UNJOINED_WRITE, KEEP_RECEIPT, UNCOMMITTED_CHAIN, SLOW_DISK, SWITCH_MARKER, deniedAfterSwitch,
+  lib, wrapTransport, swapUrls, dropIfMatch, LOWERCASE_MAXVERSION, wrapProductRequest, swapProductUrls, dropProductIfMatch, dropProductBatchHeader, LOWERCASE_PRODUCT_MAXVERSION, DROP_FIRST_FSYNC, UNJOINED_WRITE, KEEP_RECEIPT, UNCOMMITTED_CHAIN, SLOW_DISK, SLOW_TURNS, SWITCH_MARKER, deniedAfterSwitch,
 };

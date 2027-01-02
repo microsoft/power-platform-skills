@@ -76,4 +76,16 @@ function checkPart(part) {
   });
 }
 
-module.exports = { PARTS, namesOf, partsByRecording, checkPart };
+// One recording of a refused read, on a slow machine: the retry leaves after the answers it was recorded after, however long the turns between them take.
+function checkSlowTurns(op, name) {
+  test(`a slow machine does not move an answer: ${op}/${name} replays identically when each turn of the event loop is slow`, { skip: recordingsSkip('route-oracle') }, (t) => {
+    const work = kit.tempDir(t, 'check-slow-turns');
+    const preload = path.join(work, 'slow-turns.js');
+    fs.writeFileSync(preload, kit.SLOW_TURNS);
+    const { status, out } = kit.runner(['--check', '--operation', op, '--only', name, '--preload', preload], { work });
+    assert.equal(status, 0, out);
+    assert.match(out, new RegExp(`ok {3}${op}/${name}: identical`));
+  });
+}
+
+module.exports = { PARTS, namesOf, partsByRecording, checkPart, checkSlowTurns };

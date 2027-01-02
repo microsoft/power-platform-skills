@@ -25,6 +25,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./temp-dirs.js');
+const { compiling, compileFolder } = require('./powershell-compile.js');
 
 const system32 = () => path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 // `whoami /user /fo csv /nh` prints one line: "contoso\maker","S-1-12-1-1111111111-2222222222-3333333333-4444444444". Asked once a process.
@@ -63,7 +64,7 @@ function whatOneCallLeaves(parent) {
 // SetAccessControl) marks the list auto-inherited, so none of them can make this kind of parent. PowerShell compiles the one declaration it needs (about a second, once a process).
 const LEGACY_WRITE = `
 $ErrorActionPreference = 'Stop'
-$legacy = Add-Type -Namespace ModelAppsTests -Name LegacyAcl -PassThru -MemberDefinition '[DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SetFileSecurityW(string name, int what, byte[] descriptor);'
+${compiling(`$legacy = Add-Type -Namespace ModelAppsTests -Name LegacyAcl -PassThru -MemberDefinition '[DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SetFileSecurityW(string name, int what, byte[] descriptor);'`)}
 $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor $env:LIST
 $bytes = New-Object byte[] $sd.BinaryLength
 $sd.GetBinaryForm($bytes, 0)
@@ -85,7 +86,9 @@ function notAutoInheritedDir(prefix) {
     const list = `D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${userSid()})`;
     // Without the module path of a newer PowerShell this process may have been started from, which Windows PowerShell cannot load its own modules with.
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'));
-    const written = spawnSync(path.join(system32(), 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', LEGACY_WRITE], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: { ...env, DIR: root, LIST: list } });
+    const folder = compileFolder();
+    const written = spawnSync(path.join(system32(), 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', LEGACY_WRITE], { encoding: 'utf8', windowsHide: true, timeout: 120000, env: { ...env, ...folder.env, DIR: root, LIST: list } });
+    folder.remove();
     assert.strictEqual(written.status, 0, `fixture: the folder is given a list that is not auto-inherited: ${written.stderr}`);
     legacyRoot = root;
   }
