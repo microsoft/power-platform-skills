@@ -119,18 +119,21 @@ const settleTurn = (inMaker, way = `put the page back - ${inMaker || 'run the co
 // The stop over a deployed source the base marker does not vouch for, which the upload finds before anything else (page-upload.js). `same`: it is the code file's own, which says neither who
 // saved it nor what else they changed. `held`: the turn has a record, so its command cannot change; whether it arrived is for the maker to see, not to be guessed from a prompt.
 // `differing`: the settings this command gives and the page has otherwise, which replacing writes over beside the source; with another source, only those that are not as this maker knows them either.
-function changedSource({ flags, lines, same, deployedCopy, copyError, held, differing = [] }) {
+// `left`: the page is one an earlier run created and did not finish; what is left of it once it is published in Maker - its placement, or the default views of its tables, and its solution - is said too.
+function changedSource({ flags, lines, same, deployedCopy, copyError, held, left, differing = [] }) {
   const file = flags['code-file'];
   const names = namesOf(differing).join(' and the '), out = leftOut(differing, flags);
   const over = differing.length ? ` That also writes the ${names} this command gives over the ${names} the page has now; with ${out} it keeps ${oneThing(names) ? 'it' : 'them'}.` : '';
+  const placed = !left || !flags['app-id'] ? '' : left.placing ? `, then run ${placePage(flags, flags['page-id'])}` : left.reads ? `, then run ${placePage(flags, flags['page-id'], ' --views-only')} for the default views of the tables it reads` : '';
+  const finish = `${placed}${left && left.solution ? `, and then ${joinSolution(flags, flags['page-id'], left.solution)}` : ''}`;
   return `the deployed page ${flags['page-id']} ${same
     ? `is not as the base marker recorded it: it holds the very source of ${file}, saved by an earlier run of this command whose answer was lost or by someone else \u2014 refusing to update, because what else was changed with it is not known. `
     : `has changed since the base marker was recorded (${lines.added} lines added, ${lines.removed} removed versus ${file}) \u2014 refusing to update, because this upload would discard those edits. `}`
     + (deployedCopy ? `A copy of the deployed page is at ${deployedCopy}. ` : '') + (copyError ? `The deployed copy could not be written (${copyError}). ` : '')
-    + `To keep it, review the page and publish it in Maker${same ? `, and then run ${keepCommand(flags, flags['page-id'])}, which lets your next upload start from the page as it is then${out ? `: make that one with ${out}, or it writes over what you kept` : ''}.${held ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.' : ''}` : '.'} To replace ${held
+    + `To keep it, review the page and publish it in Maker${finish}${same ? `, and then run ${keepCommand(flags, flags['page-id'])}, which lets your next upload start from the page as it is then${out ? `: make that one with ${out}, or it writes over what you kept` : ''}.${held ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.' : ''}` : '.'} To replace ${held
       ? `it, look at the page's history first (in Maker, or in the prompt.txt that genpage.js download writes). If it holds this edit, run this command again with --overwrite-deployed added and --turn-id left out.${over} If it does not, ${settleTurn()}`
       : `the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added.${over}`}`
-    + (same ? ' A compiled output that someone replaced under this same source can stay as it is.' : '');
+    + (same ? ' A compiled output that someone replaced under this same source can stay as it is: uploading this file as it is does not make it again, an upload with a change in it does.' : '');
 }
 // The stop of an ordinary update over a setting that is not as this maker last gave or downloaded it (the base marker's `settings`); nothing was written, and the turn, if there is one, is
 // not bound. `error`: `differing`, the settings as a message names them, and `conflicts`, their keys; `leaveOut`, those keys when something else is left to write without them; `turnOpen`, an

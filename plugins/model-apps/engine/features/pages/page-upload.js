@@ -206,7 +206,7 @@ async function deploy(context) {
     } catch (e) { copyError = e.message; }
     return {
       ok: false, code: 'deployed-changed', pageId: flags['page-id'], appId: flags['app-id'], deployedCopy, lines,
-      error: changedSource({ flags, lines, same, deployedCopy, copyError, held: turnHeld,
+      error: changedSource({ flags, lines, same, deployedCopy, copyError, held: turnHeld, left: completing && { placing: addToSitemap, reads: (page.dataSources || []).length > 0, solution: solutionTarget && !solutionTarget.systemSolution ? solutionTarget.uniqueName : null },
         differing: Object.entries(settingsMarks(contentFieldsOf({ source: checkedText, name: pageName.value || undefined, dataSources: clearDataSources ? [] : flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings }))).filter(([key, mark]) => mark !== now[key] && (same || (known.settings || {})[key] !== now[key])).map(([key]) => key) }),
     };
   };

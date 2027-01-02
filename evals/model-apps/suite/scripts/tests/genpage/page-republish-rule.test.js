@@ -2206,3 +2206,48 @@ for (const what of ['the compiled output alone', 'the model and the compiled out
     }
   });
 }
+
+// Off (what is left of an unfinished page not said in the stop over changed code): a maker who keeps that code and publishes it has a page that is in no app.
+for (const [what, text] of Object.entries({ 'other code': SOURCE.replace('Stock', 'Theirs'), 'the very code of the file': null })) {
+  test(`${what} on a page whose create did not finish, kept as the stop says: the page is placed and live, and the next edit says what it has to`, async () => {
+    const env = world();
+    env.fault = { at: 'page', applied: false };
+    failed(await env.upload(...PLACED, ...TABLE));
+    if (!text) env.edit();
+    env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', text || fs.readFileSync(env.file, 'utf8'));
+    env.sent = [];
+    const out = failed(await env.upload(...PLACED, ...TABLE, '--page-id', env.page()));
+    assert.deepStrictEqual([out.code, env.sent], ['deployed-changed', []]);
+    assert.ok(out.error.includes(`To keep it, review the page and publish it in Maker, then run node scripts/genpage.js add-to-app `), out.error);
+    env.server.otherWorkspacePublishes(env.page());
+    const done = ok(await place(env, out));
+    assert.deepStrictEqual([done.finished, done.kept], [true, ['source']]);
+    assert.ok(env.app.state.publishedXml.includes(env.page()));
+    const theirs = liveSource(env);
+    if (text) {
+      assert.doesNotMatch(out.error, /check --keep/);
+      const next = failed(await edits(env.edit('Stock, next')));
+      assert.deepStrictEqual([next.code, liveSource(env)], ['deployed-changed', theirs]);
+      assert.doesNotMatch(next.error, /add-to-app/, 'a finished page has nothing left');
+      assert.ok(fs.readFileSync(next.deployedCopy, 'utf8').includes('Theirs'));
+    } else {
+      await runKeep(env, out.error);
+      ok(await edits(env.edit('Stock, next')));
+      assert.match(liveSource(env), /Stock, next/);
+    }
+  });
+}
+test('the stop over changed code on an unfinished page names the solution, and the views of a page that is not to be placed', async () => {
+  const { changedSource } = require('../../../../../../plugins/model-apps/engine/features/pages/page-upload-ways.js');
+  const words = (left) => changedSource({ flags: { env: INSTANCE, 'app-id': APP_ID, 'page-id': DRAFT, 'code-file': 'page.tsx' }, lines: { added: 1, removed: 1 }, left });
+  assert.match(words({ placing: true, solution: 'ContosoCore' }), / --code-file page\.tsx, and then node scripts\/add-page-to-solution\.js \S+ ContosoCore --page-ids \S+\. To replace/);
+  assert.match(words(null), /publish it in Maker\. To replace/);
+  for (const [flags, said] of [[PLACED, /in Maker, then run node scripts\/genpage\.js add-to-app [^,]* --code-file \S+\. To replace/], [[], /in Maker, then run node scripts\/genpage\.js add-to-app [^,]* --views-only for the default views of the tables it reads\. To replace/]]) {
+    const env = world();
+    env.fault = { at: 'page', applied: false };
+    failed(await env.upload(...flags, ...TABLE));
+    env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
+    assert.match(failed(await env.upload(...flags, ...TABLE, '--page-id', env.page())).error, said);
+    ok(await env.upload(...flags, ...TABLE, '--page-id', env.page(), '--overwrite-deployed'));
+  }
+});
