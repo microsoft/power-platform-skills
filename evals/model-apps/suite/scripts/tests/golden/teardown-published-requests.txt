@@ -8,7 +8,7 @@ GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName
 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 44444444-4444-4444-8444-444444444444 and componenttype eq 62&$top=1
 GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName
 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555&$top=1
-GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
+GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon&$filter=uniquename eq 'contoso_probe'
 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'
 GET /systemforms?$select=formid,objecttypecode,name,type,formxml
 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml
@@ -55,7 +55,7 @@ GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_probe'&$top=1
 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 33333333-3333-4333-8333-333333333333
 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 44444444-4444-4444-8444-444444444444 and componenttype eq 62&$top=1
 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555
-GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
+GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon&$filter=uniquename eq 'contoso_probe'
 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'
 GET /systemforms?$select=formid,objecttypecode,name,type,formxml
 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml
@@ -107,5 +107,5 @@ GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitem
 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555
 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555
 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555
-GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
+GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon&$filter=uniquename eq 'contoso_probe'
 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'

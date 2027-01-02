@@ -1,4 +1,4 @@
-# 154 requests, 1 publishes
+# 173 requests, 1 publishes
 ## up to publish 1: importexportxml(entities(entity=contoso_project entity=contoso_task))
   4x DELETE /agentconversationmessages(<id>) -> 204
   1x DELETE /roles(<id>) -> 204
@@ -6,13 +6,18 @@
   1x DELETE /savedqueryvisualizations(<id>) -> 204
   5x DELETE /systemforms(<id>) -> 204
   1x DELETE /uxagentprojects(<id>) -> 204
-  1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,IsCustomEntity,IsManaged -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,MetadataId,CreatedOn,IsCustomEntity,IsManaged&$expand=Attributes($select=LogicalName,SchemaName,AttributeOf,IsPrimaryId;$filter=IsCustomAttribute eq true),ManyToOneRelationships($select=MetadataId,SchemaName,ReferencedEntity,ReferencingAttribute,IsCustomRelationship),ManyToManyRelationships($select=MetadataId,SchemaName,IntersectEntityName) -> 200
   2x GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId -> 200
-  1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,IsCustomEntity,IsManaged -> 200
-  1x GET /WhoAmI() -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,CreatedOn,IsCustomEntity,IsManaged&$expand=Attributes($select=LogicalName,SchemaName,AttributeOf,IsPrimaryId;$filter=IsCustomAttribute eq true),ManyToOneRelationships($select=MetadataId,SchemaName,ReferencedEntity,ReferencingAttribute,IsCustomRelationship),ManyToManyRelationships($select=MetadataId,SchemaName,IntersectEntityName) -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_tag_contoso_task')?$select=LogicalName,MetadataId -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,CreatedOn,IsCustomEntity,IsManaged&$expand=Attributes($select=LogicalName,SchemaName,AttributeOf,IsPrimaryId;$filter=IsCustomAttribute eq true),ManyToOneRelationships($select=MetadataId,SchemaName,ReferencedEntity,ReferencingAttribute,IsCustomRelationship),ManyToManyRelationships($select=MetadataId,SchemaName,IntersectEntityName) -> 200
+  4x GET /RetrieveDependenciesForDelete(ObjectId=<id>,ComponentType=1) -> 200
+  1x GET /RetrieveDependenciesForDelete(ObjectId=<id>,ComponentType=60) -> 200
+  2x GET /WhoAmI() -> 200
   3x GET /agentconversationmessages?$select=agentconversationmessageid,message,messagesender,createdon&$filter=_regardingobjectid_value eq <id>&$orderby=createdon asc,versionnumber asc -> 200
   1x GET /appactions?$expand=OnClickEventJavaScriptWebResourceId($select=name,webresourceid),IconWebResourceId($select=name,webresourceid)&$filter=_contextentity_value eq <id> -> 200
   1x GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 -> 200
+  1x GET /appactions?$select=appactionid,name,buttonlabeltext,contextvalue&$filter=appactionid eq <id> or appactionid eq <id> or appactionid eq <id> or appactionid eq <id> -> 200
   1x GET /appactions?$select=appactionid,type,_parentappactionid_value&$filter=_contextentity_value eq <id> -> 200
   1x GET /appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype eq 62 and objectid eq <id> -> 200
   2x GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 -> 200
@@ -21,7 +26,7 @@
   1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq <id> -> 200
   2x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> -> 200
   1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
-  1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_kitchensink' -> 200
+  1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon&$filter=uniquename eq 'contoso_kitchensink' -> 200
   1x GET /appmodules?$select=appmoduleid&$filter=appmoduleroles_association/any(x:x/roleid eq <id>)&$top=1 -> 200
   1x GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
   1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
@@ -32,6 +37,7 @@
   9x GET /savedqueries(<id>)?$select=savedqueryid -> 200
   1x GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name,componentstate&$filter=returnedtypecode eq 'contoso_project' and componentstate ne 0 -> 200
   1x GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name,componentstate&$filter=returnedtypecode eq 'contoso_task' and componentstate ne 0 -> 200
+  1x GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name,returnedtypecode,createdon,canbedeleted&$filter=(returnedtypecode eq 'contoso_tag' or returnedtypecode eq 'contoso_task' or returnedtypecode eq 'contoso_project') -> 200
   1x GET /savedqueries?$select=savedqueryid,name&$filter=name eq 'My Open Tasks' and returnedtypecode eq 'contoso_task' -> 200
   1x GET /savedqueries?$select=savedqueryid,name&$filter=name eq 'Open Projects' and returnedtypecode eq 'contoso_project' -> 200
   1x GET /savedqueries?$select=savedqueryid,name&$filter=name eq 'Open Tasks' and returnedtypecode eq 'contoso_task' -> 200
@@ -41,8 +47,10 @@
   1x GET /savedqueryvisualizations(<id>)?$select=savedqueryvisualizationid -> 200
   1x GET /savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid,name,componentstate&$filter=primaryentitytypecode eq 'contoso_project' and componentstate ne 0 -> 200
   1x GET /savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid,name,componentstate&$filter=primaryentitytypecode eq 'contoso_task' and componentstate ne 0 -> 200
+  1x GET /savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid,name,primaryentitytypecode&$filter=(primaryentitytypecode eq 'contoso_tag' or primaryentitytypecode eq 'contoso_task' or primaryentitytypecode eq 'contoso_project') -> 200
   1x GET /savedqueryvisualizations?$select=savedqueryvisualizationid,name&$filter=name eq 'Projects by Priority' and primaryentitytypecode eq 'contoso_project' -> 200
   1x GET /sitemaps(<id>)?$select=sitemapid -> 200
+  1x GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique&$filter=sitemapid eq <id> -> 200
   1x GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapxml&$filter=sitemapid eq <id>&$top=1 -> 200
   1x GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <id>&$top=1 -> 200
   1x GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq <id> and componenttype eq 60 and (objectid eq <id>)&$top=50 -> 200
@@ -54,6 +62,8 @@
  15x GET /systemforms(<id>)?$select=formid -> 200
   1x GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,componentstate&$filter=objecttypecode eq 'contoso_project' and componentstate ne 0 -> 200
   1x GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,componentstate&$filter=objecttypecode eq 'contoso_task' and componentstate ne 0 -> 200
+  1x GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,objecttypecode,type&$filter=(objecttypecode eq 'contoso_tag' or objecttypecode eq 'contoso_task' or objecttypecode eq 'contoso_project') -> 200
+  1x GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,objecttypecode,type&$filter=formid eq <id> -> 200
   1x GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml -> 200
   1x GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 -> 200
   1x GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 -> 200
@@ -65,7 +75,9 @@
   2x GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <id> -> 200
   2x GET /uxagentprojects(<id>)?$select=uxagentprojectid,name -> 200
   1x GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq <id> -> 200
+  1x GET /webresourceset(<id>)?$select=webresourceid,content,ismanaged -> 200
   1x GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 -> 200
+  1x GET /workflows?$select=workflowid,name,primaryentity&$filter=(primaryentity eq 'contoso_tag' or primaryentity eq 'contoso_task' or primaryentity eq 'contoso_project') and category eq 2 and (type eq 1 or type eq 2) -> 200
   4x PATCH /savedqueries(<id>)?$select=savedqueryid #97e1522c -> 200
   1x POST /$batch -> 200
       > DELETE /appactions(<id>)
@@ -84,6 +96,9 @@
   2x DELETE /RelationshipDefinitions(<id>) -> 204
   1x DELETE /solutions(<id>) -> 204
   4x DELETE /webresourceset(<id>) -> 204
+  1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,MetadataId,IsManaged -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,IsManaged -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,IsManaged -> 200
   3x GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity -> 200
   1x GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_project'&$select=MetadataId -> 200
   1x GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_task'&$select=MetadataId -> 200

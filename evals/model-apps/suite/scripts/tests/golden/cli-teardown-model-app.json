@@ -72,7 +72,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>] [--delete-unproved <id>,<id> --approve <digest>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
     "files": {}
   },
   "contract/missing-spec": {
@@ -91,7 +91,7 @@
     "argv": [],
     "exit": 1,
     "stdout": "",
-    "stderr": "Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
+    "stderr": "Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>] [--delete-unproved <id>,<id> --approve <digest>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
     "files": {}
   },
   "contract/no-az": {
@@ -114,7 +114,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "✗ --spec requires a value\nUsage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
+    "stderr": "✗ --spec requires a value\nUsage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>] [--delete-unproved <id>,<id> --approve <digest>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
     "files": {}
   },
   "contract/unknown-flag": {
@@ -128,7 +128,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>] [--delete-unproved <id>,<id> --approve <digest>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
     "files": {}
   },
   "contract/unparseable-spec": {
@@ -150,7 +150,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
+    "stderr": "Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>] [--delete-unproved <id>,<id> --approve <digest>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
     "files": {}
   },
   "contract/without-spec": {
@@ -160,7 +160,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
+    "stderr": "Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>] [--delete-unproved <id>,<id> --approve <digest>]\n  Note: --workspace names the build's workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.\n",
     "files": {}
   },
   "fake/401": {
