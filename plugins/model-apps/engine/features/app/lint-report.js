@@ -15,6 +15,36 @@
 const { migrateAppSpec, validateAppSpec, VALIDATION_PROFILES } = require('../../contract/app-spec.js');
 const { lintAppSpec } = require('../../contract/spec-lint.js');
 
+/**
+ * One line of advice for each kind of navigation node the spec gives no name: a new app then shows the platform's own word for it (live-verified), and an
+ * app that is there keeps the name it has (sitemap-merge.js). Advice alone, and here alone: the build takes such a spec, and always has.
+ */
+function unnamedNavigation(spec) {
+  const unnamed = { area: [], group: [], entry: [] };
+  const nameless = (text) => text === undefined || text === null || text === '';
+  const listOf = (value) => (Array.isArray(value) ? value : []);
+  listOf(spec && spec.appShell && spec.appShell.areas).forEach((area, a) => {
+    if (!area) return;
+    const where = nameless(area.label) ? `area #${a + 1}` : `area "${area.label}"`;
+    if (nameless(area.label)) unnamed.area.push(`#${a + 1}`);
+    listOf(area.groups).forEach((group, g) => {
+      if (!group) return;
+      if (nameless(group.label)) unnamed.group.push(`#${g + 1} in ${where}`);
+      for (const entry of listOf(group.subAreas)) {
+        if (entry && nameless(entry.title)) unnamed.entry.push(String(entry.entity || entry.dashboard || entry.page || entry.url || 'an entry without a target'));
+      }
+    });
+  });
+  // At most five of one kind are named: a downloaded app can hold dozens of entries without a title.
+  const say = (nodes, one, many, key, shown) => (nodes.length ? [`appShell: ${nodes.length === 1 ? `${one} has` : `${nodes.length} ${many} have`} no ${key} (${nodes.slice(0, 5).join(', ')}`
+    + `${nodes.length > 5 ? ', ...' : ''}). A new app shows ${shown} there; an app that already exists keeps the name it has. Add a ${key} to choose the name.`] : []);
+  return [
+    ...say(unnamed.area, 'a navigation area', 'navigation areas', 'label', '"Unknown" and a number'),
+    ...say(unnamed.group, 'a navigation group', 'navigation groups', 'label', '"New Group"'),
+    ...say(unnamed.entry, 'a navigation entry', 'navigation entries', 'title', '"New Subarea"'),
+  ];
+}
+
 // `profile` selects how strict `validateAppSpec` is. It matters more than it looks: the DEPLOY profile requires every generative
 // page to be implemented (`source.kind: 'tsx'` with a codeFile), which is deliberately not true while pages are still intents.
 // Defaulting to deploy rejected a perfectly normal work-in-progress spec at the two gates the authoring flow actually runs it at,
@@ -62,7 +92,7 @@ function lintReport(rawSpec, opts, { facts, appSourceFileErrors } = {}) {
   ];
   const warnings = [
     ...validationWarnings.map((w) => `schema: ${w}`),
-    ...((lint.warnings || []).map((w) => `lint: ${w}`)),
+    ...[...(lint.warnings || []), ...unnamedNavigation(spec)].map((w) => `lint: ${w}`),
   ];
 
   return { ok: errors.length === 0, profile, errors, warnings, schemaVersion: spec && spec.schemaVersion };

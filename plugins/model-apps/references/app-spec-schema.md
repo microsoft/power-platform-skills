@@ -2078,7 +2078,7 @@ custom control), but the spec validator emits a warning.
   reads — area: `label`, `icon`, `vectorIcon`, `iconDescription`, `groups`; group: `label`,
   `iconDescription`, `subAreas`; subarea: `title`, one target, `icon`, `vectorIcon`, `iconDescription` —
   and anything else is a validation error, so a `title` on an area says "did you mean `label`?" rather
-  than deploying an untitled area. One that is left out is a warning, not an error: a **new** app then shows
+  than deploying an untitled area. One that is left out is no error; `lint-app-spec` warns, because a **new** app then shows
   "New Subarea" for an entry, "New Group" for a group and "Unknown" with a number for an area.
 - **Rebuilding an existing app keeps what the spec cannot describe.** Each nav entry the spec keeps is
   written onto the live entry it corresponds to (a subarea by its target; an area or group by its

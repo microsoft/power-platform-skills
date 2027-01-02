@@ -12,9 +12,6 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - **Business rules no longer stop records from saving:** values take their column's type. Rules that cannot be written right yet are left out and named. Run `verify` once to find older harmful ones.
 - **Sample values Dataverse would refuse stop the build first:** text in most number columns, or a value written straight into a lookup or customer column. The message says where, and what to write instead.
 - **Plans show the sample-row problems builds find in the App Spec,** and builds report these before asking you to approve role access.
-- **Names that are too long stop a build before it writes anything:** an app's unique name over 40 characters, prefix included, failed only after its tables were made. State a shorter `app.uniqueName`; the display name can stay. Solutions stop at 50, choice lists at 225.
-- **New apps from `/genpage` with a long name** are created now; a name over about 30 characters was refused.
-- **Navigation without a title or label:** plans and builds warn what a new app shows there, such as "New Subarea".
 - **Uploading a page again after a failed publish** stops with nothing written when someone changed what it would write or publish, and says how to keep or replace that. Settings your new edit leaves out stay theirs. A change saved meanwhile can be missed.
 - **Alternate keys that failed:** `verify` now fails when Dataverse could not finish an alternate key, because repeated values are then not refused. A build with `--verify` only warns.
 - **A refused build keeps your last build's record,** so the next `--changed-only` run no longer builds everything.

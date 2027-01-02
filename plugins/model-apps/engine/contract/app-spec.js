@@ -9,7 +9,6 @@ const { AUTO_TAB_NAME, AUTO_SECTION_NAME, placementOf, resolvePlacement } = requ
 const { PAGE_BINDINGS, pageBindingsProblem, statedPageBindings, statableBinding, bindingProblemText } = require('./page-bindings.js');
 const { nearestName } = require('./nearest-name.js');
 const { navigationHolds } = require('./app-navigation.js');
-const { nameLengthProblems, unnamedNavigation } = require('./build-names.js');
 
 // URL scheme allowlist for spec-supplied URLs that the built app will RENDER (iframe dashboard tiles,
 // sitemap URL subareas). Only http(s) is allowed - a `javascript:`, `data:`, `vbscript:`, or `file:`
@@ -39,8 +38,8 @@ function formIdentityKey(f) {
   return `${String(f.entity).toLowerCase()}|${f.formType || 'Main'}|${f.name || ''}`;
 }
 
-// A canonical GUID for an author-pinned forms[].formId (app-spec-data.js).
-const { FORM_GUID_RE } = require('./app-spec-data.js');
+// The contract's constants, each explained there: a canonical GUID (an author-pinned forms[].formId), the validation profiles, a plugin version; and the rule on long names.
+const { FORM_GUID_RE, VALIDATION_PROFILES, isPluginVersion, nameLengthProblems } = require('./app-spec-data.js');
 // A page's model id (`pages[].model`), e.g. `gpt-4.1` or `claude-3-5-sonnet@20240620`: a short token, stored as the page's
 // `model` in its config.json. Shared with download, which carries only a model the spec can hold.
 const PAGE_MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/;
@@ -606,9 +605,6 @@ function relationshipCollisionMessage(relationships, collision) {
 function resolveSampleRecords(entity, records, spec) { const resolve = sampleRecordResolver(entity, spec); return (records || []).map(resolve); }
 // The resolution above as a function of one record (schema-feature-contract.js choiceRecordResolver, which sets `report.identity`).
 function sampleRecordResolver(entity, spec, report = {}) { return choiceRecordResolver(entity, choiceValueMap(entity, spec), report); }
-
-// Valid validation profiles (app-spec-data.js): `deploy` (default) is the strictest; see docs/app-builder-design.md section 7.1.
-const { VALIDATION_PROFILES } = require('./app-spec-data.js');
 
 // What a page does when a user opens it straight from the app navigation with no caller input.
 // Every page is sitemap-placed, so this state is always reachable for a page that declares
@@ -2130,7 +2126,6 @@ const CREATE_IDENTITY_STABLE = 'stable-v1';
 // configurationIdentity: "stable-v1" (exact ids and a binding store for declared environment variables, connection references,
 // Custom APIs and duplicate detection rules) first ships in 2.23.0. It takes the same one value as createIdentity.
 const CONFIGURATION_IDENTITY_MIN_VERSION = '2.23.0';
-const { isPluginVersion } = require('./app-spec-data.js');
 // Declared reconciliation (views, charts and web resources with reconcile: "declared", a view's viewId pin and joins, a chart title, command
 // keys and row pins, a table's quickFind): an older plugin ignores these fields (or, for quickFind, refuses the table), so a
 // spec that uses one names the release that reads it.
@@ -2821,9 +2816,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Where a granted table that is no table logical name goes, by the same arrangement: a build refuses it, but 2.30.0 accepted it and stopped only at its security
   // phase, after it had made the tables and the app - so the structural profile and read-only verification (`grantTables: 'warn'`) take it as a warning.
   const grantTableFindings = profile === 'structural' || opts.grantTables === 'warn' ? warnings : errors;
-  // Names Dataverse refuses for their length, by the same arrangement: no build could make such an app, so one that is there has another name - and the structural
-  // profile and read-only verification (`nameLengths: 'warn'`), which only look for what a spec names, still read it. Those two make no app either, so a navigation node without a name is not their business.
-  const readsOnly = profile === 'structural' || opts.nameLengths === 'warn';
+  // Where a name that is too long for Dataverse goes: what only reads a spec says it as a warning, a download too, for a choice list made in Power Apps can have up to 256 characters.
+  const nameLengthFindings = profile === 'structural' || opts.nameLengths === 'warn' || opts.reconstructed ? warnings : errors;
   if (!VALIDATION_PROFILES.includes(profile)) {
     return { ok: false, errors: [`unknown validation profile '${profile}' (valid: ${VALIDATION_PROFILES.join(', ')})`], warnings };
   }
@@ -2895,8 +2889,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   if (!spec.app || !spec.app.name) {
     errors.push('app.name is required');
   }
-  (readsOnly ? warnings : errors).push(...nameLengthProblems(spec));
-  if (!readsOnly) warnings.push(...unnamedNavigation(spec));
+  nameLengthFindings.push(...nameLengthProblems(spec));
   validateDescription(spec.solution && spec.solution.description, 'solution', errors);
   // allowEmpty: `app.description: ""` is the established shape (download-model-app emits it).
   validateDescription(spec.app && spec.app.description, 'app', errors, { allowEmpty: true });

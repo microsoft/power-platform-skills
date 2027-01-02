@@ -10,11 +10,6 @@
 // rebuild and create a second one under the new name (the service refuses only a second app of the SAME unique name). An AUTHORED create-fresh spec has no `app.uniqueName`, so derive it deterministically from the
 // publisher prefix + display name - the exact rule the builder creates with:
 //   { solution: { publisherPrefix: 'contoso' }, app: { name: 'Stable Ids' } }  ->  'contoso_stableids'
-// The longest unique name an app can have, the publisher prefix included. Live-verified: 40 characters make an app, and 41 are refused with HTTP 400, code
-// 0x80050135 and no words. The column's own definition says 100, and Microsoft Learn repeats that:
-// https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule
-const APP_UNIQUE_NAME_MAX = 40;
-
 function appUniqueName(spec) {
   if (spec.app && spec.app.uniqueName) return String(spec.app.uniqueName);
   const sol = spec.solution;
@@ -28,4 +23,4 @@ function missingAppParts(spec) {
   return ['solution', 'app'].filter((part) => !spec || spec[part] === undefined || spec[part] === null);
 }
 
-module.exports = { appUniqueName, missingAppParts, APP_UNIQUE_NAME_MAX };
+module.exports = { appUniqueName, missingAppParts };

@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
 // Names Dataverse refuses for their length are refused by the spec check, before a build writes anything: an app's was refused only after its
-// tables were made. And a navigation node without a name is a warning that says what a new app shows there, never a stop.
+// tables were made. What only reads a spec says it as a warning. And the lint says what a new app shows for a navigation node without a name.
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,6 +10,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir, childConfigDir } = require('../helpers/temp-dirs.js');
 const { ENV } = require('../helpers/build-command-harness.js');
 const { validateAppSpec } = require('../../../../../../plugins/model-apps/engine/contract/app-spec.js');
+const { lintReport } = require('../../../../../../plugins/model-apps/engine/features/app/lint-report.js');
 
 const specOf = (over = {}) => ({
   schemaVersion: 2,
@@ -40,7 +41,7 @@ for (const [what, [max, over, says]] of Object.entries(LIMITS)) {
       assert.deepEqual([ok, errors.length], [false, 1], profile);
       assert.match(errors[0], says, profile);
     }
-    for (const opts of [{ profile: 'structural' }, { profile: 'deploy', nameLengths: 'warn' }]) {
+    for (const opts of [{ profile: 'structural' }, { profile: 'deploy', nameLengths: 'warn' }, { profile: 'plan', reconstructed: true }]) {
       const { ok, warnings } = validateAppSpec(specOf(over(max + 1)), opts);
       assert.deepEqual([ok, warnings.length], [true, 1], JSON.stringify(opts));
       assert.match(warnings[0], says);
@@ -69,7 +70,7 @@ test('a dry run stops at the name, whatever its stage, and leaves the folder as 
   }
 });
 
-test('a navigation without names is a warning for each kind of node, with what a new app shows, and never a stop', () => {
+test('the lint says of a navigation without names what a new app shows, in one line for each kind of node, and the spec check says nothing', () => {
   const entry = (n) => ({ url: `https://contoso.com/${n}` });
   const spec = specOf({ appShell: { areas: [
     { label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_Task' }, { ...entry(0), title: 'Help' }] }, { label: '', subAreas: [{ ...entry(1), title: '' }] }] },
@@ -81,6 +82,8 @@ test('a navigation without names is a warning for each kind of node, with what a
     `appShell: 2 navigation groups have no label (#2 in area "Work", #1 in area #2). A new app shows "New Group" there; ${keeps} Add a label to choose the name.`,
     `appShell: 6 navigation entries have no title (contoso_Task, https://contoso.com/1, https://contoso.com/2, https://contoso.com/3, https://contoso.com/4, ...). A new app shows "New Subarea" there; ${keeps} Add a title to choose the name.`,
   ];
-  for (const profile of BUILDS) assert.deepEqual(validateAppSpec(spec, { profile }, FACTS), { ok: true, errors: [], warnings: expected }, profile);
-  for (const opts of [{ profile: 'structural' }, { profile: 'deploy', nameLengths: 'warn' }]) assert.deepEqual(validateAppSpec(spec, opts, FACTS).warnings, [], 'teardown and verification make no app');
+  const said = (given) => { const { ok, errors, warnings } = lintReport(given, {}, { facts: FACTS }); return { ok, errors, appShell: warnings.filter((line) => line.includes('appShell:')) }; };
+  assert.deepEqual(said(spec), { ok: true, errors: [], appShell: expected.map((line) => `lint: ${line}`) });
+  assert.deepEqual(said(specOf()).appShell, [], 'nothing of one whose nodes all have a name');
+  for (const profile of [...BUILDS, 'structural']) assert.deepEqual(validateAppSpec(spec, { profile }, FACTS), { ok: true, errors: [], warnings: [] }, profile);
 });
