@@ -312,7 +312,7 @@
     "stdout": "{\"ok\":true,\"pageId\":\"<new id>\",\"updated\":false}\n",
     "stderr": "",
     "files": {
-      ".page.tsx.genpage-base.json": "2548a3e90e6e7c642926e44e7bd0dd89d380c90c31806b580a300f5f3a853958"
+      ".page.tsx.genpage-base.json": "4c805701fc740918b19b703e3867d5f0fc7760cc5375e66f09a8b8d323607398"
     }
   },
   "fake/refused-403": {
@@ -358,7 +358,7 @@
     "stdout": "{\"ok\":true,\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"updated\":true}\n",
     "stderr": "",
     "files": {
-      ".page.tsx.genpage-base.json": "31ecafef2880d01338947d281c21b8f00eda8be72d8b75da5fe247e77202401a"
+      ".page.tsx.genpage-base.json": "e73e90a7f2444ee103737f0be2780bbc81fd3a2d8a3a113607836bed9bed523f"
     }
   },
   "fake/update-not-in-app": {

@@ -5053,7 +5053,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created, but its publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again. If it does, only its placement is left: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>."
+      "error": "page <id-6> was created, but its publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again. If it does, only its placement is left: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6> --code-file page.tsx."
      }
     },
     "stderr": "",
@@ -5437,7 +5437,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6> --code-file page.tsx, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
      }
     },
     "stderr": "",
@@ -8118,7 +8118,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<id-2>): injected. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<id-2>): injected. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6> --code-file page.tsx, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
      }
     },
     "stderr": "",
@@ -10462,7 +10462,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: app 22222222-2222-4222-8222-222222222222 was not changed: Version conflict for app/22222222-2222-4222-8222-222222222222: local=W/\"1\", server=(none). Re-fetch and reapply changes. Version conflict (412) from https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<id-2>). Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: app 22222222-2222-4222-8222-222222222222 was not changed: Version conflict for app/22222222-2222-4222-8222-222222222222: local=W/\"1\", server=(none). Re-fetch and reapply changes. Version conflict (412) from https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<id-2>). Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6> --code-file page.tsx, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
      }
     },
     "stderr": "",
@@ -12416,7 +12416,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created, but its publish was sent and failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again. If it does, only its placement is left: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>."
+      "error": "page <id-6> was created, but its publish was sent and failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again. If it does, only its placement is left: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6> --code-file page.tsx."
      }
     },
     "stderr": "",
@@ -12800,7 +12800,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6> --code-file page.tsx, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
      }
     },
     "stderr": "",
@@ -14755,7 +14755,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created, but its publish was sent and failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again. If it does, only its placement is left: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>."
+      "error": "page <id-6> was created, but its publish was sent and failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again. If it does, only its placement is left: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6> --code-file page.tsx."
      }
     },
     "stderr": "",
@@ -15139,7 +15139,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6> --code-file page.tsx, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
      }
     },
     "stderr": "",
@@ -17630,18 +17630,13 @@
    },
    "rerun": {
     "answer": {
-     "ok": false,
+     "ok": true,
      "payload": {
-      "ok": false,
-      "code": "deployed-changed",
+      "ok": true,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "deployedCopy": "page.tsx.deployed.tsx",
-      "lines": {
-       "added": 0,
-       "removed": 0
-      },
-      "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (0 lines added, 0 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. Merge it, or pass --overwrite-deployed to replace the deployed page deliberately."
+      "updated": true,
+      "unchanged": true
      }
     },
     "stderr": "",
@@ -17741,6 +17736,324 @@
       "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-6>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
+      "direct",
+      ""
+     ],
+     [
+      "POST",
+      "/PublishXml",
+      "direct",
+      "0c3e6c0269153a07:158"
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-6>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-6>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-6>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/sitemaps(<id-5>)?$select=sitemapid",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-5>&$top=1",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+      "direct",
+      ""
+     ],
+     [
+      "PATCH",
+      "/sitemaps(<id-5>)?$select=sitemapid",
+      "direct",
+      "91b3d0b526559560:704"
+     ],
+     [
+      "GET",
+      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
+      "direct",
+      ""
+     ],
+     [
+      "POST",
+      "/AddAppComponents",
+      "direct",
+      "044dc53fb6110b7e:140"
+     ],
+     [
+      "GET",
+      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
+      "direct",
+      ""
+     ],
+     [
+      "POST",
+      "/PublishXml",
+      "direct",
+      "d63530fc0bd3b2e2:138"
      ]
     ]
    }

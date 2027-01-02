@@ -443,7 +443,7 @@ itself get it through a private installer (`INSTALL_WRITE_PERMISSION` on the ses
 engine's own transport layers keep it through a private derivation (`AUTHORIZED_VIEW`). One existing
 behaviour is kept as it was: `createNodeEngine({ env, defaults: true, tokens })` with a token source
 the caller supplies still gets the permission, as it got the fallback before; that one exception is
-pinned by `evals/model-apps/suite/scripts/tests/write-authority-graph.test.js`.
+pinned by `evals/model-apps/suite/scripts/tests/architecture/write-authority-graph.test.js`.
 
 Nothing a caller is handed carries the permission, so it is held by confinement rather than by
 noticing a replacement: a session made by any other composition, an HTTP client, transport or

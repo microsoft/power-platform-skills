@@ -640,7 +640,8 @@ charts, commands, dashboards } }`. Written temp→fsync→rename, under one buil
 ONLY after effective success (apply+verify).
 
 ## Eligibility state machine (durable, fail-closed)
-- **INVALIDATE (→false) before any write** of every full/unsupported/fast apply and teardown; abort if
+- **INVALIDATE (→false) before any write** of every full/unsupported/fast apply and teardown (a full apply refused for its spec, or for
+  a source file the spec names, is refused ahead of it and leaves the snapshot as it was); abort if
   the invalidation write fails. A `--changed-only` invalidate is **fenced** to the generation its
   decision was read at: a snapshot tombstoned, rewritten or deleted since that read aborts the run
   before it writes anything. A run that read **no** snapshot (a first build) **claims** one instead — an
@@ -696,7 +697,7 @@ pages-only and is checked after the apply by the build's mandatory page verify, 
 hashes recorded in the snapshot (`snapshot-index.js`). Before a build relies on `sitemapProjection`, its URL rule
 must change: it drops every URL host, not only the environment's, and lowercases case-sensitive paths. Tests:
 form-placement collision, page dual-hash, sitemap normalization, and that no product module loads the file
-(`scripts/tests/projection.test.js`).
+(`scripts/tests/build/projection.test.js`).
 
 ## Phase submodes + phase-local publish
 On `--changed-only`, phases run in restricted submodes — forms `fieldReconcileOnly` (no promote/

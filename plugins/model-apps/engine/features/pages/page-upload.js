@@ -11,9 +11,9 @@
 // workspace), the throttle's warnings on stderr, telemetry and the printing.
 const { takePorts } = require('../../support/required-ports.js');
 const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
-const { dataSourcesOf, createdFieldsOf } = require('./content.js');
-const { contentMarks } = require('../../state/page-content-marks.js');
-const { uploadWays, changedPageWays, publishedUnread } = require('./page-upload-ways.js');
+const { dataSourcesOf, createdFieldsOf, contentFieldsOf } = require('./content.js');
+const { contentMarks, settingsMarks, SETTINGS, withOne, ownLostWrite, outputsOf, outputLeft } = require('../../state/page-content-marks.js');
+const { uploadWays, outputKept, changedSource, failedWrite, notOnRecord } = require('./page-upload-ways.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
@@ -147,7 +147,7 @@ function deployUpload(prepared, taken, now) {
   const kind = turnId ? now : prepared;
   return deploy({
     ...prepared, genpage, base,
-    completing: kind.completing, updating: kind.updating, resumesCreate: kind.resumesCreate,
+    completing: kind.completing, updating: kind.updating, resumesCreate: kind.resumesCreate, turnHeld: kind.turnHeld,
   });
 }
 
@@ -172,7 +172,7 @@ function uploadCompletion({ ok, payload, error } = {}) {
 // Everything after the flags and the files have been read and checked: an update's guards, the write, the base marker and the placement in an
 // app. It RETURNS what to report - { ok, payload } - instead of reporting it, so that the command line can remove the backend's workspace first.
 async function deploy(context) {
-  const { flags, genpage, base, completing, checkedText, styleProblems, griffelWords, stylesRefusal, prompt, agentMessage, pageName, bindings, clearDataSources, overwriteDeployed, addToSitemap, draft, turnId, updating, resumesCreate } = context;
+  const { flags, genpage, base, completing, checkedText, styleProblems, griffelWords, stylesRefusal, prompt, agentMessage, pageName, bindings, clearDataSources, overwriteDeployed, addToSitemap, draft, turnId, updating, resumesCreate, turnHeld } = context;
   // A draft asks the backend for a save and no publish, of the page and of every placement this upload makes (see the header).
   const draftAsk = draft ? { publish: false } : {};
   const done = (ok, payload) => ({ ok, payload });
@@ -184,16 +184,32 @@ async function deploy(context) {
   let overwroteDeployed = false;
   let deployed = null; // what the update's probe read: the page as the SDK projects it
   let probedText = null;
-  let owedMarker = null;
-  // The page's id as soon as it is known, kept outside the write's try: an update names it up front, and a create learns it from the backend - from its answer, or from the
-  // error it raises once it has sent (`pageId`). Whatever fails after that, the failure carries it.
+  let owedMarker = null, known = {}; // known: this page's marker as this run found it
+  // The page's id as soon as it is known, kept outside the write's try: an update names it up front, and a create learns it from the backend - from its answer, or from the error it raises once it has sent (`pageId`). Whatever fails after that, the failure carries it.
   let knownPageId = flags['page-id'] || null;
   // The solution the page joins (--solution), read before anything is read for the update or written: a name that is no unmanaged solution, or an environment that
   // cannot say the page table's component type, refuses the upload with nothing made. A system solution is not read (the backend answers it from its name).
   let solutionTarget = null;
   // The run that finishes a page an earlier upload created is made over what that upload sent, and nothing else (features/app/finishing-page.js), unless --overwrite-deployed says otherwise.
-  // So is the run that publishes an update again whose publish failed or may have been applied (the marker's `publishOwed`), while it has nothing new to write.
-  let finishingWrite = {};
+  // So is the run that publishes an update again whose publish failed or may have been applied (the marker's `publishOwed`): over every field while it has nothing new to write,
+  // and over the fields it writes when it has.
+  let finishingWrite = {}, sending = null; // sending: the marks of what that run is about to send, for the marker when nobody learns whether it was applied
+  const givenOtherwise = (now) => Object.entries(settingsMarks(contentFieldsOf({ source: checkedText, name: pageName.value || undefined, dataSources: clearDataSources ? [] : flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings }))).filter(([key, mark]) => mark !== now[key]).map(([key]) => key);
+  // The stop over a deployed source that is not the one this file was made over: `page` as it was read, its source copied beside the file.
+  const sourceChanged = (page) => {
+    const lines = base.lineDelta(checkedText, page.source), same = base.pageHash(checkedText) === base.pageHash(page.source), now = settingsMarks(page, SETTINGS);
+    let deployedCopy, copyError;
+    try {
+      const copyPath = base.deployedCopyPath(flags['code-file']);
+      base.writeText(copyPath, page.source);
+      deployedCopy = copyPath;
+    } catch (e) { copyError = e.message; }
+    return {
+      ok: false, code: 'deployed-changed', pageId: flags['page-id'], appId: flags['app-id'], deployedCopy, lines,
+      error: changedSource({ flags, lines, same, deployedCopy, copyError, held: turnHeld, left: completing && { placing: addToSitemap, solution: solutionTarget && !solutionTarget.systemSolution ? solutionTarget.uniqueName : null },
+        differing: givenOtherwise(now).filter((key) => same || (known.settings || {})[key] !== now[key]) }),
+    };
+  };
   if (typeof flags.solution === 'string' && flags.solution.trim()) {
     try {
       solutionTarget = await genpage.solutionTarget(flags.solution);
@@ -252,9 +268,9 @@ async function deploy(context) {
     }
 
     // The deployed page is read on EVERY update: the base-marker check needs its source, and so does the Griffel comparison. An unreadable
-    // page is `deployed-unreadable`. `--overwrite-deployed` is the only bypass, and it is never the default. The read and the write are
-    // separate calls; a save that lands between them (seconds) is not detected here - the write itself refuses a page whose version
-    // moved after it was read.
+    // page is `deployed-unreadable`. `--overwrite-deployed` is the only bypass, and it is never the default. The update reads the page again: a source
+    // saved between the two reads makes the same stop (finishing-page.js heldToCompared), and the write itself refuses a page whose version
+    // moved after that.
     // An update that names no data sources, model, name or bindings leaves them as they are (the SDK writes only what differs), so nothing
     // of the page's own is read back and re-sent; `--clear-data-sources` unbinds on purpose.
     deployed = probe.page;
@@ -287,8 +303,8 @@ async function deploy(context) {
         griffelWarnings = [describeGriffelWarning(inherited, flags['code-file'], { ...griffelWords, standing: 'inherited' })];
       }
     }
-    const marker = overwriteDeployed && draft ? null : base.readMarker(flags['code-file']);
-    if (marker && marker.publishOwed && !draft && marker.pageId === String(flags['page-id']).toLowerCase()) owedMarker = marker;
+    const marker = base.readMarker(flags['code-file']);
+    if (marker && marker.pageId === String(flags['page-id']).toLowerCase()) { known = marker; owedMarker = marker.publishOwed ? marker : null; }
     if (overwriteDeployed) {
       overwroteDeployed = true;
     } else {
@@ -310,38 +326,18 @@ async function deploy(context) {
             + 'Record a base with genpage-base.js record, or pass --overwrite-deployed to replace the deployed page deliberately.',
         });
       }
-      if (cmp.deployed === 'changed') {
-        const lines = base.lineDelta(checkedText, probe.deployedText);
-        let deployedCopy;
-        let copyError;
-        try {
-          const copyPath = base.deployedCopyPath(flags['code-file']);
-          base.writeText(copyPath, probe.deployedText);
-          deployedCopy = copyPath;
-        } catch (e) {
-          copyError = e.message;
-        }
-        return done(false, {
-          ok: false,
-          code: 'deployed-changed',
-          pageId: flags['page-id'],
-          appId: flags['app-id'],
-          deployedCopy,
-          lines,
-          error: `the deployed page ${flags['page-id']} has changed since the base marker was recorded `
-            + `(${lines.added} lines added, ${lines.removed} removed versus ${flags['code-file']}) \u2014 refusing to update, `
-            + 'because this upload would discard those edits. '
-            + (deployedCopy ? `A copy of the deployed page is at ${deployedCopy}. ` : '')
-            + (copyError ? `The deployed copy could not be written (${copyError}). ` : '')
-            + 'Merge it, or pass --overwrite-deployed to replace the deployed page deliberately.',
-        });
+      // Of this maker's write whose answer was lost: one over an unfinished page or an owed publish, and that of an ordinary update, which this one then goes on from.
+      const own = completing || owedMarker ? ((completing || owedMarker).later || []).some((marks) => marks.source === base.pageHash(probe.deployedText)) : cmp.deployed === 'changed' && ownLostWrite(marker, deployed, base.pageHash(probe.deployedText));
+      if (own && own.arrived) known = own; else if (cmp.deployed === 'changed' && !own) {
+        return done(false, sourceChanged(deployed));
       }
     }
   }
   if (completing || owedMarker) {
     // A marker an earlier release wrote holds no marks: nothing but the code file may have changed in the command since, so its page is held to what this command sends and to the source just compared.
     const own = () => ({ ...contentMarks(createdFieldsOf({ source: checkedText, name: pageName.value, dataSources: clearDataSources ? [] : flags['data-sources'], model: flags.model, ...bindings })), source: contentMarks({ source: probedText === null ? checkedText : probedText }).source });
-    finishingWrite = { finishing: { sent: (completing || owedMarker).sent || own(), ...(completing ? {} : { owed: true }), ...(overwriteDeployed ? { replace: true } : {}) } };
+    const { sent, later, deployedSha256 } = completing || owedMarker;
+    finishingWrite = { finishing: { sent: sent || own(), sourceSha256: deployedSha256, ...(later ? { later } : {}), onSend: (marks) => { sending = marks; }, ...(completing ? {} : { owed: true, known }), ...(overwriteDeployed ? { replace: true } : {}) } };
   }
   // A create that places its page stops on a title the app's navigation already has (engine/features/pages/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
   // checkPageName checks the backend and the store it is handed have their members (requirePorts), so it is handed those two themselves.
@@ -386,8 +382,12 @@ async function deploy(context) {
   }
   const turnArgs = turnId ? { turnId, turnContext } : {};
   const sentContent = { source: checkedText, name: pageName.value || undefined, dataSources: flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings };
+  // The page's settings as this write leaves them on record: what it gives, and for what an update leaves out what was known before - not what the page is found to hold, unless the
+  // command replaces the page (`held` below): what that one leaves out stays as the page has it, as its words say, and is the maker's choice from then on.
+  const settings = updating ? { ...known.settings, ...settingsMarks(contentFieldsOf({ ...sentContent, ...(clearDataSources ? { dataSources: [] } : {}) })) } : settingsMarks(createdFieldsOf(sentContent), SETTINGS);
   // The write's answer, outside the try: a failure after it still reports the turn it was made under.
   let written;
+  const ours = outputsOf(known.pageId ? known : completing || {}); // the compiled outputs on record as this maker's
 
   // The page is written from the bytes checked above - `checkedText` is what the Griffel check, the comparison with the deployed page and the base marker's hash were made on -
   // and never from a new read of the file, which may have been saved again since. There is no copy of it to stage for a process to read: the SDK takes the text.
@@ -405,7 +405,7 @@ async function deploy(context) {
         caller: 'upload',
         appId: flags['app-id'],
         sourceFile: flags['code-file'],
-        ...finishingWrite,
+        ...finishingWrite, ...(completing || owedMarker ? {} : !overwriteDeployed ? { known } : ours.length ? { replaces: ours } : {}),
         ...draftAsk,
         ...turnArgs,
       })
@@ -417,6 +417,9 @@ async function deploy(context) {
         // A create resumed under its turn names the page its record holds; the library reads it before anything is sent.
         ...turnArgs,
         ...(turnId && flags['page-id'] ? { pageId: flags['page-id'] } : {}),
+        // What the unfinished marker of that page says was compiled and sent, which the turn's record does not. The marker reads the same whether the page's publish or only
+        // its placement is left, so the page is held to it in both.
+        ...(completing && completing.sent && completing.sent.runtime ? { compiledSent: completing.sent.runtime } : {}),
       });
     const pageId = (written && (written.pageId || written.id)) || null;
     knownPageId = pageId || knownPageId;
@@ -433,11 +436,13 @@ async function deploy(context) {
     const placementWanted = addToSitemap && !!flags['app-id'];
     // After the write, not before it is reported: the readback inside recordObservedBase is a read like any other, and the backend is disposed only when this returns.
     const unfinished = finishing ? (placementWanted ? 'place' : (publishFailed ? 'publish' : undefined)) : undefined;
-    // What the run that finishes it is held to: the page as this one leaves it (`held`, the backend's), the compiled output included.
-    // A backend that cannot say it leaves the fields as they were given; for an update, which gives only some, nothing.
-    const held = !draft && (unfinished || publishFailed) && written.held ? await written.held().catch(() => null) : null;
-    const left = unfinished ? { unfinished, sent: held || contentMarks(createdFieldsOf(sentContent)) } : held ? { publishOwed: true, sent: held } : {};
-    const recorded = pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, left }) : null;
+    // What the run that finishes it is held to: the page as this one leaves it (`held`, the backend's), the compiled output included. A backend that cannot say it leaves the fields as they were given; for an update, which gives only some, nothing. A draft over a publish that is owed leaves it owed, for the page as the draft leaves it - but for a field someone changed that it left alone, which it did not send (`sending`): the next upload would publish that one unseen, or write over it. One that replaces the page takes it as it is, as its words say, also with nothing to write; any other that wrote nothing leaves the marker as it is.
+    const owed = draft && owedMarker;
+    const now = written.held ? await written.held().catch(() => null) : null, { runtime, theirs } = outputLeft(written, now, ours);
+    const held = (updating && overwriteDeployed) || (!draft && (unfinished || publishFailed)) ? now : null;
+    const left = { settings: (updating && overwriteDeployed && held) || settings, runtime, ...(unfinished ? { unfinished, sent: held || contentMarks(createdFieldsOf(sentContent)) } : publishFailed && held || owed ? { publishOwed: true, sent: held || sending || owed.sent } : {}) };
+    const recorded = owed && written.unchanged && !overwriteDeployed ? owed : pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, left }) : null;
+    if (theirs && !warnings.some((w) => w.includes('compiled output'))) warnings.push(outputKept(pageId, flags));
     const tables = clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || []);
     const reads = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;
     const ways = uploadWays({ flags, pageId, solution: joins, draft, creating, finishing, recorded: !!recorded, turn: !!turnContext, placing: placementWanted, reads });
@@ -544,7 +549,7 @@ async function deploy(context) {
       ...(flags['app-id'] ? { appId: flags['app-id'] } : {}),
       ...(overwroteDeployed ? { overwroteDeployed: true } : {}),
       updated: updating,
-      ...(written && written.unchanged ? { unchanged: true } : {}),
+      ...(written && written.unchanged && !theirs ? { unchanged: true } : {}),
       ...(placement && placement.added && placement.added.length ? { addedToSitemap: true } : {}),
       // A draft's answer is the backend's, as it gave it (see the header): nothing here reads `draftFingerprint` as a publish, and no `fingerprint` is made from it.
       // `pendingPublish` is the page's, or true when the page saved nothing new and the placement did save something that waits for a publish.
@@ -563,12 +568,16 @@ async function deploy(context) {
   } catch (e) {
     // Everything the backend knows about a failed write goes out with it: the page's id (an unknown outcome has one to look for), whether anything was written, and the SDK's own code; a rerun's refusal adds the one fact it names (recoveryRefusal). The page's id is the one known BEFORE the try or learned in it - a failure after the write cannot drop it.
     const id = (e && e.pageId) || knownPageId;
-    const changed = e && e.code === 'deployed-changed' && Array.isArray(e.differing);
-    const said = { flags, pageId: id, solution: joins, placing };
+    if (e && e.sourceSaved) return done(false, { ...sourceChanged(e.sourceSaved), outcome: e.outcome, ...(turnId ? { turnId } : {}) });
+    let unrecorded = '';
+    if (known.pageId && e && e.outcome === 'unknown') try {
+      base.writeMarker(flags['code-file'], { ...known, recordedAt: undefined, ...(sending ? { later: withOne(known.later, sending) } : {}), settingsSent: withOne(known.settingsSent, { source: base.pageHash(checkedText), settings, ...(e.runtimeSent ? { runtime: e.runtimeSent } : {}) }) });
+    } catch (w) { unrecorded = notOnRecord(w, flags, id); }
+    const theirs = e && e.codeChanged && sourceChanged(e.codeChanged); // a create under its turn whose page someone gave other code
     return done(false, {
-      error: changed ? changedPageWays(e, { ...said, replaceable: updating || leaveUnfinished(base, flags, id, checkedText, { unfinished: placing ? 'place' : 'publish', sent: e.sent }) })
-        : e && e.code === 'publish-owed' && e.outcome === 'nothing' ? publishedUnread(e, said) : e && e.message ? e.message : String(e),
-      ...(id ? { pageId: id, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}) } : {}),
+      error: failedWrite(e, { flags, pageId: id, solution: joins, placing, draft, owed: Boolean(owedMarker), placeless: !!completing || resumesCreate || !flags['page-id'], updating, turnId, unrecorded, ...(theirs ? { deployedCopy: theirs.deployedCopy, given: givenOtherwise(settingsMarks(e.codeChanged, SETTINGS)) } : {}),
+        leaveUnfinished: () => leaveUnfinished(base, flags, id, checkedText, { unfinished: placing ? 'place' : 'publish', sent: e.sent }) }),
+      ...(theirs && theirs.deployedCopy ? { deployedCopy: theirs.deployedCopy } : {}), ...(id ? { pageId: id, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}) } : {}),
       ...(e && e.outcome ? { outcome: e.outcome } : {}), ...RecoveryRefusal.factsOf(e),
       ...(e && typeof e.code === 'string' && e.code ? { code: e.code } : {}),
       ...(written && written.turn ? { turn: written.turn } : turnId ? { turnId } : {}),

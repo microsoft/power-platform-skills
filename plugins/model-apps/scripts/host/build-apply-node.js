@@ -29,6 +29,7 @@ function hostApplyCaptures() {
   const { validateAppSpec, normalizeLanguageCode } = lazyFunctions(() => require('./app-spec.js'));
   const { resolveAuthoringLanguage } = lazyFunctions(() => require('./entity-provision.js'));
   const { openJournal } = lazyFunctions(() => require('./build-journal.js'));
+  const { appSourceFileErrors } = lazyFunctions(() => require('./content-hash.js'));
   const { readBaseline, baselineForBuild, writeBaseline } = lazyFunctions(() => require('./deployed-baseline.js'));
   const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./changed-only-flow.js'));
   const { makeGenpageSdk } = lazyFunctions(() => require('./genpage-sdk.js'));
@@ -38,11 +39,11 @@ function hostApplyCaptures() {
   const { applyWorkspaceOf } = require('./app-operation-lease.js');
   const applySnapshotStore = require('./apply-snapshot-store.js');
   // The gates and the build's spec check are the engine's rules (engine/build/apply-rules.js) over the same functions the entry's are.
-  const { gatePredicates, validateForBuild } = createApplyRules({
+  const { gatePredicates, checkForBuild } = createApplyRules({
     protectedConfigurationInPlay: (...args) => protectedConfigurationInPlay(...args),
     openerPorts: Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) }),
     validateAppSpec: (...args) => validateAppSpec(...args), normalizeLanguageCode: (...args) => normalizeLanguageCode(...args),
-    writeBaseline: (...args) => writeBaseline(...args),
+    writeBaseline: (...args) => writeBaseline(...args), appSourceFileErrors: (...args) => appSourceFileErrors(...args),
   });
   // An operation's tokens (engine/build/apply-run.js `signing`) become the legacy clients' `getToken`: the socket's reads, the SDK
   // clients and page backends made over it, and the sign-in check. Without them each binding is called exactly as the command line's.
@@ -59,7 +60,7 @@ function hostApplyCaptures() {
     assertSnapshotInvalidated, applySnapshotStore,
     createEngineEntry: openApplyEntry, transport, nodeTransport, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth: signedPreflight,
     resolveAuthoringLanguage, dataverseOrigin, appUniqueName, gates: gatePredicates, makeGenpageSdk, verifySpec,
-    inlineVerifyReader: entry.inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
+    inlineVerifyReader: entry.inlineVerifyReader, engineBuildDeps, validateForBuild: checkForBuild, runChangedOnlyApply, resolveLiveIdentity,
     signIn: () => require('./build-write-parts.js').SIGN_IN, probeWorkspaceBindingError, makerSdk: () => require('./maker-sdk.js'),
     buildModelApp: entry.buildModelApp, discoverOpDiffState: entry.discoverOpDiffState,
   });
