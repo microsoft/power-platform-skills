@@ -3226,6 +3226,7 @@ for (const [what, text, gone, said] of [
   ['lost every deadlock, without its navigation', `HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(app-1): ${SQL_1205.message}`, false, `${DEADLOCKED.replace(', error 0x80044150', '')}. Run the same command again`],
   ['lost every deadlock and is gone all the same', `HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: ${refusedBatch(500, SQL_1205)}`, true, `app "Support Desk" was deleted, but the delete call then failed: ${DEADLOCKED} \u2014 its dependents are torn down anyway`],
   ['was refused for good', `HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: ${refusedBatch(400, { code: '0x80048d21', message: 'It is referenced by another row.' })}`, false, 'Dataverse refused the delete (HTTP 400, error 0x80048d21): It is referenced by another row'],
+  ['met a change somebody saved, or a delete of theirs, and is gone all the same', 'Version conflict (412) from https://contoso.crm.dynamics.com/api/data/v9.0/$batch', true, 'app "Support Desk" was deleted, but the delete call then failed: somebody saved or deleted it at the same moment (HTTP 412) \u2014 its dependents are torn down anyway'],
   ['was answered with a text cut short', 'HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: --batchresponse_x\r\nContent-Type: multi', false, 'Dataverse refused the delete (HTTP 503). Run the same command again'],
 ]) {
   test(`an app delete that ${what} is said in words, not as the raw answer`, async () => {

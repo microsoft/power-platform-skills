@@ -240,7 +240,7 @@ test('command line: the observed service protection answer on the publish of the
 // doubt stops the build there: nothing after it is published.
 const BUDGET_DECLINED = '\u26a0 the service asked to wait 510 s before this request is sent again, which does not fit in what is left of the 5 minutes a run allows itself for waiting out a throttled service (0 s are spent), so it was not sent again.';
 const budgetStop = (who) => `${who} stopped: the service asked to wait 510 s before the next send, which does not fit in what is left of the 5 minutes a run allows itself for waiting out a throttled service (0 s are spent). Nothing more is sent now: run the same command again later, and it continues from here.`;
-const SAVED_NOT_LIVE = 'the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared';
+const SAVED_NOT_LIVE = 'the change is SAVED but this publish did not put it live; the build is idempotent, so re-run it once the cause is cleared';
 const refusedTarget = (what) => `\u26a0 publish ${what} FAILED: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of concurrent requests exceeded the limit of 100. \u2014 ${SAVED_NOT_LIVE}`;
 const PUBLISHED = {
   D: '<dashboards><dashboard>G</dashboard></dashboards>', W: '<webresources><webresource>G</webresource></webresources>',

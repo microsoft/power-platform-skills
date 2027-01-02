@@ -577,9 +577,9 @@ function maybeApplied(cause) {
   return retryPolicyFor(cause) !== RETRY.NEVER || causeChain(cause).some((e) => isConnectionError(e) || outcomeLeftOpen(e));
 }
 
-// What a line says of the published copy after a failed publish, following "the change is SAVED": that the old one is still served only when that is proved, by the failure or, `notApplied`,
+// What a line says of a failed publish, following "the change is SAVED": that it did not put the change live only when that is proved, by the failure or, `notApplied`,
 // by the publish's own witness (managed/publish-answer.js notedNotApplied). A deadlock victim proves it in neither way (governed-answer.js deadlocked).
-const publishedCopy = (cause, notApplied = false) => (require('./governed-answer.js').deadlocked(cause) || (!notApplied && maybeApplied(cause)) ? `and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}` : 'but the runtime still serves the previously published copy');
+const publishedCopy = (cause, notApplied = false) => (require('./governed-answer.js').deadlocked(cause) || (!notApplied && maybeApplied(cause)) ? `and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}` : 'but this publish did not put it live');
 
 module.exports = {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain, runStopped,

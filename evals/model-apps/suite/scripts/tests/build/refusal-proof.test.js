@@ -48,7 +48,7 @@ const REFUSED = [[403, raw(403, failed)], [403, raw(403, '')], [403, sdkError(40
   [500, partRefused(500, failed)], [429, partRefused(429, failed)], [503, partRefused(503, failed)],
   [412, conflict('VERSION_CONFLICT', `Version conflict (412) from ${URL_OF_PUBLISH}`)],
   [412, conflict('APP_MAIN_FORM_PUBLISH_CONFLICT', 'App \'a\': the guarded publish change set WAS sent, and its guard refused it (412). Nothing was published.')]];
-const CLAIMS = /refused before anything|previously published copy|HTTP 403|not applied/;
+const CLAIMS = /refused before anything|did not put it live|HTTP 403|not applied/;
 
 test('the readers: only a real answer proves a refusal, and only then is anything said to be refused, not applied or not live', async () => {
   const said = async (failure) => {
@@ -76,7 +76,7 @@ test('the readers: only a real answer proves a refusal, and only then is anythin
   for (const [i, [status, failure]] of REFUSED.entries()) {
     assert.deepEqual([provedUnapplied(failure), leftOpen(failure), maybeApplied(failure)], [true, false, false], `a real ${status}, form ${i}`);
     const { text, owed } = await said(failure);
-    for (const claim of [/refused before anything of it was applied/, /previously published copy/, new RegExp(`HTTP ${status}`)]) assert.match(text, claim, `a real ${status}, form ${i}`);
+    for (const claim of [/refused before anything of it was applied/, /this publish did not put it live/, new RegExp(`HTTP ${status}`)]) assert.match(text, claim, `a real ${status}, form ${i}`);
     assert.equal(owed, 0);
   }
 });
@@ -88,7 +88,7 @@ test('one failed answer that stands for several publishes is said for each of th
   const lines = [];
   const out = await publishTargets({ publishArtifact: async () => shared }, { mapLimit: async (items, _limit, run) => Promise.all(items.map(run)) }, 1, [['view', 'a', 'view A'], ['view', 'b', 'view B']], ['app', 'c', 'app C'], (line) => lines.push(line));
   assert.equal(out.failed.length, 2);
-  assert.deepEqual(lines.map((line) => /^publish ((?:view|app) \w) FAILED: .* but the runtime still serves the previously published copy/.exec(line)?.[1]), ['view A', 'view B', 'app C']);
+  assert.deepEqual(lines.map((line) => /^publish ((?:view|app) \w) FAILED: .* but this publish did not put it live/.exec(line)?.[1]), ['view A', 'view B', 'app C']);
 });
 
 test('a dashboard the lock may have published is not said to be unpublished', () => {
@@ -103,10 +103,10 @@ test('a dashboard the lock may have published is not said to be unpublished', ()
 // A place that claims it must ask for the proof first, so a new one is met here. Where each asks: publication.js after publishWitnessed (leftOpen; it says so
 // to publishedCopy by its second argument, `true`), page-upload-ways.js and
 // pages-deployment.js after maybeApplied, retry-policy.js publishedCopy itself. build-halts.js says it no more: it reads nothing, and one of its publishes may have been sent.
-test('the places that say the published copy is the old one, or that a write was refused before it was applied, are the ones that ask', () => {
+test('the places that say a publish did not put the change live, or that a write was refused before it was applied, are the ones that ask', () => {
   const found = {};
   for (const file of fs.readdirSync(ENGINE, { recursive: true }).filter((name) => name.endsWith('.js'))) {
-    const lines = fs.readFileSync(path.join(ENGINE, file), 'utf8').split(/\r?\n/).filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line) && /still serves the previously published copy|refused before anything of it was applied|\bpublishedCopy\([^()]*, true\)/.test(line));
+    const lines = fs.readFileSync(path.join(ENGINE, file), 'utf8').split(/\r?\n/).filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line) && /this publish did not put it live|refused before anything of it was applied|\bpublishedCopy\([^()]*, true\)/.test(line));
     if (lines.length) found[file.replace(/\\/g, '/')] = lines.length;
   }
   assert.deepEqual(found, {

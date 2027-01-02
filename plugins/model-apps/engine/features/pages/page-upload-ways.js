@@ -49,7 +49,7 @@ function uploadWays({ flags, pageId, solution, draft, creating, finishing, recor
       if (!finishing) {
         return (doubt
           ? `page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.${reads ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${placePage(flags, pageId, ' --views-only')}, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again.` : ''}`
-          : `page ${pageId} was updated and saved, but publishing it failed (${detail}) \u2014 the runtime still serves the previously published copy. Run the upload again as an update (--page-id ${pageId}) to publish it: a page that already holds the content is published, not written again.`) + notJoined(true);
+          : `page ${pageId} was updated and saved, but publishing it failed (${detail}) \u2014 this publish did not put it live. Run the upload again as an update (--page-id ${pageId}) to publish it: a page that already holds the content is published, not written again.`) + notJoined(true);
       }
       // A page that was just created is in no app's navigation, so run as an update it would be refused for that; the marker is what lets exactly this page through.
       const way = recorded

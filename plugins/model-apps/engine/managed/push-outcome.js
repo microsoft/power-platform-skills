@@ -476,7 +476,7 @@ async function pushedAndProved(push, onUnknown, onKept) {
     const proof = require('../transport/governed-answer.js');
     const proved = proof.provedUnapplied(error);
     if (!proved && !proof.lockHeld(error)) onUnknown(error);
-    throw refusal(`push ${result.type} ${result.id}: it was saved, and its publish ${proved ? (proof.deadlocked(error) ? `failed, and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}` : 'was refused before anything of it was applied') : `was answered by the customization lock, so ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}`} (${failureWords(error)}). It is not sent again.`, { code: 'PUSH_OUTCOME_UNKNOWN', cause: error });
+    throw refusal(`push ${result.type} ${result.id}: it was saved, and its publish ${proved ? (proof.deadlocked(error) ? `failed, and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}` : 'was refused before anything of it was applied') : `was answered by the customization lock, so ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}`} (${failureWords(error)}). This run does not publish it again.`, { code: 'PUSH_OUTCOME_UNKNOWN', cause: error });
   }
   return result;
 }

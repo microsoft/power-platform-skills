@@ -1637,7 +1637,7 @@ test('deploy: an UPDATE whose publish fails stops the build naming the page, and
       assert.strictEqual(e.phase, 'pages');
       assert.strictEqual(e.code, 'pages-publish-failed');
       assert.match(e.message, new RegExp(`page "Overview" was updated as ${OVERVIEW_ID} and saved, but publishing it failed \\(HTTP 400 from \\S+ the page is not valid\\)`));
-      assert.match(e.message, /the runtime still serves the previously published copy\. Re-run the build once the cause is cleared: the page is reused, not created again/);
+      assert.match(e.message, /this publish did not put it live\. Re-run the build once the cause is cleared: the page is reused, not created again/);
       return true;
     });
     assert.strictEqual(fake.count('pushArtifact'), 1, 'the write landed once; the next page was never started');

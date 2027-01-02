@@ -21983,7 +21983,7 @@
       "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but publishing it failed (HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected) — the runtime still serves the previously published copy. Run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) to publish it: a page that already holds the content is published, not written again."
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but publishing it failed (HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected) — this publish did not put it live. Run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) to publish it: a page that already holds the content is published, not written again."
      }
     },
     "stderr": "",
@@ -26348,7 +26348,7 @@
       "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but publishing it failed (Version conflict (412) from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml) — the runtime still serves the previously published copy. Run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) to publish it: a page that already holds the content is published, not written again."
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but publishing it failed (Version conflict (412) from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml) — this publish did not put it live. Run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) to publish it: a page that already holds the content is published, not written again."
      }
     },
     "stderr": "",

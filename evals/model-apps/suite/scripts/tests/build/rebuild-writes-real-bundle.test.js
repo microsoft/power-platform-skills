@@ -343,7 +343,7 @@ test('rebuild writes: a phase-8 publish that fails names the views and forms tha
   assert.equal(failed.length, 2, `one line per table: ${warnings.join('\n')}`);
   const ticket = failed.find((w) => /Open Tickets/.test(w));
   assert.match(ticket, /^publish view Open Tickets, form Ticket FAILED: /, 'the view that changed, and the form that rode with it');
-  assert.match(ticket, /the change is SAVED but the runtime still serves the previously published copy/);
+  assert.match(ticket, /the change is SAVED but this publish did not put it live/);
   const task = failed.find((w) => /My Tasks/.test(w));
   assert.ok(task && /form Task\b/.test(task) && /form Task Card/.test(task), `every reconciled artifact of the table is named: ${task}`);
   assert.ok(failed.every((w) => !/\b[0-9a-f]{8}-[0-9a-f]{4}-/.test(w)), `no bare artifact id stands in for a name: ${failed.join('\n')}`);

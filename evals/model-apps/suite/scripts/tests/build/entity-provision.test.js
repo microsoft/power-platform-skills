@@ -1408,7 +1408,7 @@ test('requireSuccessfulPush halts on the RENAMED PushResult shape (saved:false),
 
 test('requireSuccessfulPush accepts a saved:true result and does not confuse saved with shipped', () => {
   // `shipped:false` is normal — it means the change is committed but the runtime still serves the
-  // previously published copy. That is NOT a push failure and must not halt the build; the publish
+  // copy published before. That is NOT a push failure and must not halt the build; the publish
   // phase is what makes it live.
   const saved = { type: 'view', id: 'v1', saved: true, shipped: false, publish: { kind: 'notRequested' } };
   assert.strictEqual(requireSuccessfulPush(saved, 'view v1'), saved);
@@ -1531,7 +1531,7 @@ test('a FAILED publish is reported, not swallowed', () => {
   // Only the service's own refusal shows that the published copy is still the old one.
   const refused = Object.assign(new Error('HTTP 403'), { code: 'CONNECTION_ERROR', statusCode: 403, cause: { error: { code: '0x80040220', message: 'Missing privilege.' } } });
   reportPartialPush({ ...result, publish: { kind: 'failed', error: refused } }, 'form Contact Main', (m) => warnings.push(m));
-  assert.match(warnings[1], /SAVED but the runtime still serves the previously published copy/);
+  assert.match(warnings[1], /SAVED but this publish did not put it live/);
 });
 
 test('an UNVERIFIABLE publish is reported as unproven rather than as success', () => {

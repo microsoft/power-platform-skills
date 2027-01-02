@@ -1152,3 +1152,44 @@ describe('teardown apply: a dashboard another app still uses', () => {
     assert.notDeepEqual(malformed.workspace, healthy.workspace, 'as a clean run clears it');
   });
 });
+
+// Somebody saves the app, or its navigation, between this run's read of it and its delete: the two go together, and each only as it was read. Dataverse answers the whole
+// request with 412 (live), or a part of it. No run names a change of the app before it deletes it, so the stop says that the next one takes it along.
+for (const [what, set, change, whole] of [
+  ['the app', 'appmodules', { description: 'A colleague was here' }, true],
+  ['the navigation of the app', 'sitemaps', { sitemapname: 'A colleague was here' }, false],
+]) {
+  test(`${what} saved by somebody while the teardown runs: nothing is deleted, the stop says so and that the change would go too, and the same command then finishes`, async () => {
+    const isAppDelete = (req) => req.method === 'POST' && /\/\$batch$/.test(req.url) && /DELETE \S*\/appmodules\(/.test(req.body || '');
+    let deletes = 0;
+    const runs = [];
+    await teardownOn({
+      answer: async (req, ask, { org }) => {
+        if (!isAppDelete(req) || (deletes += 1) > 1) return ask();
+        const send = async (method, where, body) => assert.equal((await org.request({ method, url: `${org.origin}/api/data/v9.0/${where}`, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).statusCode, 204);
+        await send('PATCH', `${set}(${[...org.rowsOf(set).keys()][0]})`, change);
+        // Dataverse refuses the delete after the save alone; the stand-in holds a delete to either version of a row, so here the change is published too.
+        await send('POST', 'PublishXml', { ParameterXml: `<importexportxml><appmodules><appmodule>${[...org.rowsOf('appmodules').keys()][0]}</appmodule></appmodules></importexportxml>` });
+        const answer = await ask();
+        assert.match(String(answer.body), /HTTP\/1\.1 412/);
+        return whole ? { ...answer, statusCode: 412 } : answer;
+      },
+      around: async ({ org }, go) => {
+        for (const run of ['first', 'second']) {
+          const { exitCode, stderr } = await go();
+          runs.push({ run, exitCode, stderr, left: [org.rowsOf('appmodules').size, org.rowsOf('sitemaps').size, org.rowsOf('solutions').size] });
+        }
+        return { exitCode: 0, stdout: '', stderr: '' };
+      },
+    });
+    const [first, second] = runs;
+    assert.equal(first.exitCode, 1);
+    const line = first.stderr.split('\n').find((one) => one.includes('app module "Routes"'));
+    assert.match(line, /\u2717 app module "Routes" \u2014 somebody saved the app or its navigation after this teardown had read it, so Dataverse did not delete it \(HTTP 412\)\. Nothing was deleted\. Once that change may go too, run the same command again: it reads the app again, deletes it together with that change, and goes on with the rest$/);
+    assert.doesNotMatch(first.stderr, /\$batch|Version conflict/);
+    assert.match(first.stderr, /0 deleted, 0 not found, 1 failed, 5 not attempted/);
+    assert.deepEqual([second.exitCode, second.left[0], second.left[1]], [0, 0, 0], second.stderr);
+    assert.deepEqual(first.left.slice(0, 2), [1, 1], 'the app and its navigation are still there');
+    assert.equal(second.left[2], first.left[2] - 1, 'and the second run goes on to the end');
+  });
+}

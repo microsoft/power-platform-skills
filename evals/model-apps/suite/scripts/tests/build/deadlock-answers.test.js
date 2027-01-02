@@ -39,7 +39,7 @@ test('a new app whose publish loses every deadlock is removed and made again, as
   assert.deepEqual([sendsInARow(t.sent, NEW_APP), t.clientWaits, t.made], [4, [3000, 6000, 12000], 2]);
 });
 
-test('what is said after the last deadlock does not claim that the old copy is still served, or that nothing was published', async () => {
+test('what is said after the last deadlock does not claim that nothing was published', async () => {
   const warned = [];
   const env = environment({ observer: { clientDeps: { sleep: async () => {} } } });
   env.arm({ at: ORDER.sdkApp, every: true, answer: async () => DEADLOCK() });
@@ -49,7 +49,7 @@ test('what is said after the last deadlock does not claim that the old copy is s
   assert.ok(said.length, run.out.warnings.join('\n'));
   for (const line of said) {
     assert.match(line, /SAVED and whether it was published is not confirmed/);
-    assert.doesNotMatch(line, /still serves|before anything of it was applied/);
+    assert.doesNotMatch(line, /still serves|did not put it live|before anything of it was applied/);
   }
 });
 
@@ -67,7 +67,7 @@ test('a publish that lost a deadlock stays one that may have published, also whe
   };
   for (const [route, options] of [['governed', { [GOVERNED_ANSWER]: rule }], ['not governed', undefined]]) {
     const clean = await publish([refused], options);
-    assert.deepEqual([deadlocked(clean), publishedCopy(clean, true)], [false, 'but the runtime still serves the previously published copy'], route);
+    assert.deepEqual([deadlocked(clean), publishedCopy(clean, true)], [false, 'but this publish did not put it live'], route);
     for (const answers of [[DEADLOCK(), refused], [DEADLOCK(), DEADLOCK(), DEADLOCK(), DEADLOCK()], [SWALLOWED(), refused], [DEADLOCK(), SWALLOWED(), DEADLOCK(), SWALLOWED()]]) {
       const failure = await publish(answers, options);
       assert.equal(deadlocked(failure), true, route);
@@ -86,7 +86,7 @@ test('a swallowed deadlock on a publish is the same deadlock: the build publishe
   }
   const always = await faulted(NEW_APP, true, SWALLOWED);
   assert.deepEqual([sendsInARow(always.sent, NEW_APP), always.clientWaits, always.made], [4, [3000, 6000, 12000], 1]);
-  assert.match(always.run.halt.message, /it was saved, and its publish failed, and whether it was published is not confirmed .*run the same command again: it finishes the app this build created/);
+  assert.match(always.run.halt.message, /it was saved, and its publish failed, and whether it was published is not confirmed .*\. This run does not publish it again\. .*run the same command again: it finishes the app this build created/);
 });
 
 test('that code without those words stays an unknown outcome, and nothing but a publish is sent again for the words', async () => {

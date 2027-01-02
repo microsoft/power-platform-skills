@@ -307,7 +307,7 @@ test('settleOwedPublishes: nothing owed is a no-op, and one target that cannot b
   await settleOwedPublishes(refused, [owedView('a'), owedView('b')], (w) => warnings.push(w));
   assert.deepEqual(calls, ['publishArtifacts', 'publishArtifact defview-a', 'publishArtifact defview-b']);
   assert.equal(warnings.length, 1, warnings.join('\n'));
-  assert.ok(warnings[0].startsWith(`the build stopped before its publish phase; publish view defview-a FAILED: ${answeredWords('publish down')} — the change is SAVED but the runtime still serves the previously published copy`), warnings[0]);
+  assert.ok(warnings[0].startsWith(`the build stopped before its publish phase; publish view defview-a FAILED: ${answeredWords('publish down')} — the change is SAVED but this publish did not put it live`), warnings[0]);
 
   // A failed envelope: each target is published again on its own, and again A throwing does not stop B.
   calls.length = 0;

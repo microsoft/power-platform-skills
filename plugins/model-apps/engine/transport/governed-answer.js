@@ -224,8 +224,8 @@ const lockHeld = (failure, owner) => classOf(failure, owner) === 'lock';
 
 /**
  * Whether SQL chose a send of the publish that failed with `failure` as a deadlock victim. Such a publish may be made again (provedUnapplied, leftOpen), but it
- * is no proof that nothing was published: of 19 tables whose publish was answered so, one form read back published (http-client.js, MEASURED), and the other form of the answer says itself that it may have been committed. So a line about the
- * published copy never says that the old one is still served (retry-policy.js publishedCopy).
+ * is no proof that nothing was published: of 19 tables whose publish was answered so, one form read back published (http-client.js, MEASURED), and the other form of the answer says itself that it may have been committed. So a line about
+ * such a publish never says that it put nothing live (retry-policy.js publishedCopy).
  */
 function deadlocked(failure) {
   const { classed, history, account = history } = answerIn(failure);

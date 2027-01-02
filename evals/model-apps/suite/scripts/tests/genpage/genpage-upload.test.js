@@ -782,7 +782,7 @@ test('a page whose publish may have been applied is not said to be live or not: 
   for (const r of [upd, created, placing]) {
     assert.strictEqual(r.ok, false);
     assert.match(r.payload.error, /its publish was sent and failed \(the publish timed out\), so it may have taken effect: whether the page is live is not known\. Check the published page first\. If it does not show this content: /);
-    assert.doesNotMatch(r.payload.error, /it is not live yet|still serves the previously published copy/);
+    assert.doesNotMatch(r.payload.error, /it is not live yet|did not put it live/);
   }
   assert.match(upd.payload.error, new RegExp(`If it does not show this content: run the upload again as an update \\(--page-id ${PAGE}\\)`));
   assert.match(placing.payload.error, new RegExp(`If it does, only its placement is left: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${NEW_ID}\\.$`));
@@ -804,7 +804,7 @@ test('a page whose publish was refused is written and recorded, and reported as 
   const upd = await run(updateArgs(file), updating);
   assert.strictEqual(upd.ok, false);
   assert.strictEqual(upd.payload.pageId, PAGE);
-  assert.match(upd.payload.error, new RegExp(`page ${PAGE} was updated and saved, but publishing it failed \\(the publish was refused\\) — the runtime still serves the previously published copy`));
+  assert.match(upd.payload.error, new RegExp(`page ${PAGE} was updated and saved, but publishing it failed \\(the publish was refused\\) — this publish did not put it live`));
   assert.match(upd.payload.error, new RegExp(`Run the upload again as an update \\(--page-id ${PAGE}\\) to publish it`));
   assert.strictEqual(updating.of('placeInApp').length, 0, 'a page that is not published is not placed, and its tables are not pinned');
   assert.strictEqual(readMarker(file).source, 'upload', 'its base is recorded');

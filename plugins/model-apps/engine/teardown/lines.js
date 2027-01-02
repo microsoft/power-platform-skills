@@ -48,9 +48,17 @@ function summaryLines(spec, r, counts) {
 //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
 // It is said in Dataverse's own code and words, and that the same command goes on from there where a run again can get past it: a deadlock, a throttle, a failure of the
 // service. `gone`: the app is gone all the same. Any other failure is said as it is.
+// The app and its navigation are deleted only as they were read, so a save in between is refused with 412, for the whole request (live) or for a part of it:
+//   Version conflict (412) from https://contoso.crm.dynamics.com/api/data/v9.0/$batch
+//   HTTP 412 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic delete of app '/appmodules(<id>)' was rolled back: the change set reported HTTP 412
+// The app is the first thing a teardown deletes, so nothing is gone then. No run names a change of the app before it deletes it, so this says that the next one takes it along.
 function appDeleteFailure(err, { gone = false } = {}) {
   const { batchResults, SQL_DEADLOCK_VICTIM } = require('../transport/http-client.js'); // only a failed delete asks for them
   const raw = require('../support/err-msg.js').errMsg(err);
+  if (err && !err.appDeleted && /^(?:Version conflict \(412\)|HTTP 412) from /.test(raw)) {
+    return gone ? 'somebody saved or deleted it at the same moment (HTTP 412)'
+      : 'somebody saved the app or its navigation after this teardown had read it, so Dataverse did not delete it (HTTP 412). Nothing was deleted. Once that change may go too, run the same command again: it reads the app again, deletes it together with that change, and goes on with the rest';
+  }
   const answer = err && !err.appDeleted ? /^HTTP (\d{3}) from \S+?: ([\s\S]*)$/.exec(raw) : null;
   if (!answer) return raw;
   const batch = /^\s*--/.test(answer[2]);
