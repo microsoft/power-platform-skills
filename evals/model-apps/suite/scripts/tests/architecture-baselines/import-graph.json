@@ -518,6 +518,7 @@
       "engine/managed/systemform-inventory.js": 0,
       "engine/managed/systemform-published.js": 0,
       "engine/managed/table-publish.js": 0,
+      "engine/managed/unseen-publication.js": 0,
       "engine/managed/view-publication-recovery.js": 0,
       "engine/managed/view-reconcile.js": 0,
       "engine/managed/workflow-effect-context.js": 0,

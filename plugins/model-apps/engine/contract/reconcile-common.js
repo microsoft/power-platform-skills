@@ -92,6 +92,8 @@ const take = portsOnUse('createAuthorizationKeys', host, HOST);
 // store then holds under exactly that scope and dispatch (acceptPublicationRiskAtStart); that run still stops, and the next run
 // publishes after the usual checks. A key that matches none is reported unused and grants nothing later in the run (a stop of
 // the same run only prints the key for the next one, offerPublicationRisk). No other key implies it.
+// and to publishing a table along with forms this account is not shown what is published on, where an earlier release left no record of it:
+//   publication-unseen:table:<table>/<digits>    bound to those forms' saved rows as read (managed-feature-contract.js publishManagedScope)
 // It is deliberately not implied by --allow-destructive: that flag approves the form and sitemap removals the build lists, and a
 // consent to delete security or to convert stored dates must name the column it is for. The build's refusal of such a change names
 // the exact key, so the maker reads what will happen, then runs the build again with it. A key is refused unless the spec declares
@@ -247,6 +249,13 @@ function authorizationKeys(argv, spec) {
   const grantTokens = [];
   for (const key of configuration.unclaimed) {
     if (String(key).startsWith('grant:')) { grantTokens.push(String(key)); continue; }
+    // publication-unseen:table:<table>/<16 hex digits> - publish the table along with the forms this account is not shown, as they are saved now
+    // (managed-feature-contract.js publishManagedScope); in the store's spelling, beside the other approvals of a publish.
+    if (String(key).startsWith('publication-unseen:')) {
+      if (/^publication-unseen:table:[a-z0-9_]+\/[0-9a-f]{16}$/i.test(String(key))) publicationRisk.add(lower(key));
+      else problems.push(`'${key}' is not publication-unseen:table:<table>/<digits> (give the whole approval the stop printed: it names the saved forms it is for)`);
+      continue;
+    }
     const risk = /^publication-risk:(table|dashboard):(.+)$/.exec(String(key));
     if (risk) {
       const parts = /^([^/]+)\/([^\s/]{1,128})$/.exec(risk[2]);

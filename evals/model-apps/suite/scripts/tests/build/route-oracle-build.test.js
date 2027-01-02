@@ -624,7 +624,7 @@ test('the producers no command reaches stay unreachable — a unit that turns wo
   assert.deepEqual(lines(/publishDeclaredFormTable\b/).map((l) => l.text.trim()), [
     'const { reconcileDeclaredForm, publishDeclaredFormTable } = createFormLayoutSettlement({ runManagedFeature, publishManagedScope });',
     'publishDeclaredFormTable,',
-    'async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [], settle } = {}, publishManagedScope) {',
+    'async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [], settle, approvals } = {}, publishManagedScope) {',
     'publishDeclaredFormTable: (args = {}) => publishDeclaredFormTable(args, publishManagedScope),',
   ]);
 });

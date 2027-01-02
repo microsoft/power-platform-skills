@@ -301,7 +301,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         // The adopt:/overwrite: keys: approvals for exactly the declared views, charts and Quick Find views they name, stored under
         // their family-typed keys (authorizationKeys).
         ...(opts.authorizedAdoption ? { authorizedAdoption: opts.authorizedAdoption } : {}),
-        ...(opts.authorizedOverwrite ? { authorizedOverwrite: opts.authorizedOverwrite } : {}),
+        ...(opts.authorizedOverwrite ? { authorizedOverwrite: opts.authorizedOverwrite } : {}), ...(opts.publicationRisk ? { publicationRisk: opts.publicationRisk } : {}), // the publication-unseen approvals in it are decided at the publish (publishManagedScope)
         // The adopt:webresource:/overwrite:webresource: keys: approvals for exactly the declared web resources they name, kept apart from
         // the view and chart approvals above (authorizationKeys).
         ...(opts.authorizedWebResourceAdoption ? { authorizedWebResourceAdoption: opts.authorizedWebResourceAdoption } : {}),

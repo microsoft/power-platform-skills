@@ -2381,6 +2381,22 @@ function createManagedBindings(port) {
         });
       },
       /**
+       * What is live of groups that owe nothing, as this run read it or the maker approved it: [{ family, key, generation, savedSha256 }]. A group with an attempt,
+       * an unsettled publication or a later commit refuses it, and nothing is written.
+       */
+      recordLive(groups) {
+        mutate((env, disk) => {
+          for (const { family, key, generation, savedSha256 } of groups) {
+            const unit = usable(unitOf(disk, family, key));
+            const g = env.groups.find((x) => x.family === family && x.key === key);
+            const p = g && g.publication;
+            if (unit.attempt || !p || !(p.state === 'not-needed' || p.state === 'confirmed')) throw storeError(CODES.notSettled, `the managed ${family} "${key}" has an unsettled publication`);
+            if (g.generation !== generation) throw storeError(CODES.conflict, `the managed ${family} "${key}" was committed again since its layers were read`);
+            g.publication = { scope: p.scope, state: 'not-needed', desiredSha256: savedSha256, dispatchToken: null };
+          }
+        });
+      },
+      /**
        * The maker's way out of a publish no read can settle (a carry-only dispatch over layers that were already live,
        * or any dispatch whose witness never shows): `approval` must be exactly publicationRiskApproval(scope, dispatchToken),
        * `publication-risk:table:<table>/<dispatch>` or `publication-risk:dashboard:<id>/<dispatch>`, and stands for "I checked what

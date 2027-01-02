@@ -411,7 +411,7 @@ test('the CLI prints the remedy and typed approval from the refusal, records onl
 });
 
 // One CLI invocation (buildModelApp) over `dir`, with the transport the CLI builds, running only `phases`.
-async function cliRun(org, dir, spec, extra = {}, phases = ['forms']) {
+async function cliRun(org, dir, spec, { publicationSettle, ...extra } = {}, phases = ['forms']) {
   const barrier = createPublicationBarrier();
   const sendObserver = createAttemptSendObserver();
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, barrier, sendObserver) });
@@ -421,11 +421,50 @@ async function cliRun(org, dir, spec, extra = {}, phases = ['forms']) {
   let err;
   let out;
   try {
-    out = await buildModelApp(spec, { apply: true, env: org.origin, workspaceDir: dir, appDir: dir, retryDelayMs: 0, ...extra }, { sdk, provisionSdk: sdk, runBuild: (s, o) => runSdkBuild(s, { ...o, phases }), publicationBarrier: barrier, sendObserver, warn: (w) => said.push(String(w)), log: (w) => said.push(String(w)) });
+    out = await buildModelApp(spec, { apply: true, env: org.origin, workspaceDir: dir, appDir: dir, retryDelayMs: 0, ...extra }, { sdk, provisionSdk: sdk, runBuild: (s, o) => runSdkBuild(s, { ...o, phases, ...(publicationSettle ? { publicationSettle } : {}) }), publicationBarrier: barrier, sendObserver, warn: (w) => said.push(String(w)), log: (w) => said.push(String(w)) });
   } catch (e) { err = e; }
   const calls = org.calls.slice(mark);
   return { err, out, said: said.join('\n'), writes: calls.filter((c) => c.method !== 'GET'), tablePublishes: org.tablePublishes(mark) };
 }
+
+// An account that reads English in an organization whose base language is German: now and then the published read answers the German captions, which its saved read never
+// does. A form an earlier release bound has no record of what is live, so the build asks once, and the CLI takes the approval it printed.
+test('publication-unseen: the approval a stop printed for forms this account is not shown publishes them along, once, and another one does not', async () => {
+  await withForms(true, async () => {
+    const org = createFakeBuildOrg({ entities: ENTITIES });
+    const dir = newDir();
+    const spec = makeSpec();
+    spec.forms.push({ ...JSON.parse(JSON.stringify(spec.forms[0])), name: 'Other Item' });
+    const run = (extra = {}) => cliRun(org, dir, spec, { publicationSettle: { sleep: async () => {} }, ...extra });
+    assert.equal((await run()).err, undefined);
+    const file = path.join(dir, storeFileName(environmentFingerprint(org.origin), APP, SOLUTION.toLowerCase()));
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const other = stored.groups.find((g) => g.key === 'contoso_item/main/other item');
+    other.publication = { scope: other.publication.scope, state: 'not-needed', desiredSha256: null, dispatchToken: null };
+    fs.writeFileSync(file, JSON.stringify(stored));
+    org.intercept((r) => r.method === 'GET' && /^\/systemforms/.test(r.path) && !/RetrieveUnpublished/.test(r.path), async (r) => {
+      const res = await org.fake.httpClient.get(`${org.origin}/api/data/v9.2${r.path}`);
+      const german = (row) => (row && typeof row.formxml === 'string' ? { ...row, formxml: row.formxml.replace(/(<(?:tab|section)\b[^>]*><labels><label description="[^"]*)" languagecode="1033"/g, '$1 (de)" languagecode="1031"') } : row);
+      return { ...res, body: res.body && Array.isArray(res.body.value) ? { ...res.body, value: res.body.value.map(german) } : german(res.body) };
+    });
+    spec.forms[0].tabs[0].sections[0].fields = ['contoso_code', 'contoso_name'];
+    const stopped = await run();
+    const key = (/--authorize "?(publication-unseen:table:contoso_item\/[0-9a-f]{16})/.exec(chainText(stopped.err)) || [])[1];
+    assert.ok(key, chainText(stopped.err));
+    assert.deepEqual(stopped.tablePublishes, []);
+    for (const wrong of [`publication-unseen:table:contoso_item/${'0'.repeat(16)}`, key.replace('contoso_item', 'contoso_other')]) {
+      const parsed = authorizationKeys(['--authorize', wrong], spec);
+      assert.equal(parsed.error, null);
+      assert.deepEqual((await run({ publicationRisk: parsed.publicationRisk, allowDestructive: true })).tablePublishes, [], wrong);
+    }
+    assert.match(String(authorizationKeys(['--authorize', 'publication-unseen:table:contoso_item'], spec).error), /is not publication-unseen:table:<table>\/<digits>/);
+    const approved = await run({ publicationRisk: authorizationKeys(['--authorize', key], spec).publicationRisk });
+    assert.deepEqual(approved.tablePublishes, [['contoso_item']], chainText(approved.err));
+    spec.forms[0].tabs[0].sections[0].fields = ['contoso_name', 'contoso_code'];
+    const next = await run();
+    assert.deepEqual(next.tablePublishes, [['contoso_item']], chainText(next.err));
+  });
+});
 
 // The printed approval is accepted wherever the stop comes from: with the form still declared (the forms phase), with its
 // declaration removed (nothing in the forms phase stops on it), and on the app-shell path (the app write is withheld).

@@ -21,7 +21,7 @@ const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = requ
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { createIntentCatalog } = require('../../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
 const flr = require('../../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js');
-const { systemFormLayerSha256 } = require('../../../../../../plugins/model-apps/engine/managed/systemform-published.js');
+const { systemFormLayerSha256, readSystemFormPublication } = require('../../../../../../plugins/model-apps/engine/managed/systemform-published.js');
 
 const harnesses = [];
 test.after(() => { for (const h of harnesses) h.cleanup(); });
@@ -1156,40 +1156,44 @@ test('a tab\'s caption somebody saved in the language the account is answered ho
 
 // Two managed forms of one table for that account: 'Main' owes a publish, 'Other' is settled and live. `runs` settles both, as a build does, and publishes the table.
 // `cells`: whether the field cells, which answer every language they have, have German too; without it a read answers one language alone. `forget`: the store as an
-// earlier release left it, which records nothing of what is live of a form that owes nothing.
-async function siblingsInEnglish({ cells = true } = {}) {
+// earlier release left it, which records nothing of what is live of a form that owes nothing, or with `recorded` what that answers.
+async function siblingsInEnglish({ cells = true, third = false } = {}) {
   const reads = { base: 1031, saved: 1033, published: 1033 };
   const wire = createManagedWire({ platform: { captionsFor: () => reads } });
   const [main, other] = [guid(4100), guid(4200)];
+  const forms = { main, other, ...(third ? { third: guid(4300) } : {}) };
   await onWire(wire, main, 'Main', 0);
   await onWire(wire, other, 'Other', 100);
-  for (const layer of [wire.saved, wire.published]) for (const id of [main, other]) layer.get(id).formxml = layer.get(id).formxml.replace(cells ? /()<label description="([^"]*)" languagecode="1033" \/>/g : /(<(?:tab|section)\b[^>]*><labels>)<label description="([^"]*)" languagecode="1033" \/>/g, '$1<label description="$2 (de)" languagecode="1031" /><label description="$2" languagecode="1033" />');
+  if (third) await onWire(wire, forms.third, 'Third', 200);
+  for (const layer of [wire.saved, wire.published]) for (const id of Object.values(forms)) layer.get(id).formxml = layer.get(id).formxml.replace(cells ? /()<label description="([^"]*)" languagecode="1033" \/>/g : /(<(?:tab|section)\b[^>]*><labels>)<label description="([^"]*)" languagecode="1033" \/>/g, '$1<label description="$2 (de)" languagecode="1031" /><label description="$2" languagecode="1033" />');
   const w = etagged(wire);
   const ctx = ports({ authorizedAdoption: true });
   const fields = ['new_name', 'new_code'];
   const specOfForm = (name, more = []) => formSpec([{ name: 'sec_main', columns: 1, fields: [...fields, ...more] }], { name });
   let waits = 0;
   const settle = { sleep: async () => { waits += 1; } };
-  const run = async ({ more = [], settleOther = true } = {}) => {
+  const run = async ({ more = [], settleOther = true, approve = [] } = {}) => {
     const at = wire.publishes().length;
     let last;
-    for (const [id, spec] of [[main, specOfForm('Main', more)], ...(settleOther ? [[other, specOfForm('Other')]] : [])]) {
+    for (const [id, spec] of [[main, specOfForm('Main', more)], ...(settleOther ? [[other, specOfForm('Other')], ...(third ? [[forms.third, specOfForm('Third')]] : [])] : [])]) {
       last = await wireRun(w, ctx, spec, id);
       assert.deepEqual(codes(last.result), [], JSON.stringify(last.result));
     }
     waits = 0;
-    const ended = await publishTable(ctx, last.sdk, flr.publishDeclaredFormTable, { settle });
+    const ended = await publishTable(ctx, last.sdk, flr.publishDeclaredFormTable, { settle, approvals: () => new Set(approve) });
     return { ended, sent: wire.publishes().length - at, waits };
   };
   const colleague = (from, to) => { const row = wire.saved.get(other); assert.ok(row.formxml.includes(`"${from}" languagecode="1033"`), from); row.formxml = row.formxml.replace(`"${from}" languagecode="1033"`, `"${to}" languagecode="1033"`); };
   const liveText = () => /"([^"]*)" languagecode="1033"/.exec(wire.published.get(other).formxml)[1];
   assert.equal((await run()).sent, 1);
-  const forget = () => {
+  const forget = async (recorded = null, name = 'other') => {
     const fs = require('node:fs');
+    const { requestClientOf } = require('../../../../../../plugins/model-apps/engine/transport/dataverse-requests.js');
+    const desiredSha256 = recorded && await recorded(requestClientOf((await sdkOver(w)).sdk), forms[name]);
     const file = fs.readdirSync(ctx.dir, { recursive: true }).map((f) => require('node:path').join(ctx.dir, String(f))).find((f) => f.endsWith('.json') && fs.readFileSync(f, 'utf8').includes('"new_ticket/main/other"'));
     const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const bound = stored.groups.find((g) => g.key === 'new_ticket/main/other');
-    bound.publication = { scope: bound.publication.scope, state: 'not-needed', desiredSha256: null, dispatchToken: null };
+    const bound = stored.groups.find((g) => g.key === `new_ticket/main/${name}`);
+    bound.publication = { scope: bound.publication.scope, state: 'not-needed', desiredSha256, dispatchToken: null };
     fs.writeFileSync(file, JSON.stringify(stored));
     Object.assign(ctx, openRun(ctx.dir));
   };
@@ -1233,23 +1237,76 @@ test('a caption a colleague saved on a sibling form stays unpublished though the
   }
 });
 
-test('a sibling form an earlier release bound, which the build does not settle, is said to have no record, and the build that settles it ends that', async () => {
+// What an earlier release left of a form that owes nothing (`forget`) says nothing while the published read answers another language than the saved one: neither that the
+// row is live nor that somebody changed it.
+const ASKS = /^this account is not shown what is published on (.*), and this folder has no record that says it \(an earlier release of this plugin bound (?:it|them)\)\. Nobody is said to have changed anything, .* Look at (?:this form|these forms) in the maker first\. .*--authorize "?(publication-unseen:table:new_ticket\/[0-9a-f]{16})"?: /;
+const OTHER = 'managed form "new_ticket/main/other"';
+const asks = (run, which) => { const m = ASKS.exec(String(run.ended.error && run.ended.error.message)); assert.ok(m, `${which}: ${run.ended.error && run.ended.error.message}`); assert.equal(run.sent, 0, which); return { forms: m[1], approval: m[2] }; };
+const AS_COMPARED = async (client, id) => systemFormLayerSha256((await readSystemFormPublication(client, id)).savedCompared);
+
+for (const [what, recorded] of [['recorded nothing of', null], ['published and recorded as its published read compared it', AS_COMPARED]]) for (const settleOther of [true, false]) test(`a sibling form an earlier release ${what}, which nobody changed, asks once (${settleOther ? 'settled by the build' : 'not settled'})`, async () => {
   const f = await siblingsInEnglish();
-  f.forget();
+  await f.forget(recorded);
   f.reads.published = null;
-  for (let i = 0; i < 2; i += 1) {
-    const { ended, sent } = await f.run({ more: ['new_extra'], settleOther: false });
-    assert.match(String(ended.error && ended.error.message), /^this folder has no record yet of what is published on managed form "new_ticket\/main\/other", and this account is not shown it .*Run the build once with it declared in the app spec's forms, which records it, then run this build again$/);
-    assert.equal(sent, 0);
+  const first = asks(await f.run({ more: ['new_extra'], settleOther }), 'the first');
+  assert.equal(first.forms, OTHER);
+  assert.deepEqual(asks(await f.run({ more: ['new_extra'], settleOther }), 'the next'), first, 'the same rows have the same approval');
+  const all = ['new_extra', 'new_area', 'new_notes'];
+  const approved = await f.run({ more: all.slice(0, 1), settleOther, approve: [first.approval] });
+  assert.deepEqual([approved.ended.code, approved.sent], [undefined, 1]);
+  for (const [fields, publishes] of [[1, 0], [2, 1], [2, 0]]) {
+    const { ended, sent, waits } = await f.run({ more: all.slice(0, fields), settleOther });
+    assert.deepEqual([ended.code, sent, waits], [undefined, publishes, 0]);
   }
-  const once = await f.run({ more: ['new_extra'] });
-  assert.deepEqual([once.ended.code, once.sent], [undefined, 1]);
-  const again = await f.run({ more: ['new_extra', 'new_area'], settleOther: false });
-  assert.deepEqual([again.ended.code, again.sent, again.waits], [undefined, 1, 0]);
   f.colleague('Overview', 'Start here');
-  const held = await f.run({ more: ['new_extra', 'new_area', 'new_notes'], settleOther: false });
-  assert.match(String(held.ended.error && held.ended.error.message), /has a saved change this build did not make/);
+  const held = await f.run({ more: all, settleOther });
   assert.equal(held.sent, 0);
+  assert.match(String(held.ended.error && held.ended.error.message), /managed form "new_ticket\/main\/other" has a saved change this build did not make/);
+});
+
+test('a read that can compare the layers of such a form records it, settled or not, and nothing is asked', async () => {
+  for (const [recorded, settleOther] of [[null, true], [AS_COMPARED, true], [null, false], [AS_COMPARED, false]]) {
+    const f = await siblingsInEnglish();
+    await f.forget(recorded);
+    for (const [published, more] of [[1033, ['new_extra']], [null, ['new_extra', 'new_area']]]) {
+      f.reads.published = published;
+      const { ended, sent, waits } = await f.run({ more, settleOther });
+      assert.deepEqual([ended.code, sent, waits], [undefined, 1, 0], `${settleOther} ${published}`);
+    }
+  }
+});
+
+test('a colleague\'s caption an earlier release proved with the form, and recorded nothing of, does not go live unasked; the approval is for the rows as they were read', async () => {
+  const f = await siblingsInEnglish();
+  f.colleague('Overview', 'Start here');
+  await f.run({ more: ['new_extra'] });
+  await f.forget();
+  f.reads.published = null;
+  const { approval } = asks(await f.run({ more: ['new_extra'] }), 'the draft');
+  f.colleague('Start here', 'Begin');
+  const again = asks(await f.run({ more: ['new_extra'], settleOther: false, approve: [approval] }), 'changed since the stop');
+  assert.notEqual(again.approval, approval);
+  assert.equal(f.liveText(), 'Overview');
+  // A read that shows the draft says so, and it is kept in mind.
+  for (const published of [1033, null]) {
+    f.reads.published = published;
+    const held = await f.run({ more: ['new_extra'] });
+    assert.match(String(held.ended.error && held.ended.error.message), /managed form "new_ticket\/main\/other" has a saved change this build did not make/, String(published));
+    assert.deepEqual([held.sent, f.liveText()], [0, 'Overview']);
+  }
+});
+
+test('every such form of the table is named in one stop, and one approval is for all of them', async () => {
+  const f = await siblingsInEnglish({ third: true });
+  await f.forget(null, 'other');
+  await f.forget(AS_COMPARED, 'third');
+  f.reads.published = null;
+  const { forms, approval } = asks(await f.run({ more: ['new_extra'] }), 'both');
+  assert.deepEqual(forms.split(', ').sort(), [OTHER, 'managed form "new_ticket/main/third"']);
+  const approved = await f.run({ more: ['new_extra'], approve: [approval] });
+  assert.deepEqual([approved.ended.code, approved.sent], [undefined, 1]);
+  const next = await f.run({ more: ['new_extra', 'new_area'] });
+  assert.deepEqual([next.ended.code, next.sent, next.waits], [undefined, 1, 0]);
 });
 
 test('a sibling form nobody changed never stops the publish of its table, whichever language the published read answers, run after run', async () => {

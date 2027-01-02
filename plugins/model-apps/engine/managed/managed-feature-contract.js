@@ -1158,6 +1158,8 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  * every covered group as carried; when the scope has none, it writes nothing to the store, and a send whose outcome is
  * not proved still blocks the scope for the run.
  *
+ * `approvals`: answers the typed publication approvals the maker gave, asked only for a covered group nothing says anything of (unseen-publication.js).
+ *
  * `publication`: the producer half of the build's dispatch (engine/gates/build-dispatch.js, its `permit(args, fn)` taken for
  * the lease's own view). The publish then runs under that permit instead of the barrier's (`fn` is given the permit's view),
  * and leaves only after its dispatch journal has settled: a journal that throws or rejects sends nothing, is never
@@ -1173,7 +1175,7 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  * a no-request kind beside a request that passed the permit, an unknown kind, or `shipped: false` with no kind fail
  * closed as unknown.
  */
-async function publishManagedScope({ store, barrier, scope, groups, client, readers = LAYER_READERS, publish, path = 'managed publication', newToken, carry = false, settle, publication, ...rest } = {}, env) {
+async function publishManagedScope({ store, barrier, scope, groups, client, readers = LAYER_READERS, publish, path = 'managed publication', newToken, carry = false, settle, publication, approvals, ...rest } = {}, env) {
   if ('readLayers' in rest) throw codedError(CODES.notSettled, 'publishManagedScope reads every covered group with its family\'s shared reader (client, engine/managed/layer-readers.js); a caller\'s readLayers is not accepted');
   if (!store || !client || typeof client.get !== 'function' || !readers || typeof readers !== 'object' || typeof publish !== 'function') throw codedError(CODES.notSettled, 'publishManagedScope needs the store, a Dataverse client to read the saved and published layers with, and the publish');
   const gate = barrier || store;
@@ -1253,7 +1255,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
       // A reader's caption diagnostic (systemform-published.js readSystemFormLayers) rides beside the hashes for the
       // message of a stop only: no decision below reads it, and every store write projects its own fields.
       const diagnostic = read.captionDifferences !== undefined ? { captionDifferences: read.captionDifferences } : {};
-      out.push({ ...o, savedSha256: read.savedSha256, publishedSha256: read.publishedSha256, equal: read.publishedSha256 === desired, paid: read.publishedSha256 === desired && read.whollyPublished !== false && !read.captionsUnseen, safe, unseen: read.captionsUnseen === true, unrecorded: !safe && read.captionsUnseen === true && typeof desired !== 'string', ...diagnostic });
+      out.push({ ...o, savedSha256: read.savedSha256, publishedSha256: read.publishedSha256, equal: read.publishedSha256 === desired, paid: read.publishedSha256 === desired && read.whollyPublished !== false && !read.captionsUnseen, safe, unseen: read.captionsUnseen === true, unrecorded: read.unrecorded === true, rowSha256: read.rowSha256, liveSha256: read.liveSha256, ...diagnostic });
     }
     return out;
   };
@@ -1279,27 +1281,22 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   const confirmedSoFar = () => [...readConfirmed, ...already.map(({ family, key }) => ({ family, key }))];
   const due = debt.filter((o) => !o.paid);
   if (!due.length && carry !== true) return { sent: false, withheld: false, confirmed: confirmedSoFar() };
+  if (before.some((o) => o.unrecorded || o.liveSha256 !== undefined)) require('./unseen-publication.js').settleUnseen({ store, gate, scope, want, covered: before, approvals, names, stop: (message) => codedError(CODES.completion, message) });
   const drifted = before.filter((o) => !o.safe);
   if (drifted.length) {
     // A saved layer on the scope is not one the store proved: publishing would put someone else's change live.
     // Nothing is sent, the debt stays owed, and the scope is withheld for the run.
-    // One an earlier release bound has no record of what is live (`unrecorded`): nobody is then said to have changed it, and a build that settles it writes the record.
-    const changed = drifted.filter((o) => !o.unrecorded);
-    gate.blockScope(scope, `${names(drifted)} (${changed.length ? 'its saved layer is not the one the store proved' : 'this folder has no record of what is published on it'})`);
-    if (!changed.length) {
-      const it = drifted.length > 1 ? 'them' : 'it';
-      throw await explainCaptionSharing(sharing, gate, scope, drifted, 'drift', codedError(CODES.completion, `this folder has no record yet of what is published on ${names(drifted)}, and this account is not shown it in a language it can compare, so the publish of its ${want.replace(':', ' ')} was not sent: it would put a change somebody saved there live unseen. Run the build once with ${it} declared in the app spec's forms, which records it, then run this build again`));
-    }
+    gate.blockScope(scope, `${names(drifted)} (its saved layer is not the one the store proved)`);
     // Say what was found and the way out, not only the store's view of it. The usual case is a change a maker saved in the
     // form designer and has not published: its saved layer differs from the published one, and only the maker can decide
     // whether it goes live. A saved layer that equals the published one but not the proved one was published by someone
     // else already; the next build reads it afresh and names what it would overwrite.
-    const unseen = changed.every((o) => o.unseen);
-    const unpublished = unseen || changed.some((o) => o.savedSha256 !== o.publishedSha256);
+    const unseen = drifted.every((o) => o.unseen);
+    const unpublished = unseen || drifted.some((o) => o.savedSha256 !== o.publishedSha256);
     const remedy = unpublished
       ? 'In the maker, publish that change if it should be kept, or undo it there and save, then run the build again'
       : 'Run the build again: it reads the saved layer afresh and names any change it would overwrite';
-    const stop = codedError(CODES.completion, `${names(changed)} has a saved change this build did not make${unseen ? ', and this account is not shown whether it is published' : unpublished ? ' and that is not published' : ''} (its saved layer is not the one its managed group proved), so the publish of its ${want.replace(':', ' ')} was not sent: it would put that change live. ${remedy}`);
+    const stop = codedError(CODES.completion, `${names(drifted)} has a saved change this build did not make${unseen ? ', and this account is not shown whether it is published' : unpublished ? ' and that is not published' : ''} (its saved layer is not the one its managed group proved), so the publish of its ${want.replace(':', ' ')} was not sent: it would put that change live. ${remedy}`);
     // The scope is blocked and the stop is built: only now are the other forms of the table that share a drifted form's
     // cell observed, for a note beside this message (the publish-or-undo advice above may not be enough for them).
     throw await explainCaptionSharing(sharing, gate, scope, drifted, 'drift', stop);

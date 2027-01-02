@@ -282,6 +282,9 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
   gives it. When the stop says the saved layer is still the one the publish shipped yet the published layer
   reads differently, the platform may read that form's two layers apart: have the maker compare what is
   published with the spec; each later publish of that table can stop the same way.
+- **Forms the account is not shown** — a build that stops naming `--authorize publication-unseen:table:<table>/<digits>` cannot tell
+  whether the saved rows of the forms it names are published, and says nobody changed them. Have the maker look at those forms in Power
+  Apps, then pass the key exactly as printed: it publishes them along, once. A form saved in between asks again.
 - **A held plain dashboard** — a stop naming `--authorize resume:`, `keep:` or `relinquish:dashboard-create:<id>/<generation>`
   (or `relinquish:dashboard-record:<hash>` for an unreadable record) means the build cannot settle a dashboard it
   created on its own. Explain the stop and let the maker choose; pass one key alone, exactly as printed from the

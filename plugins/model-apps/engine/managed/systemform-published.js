@@ -217,23 +217,39 @@ function formLayerHashes(r, recorded) {
 }
 
 /**
- * What the publication of a form that owes nothing records of its saved row: the hash formLayerHashes gives
- * that row as read, once it is shown to be live, so that a later read which says nothing of a caption (`captionsUnseen`) still tells this row from one somebody changed
- * since. `known`: what it records so far. `asProved`: the saved row is the one the form's last proof was made of, or is proved for the first time; that proof is all there
- * is to go by where nothing was recorded. A row that is not shown to be live records what was live before it, or a hash no row has, however
- * many languages this read answered: the next one may answer another, and the proof of this row is then no evidence that it is live. Undefined where nothing has
- * to be recorded: both layers answered one language, alike, and nothing else was recorded before.
+ * What the publication of a form that owes nothing records of its saved row: the hash of that row as read, once it is shown to be live, so that a later read which
+ * says nothing of a caption (`captionsUnseen`) still tells this row from one somebody changed since. `known`: what it records so far, which such a read leaves as it is.
+ * A row whose layers are seen to differ keeps what was live before it, or a hash no row has, however many languages this read answered: the next one may answer
+ * another. Undefined where nothing is recorded and nothing can or has to be: no caption shows whether the row is live, or both layers answered one language, alike.
  */
-function liveSavedSha256(r, known, asProved) {
-  if (r.state === 'equal' && !known && new Set([...captionLanguages(r.saved.formxml), ...captionLanguages(r.published.formxml)]).size < 2) return undefined;
-  const now = formLayerHashes(r, known).savedSha256;
-  return r.state === 'equal' || (r.captionsUnseen && asProved && (!known || known === now)) ? systemFormLayerSha256(r.saved) : known || NEVER_PUBLISHED_SHA256;
+function liveSavedSha256(r, known) {
+  if (r.captionsUnseen) return known || undefined;
+  if (r.state !== 'equal') return known || NEVER_PUBLISHED_SHA256;
+  return known || new Set([...captionLanguages(r.saved.formxml), ...captionLanguages(r.published.formxml)]).size > 1 ? systemFormLayerSha256(r.saved) : undefined;
+}
+
+/**
+ * Whether `recorded`, of a form that owes nothing, is what an earlier release left: nothing, or the hash of the saved row as its published read compared it just then
+ * (comparableSavedFormXml), which leaves out every language that read did not carry. A later release records the whole row. While the published read has no language in
+ * common with the saved one, such a record shows neither that the row is live nor that somebody changed it. Which languages that read carried is not recorded, so each
+ * choice of the saved row's own is tried; a record none of them gives is of another row.
+ */
+function recordedByEarlierRelease(saved, recorded) {
+  if (!recorded) return true;
+  const languages = [...captionLanguages(saved.formxml)].slice(0, 6);
+  for (let choice = 0; choice < 2 ** languages.length; choice += 1) {
+    const read = languages.filter((lcid, at) => choice & (1 << at)).map((lcid) => `<label description="" languagecode="${lcid}" />`).join('');
+    if (systemFormLayerSha256({ ...saved, formxml: comparableSavedFormXml(saved.formxml, `<form><labels>${read}</labels></form>`) }) === recorded) return true;
+  }
+  return false;
 }
 
 /**
  * The layer reader of a managed systemform group (engine/managed/layer-readers.js): both layers of the group's root row, as
  * { savedSha256, publishedSha256 } hashed by formLayerHashes; `captionsUnseen` when they agree only because captions answered in no common
- * language say nothing: then no publish is taken for done that was not seen to be answered. Throws `managed-publication-unverified` as
+ * language say nothing: then no publish is taken for done that was not seen to be answered. Of a form that owes nothing it also says, for publishManagedScope,
+ * `rowSha256`, the saved row as read, with `unrecorded` where nothing says whether that row is live (recordedByEarlierRelease), or `liveSha256`, what its record is
+ * brought up to where both layers are seen alike. Throws `managed-publication-unverified` as
  * readSystemFormPublication does.
  *
  * For an adopted form whose layers differ, the answer may also carry `captionDifferences` ({ entries: [{ cellId,
@@ -244,7 +260,14 @@ function liveSavedSha256(r, known, asProved) {
  */
 async function readSystemFormLayers(client, group) {
   const r = await readSystemFormPublication(client, group && group.root && group.root.id);
-  const out = formLayerHashes(r, group.publication && group.publication.desiredSha256);
+  const { state, desiredSha256: recorded } = group.publication || {};
+  const out = formLayerHashes(r, recorded);
+  if (state === 'not-needed' || state === 'confirmed') {
+    const rowSha256 = systemFormLayerSha256(r.saved);
+    if (r.captionsUnseen && recorded !== rowSha256) Object.assign(out, { rowSha256, savedSha256: rowSha256, publishedSha256: rowSha256, unrecorded: recordedByEarlierRelease(r.saved, recorded) });
+    // In one language the hash a confirmed publish left stays as it is, as it always did: only a record made of what was read follows the row.
+    else if (r.state === 'equal' && recorded !== rowSha256 && liveSavedSha256(r, state === 'confirmed' ? null : recorded)) out.liveSha256 = rowSha256;
+  }
   try {
     const captionDifferences = adoptedFormCaptionDifferences(group, r);
     if (captionDifferences) out.captionDifferences = captionDifferences;

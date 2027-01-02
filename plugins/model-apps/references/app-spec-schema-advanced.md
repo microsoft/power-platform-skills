@@ -852,6 +852,13 @@ Declared upkeep of web resources is described with `webResources[]` above, of fo
 below. A command bar with
 `commands[].key` is refused (`managed-binding-port-unavailable`) in this version.
 
+**Forms your account is not shown.** In an environment with several languages Dataverse can answer the published captions of a form in
+another language than the saved ones. For a form bound by 2.32.0 or earlier the build then cannot tell whether what is saved is also
+published, and a publish puts every saved form of the table live. So it stops, names all such forms of the table, and prints one key:
+`--authorize publication-unseen:table:<table>/<digits>`. Look at the forms in Power Apps first. The key publishes them as they are saved
+now and records it, so later builds do not ask again; if one of them is saved in between, the build asks again. Without the key the build
+goes on by itself once Dataverse answers both in one language.
+
 **An unconfirmed publish.** A table (or dashboard) publish whose answer was lost may still have run. The
 next build confirms it with a fresh read of the published layers, never by sending it again (for a declared
 form's table, also when the spec no longer declares the form); that run

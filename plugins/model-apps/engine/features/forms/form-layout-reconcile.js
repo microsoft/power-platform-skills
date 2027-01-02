@@ -1865,7 +1865,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     }
     const savedSha256 = savedShaOf(live);
     // What its publication records is brought up to date, which writes only the binding store (liveSavedSha256).
-    const recordedLive = (pub) => { const live = pub && SETTLED.has(pub.state) ? liveSavedSha256(resolution.layers, pub.desiredSha256, true) : undefined; return live === undefined || live === pub.desiredSha256; };
+    const recordedLive = (pub) => { const live = pub && SETTLED.has(pub.state) ? liveSavedSha256(resolution.layers, pub.desiredSha256) : undefined; return live === undefined || live === pub.desiredSha256; };
     if (p.action === 'noChange' && committed && committed.proof && committed.proof.savedSha256 === savedSha256 && recordedLive(committed.publication)
       && stillProven(children, (committed.consumerState && committed.consumerState.children) || {}, live.tabs)
       && intentSha256(committed.consumerState ? committed.consumerState.declaration : null) === declarationSha256) {
@@ -1966,7 +1966,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
       publication = { ...committed.publication, dispatchToken: null };
     } else {
       const known = committed && committed.publication && SETTLED.has(committed.publication.state) ? committed.publication.desiredSha256 : null;
-      publication = { scope, state: 'not-needed', desiredSha256: liveSavedSha256(layers, known, !committed || committed.proof?.savedSha256 === savedShaOf(back)) ?? null, dispatchToken: null };
+      publication = { scope, state: 'not-needed', desiredSha256: liveSavedSha256(layers, known) ?? null, dispatchToken: null };
     }
     // What a write's own answer acknowledged, from this run's answer or, in a recovery, from what this same attempt
     // durably recorded of its answer (noteSaved); never a later read, and never the id the row happens to have.
@@ -2087,14 +2087,14 @@ async function publishTableOnce(dataverse, table) {
  * publication (the handed-in contract's publishManagedScope) - the only way this helper publishes. Call it once
  * per table after its forms settled, a no-op included (a retry that changes nothing still owes what an earlier run
  * saved and did not publish).
- *   { store, barrier, sdk, table, keys }  keys: the form keys this run settled on the table; every committed form
+ *   { store, barrier, sdk, table, keys, approvals }  approvals: publishManagedScope's; keys: the form keys this run settled on the table; every committed form
  *   group whose debt names the table is covered with them (a table publish ships all of them at once). sdk.dataverse
  *   is the client every covered group's layers are read with, each by its own family's shared reader.
  * The request is one plain PublishXml naming only the table. Answers { sent, withheld, confirmed }. A withheld scope
  * answers { sent: false, withheld: true }. Any other outcome is a hold: the scope is blocked for the run and the error
  * is rethrown with `hold: true` (and `refusal: true` when the send boundary refused the request unsent).
  */
-async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [], settle } = {}, publishManagedScope) {
+async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [], settle, approvals } = {}, publishManagedScope) {
   const t = lc(table);
   const scope = { type: 'table', table: t };
   const gate = barrier || store;
@@ -2110,7 +2110,7 @@ async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [],
     return await publishManagedScope({
       // Every committed group on the table, of any family, is read by its own family's shared reader
       // (managed-layer-readers.js LAYER_READERS, the default); this helper supplies none and replaces none.
-      store, barrier, scope, groups, client: sdk && requestClientOf(sdk), path: `declared forms of ${t}`, settle,
+      store, barrier, scope, groups, client: sdk && requestClientOf(sdk), path: `declared forms of ${t}`, settle, approvals,
       publish: (facet, view) => publishTableOnce(view ? view(requestClientOf(sdk)) : sdk && requestClientOf(sdk), t),
     });
   } catch (err) {

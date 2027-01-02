@@ -129,7 +129,7 @@ function acceptPublicationRiskAtStart(store, accepted, say) {
     }
   }
   for (const key of accepted) {
-    if (due.has(key)) continue;
+    if (due.has(key) || key.startsWith('publication-unseen:')) continue; // that one is decided where the table is published, by what is saved then
     say(`--authorize ${key} was not used: ${readable ? 'no publish this run\'s managed binding store holds unconfirmed is that dispatch (it may have settled, or the key was printed for another one)' : 'this run has no managed binding store to accept it in'}; it grants nothing in this run`);
   }
   const recorded = [];
