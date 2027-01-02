@@ -329,23 +329,35 @@ test('node sources: a folder on a named path\'s way that cannot be entered answe
   assert.deepEqual(view(await take(faulted, { include: [], prefixes: ['pages/'] })), { 'pages/': { problem: 'denied' } });
 });
 
-test('node sources: a real process swapping a folder for a link to outside the root, in a loop, never gets a byte from outside into a capture', async (t) => {
-  const dir = fresh();
-  const stop = path.join(BASE, `stop-${path.basename(dir)}`);
-  const racer = require('node:child_process').spawn(process.execPath, ['-e', `
+// The process that swaps `pages` for a link to OUTSIDE and back, until the file `stop` is there. Putting the folder back is tried until it is back: a name that is taken for a moment is free in the next.
+// A state no attempt can leave is another matter, and it looked from outside like a process that had gone silent. So every attempt looks at `stop`, and a racer stopped there says what it met
+// ("stuck ..."): a racer that says nothing at all is a process that does not run. One such state is no fault: the rename back answers an error although it was made, so the folder is there and every
+// further attempt fails (`unlink` of a folder, and nothing left to rename). The folder is back then, so the racer goes on, and counts it. `before`: code run first, to make a fault.
+const racerSource = (dir, stop, before = '') => `
     const fs = require('node:fs'); const path = require('node:path');
     const dir = ${JSON.stringify(dir)}, outside = ${JSON.stringify(OUTSIDE)}, stop = ${JSON.stringify(stop)};
     const pages = path.join(dir, 'pages'), real = path.join(dir, 'pages-real');
     const kind = process.platform === 'win32' ? 'junction' : 'dir';
-    let swaps = 0;
-    while (!fs.existsSync(stop)) {
+    const what = (name) => { try { const at = fs.lstatSync(name); return at.isSymbolicLink() ? 'a link' : at.isDirectory() ? 'a folder' : 'a file'; } catch (e) { return e.code; } };
+    let swaps = 0, answered = 0, stuck = '';
+    ${before}
+    while (!stuck && !fs.existsSync(stop)) {
       try { fs.renameSync(pages, real); } catch { continue; }
       try { fs.symlinkSync(outside, pages, kind); swaps += 1; } catch {}
-      for (;;) { try { try { fs.unlinkSync(pages); } catch (e) { if (e.code !== 'ENOENT') throw e; } fs.renameSync(real, pages); break; } catch {} }
+      for (let tries = 1; ; tries += 1) {
+        try { try { fs.unlinkSync(pages); } catch (e) { if (e.code !== 'ENOENT') throw e; } fs.renameSync(real, pages); break; } catch (e) {
+          if (what(pages) === 'a folder' && what(real) === 'ENOENT') { answered += 1; break; }
+          if (fs.existsSync(stop)) { stuck = 'after ' + tries + ' tries to put the folder back: ' + e.syscall + ' answers ' + e.code + ', pages is ' + what(pages) + ', pages-real is ' + what(real); break; }
+        }
+      }
       if (swaps === 1) process.stdout.write('ready\\n');
     }
-    process.stdout.write('swaps ' + swaps + '\\n');
-  `], { stdio: ['ignore', 'pipe', 'inherit'] });
+    if (stuck) process.stdout.write('stuck ' + stuck + '\\n');
+    process.stdout.write('swaps ' + swaps + (answered ? ', put back ' + answered + ' times by a rename that answered an error' : '') + '\\n');
+  `;
+const racing = () => { const dir = fresh(); return [dir, path.join(BASE, `stop-${path.basename(dir)}`)]; };
+const startRacer = (dir, stop, before) => {
+  const racer = require('node:child_process').spawn(process.execPath, ['-e', racerSource(dir, stop, before)], { stdio: ['ignore', 'pipe', 'inherit'] });
   let said = '';
   const heard = [];
   racer.stdout.on('data', (chunk) => { said += chunk; for (const wait of heard.splice(0)) wait(); });
@@ -356,9 +368,23 @@ test('node sources: a real process swapping a folder for a link to outside the r
     while (!said.includes(what) && Date.now() < end) await new Promise((resolve) => { heard.push(resolve); setTimeout(resolve, 50); });
     return said.includes(what);
   };
+  // Tells the racer to stop. Bounded: one that does not is killed, and the case fails rather than hang. Answers how it ended, null when it was killed, and what it had said.
+  const halt = async () => {
+    fs.writeFileSync(stop, '');
+    const ended = await Promise.race([exited, new Promise((resolve) => { setTimeout(() => resolve(null), 20000); })]);
+    if (!ended) { racer.kill('SIGKILL'); await exited; }
+    return { ended, said };
+  };
+  return { until, halt };
+};
+
+test('node sources: a real process swapping a folder for a link to outside the root, in a loop, never gets a byte from outside into a capture', async (t) => {
+  const [dir, stop] = racing();
+  const { until, halt } = startRacer(dir, stop);
   let read = 0;
   let unsafe = 0;
   let ended;
+  let said;
   let sawLink = false;
   try {
     // The captures start only once the racer is swapping, so a late start cannot pass for a race that was lost.
@@ -377,19 +403,34 @@ test('node sources: a real process swapping a folder for a link to outside the r
       try { sawLink = fs.lstatSync(path.join(dir, 'pages')).isSymbolicLink(); } catch { /* between its renames */ }
     }
   } finally {
-    fs.writeFileSync(stop, '');
-    // Bounded: a racer that does not stop is killed, and the case fails rather than hang.
-    ended = await Promise.race([exited, new Promise((resolve) => { setTimeout(() => resolve(null), 20000); })]);
-    if (!ended) { racer.kill('SIGKILL'); await exited; }
+    ({ ended, said } = await halt());
   }
-  assert.ok(ended, 'the racer stopped within 20 s of being told to');
+  assert.ok(ended, `the racer stopped within 20 s of being told to; it looks at every turn and said nothing of being stuck (it said ${JSON.stringify(said)}), so its process did not run`);
+  assert.doesNotMatch(said, /^stuck/m, 'the racer could always put the folder back');
   assert.deepEqual(ended, { code: 0, signal: null });
   const swaps = Number((said.match(/swaps (\d+)/) || [])[1]);
-  t.diagnostic(`${swaps} swaps; pages/home.tsx read ${read} times, refused or missing ${unsafe} times`);
+  t.diagnostic(`swaps: ${said.match(/swaps (.*)/)[1]}; pages/home.tsx read ${read} times, refused or missing ${unsafe} times`);
   // Ready was said at the first swap; more than one means it went on swapping while the captures ran.
   assert.ok(swaps > 1, `the racer swapped the folder during the captures (${swaps} swaps)`);
   assert.ok(read + unsafe > 0, 'captures ran against it');
   assert.ok(sawLink, 'the folder was seen as a link while the racer ran');
+});
+
+// Off (the racer going on once the folder is back, or its look at the stop file while it is not): the first never stops, and the second is killed after 20 s with nothing said.
+test('the racer of the case above goes on after a rename that was made and answered an error, and one that cannot put the folder back says so and stops', async () => {
+  // The third time the folder is put back goes wrong; the racer says so, and says when it has put it back twice more.
+  const faulty = (body) => `const rename = fs.renameSync; let backs = 0;
+    fs.renameSync = (from, to) => { if (from !== real) return rename(from, to); backs += 1; if (backs === 5) process.stdout.write('went on\\n'); if (backs !== 3) return rename(from, to); process.stdout.write('met\\n'); ${body} };`;
+  const madeAndRefused = startRacer(...racing(), faulty("rename(from, to); throw Object.assign(new Error('made'), { code: 'EINTR', syscall: 'rename' });"));
+  assert.ok(await madeAndRefused.until('went on', 20000));
+  const on = await madeAndRefused.halt();
+  assert.deepEqual(on.ended, { code: 0, signal: null });
+  assert.match(on.said, /^ready\nmet\nwent on\nswaps \d+, put back 1 times by a rename that answered an error\n$/);
+  const gone = startRacer(...racing(), faulty('fs.rmSync(real, { recursive: true }); backs = 9; return rename(from, to);'));
+  assert.ok(await gone.until('met', 20000));
+  const left = await gone.halt();
+  assert.deepEqual(left.ended, { code: 0, signal: null });
+  assert.match(left.said, /^ready\nmet\nstuck after \d+ tries to put the folder back: rename answers ENOENT, pages is ENOENT, pages-real is ENOENT\nswaps 3\n$/);
 });
 
 test('node sources: paths longer than 260 characters are captured, and a read-only file is read', async () => {
