@@ -9,9 +9,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { literalFor, comparableDate } = require('../../../../../../plugins/model-apps/engine/contract/rule-settlement.js');
 const { createRuleTyper } = require('../../../../../../plugins/model-apps/engine/features/process-flows/rule-column-types.js');
-const { createWorkflowWire } = require('../helpers/workflow-wire.js');
+const { createWorkflowWire, ORIGIN } = require('../helpers/workflow-wire.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-const { renderVerification } = require('../../../../../../plugins/model-apps/engine/verify/verify-console.js');
+const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
+const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+const { runEntry } = require('../helpers/reach-cli.js');
 const { COLUMNS, specWith, when, ruleOf, declared, PATHS, build, textOf, comparisons, notesOf, green, WRITES, ruleWarnings, setTo, madeBefore, verifyOver } = require('../helpers/rule-values.js');
 
 const REFUSED = { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } };
@@ -462,15 +464,43 @@ for (const [name, shape] of PATHS) {
     assert.deepEqual(warningsOf(await verifyOver(wire, specWith([rule]), { dir, insideBuild: true })), []);
     assert.deepEqual(WRITES(await green(specWith([rule]), { wire, dir })), []);
 
-    const lines = [];
-    const { ok, result } = renderVerification({ report: { ok: true, checks: said.checks, missing: [] }, warnings: [] }, (line) => lines.push(line()));
-    assert.deepEqual([ok, result.total, result.warnings.length], [true, healthy.checks.length, 1]);
-    assert.match(lines.join(''), new RegExp(`  \u26a0 ${kind}: [^\\n]* \u2014 it makes 'new_price' recommended, [^\\n]*\\n[^]*verify PASS \\(${healthy.checks.length}/${healthy.checks.length} present, 1 warning\\)`));
 
     levelled(wire, '1');
     assert.deepEqual(warningsOf(await verifyOver(wire, specWith([rule]), { dir })), []);
   });
 }
+// The command itself, from its entry: the app in one in-memory organisation, whose rules are the ones of the workflow table.
+test('the verify command says the level of each rule once, on its check, and counts it; it passes with the same checks', { timeout: 120000 }, async () => {
+  const rules = [REQUIRE(), declared(REQUIRE(true, { name: 'A declared rule' }))];
+  const spec = specWith(rules);
+  const { wire, dir } = await green(spec);
+  const org = createLifecycleOrg({ origin: ORIGIN });
+  const harness = createLifecycleHarness(org, makeTempDir('rule-level-'));
+  assert.equal((await harness.build(specWith([]), { verify: false })).result.ok, true);
+  const specPath = path.join(harness.appDir, 'app-spec.json');
+  fs.writeFileSync(specPath, JSON.stringify(spec));
+  const verify = async () => {
+    const mark = wire.log.length;
+    const run = await runEntry('verify-model-app.js', { argv: ['--env', ORIGIN, '--spec', `@${specPath}`, '--workspace', dir], request: (req) => (/\/workflows[(?]/.test(req.url) ? wire.request(req) : org.request(req)) });
+    assert.equal(run.thrown, null, run.thrown && run.thrown.stack);
+    return { code: run.exitCode || 0, result: run.payload, text: run.stderr + run.processStderr, rules: wire.log.length - mark };
+  };
+  const healthy = await verify();
+  assert.deepEqual([healthy.code, healthy.result.ok], [0, true], healthy.text);
+  assert.doesNotMatch(healthy.text, /\u26a0|recommended/);
+
+  levelled(wire, '2');
+  levelled(wire, '2', 'A declared rule');
+  const said = await verify();
+  assert.deepEqual([said.code, said.result.ok, said.result.present, said.result.total, said.rules], [0, true, healthy.result.total, healthy.result.total, healthy.rules]);
+  const lines = said.text.split('\n').filter((line) => /recommended/.test(line));
+  assert.deepEqual(lines.map((line) => line.replace(/ \([0-9a-f-]{36}\)/, '')), [
+    "  \u26a0 business-rule: new_ticket.A rule \u2014 it makes 'new_price' recommended, and the App Spec has it required. A build does not change that: set it back in the rule in Power Apps",
+    "  \u26a0 managed-rule: new_ticket/A declared rule \u2014 it makes 'new_price' recommended, and the App Spec has it required. A build does not change that: set it back in the rule in Power Apps",
+  ], said.text);
+  assert.match(said.text, new RegExp(`verify PASS \\(${healthy.result.total}/${healthy.result.total} present, 2 warnings\\)`));
+  assert.equal(said.result.warnings.filter((w) => /recommended/.test(w)).length, 2);
+});
 test('which level of a rule verify names: that of a column both have an action for, in the branch the spec writes, of a rule that runs as the spec has it', async () => {
   const optional = REQUIRE(false);
   const { wire, dir } = await green(specWith([optional]));

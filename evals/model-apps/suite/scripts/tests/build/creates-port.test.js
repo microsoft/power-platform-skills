@@ -442,7 +442,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // there - no stable-identity module.
 // 817 with engine/build/writer/workflow-row-gone.js, which lets go of what the store holds of a rule or flow whose row is gone, moved out of run-artifacts.js:
 // a lazy edge there - no stable-identity module.
-const TODAYS_ROUTE = { modules: 817, sha256: '1d5c025a222a28de56c86e67bf17ee2d72d5fe0a7dc6c6000348c4f8c13f39fe' };
+// 818 with engine/contract/verify-counts.js, the totals the verify command says - no stable-identity module.
+const TODAYS_ROUTE = { modules: 818, sha256: '7eaa98e0284bcfbdcfbdf49606cd336bcc131f39949bb4df73a8fe85f1b0e900' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

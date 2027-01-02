@@ -210,13 +210,20 @@ test('app.verify judges the spec in the engine with verification\'s leniency, ne
   const bare = await createEngine({ files: {}, environment }, { profile: 'local', capabilities: ['environment', 'files'] }).run({ op: 'app.verify', input: input() });
   assert.equal(bare.error.code, CODES.SERVICE_UNAVAILABLE);
 });
-// A check that passed with something to say: a warning of the command, and no member its result does not name.
-test('app.verify says what a passed check has to say as a warning, and answers the check without it', async () => {
+// A check that passed with something to say keeps it on the check, which the result names; the command says it from there, once (verify-console.js).
+test('app.verify answers what a passed check has to say on that check, and the command says it once and counts it', async () => {
   const check = { kind: 'business-rule', name: 'contoso_task.A rule', present: true, detail: '' };
-  const environment = memoryVerifyEnvironment({ verifySpec: async () => ({ ok: true, checks: [{ ...check, warning: 'sets nothing' }, { ...check, name: 'contoso_task.Another' }], missing: [] }) });
+  const checks = [{ ...check, warning: 'sets nothing' }, { ...check, name: 'contoso_task.Another' }];
+  const environment = memoryVerifyEnvironment({ verifySpec: async () => ({ ok: true, checks, missing: [] }) });
   const engine = createEngine({ files: {}, environment }, { profile: 'local', capabilities: ['environment', 'files'], services: SERVICES, diagnostics: 'full' });
   const r = await engine.run({ op: 'app.verify', input: { spec: spec(), env: 'https://contoso.crm.dynamics.com', specPath: 's', workspaceDir: 'w' } });
   assert.equal(r.ok, true, JSON.stringify(r.error));
-  assert.ok(r.warnings.includes('business-rule: contoso_task.A rule \u2014 sets nothing'), JSON.stringify(r.warnings));
-  assert.deepEqual(JSON.parse(JSON.stringify(r.result)).report.checks, [check, { ...check, name: 'contoso_task.Another' }]);
+  const { report } = JSON.parse(JSON.stringify(r.result));
+  assert.deepEqual(report.checks, checks);
+  const lines = [];
+  const { result } = require('../../../../../plugins/model-apps/engine/verify/verify-console.js').renderVerification({ report, warnings: r.warnings || [] }, (line) => lines.push(line()));
+  assert.deepEqual(result.warnings.filter((w) => w.includes('sets nothing')), ['business-rule:contoso_task.A rule (sets nothing)']);
+  assert.equal(lines.filter((l) => l.includes('sets nothing')).length, 1, lines.join(''));
+  assert.match(lines.join(''), /\u26a0 business-rule: contoso_task\.A rule \u2014 sets nothing\n[\s\S]*verify PASS \(2\/2 present, 1 warning\)/);
+  assert.deepEqual([result.present, result.total], [2, 2]);
 });
