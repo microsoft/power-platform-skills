@@ -838,6 +838,10 @@ function createLifecycleOrg(options = {}) {
       delete own[name];
     }
     const data = { ...(CREATE_DEFAULTS[set] ? CREATE_DEFAULTS[set]() : {}), ...coerce(bindLookups(set, own)) };
+    // A Main form created through the Web API returns ClassicForm (0) when
+    // presentation is omitted; the platform-generated Information form is AirForm (1).
+    // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform#BKMK_FormPresentation
+    if (set === 'systemforms' && data.type === 2 && data.formpresentation === undefined) data.formpresentation = 0;
     // A dashboard is a form of no table: the platform stores `objecttypecode` "none" for it.
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
@@ -1291,6 +1295,8 @@ function createLifecycleOrg(options = {}) {
       for (const target of body.Targets || []) {
         const record = { ...target };
         delete record['@odata.type'];
+        // A row that states its id takes one of the fake's own too, unused: what an org makes after it then has the same ids whether or not the rows state theirs, so a recording of a later download or teardown says what those do.
+        if (Object.keys(record).some((key) => key.toLowerCase() === infoOfSet(createMultiple[1]).id)) randomUUID();
         const res = createRow(createMultiple[1], record, headers);
         if (res.statusCode >= 300) { restoreState(saved); return res; }
         ids.push(/\(([^)]+)\)$/.exec(res.headers['odata-entityid'])[1]);
