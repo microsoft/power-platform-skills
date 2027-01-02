@@ -94,7 +94,8 @@ test('a rule that is off is looked at before it is switched on, whatever the spe
   assert.deepEqual(WRITES(b), []);
   assert.match(ruleWarnings(b)[0], /is switched off and stays off: no record of new_ticket could be saved.*To have it on, delete it in Maker and build again: this version writes it right\. To leave it off, set its status to "Draft" in the spec$/);
   const v = await verifyOver(wire, specWith([now]));
-  assert.match(v.checks[0].detail, /^switched off, so it does not run\. Switched on: no record of new_ticket/);
+  assert.deepEqual(v.checks.map((c) => c.present), [true], 'a build leaves it off as well, so verify on its own does not fail it');
+  assert.match(v.checks[0].warning, /^switched off, so it does not run\. Switched on: no record of new_ticket.*To leave it off, set its status to "Draft" in the spec$/);
   // Both ways, to their end.
   const draft = await green(specWith([{ ...now, status: 'Draft' }]), { wire, dir });
   assert.deepEqual([WRITES(draft), ruleWarnings(draft)], [[], []]);

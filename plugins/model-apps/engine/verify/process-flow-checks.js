@@ -23,7 +23,7 @@ function incompleteDuplicateRead(n) {
 }
 // Presence and state of a bound declared workflow, by a fresh read of its own id (boundWorkflowOf). Fails closed without ever
 // reading by name: no id, a read that failed, or a reader that answered another row than the bound one is unverified, never a pass.
-// `words` = { draft, active } are the kind's own failure details.
+// `words` = { draft, active } are the kind's own failure details; `off(id)`, when given, is asked of a row that is off and wanted on, and answers true once it has said why.
 async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, unverified }, words) {
   if (bound.open) { unverified.push(`${kind}:${name} (${bound.open})`); return; }
   const pendingNote = bound.pending ? 'an earlier build\'s change of it is still waiting to be proved, and ' : '';
@@ -41,6 +41,7 @@ async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, un
   if (!row && list.length) { unverified.push(`${kind}:${name} (the read of its bound row ${bound.id} answered another row)`); return; }
   if (!row) { add(kind, name, false, `not deployed \u2014 its bound row ${bound.id} is not there${bound.pending ? ' (an earlier build\'s change of it is still waiting to be proved)' : ''}`); return; }
   const isActive = row.statecode === 1;
+  if (wantActive && !isActive && words.off && await words.off(bound.id)) return;
   add(kind, name, wantActive === isActive, wantActive === isActive ? '' : (wantActive ? words.draft : words.active));
 }
 
@@ -106,6 +107,7 @@ function registerProcessFlows(ctx) {
     if (boundRule) {
       await checkBoundWorkflow(read, 'business-rule', name, boundRule, (rule.status || 'Active') === 'Active', { add, unverified }, {
         draft: 'deployed but DRAFT \u2014 the rule does not run', active: 'deployed ACTIVE but the spec asks for Draft \u2014 the rule is running',
+        off: (id) => checkRuleValues({ rule, id, kind: 'business-rule', name, isActive: false, wantActive: true }, { checks, unverified }),
       });
       continue;
     }

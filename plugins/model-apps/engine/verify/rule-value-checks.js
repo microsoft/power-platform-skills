@@ -38,8 +38,8 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
     const left = newRuleProblems(rule, ruleValues(rule, columns));
     return left ? `is not there, and this version leaves such a rule out because ${left.why}. ${left.advice}` : '';
   }
-  // The verify command fails on a value that stops records from being saved. One that only sets nothing is a warning: a build makes that rule
-  // itself, and nobody can correct it yet. In the verify a build ends with both are warnings: the build neither caused the fault nor repairs
+  // The verify command fails on a value that stops records from being saved while the rule is on. A rule that is off harms nothing, and a build leaves it
+  // off for that very reason, so it is a warning. So is a value that only sets nothing: a build makes that rule itself, and nobody can correct it yet. In the verify a build ends with both are warnings: the build neither caused the fault nor repairs
   // it, and a build that would end red for it could not finish for any other change either.
   // `fail(why)` is the caller's: it adds the failed check under its own kind.
   function report(found, { rule, kind, name, isActive, wantActive, fail }, { checks, unverified }) {
@@ -49,7 +49,7 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
     const breaks = found.faults.some((f) => f.effect === 'breaks');
     if (!breaks && !isActive) return false; // off, which its state check says
     const text = `${isActive ? '' : 'switched off, so it does not run. Switched on: '}${said(rule, found.faults, isActive)}`;
-    if (opts.insideBuild || !breaks) checks.push({ kind, name, present: true, detail: '', warning: text });
+    if (opts.insideBuild || !breaks || !isActive) checks.push({ kind, name, present: true, detail: '', warning: text });
     else fail(text);
     return true;
   }

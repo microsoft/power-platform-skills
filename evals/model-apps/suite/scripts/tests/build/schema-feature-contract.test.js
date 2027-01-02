@@ -193,6 +193,13 @@ test('columnTypeChecks judges the findColumns rows verification already read: a 
     ],
     unverified: ['column-type:new_Case.new_odd (declared Integer; the deployed type was not stated by the read)'],
   });
+  // A table that was there before the app: a column listed without a type says nothing of it, so nothing is compared. In a table of the app no type
+  // is text, and is held to it; so is a type that is written out.
+  const untyped = { schemaName: 'Account', columns: [{ schemaName: 'new_note' }, { schemaName: 'new_code', type: 'Integer' }] };
+  const other = [SUMMARY('new_note', 'Integer'), SUMMARY('new_code', 'Customer')];
+  assert.deepEqual(c.columnTypeChecks({ ...untyped, existing: true }, other).failed.map((f) => f.name), ['Account.new_code']);
+  assert.deepEqual(c.columnTypeChecks({ ...untyped, existing: true }, [SUMMARY('new_note', 'Unknown'), SUMMARY('new_code', 'Integer')]), { failed: [], unverified: [] });
+  assert.deepEqual(c.columnTypeChecks(untyped, other).failed.map((f) => f.detail.split(':')[0]), ['declared Text, deployed Integer', 'declared Integer, deployed Customer']);
   // A table whose columns all match its spec adds nothing — the report is what it was.
   // A reader that returns names only (a string, or a row with no type field) is not compared: nothing fails and nothing is unverified.
   assert.deepEqual(c.columnTypeChecks(entity, ['new_amount', { logicalName: 'new_odd' }, { LogicalName: 'new_code' }]), { failed: [], unverified: [] });

@@ -11,7 +11,7 @@ const { createWorkflowWire, ORIGIN } = require('../helpers/workflow-wire.js');
 const { engineBuild, AS } = require('../helpers/workflow-reclaim-cut.js');
 const { openBuildBindingGroups } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
-const { COLUMNS, specWith, when, ruleOf, declared, build, textOf, columnsOf, dateKindsOf, comparisons, setTo } = require('../helpers/rule-values.js');
+const { COLUMNS, specWith, when, ruleOf, declared, build, textOf, columnsOf, dateKindsOf, comparisons, setTo, verifyOver } = require('../helpers/rule-values.js');
 
 const ROUTES = {
   'the command line\'s route': async (spec, { wire, dir, deployed, dateKinds }) => {
@@ -86,6 +86,10 @@ for (const [route, run] of Object.entries(ROUTES)) {
         assert.deepEqual([states(wire), b.out.skipped.rulesLeftOut.map((r) => [r.rule, r.off])], [{ 'Typed wrong': 0, Healthy: 1 }, [['new_ticket|Typed wrong', true]]], `build ${time}`);
         assert.ok(storeOf(dir).workflowEffects.every((e) => e.state === 'confirmed' || e.state === 'definitely-unsent'), 'nothing is recorded as sent that was not');
       }
+      // On its own verify says so as well, by one more read of the row that is off, and does not fail what the build leaves as it is.
+      const alone = await verifyOver(wire, specWith(rules), { dir });
+      assert.deepEqual(alone.checks.filter((c) => !c.present), []);
+      assert.deepEqual(alone.checks.filter((c) => c.warning).map((c) => [c.name, /^switched off, so it does not run\. Switched on: /.test(c.warning)]), [['new_ticket.Typed wrong', true]]);
     }
   });
   test(`${route}: a refused activation of a rule typed right is sent again, and not while its types cannot be read`, async () => {
