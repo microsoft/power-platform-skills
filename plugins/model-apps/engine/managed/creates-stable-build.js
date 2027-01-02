@@ -576,6 +576,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
 
   return {
     port,
+    requestOf: (kind, id, draft) => take('expectedCreateBody').expectedCreateBody(sdk, { kind, collection: FAMILY[kind].collection, idField: FAMILY[kind].idField, load: 'create' }, id, draft), // what the local copy `draft` of a view or chart would send (build/writer/sent-creates.js)
     managed: { lookup, observe },
     ...(store ? { settle, recoverUndeclared } : {}),
     ...(runFeature ? { managedPort: Object.freeze({ creates: creationPort }), ...(store ? { lane: require('./stable-create-lane.js').createStableCreateLane() } : {}) } : {}),

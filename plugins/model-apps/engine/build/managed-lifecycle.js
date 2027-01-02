@@ -176,7 +176,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
             || (stable && family === 'view' && typeof sealApply === 'function' && typeof receiptFrom === 'function') ? { descriptor: {}, spec: null } : null;
           // The window counts and holds through notes of its own carrying the key (a hold with no grant stays three-argument).
           const notes = Object.freeze({
-            noteAttemptDispatch: (token, epoch) => latched.noteAttemptDispatch(token, epoch, key),
+            noteAttemptDispatch: (token, epoch, _key, sent) => latched.noteAttemptDispatch(token, epoch, key, ...(sent ? [sent] : [])),
             noteAttemptNotStarted: (token, epoch) => latched.noteAttemptNotStarted(token, epoch, key),
             holdEpoch: (token, epoch, handOff, ...grant) => latched.holdEpoch(token, epoch, handOff, ...(grant.length ? [grant[0], key] : [])),
             ...(desk ? { receipt: Object.freeze({ descriptor: desk.descriptor, take: () => desk.spec }) } : {}),

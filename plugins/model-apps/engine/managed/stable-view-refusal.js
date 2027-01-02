@@ -59,7 +59,9 @@ const keptDraft = (kind, key, id, stop = null) => (stop && stop.unsent ? keptUns
   key: `${kind}:${id}`,
   code: 'create-local-draft-kept',
   orderedSteps: true,
-  message: `the local draft of the ${kind} ${id} was kept exactly as it is: the build never removes a local draft (the SDK has no discard that holds only while the draft is unchanged, and a second local process may have edited it). ${keptLead(stop)}, so its attempt stays pending and nothing is sent for it again in this run; until the local copy is discarded every build stops at this ${kind} with create-completion-required. ${pendingAdvice(kind, key)}`,
+  message: stop && stop.code === 'view-create-rate-limited-unrecorded'
+    ? `the local draft of the ${kind} ${id} was kept exactly as it is: the build never removes a local draft (the SDK has no discard that holds only while the draft is unchanged, and a second local process may have edited it). ${keptLead(stop)}, so its attempt stays pending and nothing is sent for it again in this run; until the local copy is discarded every build stops at this ${kind} with create-completion-required. ${pendingAdvice(kind, key)}`
+    : `${keptLead(stop)}, so nothing is sent for the ${kind} ${id} again in this run, and its local draft was kept exactly as it is. Run the same command again: that build first reads whether the ${kind} is there. Where it is exactly what was sent, the build goes on from it by itself; otherwise it says what to do`,
 });
 
 // The same draft when the store proves that nothing of its create was sent: the next build takes it up by itself (acceptRefusal).

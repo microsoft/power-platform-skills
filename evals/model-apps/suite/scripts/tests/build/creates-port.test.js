@@ -285,6 +285,7 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // of its own (scripts/host/build-plan-ports.js offlineWriterPorts, offlineCreateGuard), which hold the same forwarders: the refused view
 // creates' store, and the three create modules the guard's binding loads for a workspace that holds a receipt.
 const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
+  ['engine/build/writer/sent-creates.js', 'creates-local.js'], // only for a store that holds a create that was sent and never seen done
   ['engine/build/writer/refused-creates.js', 'creates-local.js'], ['engine/build/writer/refused-creates.js', 'bpf-settlement.js'], // only for a store that holds a create Dataverse refused: of a kind with a local draft, and of a flow
   ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
   ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
@@ -439,7 +440,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 812 with engine/features/tables/sample-row-reads.js, the reads it shares with unkeyed-sample-rows.js (already on the route), moved out of that - no stable-identity module.
 // 814 with engine/build/writer/refused-creates.js, which lets go of a create Dataverse refused in an earlier build, and engine/contract/rule-settlement.js, whose key
 // of a rule it asks: a lazy edge, taken only when the store holds such an attempt - no stable-identity module.
-const TODAYS_ROUTE = { modules: 814, sha256: 'a864dace0042c55f178aa6e5b96c6c63cacffb434f1bc1862cfba7562f9f1456' };
+// 817 with engine/contract/sent-create.js, what a create request held and whether a row still holds it; engine/managed/sent-creates.js, the store's records of it; and
+// engine/build/writer/sent-creates.js, the look at a row whose create was never seen done: that one a lazy edge, taken only when the store holds such a create - no stable-identity module.
+const TODAYS_ROUTE = { modules: 817, sha256: '277ee775da78d12533ddd65fe4d44e33ba7ea5ed849814700bde2da32e395918' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

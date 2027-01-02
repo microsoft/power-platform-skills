@@ -3580,6 +3580,18 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   file is deleted. An unchanged dashboard whose record is exact goes on from its draft by itself (`dashboard-create-reopen.js`),
   and a declared view that the service protection limits refused is sent again by its own record (`stable-view-refusal.js`).
   Tests: `build/refused-create-way-out.test.js`.
+- **A declared view, chart or form whose create is there although its answer said no, or was lost**
+  (`engine/build/writer/sent-creates.js`, loaded only when the store holds such a create). An answer never decides it, only a fresh read
+  (`Consistency: Strong`) before anything is written. The store writes down a hash of every column of the create
+  in the same write that counts the send (`sentCreate`, `managed/sent-creates.js`), so a healthy build reads and
+  writes no more than before. The row is this app's only when EVERY sent column is there as it was sent, the row is switched
+  on, and a local draft that is left still makes that very request; the id alone proves nothing, a colleague's build of the
+  same app has the same one. Then the same command goes on by itself, records it as `created` and sends no second
+  create. The one comparison is `contract/sent-create.js`, and only two measured rewrites count as equal: a view's `fetchxml` is stored
+  with the row's `savedqueryid` and a space before `/>`, and an empty description reads back as null. **Add nothing to that list
+  that was not measured.** A record of an older version has no `sentCreate`: for a view or chart the local draft says what was sent. An older
+  plugin version refuses a store file that holds one while the attempt is pending.
+  Tests: `build/sent-creates.test.js`, `engine/tests/sent-create.test.js`.
 - **Business rule** (`businessRules[].reconcile: "declared"`, `host/rule-settlement.js`, enabled by
   `DECLARED_FEATURES.rules` in `contract/declared-features.js`): a rule is ONE `workflows` row managed whole (one
   binding, kind `business-rule`); its nodes are not rows and a read gives them new ids, so they are never

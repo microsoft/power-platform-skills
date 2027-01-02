@@ -692,9 +692,11 @@ function createAttemptSendObserver(env) {
   const RECEIPT_FACET = 'dashboardCreateReceipt';
   let installed = false;
   // Count `req` on every window now open or trailing, before it leaves. Answers the windows open at that moment.
-  const countOnWindows = () => {
+  // The create of a view, chart or form is written down with it (contract/sent-create.js), so that a later build knows its row again.
+  const countOnWindows = (req) => {
     const counted = [...windows];
-    for (const w of counted) w.store.noteAttemptDispatch(w.token, w.epoch);
+    const sent = counted.length && req ? require('../contract/sent-create.js').sentCreateOf(req) : null;
+    for (const w of counted) w.store.noteAttemptDispatch(w.token, w.epoch, ...(sent ? [undefined, sent] : []));
     return counted.filter((w) => w.state === 'open');
   };
   // A receipt's own 429 (notStartedAnswer) is credited to its owner's window alone - the receipt's attempt token and epoch -
@@ -772,7 +774,7 @@ function createAttemptSendObserver(env) {
         if (!windows.size || method === 'GET' || method === 'HEAD') return transport(req);
         // Which windows were open when the request left: only those may record its not-started answer, and only if they
         // are still open when the answer arrives (noteNotStarted).
-        const openAtSend = countOnWindows();
+        const openAtSend = countOnWindows(req);
         const res = await transport(req);
         noteNotStarted(openAtSend, req, res, scope && scope.view ? scope : undefined);
         return res;

@@ -209,6 +209,9 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     }
   }
   setupFormRetirement(run);
+  // A create whose answer was lost, or said no, and whose row is there exactly as it was sent: it is this app's, and the phases go on from it.
+  const savedCreates = bindingGroups && bindingGroups.store && bindingGroups.store.savedCreates ? bindingGroups.store.savedCreates() : null;
+  if (savedCreates && savedCreates.openCreates().length) await require('./sent-creates.js').lookAtSentCreates(run, savedCreates);
   const { retireAbsentRemovedForms, managedTables, tablePublication } = run;
   if (managedTables) await retireAbsentRemovedForms();
   // haltOnUnconfirmedRetirements: a dashboard or form retirement the sweeps above could not confirm ends this invocation

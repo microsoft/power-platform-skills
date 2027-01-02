@@ -140,4 +140,4 @@ async function releaseRefusedCreates(run, refused) {
   }
 }
 
-module.exports = { releaseRefusedCreates };
+module.exports = { releaseRefusedCreates, entryOf };

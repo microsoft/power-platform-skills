@@ -1743,6 +1743,7 @@ const EXEMPT = [
   ['grants.fenceOf', 'engine', 'engine/gates/epoch-grants.js: matches the frozen request the facets checked against this run\'s own grant tables and its connection\'s effect record, and answers the window\'s fence or a frozen copy carrying a grant; it calls nothing it is given now, but a membership grant\'s `live` is the lifecycle\'s closure, which the store calls later, at the leave, under its lease'],
   ['grants.own', 'engine', 'engine/gates/epoch-grants.js: records which window a minted handle belongs to, in its own table'],
   ['decisions.*', 'checked', 'engine/gates/leave-loop.js: reads the screen\'s answer once, closed (a Proxy\'s trap is host code), into the run\'s decision, and generates every local answer from one: the pins and the run\'s last checks are asked again before anything is marked, answered or sent'],
+  ['(…).sentCreateOf', 'engine', 'engine/contract/sent-create.js: reads the method, the URL and the text of the request the facets checked and hashes them; anything that is no text it answers null for'],
   ['leaving', 'engine', 'the copy the socket is handed: a spread of the frozen request the facets checked'],
   ['from.withScope', 'delegated', 'a view of this run (viewOfRun): gate-run.js opens the scope, and the operation it runs is the `fn` rows'],
   ['again', 'delegated', 'gate-run.js handoff: the fence again, every check from the top (the window-opened act shows a window met there is marked)'],

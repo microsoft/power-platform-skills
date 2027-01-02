@@ -1289,7 +1289,7 @@ test('a bound form whose local copy holds unsent edits stops the build before an
   });
 });
 
-test('a form create whose answer is lost is never sent again: the next build binds it only under adopt:form, then publishes once', async () => {
+test('a form create whose answer is lost is never sent again: the next build finds it as it was sent, goes on from it as its own, and publishes once', async () => {
   await withForms(true, async () => {
     const org = createFakeBuildOrg({ entities: ENTITIES });
     const dir = newDir();
@@ -1302,15 +1302,11 @@ test('a form create whose answer is lost is never sent again: the next build bin
     restore();
     assert.ok(lost.err, 'the lost answer stops the build');
     assert.equal(storeOf(org, dir).readGroup('form', KEY).committed, null);
-    const unapproved = await build(org, dir, makeSpec());
-    assert.equal(unapproved.err && unapproved.err.code, 'managed-adoption-required', chainText(unapproved.err));
-    assert.ok(chainText(unapproved.err).includes(`adopt:form:${KEY}`), chainText(unapproved.err));
-    assert.deepEqual(unapproved.writes, []);
-    const approved = await build(org, dir, makeSpec(), { authorizedAdoption: new Set([`form:${KEY}`]) });
-    assert.equal(approved.err, undefined, chainText(approved.err));
-    assert.deepEqual(formPosts(approved), [], 'no second form');
-    assert.deepEqual(approved.tablePublishes, [['contoso_item']]);
-    assert.equal(rootOrigin(storeOf(org, dir).readGroup('form', KEY).committed), 'adopted');
+    const next = await build(org, dir, makeSpec());
+    assert.equal(next.err, undefined, chainText(next.err));
+    assert.deepEqual(formPosts(next), [], 'no second form');
+    assert.deepEqual(next.tablePublishes, [['contoso_item']]);
+    assert.equal(rootOrigin(storeOf(org, dir).readGroup('form', KEY).committed), 'created');
     assert.equal(org.calls.filter((c) => c.method === 'POST' && /^\/systemforms(?:\?|$)/.test(c.path)).length, 1, 'one create in all');
   });
 });
@@ -1701,9 +1697,29 @@ for (const state of ['pending', 'replacement', 'owed', 'dispatching', 'pending, 
 
 // The same identity, reached one build after another: a declared create whose answer was lost (the form landed, the attempt
 // stays pending), then the declaration removed. With the tab label changed the plain path would PATCH the form the attempt
-// may still own; with it unchanged it would write nothing, and is refused all the same.
+// may still own; with it unchanged it would write nothing, and is refused all the same. That holds where the form is not what was sent
+// for it: somebody changed it since (somebodyChanged). One that is exactly what was sent is let go, and the plain form goes on from it.
+const somebodyChanged = (org) => { org.fake.rows('systemforms').find((row) => row.data.name !== 'Information').data.description = 'a colleague wrote this'; };
 for (const changed of [true, false]) {
-  test(`a declared create whose answer was lost, then removed: the plain form of its name is refused (label changed: ${changed})`, async () => {
+  test(`a declared create whose answer was lost, then removed: the plain form of its name goes on from the form that is there as it was sent (label changed: ${changed})`, async () => {
+    await withForms(true, async () => {
+      const org = createFakeBuildOrg({ entities: ENTITIES });
+      const dir = newDir();
+      let intercepted = 0;
+      const restore = org.intercept((c) => c.method === 'POST' && /^\/systemforms(?:\?|$)/.test(c.path) && intercepted++ === 0, async (c) => {
+        await org.fake.httpClient.post(`${org.origin}/api/data/v9.2${c.path}`, c.body);
+        throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+      });
+      assert.notEqual((await build(org, dir, makeSpec())).err, undefined);
+      restore();
+      const r = await buildWarned(org, dir, changed ? changedPlain() : makeSpec({ declared: false }));
+      assert.equal(r.err, undefined, chainText(r.err));
+      assert.deepEqual(formPosts(r), [], 'no second form');
+      assert.equal(org.fake.rows('systemforms').filter((row) => /Changed plain/.test(row.data.formxml || '')).length, changed ? 1 : 0);
+      assert.equal(storeOf(org, dir).readGroup('form', KEY).pending, null, 'nothing is held for it');
+    });
+  });
+  test(`a declared create whose answer was lost and whose form somebody changed, then removed: the plain form of its name is refused (label changed: ${changed})`, async () => {
     await withForms(true, async () => {
       const org = createFakeBuildOrg({ entities: ENTITIES });
       const dir = newDir();
@@ -1714,6 +1730,7 @@ for (const changed of [true, false]) {
       });
       const first = await build(org, dir, makeSpec());
       restore();
+      somebodyChanged(org);
       assert.notEqual(first.err, undefined);
       assert.notEqual(storeOf(org, dir).readGroup('form', KEY).pending, null);
       const r = await buildWarned(org, dir, changed ? changedPlain() : makeSpec({ declared: false }), { phases: ['forms', 'app-shell', 'publish'], publish: true });
@@ -1759,7 +1776,7 @@ test('a settled removed declared form does not hold an unchanged plain form of i
 // control writes the name out.
 const { formLayoutKey } = require('../../../../../../plugins/model-apps/scripts/host/form-layout-reconcile.js');
 for (const mode of ['no name', 'the same name']) {
-  test(`a declared create whose answer was lost keeps its compiled name held: a plain form with ${mode} is refused before any write`, async () => {
+  test(`a declared create whose answer was lost and whose form somebody changed keeps its compiled name held: a plain form with ${mode} is refused before any write`, async () => {
     await withForms(true, async () => {
       const org = createFakeBuildOrg({ entities: ENTITIES });
       const dir = newDir();
@@ -1772,6 +1789,7 @@ for (const mode of ['no name', 'the same name']) {
       });
       const first = await build(org, dir, declared);
       restore();
+      somebodyChanged(org);
       assert.ok(first.err);
       const key = formLayoutKey(declared.forms[0]);
       const before = storeOf(org, dir).readGroup('form', key);
