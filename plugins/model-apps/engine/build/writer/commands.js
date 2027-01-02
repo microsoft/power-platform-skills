@@ -9,6 +9,7 @@ const { commandsByEntity, callsScript, childrenMade } = require('../../features/
 const { BuildHalt } = require('./common.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { unconfirmedWork } = require('../../support/unsynced-edits.js');
 
 // Command-bar locations (CommandBarJson.location). MainTab = the entity's form/grid command bar.
 const COMMAND_LOCATIONS = new Set(['MainTab', 'HomeTab', 'ContextualTab']);
@@ -98,6 +99,17 @@ function commandDef(entityLogical, cmds, webResources, ports) {
   return { entityLogicalName: entityLogical, commandBars };
 }
 
+// The table has no button, but the workspace still holds the command bar an earlier build made there: its buttons were deleted outside the build. The new bar
+// written over that copy would be pushed as an edit that deletes the old rows, which are gone, and the SDK refuses that (COMMAND_ROW_NOT_IN_BAR). Without the
+// copy the push is a first create: it knows no row it could delete, so a button somebody adds meanwhile stays too. A local change only, and no edit of a
+// maker is lost by it: the new bar always took the place of the copy. A create that was never confirmed (`draft`) is no such bar.
+async function forgetGoneBar(provision, table, warn) {
+  const held = (await familiesOf(provision).session.listArtifacts?.('command') || []).some((c) => c && String(c.id).toLowerCase() === table.toLowerCase());
+  if (!held || (await unconfirmedWork(provision, 'command', table)).draft) return;
+  await provision.deleteArtifact('command', table);
+  if (typeof warn === 'function') warn(`the command bar that an earlier build made for ${table} is gone: its buttons were deleted outside the build. It is made again as the App Spec has it. To leave it out, take its entries out of commands[].`);
+}
+
 // The commands phase.
 async function commandsPhase(callInputs, attemptState) {
   const { spec, opts, provision } = callInputs;
@@ -141,6 +153,7 @@ async function commandsPhase(callInputs, attemptState) {
       }
       await runner.run('commands', `command bar for ${entityLogical} (${cmds.length} button(s))`, async () => {
         const def = commandDef(entityLogical, cmds, result.created.webResources, entropyPorts);
+        await forgetGoneBar(provision, entityLogical, opts.warn);
         const art = await provision.createArtifact('command', def);
         const pushed = requireSuccessfulPush(await provision.pushArtifact('command', art.id), `command ${entityLogical}`, opts.warn);
         result.created.commands[entityLogical] = pushed.id;

@@ -6639,7 +6639,9 @@ same downloaded spec). The edited path also keeps, by content, a view filter the
 Quick Find marker below the top-level filter and a multi-value condition) that a maker added and the previous bundle
 read. `bpf-stage-edits.test.js` and `business-rules.test.js` hold the same for a flow and a rule the previous bundle
 created. A command bar's or a rule's old copy is never re-read: the build never pushes an existing one, so it is never
-refused either. Each path runs once from every release in `RELEASES` of `tests/helpers/previous-bundle.js` (2.30.0 and 2.20.6), whose SDKs are
+refused either. The copy of a bar whose buttons were all deleted outside the build is dropped before the bar is made again
+(`forgetGoneBar` in `engine/build/writer/commands.js`), and only on a complete, empty answer of its read: pushed over that
+copy, the new bar would delete rows that are gone (`COMMAND_ROW_NOT_IN_BAR`), and without it the push can delete nothing. Each path runs once from every release in `RELEASES` of `tests/helpers/previous-bundle.js` (2.30.0 and 2.20.6), whose SDKs are
 read from the release commits in git history and checked by their SHA-256 (CI fetches those commits by their hashes); without one
 its tests skip locally and FAIL in CI. On the next re-vendor, add the release being replaced to `RELEASES` and its
 commit to the workflow's fetch (`run-tests.test.js` holds them equal), and keep the others. The downgrade
