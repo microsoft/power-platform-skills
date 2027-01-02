@@ -78,7 +78,7 @@ async function checkRecordedWebResourceName(provision, name, id) {
   throw Object.assign(refusal(`Web resource '${name}' was recorded as ${id}, but that id now reads as ${row && typeof row.name === 'string' ? `'${row.name}'` : 'a row with no verifiable name'}. Refusing to overwrite it; inspect the row and resolve the local recovery record before rebuilding.`), { code: 'WEB_RESOURCE_IDENTITY_CONFLICT' });
 }
 
-const joinSolution = (provision, sol) => (componentId) => provision.addSolutionComponent({ componentId, componentType: COMPONENT_TYPE.webResource, solutionUniqueName: sol.uniqueName });
+const joinSolution = (provision, sol) => { const addToSolution = (componentId) => provision.addSolutionComponent({ componentId, componentType: COMPONENT_TYPE.webResource, solutionUniqueName: sol.uniqueName }); return addToSolution; }; // named, as the route recordings tell who sent a request by its callers
 
 // Write a web resource the build OWNS by name - the spec's, or the generated app icon - and add it to the solution: create it, or, when an earlier run
 // of this build wrote it and could not confirm its publication (`recordedId`, from the record), write its content again by that id, which publishes and
