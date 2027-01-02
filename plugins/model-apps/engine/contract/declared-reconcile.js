@@ -485,8 +485,13 @@ function createFeatureSettlement({ barrier, markIncomplete, settled, recordBindi
   };
 }
 
+// The file of the local copy of `id` in the workspace, e.g. <workspace>\dashboards\<id>.json, and what a maker does about one that is in the way.
+const DRAFTS = { view: 'views', chart: 'charts', dashboard: 'dashboards' };
+const localCopyFile = (workspaceDir, type, id) => [workspaceDir || '.maker-workspace', DRAFTS[type], `${id}.json`].join(/\\/.test(workspaceDir || '') ? '\\' : '/');
+const discardSteps = (file) => `A build never removes it: put anything you want to keep of it into the spec, delete the file ${file}, then run the same command again`;
+
 module.exports = {
-  withWriteReceipt,
+  withWriteReceipt, localCopyFile, discardSteps,
   canonicalJson,
   intentSha256,
   emptyResult,

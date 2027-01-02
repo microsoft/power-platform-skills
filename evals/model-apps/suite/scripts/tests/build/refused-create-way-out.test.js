@@ -211,6 +211,38 @@ async function followed(world, change) {
   fs.unlinkSync(world.file());
   return world.build(change);
 }
+for (const [kind, K] of Object.entries(KINDS)) for (const back of ['left', 'corrected']) {
+  test(`a refused ${kind} that was taken out of the spec and is put back (${back}): where its draft is in the way, the stop names that one file, and following it goes on`, async (t) => {
+    const world = await afterFirst(t, kind, 'refused');
+    assert.equal((await world.build('taken out')).exitCode, 0);
+    let next = await world.build(back);
+    if (K.drafts) {
+      assert.deepEqual([next.exitCode === 0, next.sends], [false, 0]);
+      assert.ok(next.words.includes(`delete the file ${world.file()}`), next.words.slice(0, 2500));
+      assert.match(next.words, /run the same command again/);
+      assert.doesNotMatch(next.words, /--authorize/);
+      fs.unlinkSync(world.file());
+      next = await world.build(back);
+    }
+    assert.deepEqual(ended(next), { exitCode: 0, sends: 1, pending: false, groups: 1 }, next.words.slice(0, 2500));
+    assert.deepEqual(ended(await world.build(back)), { exitCode: 0, sends: 0, pending: false, groups: 1 });
+  });
+}
+for (const kind of ['dashboard', 'view', 'chart']) {
+  test(`a ${kind} whose local copy somebody edited after it was made: ${kind === 'dashboard' ? 'the stop names that one file, and following it goes on' : 'the stop does not say that deleting its file is enough'}`, async (t) => {
+    const world = await afterFirst(t, kind, 'refused');
+    await followed(world, 'left');
+    const copy = JSON.parse(fs.readFileSync(world.file(), 'utf8'));
+    fs.writeFileSync(world.file(), JSON.stringify({ ...copy, description: 'somebody was here' }));
+    const held = await world.build('left');
+    assert.deepEqual([held.exitCode === 0, held.sends], [false, 0]);
+    if (kind !== 'dashboard') return assert.doesNotMatch(held.words, /delete the file/);
+    assert.ok(held.words.includes(`delete the file ${world.file()}, then run the same command again`), held.words.slice(0, 2500));
+    fs.unlinkSync(world.file());
+    const next = await world.build('left');
+    assert.deepEqual(ended(next), { exitCode: 0, sends: 0, pending: false, groups: 1 }, next.words.slice(0, 2500));
+  });
+}
 for (const kind of ['rule', 'bpf', 'dashboard']) {
   for (const change of ['plain', 'declared under another key']) {
     if (kind === 'bpf' && change !== 'plain') continue; // a flow takes no key

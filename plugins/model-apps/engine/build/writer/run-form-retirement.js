@@ -71,7 +71,7 @@ function setupFormRetirement(run) {
   if (spec.createIdentity !== undefined) {
     const { createStableCreates } = stableCreates;
     try {
-      run.stable = createStableCreates({ spec, sdk: provision, store: bindingGroups ? bindingGroups.store : null, barrier: owed.barrier, basePort: createPort, fallback: managedArtifacts, refusedDraft: run.refusedDraft }, ...(bound ? [boundRunner(bound, 'provision'), bound.creationPort && bound.creationPort()] : []));
+      run.stable = createStableCreates({ spec, sdk: provision, store: bindingGroups ? bindingGroups.store : null, barrier: owed.barrier, basePort: createPort, fallback: managedArtifacts, refusedDraft: run.refusedDraft, localCopy: (kind, id) => require('../../contract/declared-reconcile.js').localCopyFile(opts.workspaceDir, kind, id) }, ...(bound ? [boundRunner(bound, 'provision'), bound.creationPort && bound.creationPort()] : []));
     } catch (err) {
       // What the stable creates could not be made over - its module failing to load, or a member it could not take (PORT_MISSING) - is
       // not a refusal of the spec's createIdentity: it passes on as it is, as the part's own load of the module did before this `try`.
