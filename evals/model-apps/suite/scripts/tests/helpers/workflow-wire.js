@@ -28,12 +28,15 @@
 //   WorkflowStep "Step_0" > ConditionStep "Step_1" > ConditionBranchStep "Step_2" > SetVisibilityStep "Step_3"   (sent)
 //   WorkflowStep "Step_0" > ConditionStep "Step_1" > ConditionBranchStep "Step_1" > SetVisibilityStep "Step_1"   (read back)
 // `renumberSteps: false` keeps the sent names: the double the earlier tests ran on, which could not see the renaming.
+// `rewrite(wfom)` is one more thing the platform does to the content it stores, for a test that needs it.
 const ORIGIN = 'https://contoso.crm.dynamics.com';
+// The columns the rules of these tests give a value for. A rule is switched on only with their types known.
+const COLUMNS = { new_status: 'Picklist', new_owner: 'String', new_notes: 'Memo', new_subject: 'String', contoso_status: 'Picklist', contoso_notes: 'Memo' };
 const ZERO = '00000000-0000-0000-0000-000000000000';
 const ENTITY_SETS = { workflow: 'workflows', processstage: 'processstages' };
 const GUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 
-function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true } = {}) {
+function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true, rewrite = (wfom) => wfom } = {}) {
   const rows = new Map();
   const log = [];
   const scripted = [];
@@ -50,7 +53,7 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true } = {}
     processtriggerscope: e.processtriggerscope == null ? 2 : e.processtriggerscope,
     processtriggerformid: e.processtriggerformid == null ? null : e.processtriggerformid,
   });
-  const stored = (wfom) => (renumberSteps ? renumberedSteps(wfom) : wfom);
+  const stored = (wfom) => rewrite(renumberSteps ? renumberedSteps(wfom) : wfom);
   const conditionalFails = (r, headers) => {
     const held = headerValue(headers, 'if-match');
     return enforceIfMatch && held && held !== '*' && held !== etagOf(r);
@@ -113,6 +116,16 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true } = {}
       }
     }
     if (/^organizations/i.test(p)) return json(200, { value: [{ organizationid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', languagecode: 1033 }] });
+    // The types of a table's columns, as the environment has them (`wire.columns`, logical name -> AttributeType; a test may give others): only the
+    // ones the filter names. The SDK's own read asks for the display names too, and is answered as before.
+    if (/\/Attributes$/.test(p) && wire.columns && !/DisplayName/.test(query)) {
+      const asked = [...decodeURIComponent(query).matchAll(/LogicalName eq '([^']+)'/g)].map((m) => m[1]);
+      return json(200, { value: asked.filter((n) => wire.columns[n]).map((n) => ({ LogicalName: n, AttributeType: wire.columns[n] })) });
+    }
+    // Which kind of date the table's date columns hold (`wire.dateKinds`, logical name -> DateTimeBehavior; UserLocal where a test says none).
+    if (/\/Microsoft\.Dynamics\.CRM\.DateTimeAttributeMetadata$/.test(p)) {
+      return json(200, { value: Object.keys(wire.columns || {}).filter((n) => wire.columns[n] === 'DateTime').map((n) => ({ LogicalName: n, DateTimeBehavior: { Value: (wire.dateKinds || {})[n] || 'UserLocal' }, CanChangeDateTimeBehavior: { Value: true } })) });
+    }
     if (/^EntityDefinitions/i.test(p)) {
       const name = (/LogicalName='([^']+)'/.exec(p) || [])[1] || '';
       return json(200, { MetadataId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', LogicalName: name, EntitySetName: ENTITY_SETS[name] || `${name}s`, ObjectTypeCode: 4703 });
@@ -153,7 +166,8 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true } = {}
   // GUID but the zero one written as <id> so a pin does not depend on which id a test derived.
   const lineOf = (e) => `${e.method} ${e.path.replace(GUID, (g) => (g === ZERO ? g : '<id>'))}${e.query && /\$select=/.test(e.query) ? '?$select' : ''}`;
 
-  return {
+  const wire = {
+    columns: { ...COLUMNS },
     request,
     log,
     rows,
@@ -166,6 +180,7 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true } = {}
     lines(from = 0) { return log.slice(from).map(lineOf); },
     row(id) { return rows.get(String(id).toLowerCase()) || null; },
   };
+  return wire;
 }
 
 // The `$filter` the workflow reads send: `eq` comparisons joined by `and`, each value quoted ('' escapes a quote) or bare

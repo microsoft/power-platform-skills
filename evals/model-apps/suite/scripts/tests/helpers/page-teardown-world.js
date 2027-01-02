@@ -90,7 +90,7 @@ function pageWorld({ pages = [], manifest = null, navigation = [], pageDelete = 
   return { sdk, state, calls };
 }
 
-// A ticker that queues itself once per microtask turn, so a mark says how many turns ran before it (scripts/tests/teardown-plan-schedule.test.js).
+// A ticker that queues itself once per microtask turn, so a mark says how many turns ran before it (scripts/tests/teardown/teardown-plan-schedule.test.js).
 function ticking() {
   let ticks = 0;
   let running = true;

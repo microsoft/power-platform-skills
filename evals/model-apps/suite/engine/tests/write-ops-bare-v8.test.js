@@ -344,7 +344,7 @@ test('page.baseCheck in a bare V8 host reads what it reads on Node and answers t
 });
 // table.lookupMetadata: the operation reads through the `environment.lookupMetadata` port, which the command line
 // (scripts/get-lookup-metadata.js) binds over the SDK it builds and the engine's lookup reader (engine/read/lookup-metadata.js; its own
-// bare-V8 proof, over an in-memory SDK, is scripts/tests/lookup-metadata-golden.test.js), so its HTTP cannot be set beside the command
+// bare-V8 proof, over an in-memory SDK, is scripts/tests/genpage/lookup-metadata-golden.test.js), so its HTTP cannot be set beside the command
 // line's here. The proof is at the port, as page.sharedCheck's: in the bare realm, over an in-memory reader, the operation makes the
 // same port calls and answers the same envelope as on Node for the same input, under both profiles (a refused input too); and it
 // leaves nothing behind in the realm.
