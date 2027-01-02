@@ -1,4 +1,4 @@
-# build: 407 sends, 407 releases, 222 record operations
+# build: 407 sends, 407 releases, 224 record operations
 s1 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
   <- s1 200 #20574a442957
 s2 GET /WhoAmI #-
@@ -172,6 +172,7 @@ s58 GET /webresourceset(<new477>)?$select=content #-
   <- s58 200 #8221b1095533
 s59 POST /AddSolutionComponent #da06249e355f
   <- s59 200 #c6abba8bf33d
+file write app/.maker-workspace/written-web-resources/<hash3>.json #59920761a09e
 log   [32/58] ✓ web resource contoso_project.js (js)
 s60 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #-
   <- s60 200 #c8b78defcc1b
@@ -183,6 +184,7 @@ s63 GET /webresourceset(<new480>)?$select=content #-
   <- s63 200 #b9c32de59fc7
 s64 POST /AddSolutionComponent #1ac336005187
   <- s64 200 #937c8599c268
+file replace app/.maker-workspace/written-web-resources/<hash3>.json #423f294cff0d
 log   [33/58] ✓ web resource contoso_projecticon.svg (svg)
 s65 GET /EntityDefinitions(LogicalName='contoso_project') #-
   <- s65 200 #b7fa3320ea13
@@ -399,7 +401,7 @@ log   [41/58] ✓ form "Project"
 s117 GET /systemforms(<new547>)?$select=formid #-
   <- s117 200 #b8c13133b2c1
 s118 GET /systemforms(<new547>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s118 200 #7f48a896b511
+  <- s118 200 #9fd2d6532481
 s119 GET /systemforms(<new547>)?$select=formid #-
   <- s116 200 #ece0fd44ff52
 log   [44/58] ✓ form "Task"
@@ -421,7 +423,7 @@ s122 PATCH /systemforms(<new547>)?$select=formid #11d0e5358e28 if-match=W/"5335"
 s123 GET /systemforms(<new547>)?$select=formid #-
   <- s123 200 #b8c13133b2c1
 s124 GET /systemforms(<new547>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s124 200 #b6bbe6a1d592
+  <- s124 200 #3dc3e6d98dfe
 s125 GET /systemforms(<new547>)?$select=formid #-
   <- s125 200 #b8c13133b2c1
 file replace app/.maker-workspace/forms/<new547>.json #51e3f4364ae2
@@ -451,7 +453,7 @@ log   [46/58] ✓ form order for contoso_task: 'Task'
 s135 GET /systemforms(<new642>)?$select=formid #-
   <- s135 200 #4ca57453b181
 s136 GET /systemforms(<new642>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s136 200 #1b10130d23b4
+  <- s136 200 #dc0e78c57246
 s137 GET /systemforms(<new642>)?$select=formid #-
   <- s137 200 #4ca57453b181
 file replace app/.maker-workspace/.metadata/forms/<new642>.meta.json #013df414b7de
@@ -471,7 +473,7 @@ s140 PATCH /systemforms(<new642>)?$select=formid #b68419489450 if-match=W/"5336"
 s141 GET /systemforms(<new642>)?$select=formid #-
   <- s141 200 #4ca57453b181
 s142 GET /systemforms(<new642>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s142 200 #f266976f0574
+  <- s142 200 #2f7cc952ce19
 s143 GET /systemforms(<new642>)?$select=formid #-
   <- s143 200 #4ca57453b181
 file replace app/.maker-workspace/forms/<new642>.json #4382c0cd1666
@@ -933,7 +935,7 @@ log+ ▶ publish
 s324 GET /systemforms(<new547>)?$select=formid #-
   <- s324 200 #39e3bea4c73e
 s325 GET /systemforms(<new547>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s325 200 #a7d315e2b6a2
+  <- s325 200 #69edc5c90052
 s326 GET /systemforms(<new547>)?$select=formid #-
   <- s326 200 #39e3bea4c73e
 file replace app/.maker-workspace/.metadata/forms/<new547>.meta.json #2f074750fb4c
@@ -943,7 +945,7 @@ file replace app/.maker-workspace/.metadata/forms/<new547>.meta.json #d28bc921ca
 s327 GET /systemforms(<new642>)?$select=formid #-
   <- s327 200 #99811872ea07
 s328 GET /systemforms(<new642>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s328 200 #841ed62bbc01
+  <- s328 200 #d9f70aa07e81
 s329 GET /systemforms(<new642>)?$select=formid #-
   <- s329 200 #99811872ea07
 file replace app/.maker-workspace/forms/<new642>.json #4382c0cd1666
@@ -992,7 +994,7 @@ s347 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedt
   <- s344 200 #1f7f9e4f9eb4
 s348 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
   <- s348 200 #fa0364580232
-s349 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #-
+s349 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus #-
   <- s347 200 #980186431835
 s350 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
 s351 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
@@ -1005,7 +1007,7 @@ s355 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedt
 s356 GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #-
   <- s352 200 #9e7bd5a335cc
   <- s350 200 #c48bda858a00
-  <- s349 200 #32ea019ff3b8
+  <- s349 200 #41566e1eda7c
 s357 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,primaryentitytypecode,name,description,datadescription,presentationdescription&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #-
   <- s355 200 #9b1851bf4a1e
 s358 GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' #-

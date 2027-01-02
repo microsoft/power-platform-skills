@@ -62,12 +62,13 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
   nothing: a command handler is handed the record (`function doThing(primaryControl)`) — the build
   supplies the parameter, so write that signature; and **never hardcode Choice values** like
   `100000003`, because they are assigned per publisher. Resolve by label via `getOptions()`
-  (see `references/app-spec-schema-advanced.md` → webResources). Note also that command and web-resource
-  **edits do not redeploy on rebuild** — the phases reuse what exists, so changing a button or a
-  script means deleting it first (only a button's hidden / disabled state can be set in place, with
-  `commandStates[]` below; the build warns, and verify fails, when a web resource's deployed
-  content differs from the spec's). This does not apply to recovery of the build's own
-  `WEB_RESOURCE_UNVERIFIED` row: keep that row and the same build workspace, then follow its halt.
+  (see `references/app-spec-schema-advanced.md` → webResources). Note also that command **edits do not
+  redeploy on rebuild** — the phase reuses what exists, so changing a button means deleting it first (only
+  its hidden / disabled state can be set in place, with `commandStates[]` below). An edited script is
+  updated by a build with `--publish` when this app's builds made it from the same workspace and nobody
+  changed it since. Any other is left as it is: show the maker the warning, which says why and how to go on,
+  and never delete the web resource to get past it. Keep a `WEB_RESOURCE_UNVERIFIED` row and the same build
+  workspace, and follow its halt.
   When the maker wants a rebuild to keep a web resource's content in step with the spec, mark that
   resource `reconcile: "declared"` instead (`minimumPluginVersion: "2.21.0"`) — only when asked, one
   resource at a time, never a shared (`external`) one, and never every resource of a downloaded or
@@ -867,7 +868,9 @@ could **not decide** (it is in the JSON result's `unverified` list): it is neith
 was and what settles it — the language of the captions, which `--language-code` gives, or captions in a language the environment's
 form read does not carry that the translation export could not settle (the line says why), which only Power Apps can show, or a declared
 form (or its Quick View target) whose managed binding is pending or unusable, which only a build that settles it does — a form of
-the same name never does — never report the run as "everything deployed" while one is listed.
+the same name never does, or which form a table opens with right after a publish, which the same verify run again a moment later settles — never report the run as "everything deployed" while one is listed.
+`⊘ N not available here` (`environmentSkipped` in the JSON) names business rules that the last build in this workspace left out because the
+environment cannot host them: say that the app works without them. In a workspace without that build's record they count as missing.
 Declared views that share one name on one table are a case of this: a view no managed binding, `viewId` or stable id
 identifies is checked only as present — its `✓` line ends `present only: a distinct row is available, but view key "<key>"
 is not attributed to a row` — and its content is listed as `⊘`. Tell the user to keep the workspace's settled bindings

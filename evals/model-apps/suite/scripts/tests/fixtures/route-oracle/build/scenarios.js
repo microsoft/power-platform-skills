@@ -673,7 +673,7 @@ const scenarios = {
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 0 }],
   },
   'web-resource-changed-unwritten': {
-    summary: 'a rebuild after the ordinary (not reconciled) script web resource\'s content changed in the spec: the row is found by name and reused as it stands — the changed content is NOT written (an observed limitation of ordinary reuse; the update of a recorded id is not this recording)',
+    summary: 'a rebuild after the ordinary (not reconciled) script web resource\'s content changed in the spec: the row is found by name and reused as it stands — this build made it, but has no --publish, and the write of a web resource goes live at once, so the changed content is NOT written (web-resource-content-drift.test.js has the update a build with --publish makes)',
     argv: RERUN,
     cwd: '<run>/app',
     reach: org.REACH_WITNESS,
@@ -682,7 +682,7 @@ const scenarios = {
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 0 }],
   },
   'web-resource-receipt-rewrite': {
-    // By design an ordinary web resource whose content changed is never written on rebuild (web-resource-changed-unwritten) —
+    // A rebuild without --publish does not write an ordinary web resource whose content changed (web-resource-changed-unwritten) —
     // EXCEPT a row this build sent and could not confirm: its durable receipt names the id, and the rebuild writes the content
     // again by that id (sdk-build.js writeOwnedWebResource), publishes and reads back by that id, and clears the receipt.
     // OBSERVED LIMITATION, not behaviour a new route must keep: the PATCH carries no If-Match.

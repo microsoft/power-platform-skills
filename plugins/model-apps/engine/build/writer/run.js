@@ -92,25 +92,33 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // Capture the attempt's checkpoint before best-effort preflight reads can swallow a refused throttle wait as unchecked metadata. The same runner then stops before any mutation, without counting refusals from earlier attempts.
   const runner = makeRunner({ emit, total: plan.length, throttle: opts.throttle });
   run.runner = runner;
-  // A navigation Dataverse will refuse stops the build here, before anything is written, rather than at the app step
-  // after the solution, tables, columns, views and forms have been (app-navigation.js). Only a run that has the app step.
-  // A spec that embeds pages on forms, run with the forms phase but not the pages phase, would save every form and end without one embed it asks for
-  // (the embed step runs in the pages phase): refused here, before anything is written (form-page-embeds.js requirePagesPhaseForEmbeds).
-  requirePagesPhaseForEmbeds(spec, phases);
-  if (has('app-shell')) await checkNavigationBeforeWriting(spec, { provision, phases, changedOnly: opts.changedOnly, warn: opts.warn });
-  // A binding whose connection reference is another connector's stops the build here too, before anything is written, for the same reason (checkPageBindingsBeforeWriting). What it reads is kept for
-  // the attempt (bindingReads): the pages phase judges a navigation target it finds it has to make by the same reads, and reads only a name this check did not.
-  const bindingReadsOfAttempt = bindingReads();
-  run.bindingReadsOfAttempt = bindingReadsOfAttempt;
-  await checkPageBindingsBeforeWriting(spec, { provision, phases, changedOnly: opts.changedOnly, warn: opts.warn, seen: bindingReadsOfAttempt });
-  // A localized label in a language the organization has not provisioned stops the build here too, before the solution phase can create
-  // the publisher and the solution, rather than at the data-model phase after them. Same check, halt and fail-soft policy as there
-  // (entity-provision.js checkLocalizedLabelLanguages); the data-model phase is told it ran (localizedLabelsChecked), so the list is read once.
-  // Only a run with the data-model phase: the labels are its to write.
-  const checkLabelLanguagesEarly = has('data-model');
-  run.checkLabelLanguagesEarly = checkLabelLanguagesEarly;
-  if (checkLabelLanguagesEarly) await checkLocalizedLabelLanguages(spec, opts.provisionedLanguages);
-  run.unkeyedSampleRows = await require('./sample-data.js').checkUnkeyedSampleRows(callInputs); // sample rows with no key: which tables take them, asked of the tables' own rows before anything is written
+  // A halt of these checks comes before anything is written, so it leaves nothing to publish (apply-body.js says what a stopped build left unpublished).
+  try {
+    // A navigation Dataverse will refuse stops the build here, before anything is written, rather than at the app step
+    // after the solution, tables, columns, views and forms have been (app-navigation.js). Only a run that has the app step.
+    // A spec that embeds pages on forms, run with the forms phase but not the pages phase, would save every form and end without one embed it asks for
+    // (the embed step runs in the pages phase): refused here, before anything is written (form-page-embeds.js requirePagesPhaseForEmbeds).
+    requirePagesPhaseForEmbeds(spec, phases);
+    if (has('app-shell')) await checkNavigationBeforeWriting(spec, { provision, phases, changedOnly: opts.changedOnly, warn: opts.warn });
+    // A binding whose connection reference is another connector's stops the build here too, before anything is written, for the same reason (checkPageBindingsBeforeWriting). What it reads is kept for
+    // the attempt (bindingReads): the pages phase judges a navigation target it finds it has to make by the same reads, and reads only a name this check did not.
+    const bindingReadsOfAttempt = bindingReads();
+    run.bindingReadsOfAttempt = bindingReadsOfAttempt;
+    await checkPageBindingsBeforeWriting(spec, { provision, phases, changedOnly: opts.changedOnly, warn: opts.warn, seen: bindingReadsOfAttempt });
+    // A localized label in a language the organization has not provisioned stops the build here too, before the solution phase can create
+    // the publisher and the solution, rather than at the data-model phase after them. Same check, halt and fail-soft policy as there
+    // (entity-provision.js checkLocalizedLabelLanguages); the data-model phase is told it ran (localizedLabelsChecked), so the list is read once.
+    // Only a run with the data-model phase: the labels are its to write.
+    const checkLabelLanguagesEarly = has('data-model');
+    run.checkLabelLanguagesEarly = checkLabelLanguagesEarly;
+    if (checkLabelLanguagesEarly) await checkLocalizedLabelLanguages(spec, opts.provisionedLanguages);
+    const { asksForInactiveRows, checkInactiveSampleRows, checkUnkeyedSampleRows } = require('./sample-data.js');
+    if (asksForInactiveRows(callInputs)) run.settledInactiveRows = await checkInactiveSampleRows(callInputs);
+    run.unkeyedSampleRows = await checkUnkeyedSampleRows(callInputs); // sample rows with no key: which tables take them, asked of the tables' own rows before anything is written
+  } catch (err) {
+    if (err !== null && typeof err === 'object' && Object.isExtensible(err)) err.beforeWriting = true;
+    throw err;
+  }
   runner.stopIfRefused('preflight');
   setupFeatureState(run);
   const { result, featureIncomplete, settledPublishes, settleFeatureResult, bindingGroups, managedStop, unconfirmedRetirements } = run;

@@ -39,13 +39,26 @@ Reference from a column via `"globalChoice": "new_priority"` (built before the c
   beside it is never read and not checked. Teardown reads no source, so a spec with an older
   unconfined path can still be torn down.
 - Built **before** forms and added to the solution; reference one from a form `events[]` handler.
-- **Content edits are NOT applied on rebuild.** Like commands, the phase is discover-then-skip: a web
-  resource that already exists is reused as-is, so changing `content` and rebuilding deploys nothing
-  and the old script keeps running. The build says so: it compares the deployed content with the spec's,
-  and when they differ its line reads `(exists — reuse; its deployed content differs from the spec's …)`
-  and a warning names the web resource; verify fails its `web-resource` check for the same reason (an
-  `external` entry is checked only for existence). Delete the web resource (or tear down) and rebuild to change it —
-  note it cannot be deleted while a command or form handler still references it.
+- **A content edit is applied on rebuild where the web resource is this app's own and untouched.** A build
+  with `--publish` compares the deployed content with the spec's. Where they differ, and a build of this app
+  made the web resource from the same workspace and nobody changed or saved it since, it writes the spec's
+  content to the same row and publishes it. Any other is left as it is, and a warning says why and how to go on:
+  - somebody changed it since: put their content into the spec to keep it, or replace it with
+    `reconcile: "declared"` and its approval (below);
+  - it holds a saved change that is not published: publish that in Power Apps first. **A script that a form loads is
+    another matter:** Dataverse publishes what is saved in it together with the form's table, and the build publishes
+    that table, with and without `--publish`. So somebody's saved change goes live then; the build says so before it
+    does. Put that change into the spec to keep it, or replace it with the approval below;
+  - the workspace has no record that a build of this app made it (another maker's, one built from another
+    workspace, or one built before this was recorded): `reconcile: "declared"` with its approval once, or
+    `external: true` for a shared one. After one approved build, take
+    `reconcile` out again: later edits are then applied without an approval.
+  A build whose update was interrupted, or not confirmed as published, stops; the next one with `--publish` finishes
+  it, unless somebody changed the web resource meanwhile: then it is left as it is, as above.
+  The build never deletes it, and do not delete it yourself to change it: Dataverse refuses that while a command
+  or a form handler uses it. Only the content is written: a new `displayName`, `description` or `type` is not.
+  Verify fails its `web-resource` check while the deployed content differs (an `external` entry is checked only
+  for existence).
 - **`reconcile: "declared"`** *(optional; needs `minimumPluginVersion: "2.21.0"`)* — the build keeps this
   web resource's content in step with the spec: a rebuild compares the published content with the
   spec's and, when they differ, writes the spec's content to the same row, publishes it and reads it
@@ -59,8 +72,8 @@ Reference from a column via `"globalChoice": "new_priority"` (built before the c
   empties the content of a web resource that has content also needs `--allow-destructive`, which the
   adoption approval does not imply; the halt names it. A row whose content already matches needs no
   approval. A row holding a saved change that is not published stops the build before its content is read or
-  written, even with the approval or after an interrupted build: publish that web resource in Power Apps to keep
-  the change, or discard it, then rebuild. A declared web resource that is refused, whose write is not confirmed, or that cannot join
+  written, even with the approval or after an interrupted build: publish that web resource in Power Apps,
+  then rebuild. A declared web resource that is refused, whose write is not confirmed, or that cannot join
   the app's solution stops the build at once; it is not retried automatically. Its name must be its own:
   validation refuses a declared web resource when another entry's name differs from it only in letter case
   (Dataverse matches web resource names without regard to case, so both would be one row). Not allowed with
@@ -263,7 +276,9 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   after it finds no new definition of that rule (the platform can also save a rule and then fail
   with the same answer). Otherwise — a new definition, a rule created earlier in the build, or any
   other code or status — the build halts as before. `--verify` will report those
-  rules as not applicable on this environment, which is the truth.
+  rules as not applicable on this environment, which is the truth. The build also records them in its workspace, so
+  a verify run from there on its own later lists them as not available here and passes too. It only reads, so without that record
+  (another maker's workspace, another folder, an environment built by an earlier release) a missing rule counts as missing, and the line says why.
 - **Same-name definitions are not automatically disposable.** Rebuild reuses the oldest matching
   definition and keeps additional pre-existing ids with a warning. After a create, the SDK's returned
   definition is kept. Every other same-name id is reported as not attributable to this run, including

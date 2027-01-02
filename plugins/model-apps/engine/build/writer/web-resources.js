@@ -7,7 +7,10 @@ const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, plan
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { createWebResourceContent } = require('../../features/web-resources/web-resource-content.js');
-const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
+const { contentHashOf } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../features/web-resources/web-resource-bytes.js'));
+const { lookupBinding } = require('../../contract/declared-reconcile.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { keepRowOf, updateOwnWebResource, writeOwnedWebResource } = require('./web-resource-writes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 const { isConnectionError } = require('../../transport/retry-policy.js');
@@ -19,10 +22,10 @@ const iconPublishFailed = (error) => Boolean(error && ((isConnectionError(error)
 
 // The web-resources phase.
 async function webResourcesPhase(callInputs, attemptState) {
-  const { spec, opts, provision } = callInputs;
+  const { spec, opts, provision, ports, publish } = callInputs;
   // The spec's contentPath is confined and read through the captured files port (appSource, then readText as fs.readFileSync(file,
   // 'utf8') answers it), the two calls the library binding (host/web-resource-content.js) makes over the same Node helpers.
-  const { webResourceOpts, webResourceContentState } = createWebResourceContent({ files: callInputs.ports.files });
+  const { webResourceOpts, webResourceContentState } = createWebResourceContent({ files: ports.files });
   const { sol, runner, result, featureCtx, unconfirmedWebResources, settleManagedResult } = attemptState;
 
   // 3b. Web resources (opt-in via spec.webResources) - JS/HTML/CSS shipped for form logic.
@@ -30,11 +33,15 @@ async function webResourcesPhase(callInputs, attemptState) {
   //     in the solution). Built before forms so a form event handler can bind its library.
   //     One that an earlier run of this build created or wrote and could not confirm was published (WEB_RESOURCE_UNVERIFIED,
   //     recorded in the workspace) is not reused: its content is written again by id (writeOwnedWebResource).
-  //     The reuse writes nothing - the phase is discover-then-skip, like charts, command bars and dashboards, whose lines say their
-  //     edits are not applied - but it is not silent about the content: the row's deployed (published) content is read with its id and
-  //     compared with what the spec would write (webResourceContentState), and a difference is said in the skip line and as a warning.
+  //     The row's deployed (published) content is read with its id and compared with what the spec would write (webResourceContentState).
+  //     Where they differ, one that a build of this app made, and that nobody changed since, is given the spec's content by its id
+  //     (own-web-resource.js); any other is left as it is, and the skip line and a warning say so, and how to go on.
   //     An `external` web resource is a shared one the build reuses as it finds it, so its content is not the spec's to compare.
   {
+    // What builds of this app made, with the content each was last given, in this workspace. A caller that names no environment has none to record it for.
+    const written = (spec.webResources || []).length && opts.env && ports.writtenWebResources
+      ? ports.writtenWebResources.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: sol.uniqueName, app: appUniqueName(spec) })
+      : { of: () => null, keep: () => undefined };
     for (const wr of spec.webResources || []) {
       if (isDeclaredWebResource(wr)) {
         // `web resource <name>` is the label cliApproval reads to print the approval flag (--authorize adopt:webresource:<name>).
@@ -73,13 +80,17 @@ async function webResourcesPhase(callInputs, attemptState) {
           // Only after a clean settlement: the receipt of an unconfirmed publication is cleared, and the id is handed on.
           settleWebResourceReceipt(wrCtx, plan, r);
           for (const s of r.saved.concat(r.unchanged)) if (s.id) result.created.webResources[wr.name] = s.id;
+          // One the build wrote, or that the maker approved it to take over, is this app's from now on, also when the spec stops declaring it.
+          for (const s of r.saved.concat(r.unchanged.filter((u) => u.managed === true))) if (s.id) written.keep(wr.name, s.id, contentHashOf(options));
         });
         continue;
       }
       const recordedId = unconfirmedWebResources.idOf(wr.name);
       if (recordedId) {
         await runner.run('web-resources', `web resource ${wr.name} (${wr.type || 'js'}) (written again: its publication was not confirmed)`, async () => {
-          await keepRowOf(() => writeOwnedWebResource(provision, unconfirmedWebResources, sol, webResourceOpts(wr, opts.appDir), recordedId), (id) => { result.created.webResources[wr.name] = id; });
+          const options = webResourceOpts(wr, opts.appDir);
+          const id = await keepRowOf(() => writeOwnedWebResource(provision, unconfirmedWebResources, sol, options, recordedId), (row) => { result.created.webResources[wr.name] = row; });
+          written.keep(wr.name, id, contentHashOf(options));
         });
         continue;
       }
@@ -91,19 +102,43 @@ async function webResourcesPhase(callInputs, attemptState) {
         result.created.webResources[wr.name] = existing[0].webresourceid;
         const compared = wr.external === true ? null : webResourceContentState(wr, opts.appDir, existing[0].content);
         if (compared && compared.state === 'differs') {
-          runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse; its deployed content differs from the spec's: content edits aren't applied on rebuild, recreate to change)`);
-          if (typeof opts.warn === 'function') {
-            opts.warn(`web resource ${wr.name}: its deployed content differs from the spec's and is left as it is \u2014 a rebuild does not write the content of a web resource that exists; delete it (or tear the app down) and build again to deploy the spec's content`);
+          const { judgeOwnWebResource, leftAsItIs, tablesLoading } = require('../../features/web-resources/own-web-resource.js'); // only where there is a difference to judge
+          const id = existing[0].webresourceid;
+          const options = webResourceOpts(wr, opts.appDir);
+          const held = written.of(wr.name);
+          const judged = await judgeOwnWebResource({ webResource: wr, options, id, live: existing[0].content, held, publish, reads: webResourceReads(requestClientOf(provision)) });
+          let why = judged.why;
+          // One the spec declared before has a binding, and a change of somebody else's is then approved as an overwrite, not as taking it over.
+          const left = async () => leftAsItIs(wr.name, why, { approval: await lookupBinding(featureCtx, 'web-resource', wr.name.toLowerCase()) ? 'overwrite' : 'adopt', tables: tablesLoading(spec, wr.name) });
+          if (judged.write) {
+            await runner.run('web-resources', `web resource ${wr.name} (${wr.type || 'js'}) (content updated from the App Spec)`, async () => {
+              const refused = await updateOwnWebResource(provision, written, sol, options, { id, content: judged.holds, sent: contentHashOf(options) });
+              if (!refused) return undefined;
+              why = { code: 'write-refused', message: `Dataverse refused the new content (${refused.message})` };
+              return 'refused, left as it is';
+            });
+          } else {
+            runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse${why ? `; ${(await left()).skip}` : ''})`);
           }
+          if (why && typeof opts.warn === 'function') opts.warn((await left()).warning);
         } else if (compared && compared.state === 'unknown') {
           runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse; its content was not compared: ${compared.reason})`);
         } else {
           runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse)`);
+          // It holds the spec's content, though not by the last write this workspace knows of: the maker took a change into the spec, or a build was cut off
+          // after that write. What the spec said is then no loss to anybody, so a later edit of it may replace it.
+          const held = compared ? written.of(wr.name) : null;
+          if (held && held.id === String(existing[0].webresourceid).toLowerCase()) {
+            const content = contentHashOf(webResourceOpts(wr, opts.appDir));
+            if (held.content !== content) written.keep(wr.name, held.id, content);
+          }
         }
         continue;
       }
       await runner.run('web-resources', `web resource ${wr.name} (${wr.type || 'js'})`, async () => {
-        await keepRowOf(() => writeOwnedWebResource(provision, unconfirmedWebResources, sol, webResourceOpts(wr, opts.appDir)), (id) => { result.created.webResources[wr.name] = id; });
+        const options = webResourceOpts(wr, opts.appDir);
+        const id = await keepRowOf(() => writeOwnedWebResource(provision, unconfirmedWebResources, sol, options), (row) => { result.created.webResources[wr.name] = row; });
+        written.keep(wr.name, id, contentHashOf(options));
       });
     }
     // 3c. Table icons - set each entity's OWN icon to a declared web resource (SVG -> IconVectorName

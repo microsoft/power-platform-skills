@@ -223,6 +223,8 @@ const lookupsMade = keptOn('lookupsMade', () => new Set());
 // A column adopted after a create whose answer was lost counts as made too: the worst of it is a wait.
 const columnsMade = keptOn('columnsMade', () => new Set());
 const waitsFor = keptOn('waitsFor', () => new Map());
+// And the views it made, by their lower-case id: a whole build that runs again finds them, and they are no views that were there before it.
+const viewsMade = keptOn('viewsMade', () => new Set());
 // The answer to a write that was refused until those waits ran out carries the words of the stop, under this key on its body, which the SDK's error keeps as its cause.
 const NOT_READY = Symbol('what the service does not know yet');
 // What such a stop says to do. It promises nothing: a table or a column somebody removed meanwhile is answered in the same words as one the service is late with.
@@ -301,5 +303,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, viewsMade, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };
