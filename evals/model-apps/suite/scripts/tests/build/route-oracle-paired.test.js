@@ -163,8 +163,9 @@ test('a reply from an old build attempt settles only its own write, without a re
   assert.deepEqual({ shared, remade }, SHARED_ACROSS_ATTEMPTS);
 });
 // Filled from the loop as it is (build-model-app.js ~:1011–1170): the per-run state every attempt borrows. `seededSamples` is the keyless
-// sample inserts this invocation proved it ran: shared so a retried attempt does not insert those rows again (engine/transport/insert-outcome.js).
-const SHARED_ACROSS_ATTEMPTS = { shared: ['buildLease', 'createdTables', 'creates', 'owedLengths', 'publicationBarrier', 'sampleKeyTypes', 'seededSamples', 'throttle'], remade: [] };
+// sample inserts this invocation proved it ran: shared so a retried attempt does not insert those rows again (engine/transport/insert-outcome.js). `specWarnings` is what the check of the App Spec found
+// and the build has printed: the writer reads it, so that it does not say the same of sample rows without a key once more.
+const SHARED_ACROSS_ATTEMPTS = { shared: ['buildLease', 'createdTables', 'creates', 'owedLengths', 'publicationBarrier', 'sampleKeyTypes', 'seededSamples', 'specWarnings', 'throttle'], remade: [] };
 
 // Legacy PATCH with an unproved workflow effect.
 
