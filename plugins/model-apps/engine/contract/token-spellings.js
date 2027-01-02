@@ -10,7 +10,6 @@ const { MIN_TOKEN_PART_LENGTH, needlesOf, drawn } = require('../support/token-sc
 // implementation, which engine/support/utf8.js is (scripts/tests/engine-lazy-operations.test.js). The require stays a literal.
 const encodeUtf8 = (text) => require('../support/utf8.js').encodeUtf8(text);
 const { encodeBase64 } = require('../support/base64.js');
-const { quoteAt, quotedEnd } = require('../support/url-query.js');
 
 // What is kept as a token: the floor of the Dataverse client's own scrubbing. A shorter value is a test's, and would be taken out of ordinary words.
 const MIN_TOKEN_LENGTH = 16;
@@ -268,7 +267,8 @@ function headerPattern(start, quotes, stream) {
 // the maker gave, and one character changed makes it another key, so no rule that reads a header or a name reads it (token-shapes.js shapeSpans).
 const AUTHORIZE = /--authorize(?:[ \t]+|=)/g;
 const KEY_REACH = 2048;
-function printedKeys(text) {
+// `quoteAt`, `quotedEnd`: support/url-query.js, which is loaded after this module and not by every command that loads this one.
+function printedKeys(text, { quoteAt, quotedEnd }) {
   const keys = [];
   if (!text.includes('--authorize')) return keys;
   AUTHORIZE.lastIndex = 0;

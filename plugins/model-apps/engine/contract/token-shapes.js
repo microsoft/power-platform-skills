@@ -2,10 +2,10 @@
 // A token known only by its SHAPE, and (re-exported from engine/support/url-query.js) the query string of a URL in the text of an error. Pure: no Buffer and no
 // Node built-in, so it runs wherever the rest of engine/contract runs. Read by the output rule (output-redaction.js re-exports it) and by the sinks of host/output-redaction.js that print text the tool
 // composes (its streams, its result, the error that ends a process) - never by a sink that writes a maker's artifact (a page's source, a downloaded file).
-const { TOKEN_MARKER, keyShaped } = require('../support/token-scrub.js');
+const { TOKEN_MARKER, drawn, keyShaped } = require('../support/token-scrub.js');
 const { MIN_TOKEN_LENGTH, printedKeys, ci, AUTH_VALUE, headerPattern, drawnEnd, SCHEMES, SHARED_KEY_SIGNATURE, AUTH_HEADER, AUTH_MARK, AUTH_WORD, AUTH_DRAWN } = require('./token-spellings.js');
 // In support, the engine's leaf, so that engine/support/err-msg.js reads an error's text the same way without a require across one tier.
-const { OAUTH_NAMES, PLAIN_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
+const { OAUTH_NAMES, PLAIN_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, quoteAt, quotedEnd, valueInAngles, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
 
 // The output rule (output-redaction.js) finds a token this process OBTAINED, in every spelling. A program the plugin starts signs in on its own - pac keeps its
 // own token - and may print that token in a diagnostic the plugin passes on; it was never noted, so it can be known only by its SHAPE. A shape is read only where
@@ -161,13 +161,12 @@ const escapedRules = (stream, member, quotes = false) => {
     String.raw`(?:(?<![^\s"'(\[{,])|(?<=\\u002[27]))(?:${CS_KEYS})=(?!=)${value('b')}(?=;[ \t]*[A-Za-z][A-Za-z0-9 _]*=)`,
   ].join('|');
   const inString = (n) => String.raw`(?!\$\{)(?:'(?<${n}sq>(?!["\s']|\\(?!\\))(?:[^'"\\\x00-\x1f]|''|${IN_STRING})*)'|\{(?<${n}br>(?!["\s]|\\(?!\\))(?:[^}"\\\x00-\x1f]|${IN_STRING}){1,1024})\})`;
-  const of = (source) => new RegExp(source, 'gd');
   return {
     // The Authorization header. No word stands after the credential in its string - `\"Basic auth is required\"` is a sentence - and it is no plain word itself (`\"Bearer token\"`).
-    header: of(String.raw`${START}${ci('Authorization')}${ANY_QUOTE}[ \t]*[:=][ \t]*${ANY_QUOTE}(?:${ci('SharedKey')}[ \t]+${ANY_QUOTE}(?<sharedKeyEsc>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})[ \t]+${ANY_QUOTE}(?!\$\{|(?:[A-Z]?[a-z]+|[A-Z]+)(?:[_-](?:[A-Z]?[a-z]+|[A-Z]+))*(?:${AUTH_END}|[^\sA-Za-z0-9._~+/%&=\\"'\x60-]+${AUTH_END}))(?<authEsc>${AUTH_VALUE})(?![A-Za-z0-9._~+/%&=-]|[ \t]+[^\s\\"'\x60,;)}\]]))` + (quotes ? String.raw`|${START}${AUTH_HEADER}(?:[ \t]*[:=][ \t]*${ANY_QUOTE}|${A_QUOTE}[ \t]*[:=][ \t]*${A_QUOTE})(?:${AUTH_WORD})?${ANY_QUOTE}(?<drawnEsc>${AUTH_MARK}?${AUTH_DRAWN})` : '')),
-    fields: [ESCAPED_CS, (n) => ESCAPED_CS(n, 'escaped'), (n) => ESCAPED_CS(n, 'doubled'), ...(stream ? [inString] : [])].map((value) => of(field(value))),
+    header: String.raw`${START}${ci('Authorization')}${ANY_QUOTE}[ \t]*[:=][ \t]*${ANY_QUOTE}(?:${ci('SharedKey')}[ \t]+${ANY_QUOTE}(?<sharedKeyEsc>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})[ \t]+${ANY_QUOTE}(?!\$\{|(?:[A-Z]?[a-z]+|[A-Z]+)(?:[_-](?:[A-Z]?[a-z]+|[A-Z]+))*(?:${AUTH_END}|[^\sA-Za-z0-9._~+/%&=\\"'\x60-]+${AUTH_END}))(?<authEsc>${AUTH_VALUE})(?![A-Za-z0-9._~+/%&=-]|[ \t]+[^\s\\"'\x60,;)}\]]))` + (quotes ? String.raw`|${START}${AUTH_HEADER}(?:[ \t]*[:=][ \t]*${ANY_QUOTE}|${A_QUOTE}[ \t]*[:=][ \t]*${A_QUOTE})(?:${AUTH_WORD})?${ANY_QUOTE}(?<drawnEsc>${AUTH_MARK}?${AUTH_DRAWN})` : ''),
+    fields: [ESCAPED_CS, (n) => ESCAPED_CS(n, 'escaped'), (n) => ESCAPED_CS(n, 'doubled'), ...(stream ? [inString] : [])].map((value) => field(value)),
     // A JSON member that names a secret: the name's quotes are the value's.
-    member: member ? of(String.raw`(?<!\\)(?=(?<name>\\{1,1023}(?:"|u0022)))\k<name>(?:${FORM_KEYS})\k<name>[ \t]*:[ \t]*(?=\k<name>)${escapedValue('j', '"|u0022')}`) : null,
+    member: member ? String.raw`(?<!\\)(?=(?<name>\\{1,1023}(?:"|u0022)))\k<name>(?:${FORM_KEYS})\k<name>[ \t]*:[ \t]*(?=\k<name>)${escapedValue('j', '"|u0022')}` : null,
   };
 };
 
@@ -214,6 +213,7 @@ const OPAQUE_ONLY = new RegExp(`^(?:${OPAQUE})$`);
 //           (support/url-query.js namedValueSpans: `client_secret=hunter2`);
 //   log     a write to stderr, where nothing is printed but such words and the tool's own: `stream`, and the same named values (one ends at a quote or a backslash, so JSON stays JSON).
 const IN_STREAM = String.raw`[^}"\\\x00-\x1f]`;
+const compiled = (sources) => (typeof sources === 'string' ? new RegExp(sources, 'gd') : Array.isArray(sources) ? sources.map(compiled) : sources && Object.fromEntries(Object.entries(sources).map(([rule, source]) => [rule, compiled(source)])));
 const FORMS = {
   text: [rules(CS_VALUE, true), ...longValues(BRACED)],
   data: [rules(CS_VALUE, false), ...longValues(BRACED)],
@@ -225,7 +225,10 @@ const FORMS = {
 };
 const QUOTES = new Set(['words', 'named', 'log']);
 const ESCAPED = Object.fromEntries(Object.keys(FORMS).map((form) => [form, escapedRules(form === 'stream' || form === 'log', form === 'text' || form === 'words', QUOTES.has(form))]));
-for (const form of Object.keys(FORMS)) FORMS[form] = FORMS[form].map((source) => new RegExp(source, 'gd'));
+// Each form is compiled when a text is first read by it: most runs read by one or two, and every process that prints would hold them all. (Its source is made here: making one runs regular expressions, and
+// reading a text leaves RegExp.lastMatch as it was.)
+const whenAsked = (of) => { for (const [form, make] of Object.entries(of)) Object.defineProperty(of, form, { enumerable: true, configurable: true, get() { const value = compiled(make); Object.defineProperty(of, form, { enumerable: true, value }); return value; } }); };
+[FORMS, ESCAPED].forEach(whenAsked);
 
 // The words a `data` or `stream` rule cannot match without, one per rule, spelled from the same lists and in the same case as the rules above (no `i` flag:
 // `eyj`, `SIG=` and `bEaReR` match no rule, so they are no word here either): a JWT's `eyJ`; the header's name, in any ASCII case; `Bearer` in prose, in its three
@@ -310,14 +313,13 @@ const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 function shapeSpans(text, form = 'text', from = 0) {
   if (typeof text !== 'string' || text === '') return [];
   if (from > 0) return merged([...shapeSpans(text, form), ...shapeSpans(text.slice(from), form).map(([begin, end]) => [begin + from, end + from])]);
-  const keys = form === 'data' || form === 'stream' ? [] : printedKeys(text);
+  const keys = form === 'data' || form === 'stream' ? [] : printedKeys(text, { quoteAt, quotedEnd });
   if (keys.length === 0) return readSpans(text, form);
   // A key to copy is read for the formats of an issuer alone, and the text around it as if the key were not there.
   const around = keys.map(([begin, end], i) => text.slice(i === 0 ? 0 : keys[i - 1][1], begin) + ' '.repeat(end - begin)).join('') + text.slice(keys[keys.length - 1][1]);
   return merged([...readSpans(around, form), ...keys.flatMap(([begin, end]) => formatSpans(text.slice(begin, end)).map((span) => span.map((at) => at + begin)))]);
 }
-const JWT_ALONE = new RegExp(JWT, 'gd');
-const formatSpans = (text) => [...grammarSpans(text, JWT_ALONE), ...issuedIn(text, '').flatMap((shapes) => issuedSpans(text, shapes))];
+const formatSpans = (text) => [...grammarSpans(text, compiled(JWT)), ...issuedIn(text, '').flatMap((shapes) => issuedSpans(text, shapes))];
 function readSpans(text, form) {
   let spans = [];
   // A value taken out can complete a shape around it (`Pwd={x Password="a}";S=1};T=2`), so the text is read again with `<...>` of the same length where each value stood,
@@ -333,7 +335,7 @@ function readSpans(text, form) {
     if (left.length > 1024 && holdsConnectionKey(lower)) found = found.concat(...shapesOf.slice(1).map((shapes) => grammarSpans(left, shapes)));
     if (escapes) for (const shapes of escapedIn(left, lower, ESCAPED[read])) found = found.concat(grammarSpans(left, shapes));
     for (const shapes of issuedIn(left, lower)) found = found.concat(issuedSpans(left, shapes));
-    if (found.length === 0 && byName && holdsName(left.toLowerCase())) found = namedValueSpans(left);
+    if (found.length === 0 && byName && holdsName(left.toLowerCase())) found = namedValueSpans(left, drawn);
     if (found.length === 0) break;
     spans = merged([...spans, ...found]);
     let kept = 0;
@@ -468,7 +470,7 @@ const OAUTH_MEMBER = new Set(OAUTH_NAMES);
 const namesCredential = (key, value) => typeof value === 'string' && value.length >= 24 && OAUTH_MEMBER.has(key.toLowerCase()) && OPAQUE_ONLY.test(value);
 
 // The same in the tool's own words, in any spelling and whatever the value looks like, less what is no value (`clientSecret: "missing"`): read as the text it would be.
-const namedInWords = (key, value) => typeof value === 'string' && OAUTH_MEMBER.has(key.toLowerCase()) && namedValueSpans(`${key}="${value}"`).length > 0;
+const namedInWords = (key, value) => typeof value === 'string' && OAUTH_MEMBER.has(key.toLowerCase()) && namedValueSpans(`${key}="${value}"`, drawn).length > 0;
 
 // A value a credential-named member can carry a credential in: a non-empty string, a number, an object or array with something in it. `null`, a boolean, `''`,
 // `[]` and `{}` carry nothing (and say that nothing was there); a function, `undefined` and a symbol are left out by JSON, and a BigInt makes it throw, as before.

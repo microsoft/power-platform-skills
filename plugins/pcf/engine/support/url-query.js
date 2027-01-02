@@ -36,7 +36,6 @@ function urlWithoutQuery(url) {
 // (`'a: b'`, with `''` for a quote - https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_URLComponents), and white space is
 // read as the filter's when an operator is next to it (`name eq 'x' and statecode eq 0`). The punctuation a sentence puts after a URL - `.,;:!?`, and a `)` or
 // `]` the query did not open - is the sentence's and stays. Every character is visited a bounded number of times, so the time grows with the text.
-const { drawn } = require('./token-scrub.js');
 const FILTER_OPS = new Set(['eq', 'ne', 'gt', 'ge', 'lt', 'le', 'has', 'in']);
 const FILTER_JOINS = new Set(['and', 'or', 'not']);
 const SCHEME = /\bhttps?:\/\//gi;
@@ -534,9 +533,10 @@ function isNoValue(text, from, to, limit, plainly) {
 /**
  * Where `text`, a service's words, holds the value of a credential named in it: the span of each value, `[from, to)`, in order.
  * @param {string} text
+ * @param {(value: string) => boolean} drawn token-scrub.js drawn: handed in, as reading an error's text alone loads this module and no other
  * @returns {Array<[number, number]>}
  */
-function namedValueSpans(text) {
+function namedValueSpans(text, drawn) {
   const spans = [];
   NAME.lastIndex = 0;
   for (let match = NAME.exec(text); match !== null; match = NAME.exec(text)) {
