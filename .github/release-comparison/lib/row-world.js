@@ -27,6 +27,8 @@ function createRowWorld({ specOf }) {
   const columnsAt = new Map(); // entity set -> how many columns its table had at the last insert
   let step = 0;
   let before = new Map(); // id -> the row's text, when the step began
+  const renamed = new Map(); // id -> the name somebody gave the row between two commands
+  const told = new Set(); // the ids of renamed rows whose own sample row a build said it added again
   const bare = (id) => String(id).toLowerCase().replace(/[{}]/g, '');
   const tableOf = (set) => org.infoOfSet(set).logical;
   const setOf = (logical) => `${logical}s`; // as the fake names the set of a table a build makes
@@ -129,7 +131,7 @@ function createRowWorld({ specOf }) {
     return answer;
   };
   const maker = {
-    rename: (logical, note, name) => by('PATCH', `/${setOf(logical)}(${rowIn(logical, note)[`${logical}id`]})`, { contoso_name: name }),
+    rename: async (logical, note, name) => { const id = rowIn(logical, note)[`${logical}id`]; await by('PATCH', `/${setOf(logical)}(${id})`, { contoso_name: name }); renamed.set(bare(id), name); },
     remove: (logical, note) => by('DELETE', `/${setOf(logical)}(${rowIn(logical, note)[`${logical}id`]})`),
     arrived: landHeld,
     /** The depth at which the account of the next step may read these tables: null is the maker's own, all of them. */
@@ -154,6 +156,19 @@ function createRowWorld({ specOf }) {
     return [...counts].map(([text, n]) => `${text}${n > 1 ? ` x${n}` : ''}`).sort();
   }
 
+  // The one case in which a sample row may be there twice: somebody gave the row another sample row's name, so it counts as that one (the released version does
+  // the same), and the build that added its own row again named both in its words:
+  //   WARNING: row(s) that a build added to contoso_line have another sample row's contoso_name now: the one added as 'L2' is now 'L1'. ...
+  // A row with a name nobody changed, or one that is no sample row's, is none of these, and neither is one of which nothing was said.
+  function isTakenForAnother(logical, id, note, sample, stderr) {
+    const { contoso_name: name } = org.rowsOf(setOf(logical)).get(id).data;
+    const own = sample.find((r) => r.contoso_note === note);
+    if (!own || !name || renamed.get(id) !== name || !sample.some((r) => r.contoso_note !== note && r.contoso_name === name)) return false;
+    const says = `the one added as '${own.contoso_name}' is now '${name}'`;
+    if (stderr.split('\n').some((line) => line.startsWith(`WARNING: row(s) that a build added to ${logical} have another sample row's contoso_name now: `) && line.includes(says))) told.add(id);
+    return told.has(id);
+  }
+
   /** What is wrong on the service after a step, whatever the command said: no reviewed entry can explain one of these in the version under test. */
   function wrong({ exit, stderr, stdout = '', requests = [] }, meets) {
     const out = meets.filter((rule) => !rule.met(requests)).map((rule) => `a planned fault was not met, so this showed nothing of it: ${rule.what}`);
@@ -164,10 +179,10 @@ function createRowWorld({ specOf }) {
     for (const [id, text] of before) if (!now.has(id)) out.push(`a row that was there is gone: ${text}`); else if (now.get(id) !== text) out.push(`a row that was there was changed: ${text} became ${now.get(id)}`);
     for (const logical of tables()) {
       const set = setOf(logical);
-      const count = new Map();
-      for (const [, { note }] of alive(set)) count.set(note, (count.get(note) || 0) + 1);
-      for (const [note, n] of count) if (n > 1) out.push(`a sample row was added ${n} times: ${logical} ${note}`);
       const sample = (spec.sampleData || {})[logical] || [];
+      const [count, others] = [new Map(), new Map()];
+      for (const [id, { note }] of alive(set)) { count.set(note, (count.get(note) || 0) + 1); if (isTakenForAnother(logical, id, note, sample, stderr)) others.set(note, (others.get(note) || 0) + 1); }
+      for (const [note, n] of count) if (n > 1 && n - (others.get(note) || 0) !== 1) out.push(`a sample row was added ${n} times: ${logical} ${note}`);
       for (const [id, m] of alive(set)) {
         const asked = m.step === step && sample.find((r) => r.contoso_note === m.note);
         if (m.step === step && !asked) out.push(`a row was added that the App Spec does not have: ${logical} ${m.note}`);

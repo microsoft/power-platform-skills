@@ -81,7 +81,7 @@
       "test": "build/sample-rows-once.test.js"
     },
     "the-name-of-another-row": {
-      "why": "A row that was given the name another sample row has in the App Spec counts as that one. Its own row is added again, once, as the released version does; the build now says so, names both rows and says what to do where the other one is missed.",
+      "why": "A row that was given the name another sample row has in the App Spec counts as that one. Its own row is added again, once, as the released version does; the build now says so, names both rows and says what to do where the other one is missed. It is there twice then, which is right only in this case (isTakenForAnother in lib/row-world.js), and only when the build said so.",
       "affected": "Who renames a sample row in the app to what another one is called, and builds again with sample data.",
       "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.",
       "test": "build/sample-rows-once.test.js"
