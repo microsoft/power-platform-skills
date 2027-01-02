@@ -102,47 +102,53 @@
 101 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o3
 102 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o3
 103 a1 DELETE /savedqueries(<id>) #- o3
-104 a1 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 #- o1
-105 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o4
-106 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o4
-107 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #d6768b9ef74e o1
-108 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o5
-109 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o5
-110 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #a41ca2bc6d91 o1
-111 a1 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 #- o1
-112 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o6
-113 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o6
-114 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #3473fd82e642 o1
-115 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o7
-116 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o7
-117 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #b3e3a9554eac o1
-118 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o8
-119 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o8
-120 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o9
-121 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o9
-122 a1 POST /PublishXml #bf9acf2e6f97 o1
-123 a1 GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_task'&$select=MetadataId #- o1
-124 a1 DELETE /RelationshipDefinitions(<id>) #- o1
-125 a1 GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_tag_contoso_task'&$select=MetadataId #- o1
-126 a1 DELETE /RelationshipDefinitions(<id>) #- o2
-127 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o1
-128 a1 GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_tag' and category eq 2 and (type eq 1 or type eq 2) #- o1
-129 a1 DELETE /EntityDefinitions(LogicalName='contoso_tag') #- o1
-130 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o2
-131 a1 GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_task' and category eq 2 and (type eq 1 or type eq 2) #- o1
-132 a1 DELETE /EntityDefinitions(LogicalName='contoso_task') #- o1
-133 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o3
-134 a1 GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_project' and category eq 2 and (type eq 1 or type eq 2) #- o1
-135 a1 DELETE /EntityDefinitions(LogicalName='contoso_project') #- o1
-136 a1 GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_project'&$select=MetadataId #- o1
-137 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_project.js'&$top=1 #- o1
-138 a1 DELETE /webresourceset(<id>) #- o1
-139 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_projecticon.svg'&$top=1 #- o1
-140 a1 DELETE /webresourceset(<id>) #- o2
-141 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_icon'&$top=1 #- o1
-142 a1 DELETE /webresourceset(<id>) #- o3
-143 a1 DELETE /GlobalOptionSetDefinitions(Name='contoso_stage') #- o1
-144 a1 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
-145 a1 DELETE /solutions(<id>) #- o1
-146 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #- o1
-147 a1 DELETE /webresourceset(<id>) #- o4
+104 a1 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,componentstate&$filter=objecttypecode eq 'contoso_project' and componentstate ne 0 #- o1
+105 a1 GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name,componentstate&$filter=returnedtypecode eq 'contoso_project' and componentstate ne 0 #- o1
+106 a1 GET /savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid,name,componentstate&$filter=primaryentitytypecode eq 'contoso_project' and componentstate ne 0 #- o1
+107 a1 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 #- o1
+108 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o4
+109 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o4
+110 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #d6768b9ef74e o1
+111 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o5
+112 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o5
+113 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #a41ca2bc6d91 o1
+114 a1 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,componentstate&$filter=objecttypecode eq 'contoso_task' and componentstate ne 0 #- o1
+115 a1 GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name,componentstate&$filter=returnedtypecode eq 'contoso_task' and componentstate ne 0 #- o1
+116 a1 GET /savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid,name,componentstate&$filter=primaryentitytypecode eq 'contoso_task' and componentstate ne 0 #- o1
+117 a1 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 #- o1
+118 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o6
+119 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o6
+120 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #3473fd82e642 o1
+121 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o7
+122 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o7
+123 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #b3e3a9554eac o1
+124 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o8
+125 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o8
+126 a1 GET /savedqueries(<id>)?$select=savedqueryid #- o9
+127 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o9
+128 a1 POST /PublishXml #bf9acf2e6f97 o1
+129 a1 GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_task'&$select=MetadataId #- o1
+130 a1 DELETE /RelationshipDefinitions(<id>) #- o1
+131 a1 GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_tag_contoso_task'&$select=MetadataId #- o1
+132 a1 DELETE /RelationshipDefinitions(<id>) #- o2
+133 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o1
+134 a1 GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_tag' and category eq 2 and (type eq 1 or type eq 2) #- o1
+135 a1 DELETE /EntityDefinitions(LogicalName='contoso_tag') #- o1
+136 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o2
+137 a1 GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_task' and category eq 2 and (type eq 1 or type eq 2) #- o1
+138 a1 DELETE /EntityDefinitions(LogicalName='contoso_task') #- o1
+139 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o3
+140 a1 GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_project' and category eq 2 and (type eq 1 or type eq 2) #- o1
+141 a1 DELETE /EntityDefinitions(LogicalName='contoso_project') #- o1
+142 a1 GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_project'&$select=MetadataId #- o1
+143 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_project.js'&$top=1 #- o1
+144 a1 DELETE /webresourceset(<id>) #- o1
+145 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_projecticon.svg'&$top=1 #- o1
+146 a1 DELETE /webresourceset(<id>) #- o2
+147 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_icon'&$top=1 #- o1
+148 a1 DELETE /webresourceset(<id>) #- o3
+149 a1 DELETE /GlobalOptionSetDefinitions(Name='contoso_stage') #- o1
+150 a1 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
+151 a1 DELETE /solutions(<id>) #- o1
+152 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #- o1
+153 a1 DELETE /webresourceset(<id>) #- o4

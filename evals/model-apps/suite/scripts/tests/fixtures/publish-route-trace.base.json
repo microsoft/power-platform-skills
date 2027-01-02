@@ -152,8 +152,8 @@
   },
   "teardown": {
    "stream": {
-    "sha256": "327d52e72b9e9cd70cb6aad6e0b0d13063067b2e85dfc41e77d9e45cb06c26d6",
-    "size": 427
+    "sha256": "296bf6737d53396c4e87defc72fb4b2756d60b7a366a9abccccfe54396813d63",
+    "size": 451
    },
    "exit": {
     "sha256": "2ec609998ce235304f1ad6349751ff172d6b042da39e0da338fa78eeabe57004",
@@ -164,19 +164,19 @@
     "size": 336
    },
    "exports": {
-    "sha256": "a08f7dde81e7c6bf729ef5bcc3ac98c8c1378c0a2a55c755946db6e13d7fe6c3",
-    "size": 102
+    "sha256": "d37eec7470b41a339abe04de50fc2ac42025102f75e0a9c2e5a88b4d1690cfc5",
+    "size": 108
    },
    "client": {
-    "sha256": "fc30712a04a3dd58737195276493fa33531fd4a0444505ffe274ff720325536b",
-    "size": 132
+    "sha256": "fb7cc1974a642e6e84cf012df26f4e19e8a0ed7bd5b46e5331ed405e6beaf6f1",
+    "size": 138
    },
    "waits": {
     "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "size": 0
    },
    "counts": {
-    "sha256": "6ef069365feb10eec9182f1c93e5a0eb111be48618e3189466a473661a899e70",
+    "sha256": "dfc69c3a575a7efecc4ac8a5c6e30c23eeba57d45c352504f39281a0308579a1",
     "size": 8
    }
   },
