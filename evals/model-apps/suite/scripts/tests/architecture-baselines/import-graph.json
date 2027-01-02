@@ -1045,7 +1045,7 @@
       "scripts/host/view-publication-recovery.js": 5,
       "scripts/host/web-resource-content.js": 1,
       "scripts/host/web-resource-records.js": 2,
-      "scripts/host/windows-access-helper-worker.js": 2,
+      "scripts/host/windows-access-helper-worker.js": 3,
       "scripts/host/windows-access-helper.js": 0,
       "scripts/host/windows-folder-acl.js": 2,
       "scripts/host/windows-without-helper.js": 2,

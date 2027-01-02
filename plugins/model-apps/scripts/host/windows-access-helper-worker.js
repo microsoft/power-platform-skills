@@ -2,7 +2,7 @@
 // The thread that owns the Windows PowerShell helper (host/windows-access-helper.js): it starts the program, passes each request line to it, and hands every line it prints back - one message a
 // line - to the thread that asked, which is BLOCKED meanwhile and so could not read a pipe itself. Nothing is decided here: a line is passed on as it is.
 //
-// workerData: { port, signal, env, script, lineBytes, queued, temp }
+// workerData: { port, signal, env, script, lineBytes, queued }
 //   port     where requests arrive (a line of text each; null asks for the end) and where what happened goes: { pid } once the program is started, { line } for each line it prints,
 //            { ended } - once, and last - when it could not be started, has exited, or was ASKED TO END here: that message acknowledges the request to end, made through the program's
 //            handle; the program's exit itself is not waited for
@@ -18,20 +18,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isMainThread, workerData } = require('node:worker_threads');
 const { spawnProcess, envValue } = require('./process-runner.js');
+const { configRoot } = require('./config-root.js'); // here, and not in the command's own thread: most commands never start the program
 
 // WHAT THE PROGRAM LEAVES WHEN IT IS ENDED AS IT STARTS. Windows PowerShell writes two files into its temporary folder at every start, to see whether the machine's policy lets scripts run, and removes them
 // some milliseconds later:
 //   __PSScriptPolicyTest_3gooxfhb.cvu.ps1
 //   __PSScriptPolicyTest_gnbvcywm.aha.psm1
 // Node ends the programs a process started together with that process, and so does a kill: in those milliseconds both files stay, and nothing of ours runs any more that could remove them (measured). So the
-// program's temporary folder is one of this plugin's own (`temp`, handed over), never the user's, and each start removes there what an earlier one left. Only files of that name, and only ones older than any start can take:
+// program's temporary folder is one of this plugin's own, never the user's, and each start removes there what an earlier one left. Only files of that name, and only ones older than any start can take:
 // a start of another build may be under way.
 const POLICY_TEST = /^__PSScriptPolicyTest_[a-z0-9]{8}\.[a-z0-9]{3}\.psm?1$/i;
 const LEFT_MS = 10 * 60 * 1000;
 // The folder, or null where there can be none: the program then has the one it inherits.
-function ownTemp(dir) {
-  if (!dir) return null;
+function ownTemp() {
   try {
+    const dir = path.join(configRoot(), 'model-apps', 'powershell-temp');
     fs.mkdirSync(dir, { recursive: true });
     for (const name of fs.readdirSync(dir).filter((n) => POLICY_TEST.test(n))) {
       const file = path.join(dir, name);
@@ -43,7 +44,7 @@ function ownTemp(dir) {
   }
 }
 
-function serve({ port, signal: shared, env, script, lineBytes, queued, temp: tempDir }) {
+function serve({ port, signal: shared, env, script, lineBytes, queued }) {
   const signal = new Int32Array(shared);
   Atomics.store(signal, 3, 1);
   Atomics.notify(signal, 3);
@@ -87,7 +88,7 @@ function serve({ port, signal: shared, env, script, lineBytes, queued, temp: tem
   // PowerShell, with which it cannot load its own modules: https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_psmodulepath
   const root = envValue(env, 'SystemRoot', 'win32') || envValue(env, 'windir', 'win32') || 'C:\\Windows';
   const lookup = { platform: 'win32', env: { PATH: path.win32.join(root, 'System32', 'WindowsPowerShell', 'v1.0'), PATHEXT: '.EXE', SystemRoot: root } };
-  const temp = ownTemp(tempDir);
+  const temp = ownTemp();
   const replaced = temp ? ['psmodulepath', 'temp', 'tmp'] : ['psmodulepath'];
   const inherited = { ...Object.fromEntries(Object.entries(env).filter(([name]) => !replaced.includes(name.toLowerCase()))), ...(temp ? { TEMP: temp, TMP: temp } : {}) };
 

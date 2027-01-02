@@ -13,7 +13,7 @@ const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const { untilPidGone } = require('../helpers/pid-gone.js');
 const { PARENT_KINDS } = require('../helpers/windows-parent-kinds.js');
 
-const CONFIG = ownConfigDir(); // the program's temporary folder is made under it, when the lock-down uses the helper
+const CONFIG = ownConfigDir(); // the program's temporary folder is made under it
 const HELPER = path.join(PLUGIN_ROOT, 'scripts', 'host', 'windows-access-helper.js');
 const helper = require(HELPER);
 const NOT_WINDOWS = process.platform !== 'win32' && 'Windows PowerShell is a Windows program';
@@ -79,7 +79,6 @@ test.afterEach(() => { Object.assign(helper.limits, real); helper.end(); });
 // before it was given one of ours.
 test('the program\'s temporary folder is the plugin\'s own, and a start removes there only what an earlier start left', { skip: NOT_WINDOWS }, () => {
   const temp = path.join(CONFIG, 'model-apps', 'powershell-temp');
-  require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'private-folder.js')).makePrivateFolder(path.join(CONFIG, 'private')); // it says where
   fs.mkdirSync(temp, { recursive: true });
   const old = new Date(Date.now() - 60 * 60 * 1000);
   const file = (name, when) => { fs.writeFileSync(path.join(temp, name), '1'); if (when) fs.utimesSync(path.join(temp, name), when, when); };
@@ -87,9 +86,10 @@ test('the program\'s temporary folder is the plugin\'s own, and a start removes 
   file('__PSScriptPolicyTest_gnbvcywm.aha.psm1', old);
   file('__PSScriptPolicyTest_q5owdnht.diz.ps1'); // of a start that is under way
   file('notes.ps1', old);
-  // The program answers with its temporary folder, as .NET gives it.
-  Object.assign(helper.limits, { script: "[Console]::Out.WriteLine('ready');while(($l=[Console]::In.ReadLine()) -ne $null){[Console]::Out.WriteLine($l.Split(' ')[0]+' ok '+[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes([IO.Path]::GetTempPath()+$env:TMP)))}" });
-  assert.strictEqual(helper.spell('D:').toLowerCase(), `${temp}\\${temp}`.toLowerCase());
+  // The program answers with its temporary folder: as .NET gives it, which writes a short name (`RUNNER~1`) out in full, and as the variable has it.
+  Object.assign(helper.limits, { script: "[Console]::Out.WriteLine('ready');while(($l=[Console]::In.ReadLine()) -ne $null){[Console]::Out.WriteLine($l.Split(' ')[0]+' ok '+[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes([IO.Path]::GetTempPath()+'|'+$env:TMP)))}" });
+  const real = (folder) => fs.realpathSync.native(folder).toLowerCase();
+  assert.deepStrictEqual(helper.spell('D:').split('|').map(real), [real(temp), real(temp)]);
   assert.deepStrictEqual(fs.readdirSync(temp).sort(), ['__PSScriptPolicyTest_q5owdnht.diz.ps1', 'notes.ps1']);
 });
 
