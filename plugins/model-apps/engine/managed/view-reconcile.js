@@ -61,7 +61,7 @@ const {
   projectionBaseline,
   partsDriftVerdict,
   boundIdentity,
-  createThroughPort,
+  createThroughPort, refusedWhy,
   pushChecked,
   withWriteReceipt,
 } = require('../contract/declared-reconcile.js');
@@ -365,7 +365,7 @@ async function applyViewCreate(plan, sdk, ctx, result) {
       result.refused.push(refusal(plan.key, 'creation-adopted-row-missing', 'the view the resolved create named could not be read; repair the binding explicitly'));
     }
   } else if (created.status === 'refused') {
-    result.refused.push({ ...refusal(plan.key, /^creation-/.test(created.code) ? created.code : 'view-create-refused', 'this attempt did not create the view; it wrote nothing'), rules: created.rules || [] });
+    result.refused.push({ ...refusal(plan.key, /^creation-/.test(created.code) ? created.code : 'view-create-refused', `this attempt did not create the view; it wrote nothing${refusedWhy(created)}`), rules: created.rules || [] });
   } else {
     // The create may have been stored: its table's publication is recorded (withheld) so the build's
     // publication barrier keeps the table unpublished (publication-barrier.js). The transport never sends a create of a view a
@@ -375,7 +375,8 @@ async function applyViewCreate(plan, sdk, ctx, result) {
     const said = limited ? limited.words + (limited.refused ? '' : ' Check the table\'s views')
       : 'The create did not return a usable answer. The row may exist; no second create was sent. Check the table\'s views';
     // A create the service protection limits refused is marked, so the stable runner asks the store if it was unsent (stable-view-refusal.js).
-    result.unknown.push({ ...withWriteReceipt(refusal(plan.key, 'view-write-unknown', said), created), ...(limited && limited.refused ? { rateLimited: true } : {}) });
+    // Why it ended, unlisted, for the stop of one the store then proves unsent (stable-view-refusal.js unproved).
+    result.unknown.push(Object.defineProperty({ ...withWriteReceipt(refusal(plan.key, 'view-write-unknown', said), created), ...(limited && limited.refused ? { rateLimited: true } : {}) }, 'why', { value: refusedWhy(created) }));
   }
   return result;
 }

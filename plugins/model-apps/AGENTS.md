@@ -4046,7 +4046,12 @@ exclude) can edit the draft between any check and the delete. A create that was 
 answer keeps its draft and stops with `create-local-draft-kept`; its attempt stays pending and nothing is
 resent in that run. The next build stops at it with `create-completion-required` until the local copy is
 discarded (for a create that was refused and left nothing, it names the file: "A declared create that Dataverse
-refused" above). The recovery order the stop and `create-local-draft-kept` give (`pendingAdvice` in
+refused" above).
+One exception, for a view (`managed/stable-view-refusal.js` `acceptUnsent`): where the store proves that
+nothing of the create was sent (a read before the send failed, or the run was ended), nothing refused it, both
+layers read the id absent, and the kept draft still makes exactly the create request the declaration makes, the
+next build sends that draft, pinned as ever. Anything else, a changed draft or a send that may have left
+included, stops as above. The recovery order the stop and `create-local-draft-kept` give (`pendingAdvice` in
 `host/creates-stable-build.js`) follows from the immutable prepared intent: keep the wanted change apart,
 keep or restore the ORIGINAL declaration, discard only the local copy (the SDK's local `deleteArtifact`
 or a refresh — not a service-row delete, not a binding-store delete), rebuild the original (with the

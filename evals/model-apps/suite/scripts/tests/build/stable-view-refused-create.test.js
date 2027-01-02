@@ -305,6 +305,65 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
     }
   });
 
+  // The draft of a new view is pinned to the request it makes, and then pushed; both read its table. The transport sends a read whose answer was lost again (six
+  // sends, about half a minute). Where it is lost each time, or one of the two is answered with an error, the create stops before it was sent, and nothing but the
+  // store's own count says so.
+  const TABLE_READ = /EntityDefinitions\(LogicalName='contoso_project'\)\?\$select=ObjectTypeCode/;
+  const BROKEN = {
+    'a read whose answer is always lost': (from) => (from === 'engine' ? { reset: true } : { error: 'socket hang up', code: 'ECONNRESET' }),
+    'one read answered with an error': (from, n) => (n === 1 ? { statusCode: 404, headers: {}, body: '' } : null),
+  };
+  async function unsent(route, broken = BROKEN['a read whose answer is always lost']) {
+    const app = spec();
+    const folder = appFolder(app);
+    const orgOf = org.makeOrg();
+    let reads = 0;
+    const run = await build(route, { app, folder, orgOf, answer: async (req, text, from) => (req.method === 'GET' && TABLE_READ.test(decodeURIComponent(req.url)) ? broken(from, reads += 1) : null) });
+    assert.deepStrictEqual([run.exit, creates(run.wire)], [1, []], `${route}: ${run.stderr.slice(-2500)}`);
+    const a = attempt(folder);
+    assert.deepStrictEqual([a.phase, a.sendWindow.possible, a.sendWindow.notStarted, companion(folder)], ['sending', 0, 0, []], `${route}: nothing was sent, and nothing else says so`);
+    assert.match(run.stderr, /(?:it wrote nothing \(Transport failure .*socket hang up|stopped before it was sent \(HTTP 409 .*)\); create-local-draft-kept — nothing of the create of the view \S+ was sent, and its local draft was kept\. Run the same command again/, `${route}: ${run.stderr.slice(-2500)}`);
+    assert.doesNotMatch(run.stderr, /may still have reached|The row may exist|deleteArtifact|discard only the local copy/, `${route}: ${run.stderr.slice(-2500)}`);
+    return { app, folder, orgOf, id: a.root.id, copy: path.join(folder.workspaceDir, 'views', `${a.root.id}.json`) };
+  }
+
+  for (const [n, [first, second]] of PAIRS.entries()) {
+    const broken = Object.keys(BROKEN)[n % 2];
+    test(`a declared view create that stopped before it was sent (${broken}) is made by the unchanged build after it, ${first} → ${second}: once, at the same id, and nothing is owed`, async () => {
+      const at = `${first} → ${second}`;
+      const { app, folder, orgOf, id } = await unsent(first, BROKEN[broken]);
+      const rerun = await build(second, { app, folder, orgOf });
+      assert.strictEqual(rerun.exit, 0, `${at}: ${rerun.stderr.slice(-2500)}`);
+      assert.deepStrictEqual(creates(rerun.wire).map((w) => JSON.parse(w.body).savedqueryid), [id], `${at}: one create, at the reserved id`);
+      assert.deepStrictEqual([(await viewsOn(orgOf)).map((v) => v.savedqueryid), bindingStore(folder).attempts], [[id], []], `${at}: one view, nothing owed`);
+      const after = await build(second, { app, folder, orgOf });
+      assert.deepStrictEqual([after.exit, creates(after.wire)], [0, []], `${at}: ${after.stderr.slice(-2500)}`);
+    });
+  }
+
+  test('a declared view create that stopped before it was sent stays unsent when its draft or its declaration was changed since, or its reads do not answer', async () => {
+    for (const route of ROUTES) {
+      const { app, folder, orgOf, id, copy } = await unsent(route);
+      const draft = fs.readFileSync(copy);
+      const edited = JSON.parse(draft);
+      edited.description = 'edited by the maker';
+      const other = spec(['contoso_name']);
+      for (const [what, change, expected, says] of [
+        ['an edited draft', () => { fs.writeFileSync(copy, JSON.stringify(edited)); return { app }; }, JSON.stringify(edited), /holds a local create the server never acknowledged.*discard only the local copy/],
+        ['another declaration', () => { fs.writeFileSync(folder.specPath, JSON.stringify(other)); return { app: other }; }, draft.toString(), /create-completion-required/],
+        ['a read that does not answer', () => ({ app, answer: async (req) => (req.method === 'GET' && req.url.includes(`savedqueries(${id})`) ? { statusCode: 503, headers: {}, body: '' } : null) }), draft.toString(), /nothing was sent.*run the same command again/i],
+      ]) {
+        const { app: now, answer } = change();
+        const rerun = await build(route, { app: now, folder, orgOf, answer: answer || refusing() });
+        assert.deepStrictEqual([rerun.exit, creates(rerun.wire), fs.readFileSync(copy, 'utf8')], [1, [], expected], `${route}, ${what}: ${rerun.stderr.slice(-2500)}`);
+        assert.match(rerun.stderr, says, `${route}, ${what}: ${rerun.stderr.slice(-2500)}`);
+        fs.writeFileSync(copy, draft);
+        fs.writeFileSync(folder.specPath, JSON.stringify(app));
+      }
+      assert.deepStrictEqual([(await build(route, { app, folder, orgOf })).exit, (await viewsOn(orgOf)).length], [0, 1], `${route}: with both as they were the build makes it`);
+    }
+  });
+
   // The draft is read again right before its push: an edit made after the rerun's checks (here while it reads the id absent) is never sent,
   // and never overwritten by a new draft (the engine's lease replaces the create port, so the kept draft rides beside it: sdk-build.js keptDraft).
   test('a rerun after a refused declared view create sends nothing on either route when the draft is edited after its checks: the edit is kept', async () => {

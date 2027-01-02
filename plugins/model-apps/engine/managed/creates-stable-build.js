@@ -260,7 +260,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
     } catch (err) {
       refuse(`the create request the draft makes could not be worked out (${diagnosticText((err && err.message) || err).slice(0, 200)})`);
     }
-    if ([...refusedHeld.values()].some((h) => h.viewId === normalizeGuid(id) && h.bodySha256 !== intentSha256(expected))) refuse('the create request is not the one the service protection limits refused');
+    if ([...refusedHeld.values()].some((h) => h.viewId === normalizeGuid(id) && h.bodySha256 !== intentSha256(expected))) refuse('the create request is not the one an earlier build prepared');
     // The pin belongs to the create running this push (the scope port.runScoped hands). Outside one there is no lifetime to tie it to, and a
     // pin nobody releases would hold the row for the rest of the run, so the draft is refused instead.
     const own = createRun;
@@ -284,14 +284,13 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
   // draft. It is never removed here - `deleteArtifact` is not conditional, so whatever check came before it, a draft another
   // process edited in between would be erased with it. Answers the `create-local-draft-kept` finding for the halt when a draft
   // is (or may be) there, null when the workspace holds none.
+  // For a view the store proves unsent, and not refused, whose draft nobody changed, the next build takes the draft up (acceptRefusal): the finding says that.
+  const neverSent = (kind, key, id, a = kind === 'view' && store && store.readGroup(kind, key).pending) => !!a && !!a.sendWindow && !a.sendWindow.notStarted
+    && !draftRefusals.has(draftKey(kind, id)) && hand('bindings').attemptProvenUnsent(a, store.snapshot().envelope.workflowEffects);
   async function keptOwnDraft(kind, key, id, stop = null) {
-    let local;
-    try {
-      local = await readLocalCreateState(sdk, kind, id);
-    } catch {
-      return refusal().keptDraft(kind, key, id, stop);
-    }
-    return local.state === 'pending' ? refusal().keptDraft(kind, key, id, stop) : null;
+    const local = await readLocalCreateState(sdk, kind, id).catch(() => null);
+    if (local && local.state !== 'pending') return null;
+    return refusal().keptDraft(kind, key, id, local && !stop && neverSent(kind, key, id) ? { unsent: true } : stop);
   }
 
   // A stop the lookup makes is made while planning, before anything is written or sent: it is certified as such (creates-port.js
@@ -420,11 +419,11 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
       // run it. Without a client a feature run has no way to confirm it and only refuses.
       client,
       adoptionApproved,
-      halt: (ph, lb, code, { cause } = {}) => halt(ph, lb, code, { cause: refusedHeld.has(`${kind}\0${key}`) ? refusal().heldStop(cause) : cause,
+      halt: (ph, lb, code, { cause } = {}) => halt(ph, lb, code, { cause: refusedHeld.has(`${kind}\0${key}`) ? refusal().heldStop(cause, refusedHeld.get(`${kind}\0${key}`)) : cause,
         findings: (cause && cause.findings) || [] }),
       preflight: async ({ committed, pending, effects }) => {
         const rec = committedRecord(committed, kind, key);
-        // An unchanged rerun after this view's create was proved refused by the service protection limits (stable-view-refusal.js acceptRefusal).
+        // An unchanged rerun after this view's create was proved refused by the service protection limits, or never sent (stable-view-refusal.js acceptRefusal).
         if (!rec && pending && (runFeature || sendObserver)) await refusal().acceptRefusal({ committed, pending, effects, store, sdk, kind, key, label, fam, resume: resumeCreate, stop: (m) => coded(CODES.completion, m), into: refusedHeld });
         await assertContinuable(kind, key, rec ? normalizeGuid(rec.id) : pending ? pending.root.id : composite.identityFor(kind, key).id);
       },
@@ -485,7 +484,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
           }
           // An unsettled create's local copy is its draft, which stays as it is (keptOwnDraft): only an edit's copy is reset.
           if (!creating && typeof onUnsettled === 'function') await onUnsettled(planned.source, r);
-          const findings = [...(changed ? [changedFinding(changed)] : []), ...r.refused, ...(stop ? [stop] : refusal().unproved(r.unknown, key, id)), ...(kept ? [kept] : [])];
+          const findings = [...(changed ? [changedFinding(changed)] : []), ...r.refused, ...(stop ? [stop] : refusal().unproved(r.unknown, key, id, !!kept && kept.unsent === true)), ...(kept ? [kept] : [])];
           throw coded((findings[0] && findings[0].code) || CODES.notSettled, findings.map((f) => `${f.code}: ${f.message}`).join('; '), { findings });
         }
         return { created };
