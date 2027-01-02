@@ -2497,6 +2497,24 @@ function createManagedBindings(port) {
         return { retired: true, effects: removed };
       },
       /**
+       * Let go of the attempt `token`, a create of a new rule or flow whose own effect says it never started (resumableCreate), after the caller's fresh reads
+       * showed no row of its id and none of its name (build/writer/workflow-row-gone.js). What its send window counts is not asked: an earlier version left the
+       * window of a refused create open, and it counted every later send of that run. The key keeps its create id, unlike a retirement (retireAbsentGroup): the
+       * same declaration is created anew under it, so a create still on its way could only meet that id, never make a second row. `observation` is
+       * observeRetirement's, taken before those reads. One write removes the attempt and the effects it owns; then its own hold ends.
+       */
+      releaseAbsentCreate({ token, observation } = {}) {
+        mutate((env, disk) => {
+          const a = requireAttempt(env, disk, token);
+          const g = env.groups.find((x) => x.family === a.family && x.key === a.key);
+          if (!WORKFLOW_FAMILIES.has(a.family) || !resumableCreate(g, a, env.workflowEffects)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt is no create that never started; it is recovered, never released`);
+          if (retirementObservation(env, a.family, a.key) !== observation) throw storeError(CODES.conflict, `the managed ${a.family} "${a.key}" changed since it was observed; it is not released`);
+          env.attempts = env.attempts.filter((x) => x !== a);
+          env.workflowEffects = env.workflowEffects.filter((e) => e.attemptToken !== a.token);
+        });
+        if (barrier) barrier.release(token);
+      },
+      /**
        * Stop tracking the unfinished configuration attempt `token` of (`family`, `key`), under the maker's exact approval
        * (`--authorize retire:<family>:<key>@<token>`, host/configuration-protected.js pendingSweep) - for an item the App
        * Spec no longer declares, whose attempt may have been sent, so neither retire above applies (#847: a create whose
