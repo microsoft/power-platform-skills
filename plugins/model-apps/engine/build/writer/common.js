@@ -399,10 +399,12 @@ return planFor;
 // A session's own place for what a build keeps of its writes; `formWrites` there is what a verify to follow is handed, put there by steps.js, or nothing.
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
 const formWritesOf = (session) => (session && session[REFUSED_WRITES] ? session[REFUSED_WRITES].formWrites : null);
+/** Whether a sample row sets a status reason or a parent: only then can the App Spec alone tell that the sample-data step stops at it (sample-rows-before-writing.js). */
+const hasReasonOrParent = (spec) => Object.values(spec.sampleData || {}).some((rows) => Array.isArray(rows) && rows.some((row) => row && (row.statusReason || row.$parent || row.$parents)));
 
 module.exports = {
   formWritesOf,
   BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SDK_COLUMN_TYPE, SUBGRID_CLASS_ID, WEB_RESOURCE_KINDS, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn, storeIncarnations,
   SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityPrincipals, fieldSecurityProfileLabel, profilesWithAssignments, seededTablesOver,
-  roleGrantLabel, navigationRulesOver, planForOver,
+  roleGrantLabel, navigationRulesOver, planForOver, hasReasonOrParent,
 };

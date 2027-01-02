@@ -4,7 +4,7 @@
 
 const { PHASES, grantsInBuild } = require('../../support/stages.js');
 const { bindingReads } = require('../../features/pages/page-binding-targets.js');
-const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../../features/tables/entity-provision.js');
+const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages, findExistingTable } = require('../../features/tables/entity-provision.js');
 const { requirePagesPhaseForEmbeds } = require('../../features/app/form-page-embeds.js');
 const {
   AI_APP_SETTING,
@@ -30,7 +30,7 @@ const { readSystemFormRootPresence } = require('../../managed/systemform-publish
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
-const { BuildHalt, isDeclaredDashboardOn } = require('./common.js');
+const { BuildHalt, hasReasonOrParent, isDeclaredDashboardOn } = require('./common.js');
 const { preflightViewLabels } = require('./view-defs.js');
 const {
   checkEmbedsPhaseInPlan,
@@ -116,6 +116,12 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     const { asksForInactiveRows, checkInactiveSampleRows, checkUnkeyedSampleRows } = require('./sample-data.js');
     if (asksForInactiveRows(callInputs)) run.settledInactiveRows = await checkInactiveSampleRows(callInputs);
     run.unkeyedSampleRows = await checkUnkeyedSampleRows(callInputs); // sample rows with no key: which tables take them, asked of the tables' own rows before anything is written
+    // Rows the sample-data phase is certain to stop at stop the build here too (sample-rows-before-writing.js). A table this finds is not asked about again (attemptState.tablesThere).
+    run.tablesThere = new Map();
+    if (has('sample-data') && sampleData && has('data-model') && hasReasonOrParent(spec)) await require('../../features/tables/sample-rows-before-writing.js').checkRowsBeforeWriting({
+      spec, decided: run.unkeyedSampleRows,
+      notThere: (tables) => require('../../features/tables/marked-tables.js').notThere(tables.filter((e) => !(opts.createdTables instanceof Set && opts.createdTables.has(e.schemaName.toLowerCase()))), { find: (name, how) => findExistingTable(provision, name, how), sleep: run.ports.lag.sleep, there: run.tablesThere }),
+    });
   } catch (err) {
     if (err !== null && typeof err === 'object' && Object.isExtensible(err)) err.beforeWriting = true;
     throw err;

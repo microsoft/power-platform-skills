@@ -1768,7 +1768,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // it cannot replace the error that stopped the phase.
 // Every option the phase reads, here and in its steps (provisionDataModelSteps, lagContext, payOwedLengths, createWaitingKeys,
 // applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
-const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText', 'firstBuildTables'];
+const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText', 'firstBuildTables', 'tablesThere'];
 const readLengthReceipts = (receipts, spec, owed, apply) => receipts && apply
   ? require('./primary-length-lag.js').readLengthReceipts(receipts, spec, owed) : new Map();
 async function provisionDataModel(options) {
@@ -2272,7 +2272,7 @@ async function settleOwedLengths(options) {
 // `owed` is the Map provisionDataModel keeps (see there): this attempt's tables whose length is to be set, and those an earlier attempt
 // left unset. `carriedIn` is the set of the second kind as the phase found them; `waitingKeys` collects the alternate keys that wait for
 // a length step, for createWaitingKeys to make once the steps have run.
-async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts, firstBuildTables }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
+async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts, firstBuildTables, tablesThere }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
   // `lookupLabels` records the label each spec lookup column carries once this phase is done
   // (`<referencing>|<lookup logical>` -> { label }), so a later phase that repairs something derived
   // from it - an existing form's cell label - repairs it to what the column now says.
@@ -2328,7 +2328,8 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     });
   }
 
-  // 2b. Tables -> columns (all types + customer) -> status reasons -> alternate keys.
+  // 2b. Tables -> columns (all types + customer) -> status reasons -> alternate keys. `marked`: the tables marked `existing: true`, once one was not found (marked-tables.js).
+  let marked = null;
   for (const e of spec.entities) {
     const logical = e.schemaName.toLowerCase();
     const textWarnings = schemaTextWarnings(warn, e, priorSchemaText?.[logical], resolvedLanguageCode);
@@ -2336,9 +2337,8 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     // probe may be resolved by the broad `findTables` read - safe for a plain-label entity, poisoning
     // for a localized one. See findExistingTable.
     const entityIsLocalized = entityHasLocalizedLabels(e);
-    const existingTable = await findExistingTable(provision, e.schemaName, {
-      hasLocalizedLabels: entityIsLocalized, includeKeys: !!(e.alternateKeys && e.alternateKeys.length),
-    });
+    let existingTable = tablesThere?.get(logical) || (marked?.has(logical) ? marked.get(logical) : await findExistingTable(provision, e.schemaName, { hasLocalizedLabels: entityIsLocalized, includeKeys: !!(e.alternateKeys && e.alternateKeys.length) }));
+    if (!existingTable && apply && e.existing === true && !marked) existingTable = (marked = await require('./marked-tables.js').askMarkedAgain(spec, e, { createdTables, find: (name, how) => findExistingTable(provision, name, how), sleep, warn })).get(logical);
     // Every buildable column: all scalar types + Customer (a Lookup comes from a relationship).
     const buildable = (e.columns || []).filter((c) => SDK_COLUMN_TYPE[c.type || 'Text'] || c.type === 'Customer');
     // The new table's ordinary columns are created together, in ONE change set right after the table, when the SDK has

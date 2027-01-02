@@ -567,7 +567,11 @@ required`.
                                           //   → IconMediumName). Prefer vectorIcon for the modern look.
   "existing": true,                       // optional — this table PRE-EXISTS (system table like
                                           //   account/contact, or a custom table owned elsewhere).
-                                          //   The build reuses it; teardown NEVER deletes it. System
+                                          //   The build reuses it. Where it is not there, the build
+                                          //   asks again, warns, and makes it: a downloaded app spec,
+                                          //   which marks every table, is built so in another
+                                          //   environment. Where it cannot be read, the build stops.
+                                          //   Teardown NEVER deletes it. System
                                           //   tables are auto-detected and skipped by teardown even
                                           //   without this flag — set it for a REUSED CUSTOM table
                                           //   you want protected from teardown. ALSO skips
@@ -2281,7 +2285,8 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   a sample row, **don't `--skip data-model`** in the same run (the build halts loudly rather than
   silently inserting a default status). Re-running *with* `data-model` is safe: status reasons are
   created with a pinned, deterministic value, so a re-run skips the existing one instead of
-  duplicating it.
+  duplicating it. The label is compared letter for letter. Rows the build has to add with a label
+  that is not declared stop it before it writes anything.
 - **MultiChoice** sample values are a comma-separated string of option **labels** (`"A,C"`) or ints
   (`"100000000,100000002"`) — each known label token is resolved.
 
