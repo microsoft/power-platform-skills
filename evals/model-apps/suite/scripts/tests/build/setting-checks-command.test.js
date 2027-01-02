@@ -38,7 +38,7 @@ const CHANGES = {
   'a view was switched off': { change: (org) => inBoth(view(org), (d) => Object.assign(d, { statecode: 1, statuscode: 2 })), says: /^view-active:contoso_project\.Open Projects \(the view is switched off/, stays: true },
   'a form was switched off': { change: (org) => inBoth(form(org), (d) => { d.formactivationstate = 0; }), says: /^form-active:contoso_project\.Project \(the form is switched off/, stays: true },
   'a form was given to everyone': { change: (org) => inBoth(form(org), (d) => { d.formxml = d.formxml.replace(/<DisplayConditions[\s\S]*?<\/DisplayConditions>/i, ''); }), says: /^form-roles:contoso_project\.Project \(the form is offered to everyone, and the App Spec offers it to 'Kitchen Planner'/ },
-  'a role was taken off a form': { change: (org) => inBoth(form(org), (d) => { d.formxml = d.formxml.replace(/<Role Id="[^"]*"/i, '<Role Id="{99999999-9999-4999-8999-999999999999}"'); }), says: /^form-roles:contoso_project\.Project \(users with the role 'Kitchen Planner' are not offered the form/ },
+  'a role was taken off a form': { change: (org) => inBoth(form(org), (d) => { d.formxml = d.formxml.replace(/<Role Id="[^"]*"/i, '<Role Id="{99999999-9999-4999-8999-999999999999}"'); }), says: /^form-roles:contoso_project\.Project \(the form does not list the role 'Kitchen Planner'/ },
   'a link was changed': { change: (org) => inBoth(rows(org, 'sitemaps')[0], (d) => { d.sitemapxml = d.sitemapxml.replace('contoso.example/help', 'contoso.example/other'); }), says: /^subarea-link:\w+ \(no entry of the navigation leads to https:\/\/contoso\.example\/help/, asks: true },
   'quick create was switched off': { change: (org) => { org.metadata.tables.get('contoso_task').IsQuickCreateEnabled = false; }, says: /^quick-create:contoso_task \(quick create is off for this table/ },
   'a required level was changed': { change: (org) => { attribute(org, 'contoso_headcount').RequiredLevel.Value = 'None'; }, says: /^column-required:contoso_project\.contoso_headcount \(it is not required, and the App Spec has recommended/ },
@@ -86,15 +86,18 @@ test('the verify command says nothing of an app that is as it was built, and ask
 for (const [what, { change, says, stays, asks }] of Object.entries(CHANGES)) {
   test(`the verify command: ${what}, by itself: a warning and no failure, and the next build ${stays ? 'leaves it' : asks ? 'asks before it sets it back' : 'sets it back'}`, { timeout: 120000 }, async () => {
     const spec = appSpec();
-    const { org, harness } = await builtApp(spec);
+    const { org, harness, first } = await builtApp(spec);
     change(org);
     const report = await verifyCommand(harness, org, spec);
     assert.equal(report.ok, true, report.text);
     assert.deepEqual([report.said.length, report.open], [1, []], report.said.join('\n'));
     assert.match(report.said[0], says);
-    assert.match(report.said[0], stays ? /in Power Apps\)$/ : asks ? /asks first where it takes another entry out\)$/ : /the next build (sets it back|switches it on)\)$/);
+    assert.match(report.said[0], stays ? /in Power Apps\)$/ : asks ? /Where that takes another entry out, the build stops first and writes nothing until it is run with --allow-destructive, and what else it would set back waits with it\)$/ : /the next build (sets it back|switches it on)\)$/);
     assert.match(report.text, / {2}⚠ [\w-]+: .* — [^\n]*\n/);
     assert.equal(report.reads, READS, 'it costs no request');
+    const { present, total } = first.verify;
+    assert.deepEqual([report.payload.present, report.payload.total], [present, total], 'a warning is no check more');
+    assert.ok(report.text.includes(`\n✓ verify PASS (${present}/${total} present, 1 warning)\n`), report.text.slice(-300));
 
     const unattended = await harness.build(spec);
     if (asks) {

@@ -19,6 +19,7 @@ const VERIFY_FLAGS = Object.freeze({
 // writes - and only then is the next line's turn, so a line reads the answer as it is when it is written. Returns { ok, result }: `result`
 // is the JSON emitResult prints with `ok`, made after the last line.
 function renderVerification({ report: r, components, warnings }, emit) {
+  const { verifyCounts } = require('../contract/verify-counts.js'); // here: a usage answer loads nothing it does not need
   // `detail` on a failing check: without it a READ that failed (throttling, auth expiry, a 5xx) is indistinguishable from an artifact that is
   // genuinely absent. A passing check's `note` qualifies what it proves (a same-named declared view present only as a distinct row: #845).
   // A `warning` is on a check that passes: something is not as the spec has it, and that alone fails nothing.
@@ -31,7 +32,7 @@ function renderVerification({ report: r, components, warnings }, emit) {
     for (const p of components.problems) emit(() => `  \u2717 ${p}\n`);
   }
   const componentFailure = components && !components.ok ? `, ${components.problems.length} component check${components.problems.length === 1 ? '' : 's'} not passed` : '';
-  emit(() => `\n${ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${r.missing.length} missing${componentFailure}`} (${r.checks.length - r.missing.length}/${r.checks.length} present)\n`);
+  emit(() => `\n${ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${r.missing.length} missing${componentFailure}`} (${verifyCounts(r).text})\n`);
   // What verify could not DECIDE is neither a pass nor a failure: listed beside the verdict, with its reason, so a green run never reads as
   // "everything the spec declares is deployed" while a label was not compared. It changes neither `ok` nor the exit status.
   const unverified = r.unverified || [];
@@ -45,7 +46,8 @@ function renderVerification({ report: r, components, warnings }, emit) {
   // there is none, and it changes neither `ok` nor the exit status. `components` is there only with --inspect-components.
   const componentProblems = components ? components.problems : [];
   const said = [...warnings, ...r.checks.filter((c) => c.warning).map((c) => `${c.kind}:${c.name} (${c.warning})`)];
-  const result = { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(said.length ? { warnings: said } : {}) };
+  const { present, total } = verifyCounts(r);
+  const result = { ok, present, total, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(said.length ? { warnings: said } : {}) };
   return { ok, result };
 }
 

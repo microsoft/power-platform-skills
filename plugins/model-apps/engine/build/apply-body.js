@@ -483,8 +483,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
             ? readVerifyManifest({ workspaceDir: applyWorkspaceOf(opts), environment: opts.env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
             : undefined;
           const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest, insideBuild: true, formWrites });
-          const present = vr.checks.length - vr.missing.length;
-          log(`\n${vr.ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${vr.missing.length} missing`} (${present}/${vr.checks.length} present)`);
+          const { present, total, text: counted } = require('../contract/verify-counts.js').verifyCounts(vr);
+          log(`\n${vr.ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${vr.missing.length} missing`} (${counted})`);
           // Named explicitly rather than folded into the pass, so a green verify never reads as
           // "everything the spec asked for is deployed" when part of it could not be. Two distinct
           // causes get two distinct messages: telling an operator on a HEALTHY environment that it
@@ -511,8 +511,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           // Propagate unableToRun from verifySpec: verifySpec itself sets
           // unableToRun when the reader lacks pages/pageCode methods. Only include the property
           // when truthy so existing callers using deepStrictEqual are not affected on the normal path.
-          r.verify = { ok: vr.ok, present, total: vr.checks.length, missing: vr.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`), ...(vr.unableToRun ? { unableToRun: true } : {}), ...(vr.environmentSkipped && vr.environmentSkipped.length ? { environmentSkipped: vr.environmentSkipped } : {}), ...(vr.phaseSkipped && vr.phaseSkipped.length ? { phaseSkipped: vr.phaseSkipped } : {}), ...(vr.unverified && vr.unverified.length ? { unverified: vr.unverified } : {}), ...(warned.length ? { warnings: warned.map((c) => `${c.kind}:${c.name} (${c.warning})`) } : {}) };
-          if (journal) journal.record({ phase: 'verify', status: vr.ok ? 'ok' : 'error', label: `verify ${present}/${vr.checks.length} present`, ...(vr.ok ? {} : { detail: r.verify.missing.join(', ') }) });
+          r.verify = { ok: vr.ok, present, total, missing: vr.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`), ...(vr.unableToRun ? { unableToRun: true } : {}), ...(vr.environmentSkipped && vr.environmentSkipped.length ? { environmentSkipped: vr.environmentSkipped } : {}), ...(vr.phaseSkipped && vr.phaseSkipped.length ? { phaseSkipped: vr.phaseSkipped } : {}), ...(vr.unverified && vr.unverified.length ? { unverified: vr.unverified } : {}), ...(warned.length ? { warnings: warned.map((c) => `${c.kind}:${c.name} (${c.warning})`) } : {}) };
+          if (journal) journal.record({ phase: 'verify', status: vr.ok ? 'ok' : 'error', label: `verify ${counted}`, ...(vr.ok ? {} : { detail: r.verify.missing.join(', ') }) });
         } catch (e) {
           if (mustVerifyPages) {
             // Fail-closed: enumeration/download failure is fatal for a page-bearing applied build.

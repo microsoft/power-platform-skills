@@ -223,6 +223,7 @@
       "engine/contract/typed-outcomes.js": 0,
       "engine/contract/unsupported-items.js": 0,
       "engine/contract/utf8-stream.js": 0,
+      "engine/contract/verify-counts.js": 0,
       "engine/contract/view-filter-labels.js": 0,
       "engine/contract/view-reconcile.js": 0,
       "engine/contract/worker-output-ports.js": 0,

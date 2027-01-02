@@ -61,7 +61,7 @@ test('an app that is as the spec states it gets no word', () => {
 // Each difference by itself: [what, the change, the check, its words, whether a build leaves it].
 const columnOf = (seen, name) => seen.columns.get('new_ticket').rows.find((c) => c.logicalName === name);
 const LEFT = /a build does not (change a command bar that is there|switch it on): .*in Power Apps$/;
-const BACK = /the next build (sets it back|switches it on|puts it in, and asks first where it takes another entry out)$/;
+const BACK = /the next build (sets it back|switches it on|puts it in\. Where that takes another entry out, the build stops first and writes nothing until it is run with --allow-destructive, and what else it would set back waits with it)$/;
 const DIFFERENCES = [
   ['a button is gone', (s) => s.bars.get('new_ticket').rows.shift(), 'command-button:new_ticket.Escalate', /^no button calls App\.escalate; /, true],
   ['a button of a flyout is gone', (s) => s.bars.get('new_ticket').rows.pop(), 'command-button:new_ticket.Close', /^no button calls App\.close; /, true],
@@ -71,7 +71,8 @@ const DIFFERENCES = [
   ['a form is switched off', (s) => { s.formStates.get(FORM).active = 0; }, 'form-active:new_ticket.Ticket', /^the form is switched off, so users are not offered it; /, true],
   ['a form for some roles is for everyone', (s) => { s.forms[0].xml = formXml('<DisplayConditions FallbackForm="true"><Everyone /></DisplayConditions>'); }, 'form-roles:new_ticket.Ticket', /^the form is offered to everyone, and the App Spec offers it to 'Agent'; /],
   ['a form has no conditions at all', (s) => { s.forms[0].xml = formXml(''); }, 'form-roles:new_ticket.Ticket', /^the form is offered to everyone/],
-  ['a role is missing on a form', (s) => { s.forms[0].xml = formXml().replace(ROLE, ROLE.replace(/1$/, '2')); }, 'form-roles:new_ticket.Ticket', /^users with the role 'Agent' are not offered the form; /],
+  ['a role is missing on a form', (s) => { s.forms[0].xml = formXml().replace(ROLE, ROLE.replace(/1$/, '2')); }, 'form-roles:new_ticket.Ticket', /^the form does not list the role 'Agent'; /],
+  ['a role is missing on a form that became the fallback', (s) => { s.forms[0].form = { securityRoles: { ...ROLES, fallbackForm: false } }; s.forms[0].xml = formXml().replace(ROLE, ROLE.replace(/1$/, '2')); }, 'form-roles:new_ticket.Ticket', /^the form does not list the role 'Agent'; the form is the fallback form, which users get when none of their roles has a form of its own; /],
   ['a form is not the fallback any more', (s) => { s.forms[0].xml = formXml().replace('FallbackForm="true"', 'FallbackForm="false"'); }, 'form-roles:new_ticket.Ticket', /^the form is not the fallback/],
   ['a link leads elsewhere', (s) => { s.sitemap = SITEMAP.replace('/help', '/other'); }, 'subarea-link:Help', /^no entry of the navigation leads to https:\/\/contoso\.example\/help; /],
   ['quick create is off', (s) => s.quickCreate.set('new_ticket', { on: false }), 'quick-create:new_Ticket', /^quick create is off for this table, and the App Spec has it on; the next build switches it on$/],

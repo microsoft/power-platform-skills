@@ -109,12 +109,12 @@ function roleWarnings(seen, warn, open) {
     else {
       // A role the pass did not find has failed its own check.
       const without = (asked.personas || []).filter((p) => { const role = seen.roles.get(lc(p).trim()); return role && role.roleid && !offered.roles.has(guid(role.roleid)); });
-      if (without.length) said.push(`users with the role ${list(without)} are not offered the form`);
+      if (without.length) said.push(`the form does not list the role${without.length > 1 ? 's' : ''} ${list(without)}`);
     }
     if (asked.fallbackForm !== undefined && offered.fallback !== undefined) {
       const fallback = Object.hasOwn(XML_BOOLEAN, lc(offered.fallback)) ? XML_BOOLEAN[lc(offered.fallback)] : null;
       if (fallback === null) open(`form-roles:${at}`, 'whether it is the fallback form could not be read');
-      else if (fallback !== asked.fallbackForm) said.push(`the form is ${asked.fallbackForm ? 'not ' : ''}the fallback for users without a role of their own form`);
+      else if (fallback !== asked.fallbackForm) said.push(`the form is ${asked.fallbackForm ? 'not ' : ''}the fallback form, which users get when none of their roles has a form of its own`);
     }
     if (said.length) warn('form-roles', at, `${said.join('; ')}; ${SETS_BACK}`);
   }
@@ -128,7 +128,7 @@ function linkWarnings(spec, seen, warn, open) {
   if (!live) { open('subarea-link:the navigation', 'it could not be read as one document'); return; }
   for (const s of links) {
     const key = specSubAreaTargetKey(s);
-    if (key && !live.has(key)) warn('subarea-link', typeof s.title === 'string' ? s.title : s.url, `no entry of the navigation leads to ${s.url}; the next build puts it in, and asks first where it takes another entry out`);
+    if (key && !live.has(key)) warn('subarea-link', typeof s.title === 'string' ? s.title : s.url, `no entry of the navigation leads to ${s.url}; the next build puts it in. Where that takes another entry out, the build stops first and writes nothing until it is run with --allow-destructive, and what else it would set back waits with it`);
   }
 }
 
