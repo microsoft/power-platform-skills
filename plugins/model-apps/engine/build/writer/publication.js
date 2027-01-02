@@ -348,7 +348,7 @@ function reportTablePush(result, label, warn, checked) {
 // publication is said by its checked facts (host/command-state-contract.js
 // serviceAnswerText), never the service's text. `observed` names the call site in the observer's snapshot (`path`). The observer only
 // records; what it does or throws never changes a publication or a halt.
-function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn, createdTables } = {}) {
+function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn, createdTables, refusals = null } = {}) {
   const tell = (fn) => {
     if (!observer) return;
     try { fn(observer); } catch { /* told only */ }
@@ -433,11 +433,13 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
         throw error;
       }
     },
-    // One artifact's publish, witnessed as publishTargets' are: one sent and left open by its answer stops the build owed.
-    async one(type, id, table, label, { observed, phase } = {}) {
+    // One artifact's publish, witnessed as publishTargets' are: one sent and left open by its answer stops the build owed. A table refused here is kept (`refusals.tables`: refused-tables.js, loaded at the first), but for one its caller keeps (`keptElsewhere`: the app publication's own queue).
+    async one(type, id, table, label, { observed, phase, keptElsewhere = false } = {}) {
+      const keeps = refusals && table && !keptElsewhere, before = keeps && refusals.tables?.target(lc(table));
       const stop = owedPublishes({ warn, createdTables, ...(phase ? { phase } : {}) });
       const answer = reportTablePush(await thrown(() => publishWitnessed(sdkPublish(provision, [type, id]), label || `${type} ${id}`, stop)), label, warn, checked);
       if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
+      if (keeps && (refusals.tables || answer?.publish?.kind === 'failed')) (refusals.tables ||= require('./refused-tables.js').createRefusedTables()).note(lc(table), [type, id, label || `${type} ${id}`], answer, before);
       return answer;
     },
   };

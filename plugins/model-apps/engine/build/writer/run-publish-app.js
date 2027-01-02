@@ -16,9 +16,9 @@ const {
   describeUnreadAppComponents,
 } = require('../../managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
-const { RETRY, causeChain, failureWords } = require('../../transport/retry-policy.js');
+const { RETRY, causeChain } = require('../../transport/retry-policy.js');
 const { noteAppCreated } = require('../../transport/write-outcome.js');
-const { describeWithheldApp, RUN_AGAIN } = require('../../support/publication-withheld-text.js'); const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record'); // transport/sensitive-configuration.js
+const { describeWithheldApp } = require('../../support/publication-withheld-text.js'); const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record'); // transport/sensitive-configuration.js
 const { serviceAnswerText } = require('../../contract/command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
@@ -47,7 +47,7 @@ function setupPublishAndApp(run) {
     sol,
     managedStop,
     managedTables,
-    tablePublication,
+    tablePublication, refusals,
     pubRecovery,
     isRouted,
   } = run;
@@ -60,11 +60,9 @@ function setupPublishAndApp(run) {
   // goes through `ensureSolutionComponent`, and a build that deploys pages makes the read even when it is the
   // first. That costs a read and never an add: a manifest the solution lacks is still added.
   //
-  // A reused view, chart or form is also proven by its TABLE: one the build created is held by the solution with
-  // all its subcomponents, which the platform does not list one by one, so these three have no row of their own to
-  // find. The membership asks for the table's MetadataId - the `objectid` of the table's row - only when it needs
-  // it, once per table, through the raw client the build already uses for table metadata (`tableRefs`). A client
-  // without `get`, a table that does not resolve, any failure at all: no proof, and the component is added.
+  // A reused view, chart or form is also proven by its TABLE: one the build created is held by the solution with all its subcomponents, which the platform does not list one by one, so these
+  // three have no row of their own to find. The membership asks for the table's MetadataId - the `objectid` of the table's row - only when it needs it, once per table, through the raw client the
+  // build already uses for table metadata (`tableRefs`). A client without `get`, a table that does not resolve, any failure at all: no proof, and the component is added.
   const resolveTableId = async (logical) => (await tableRefs(requestClientOf(provision), [logical])).get(String(logical).toLowerCase()).metadataId;
   const solutionMembers = createSolutionMembership({ read: provision, solutionUniqueName: sol && sol.uniqueName, componentTypes: Object.values(COMPONENT_TYPE), resolveTableId });
   run.solutionMembers = solutionMembers;
@@ -133,10 +131,9 @@ function setupPublishAndApp(run) {
   // table (publishTargets). The reconcile paths and the default-view enrichment (4b) both owe through this, so the
   // record is the same whichever of them reaches the table first.
   //
-  // Without --publish nothing runs phase 8, so the reconcile publishes its own artifact so the change takes
-  // effect, as it always did, and a table whose publish was refused then is owed (refusedTables). That includes a reconcile whose push was skipped as unchanged: a clean workspace
-  // copy is the UNPUBLISHED layer, so it cannot show that an earlier run which pushed and then stopped ever
-  // published (hasUnsyncedEdits).
+  // Without --publish nothing runs phase 8, so the reconcile publishes its own artifact so the change takes effect, as it always did; a table whose publish is refused then is kept
+  // (refused-tables.js). That includes a reconcile whose push was skipped as unchanged: a clean workspace copy is the UNPUBLISHED layer, so it cannot show that an earlier run which pushed
+  // and then stopped ever published (hasUnsyncedEdits).
   const publishInPhase8 = has('publish') && publish;
   run.publishInPhase8 = publishInPhase8;
   const oweTablePublish = (logical, type, id, name) => {
@@ -149,17 +146,7 @@ function setupPublishAndApp(run) {
   run.oweTablePublish = oweTablePublish;
   // The tables a reconcile deferred onto phase 8: publishTablesBeforeApp pays them before the app is published.
   const reconciledTables = new Set();
-  // The tables whose own publish was refused in a run with no phase 8 to pay them: table -> `[type, id, names]`, as in owed.tables. The app's publish strands their saved labels whether or not the run
-  // has --publish (publishReconciledTables), so the next write of the app sends them again first and stops when they are refused again, and the end of the run does where no app write follows
-  // (settleRefusedTables). Not in owed.tables: what a halt hands the CLI to publish is what phase 8 was to pay, and the same command publishes these again (a reconcile does so for what it finds unchanged too).
-  const refusedTables = new Map();
-  const noteAnswer = (logical, type, id, name, answer, owing) => {
-    const before = refusedTables.get(logical);
-    if (answer && answer.publish && answer.publish.kind === 'failed') refusedTables.set(logical, before ? [before[0], before[1], [...new Set([...before[2], name])]] : [type, id, [name]]);
-    // An accepted publish ships what was saved on its table before it was sent. Reconciles run beside each other, so it pays only what was already owed then.
-    else if (before && before === owing) refusedTables.delete(logical);
-  };
-  const publishReconciled = async (type, id, entityLogical, label, { observed = 'sdk-reconcile' } = {}) => {
+  const publishReconciled = async (type, id, entityLogical, label) => {
     const logical = String(entityLogical || '').toLowerCase();
     // A routed table: the managed publisher pays it - now, as this publish would have been, or with phase 8 (the plain
     // refusal below remembers it as wanted).
@@ -174,9 +161,7 @@ function setupPublishAndApp(run) {
       reconciledTables.add(logical);
       return;
     }
-    const owing = refusedTables.get(logical);
-    const answer = await tablePublication.one(type, id, logical, label, { observed });
-    if (logical) noteAnswer(logical, type, id, label, answer, owing);
+    await tablePublication.one(type, id, logical, label, { observed: 'sdk-reconcile' });
   };
   run.publishReconciled = publishReconciled;
   // Drain what settlement scheduled onto the build's own queues. `charts` is the charts phase's chartsToPublish;
@@ -209,16 +194,13 @@ function setupPublishAndApp(run) {
   // else. The default views the enrichment (4b) saved stay owed to phase 8 alone as far as THIS publish goes: it re-saves
   // their columns on every build, never a label, so their table waits for phase 8 (and is published earlier only if the app holds, or this build's
   // write of it adds, a form or chart of it: publishTablesBeforeApp), not here.
-  // This is the SDK's publish of the reconciled tables: publishTablesBeforeApp sends them by name, with the other tables it publishes before the
-  // app, when it can, and comes here when that request is refused and when there is no raw client.
-  // In a run with no phase 8 the tables are those whose own publish was refused (refusedTables): one that is refused again stays there, so an app write that follows a caught halt stops too.
-  // Answers `{ target, error }` for each table refused.
-  const sendReconciledTables = async () => {
-    const logicals = [...new Set([...reconciledTables, ...refusedTables.keys()])].filter((l) => owed.barrier.allow(l, 'tables published before the app'));
-    const targetOf = (logical) => owed.tables.get(logical) || refusedTables.get(logical);
+  // This is the SDK's publish of the reconciled tables, and of those this run was refused: publishTablesBeforeApp sends them by name, with the other tables it publishes before the app, when it can, and comes here when that request is refused and when there is no raw client.
+  const targetOf = (logical) => owed.tables.get(logical) || refusals.tables?.target(logical);
+  const publishReconciledTables = async () => {
+    const logicals = [...reconciledTables].filter((l) => owed.barrier.allow(l, 'tables published before the app'));
     const targets = logicals.map(targetOf).filter(Boolean);
     reconciledTables.clear();
-    if (!targets.length) return [];
+    if (!targets.length) return;
     // commandStates (host/command-state-run.js): a table this SDK publication proved published, by a request that named it, is a publication
     // of the table after its command-row writes (the commands phase sends them all before any app write, and a later write would undo the
     // confirmation: noteRowWrite), so createTablePublication tells the observer - the refused envelope that sent the table here recorded only
@@ -226,11 +208,7 @@ function setupPublishAndApp(run) {
     // kind (`notApplicable`, `none`, `notRequested`), an unknown kind, nothing, or a publishScope that is not the table's, stays as it was.
     const tableOf = (target) => logicals.find((logical) => targetOf(logical) === target) || null;
     const { failed } = await tablePublication.sdk(targets, null, { tableOf, observed: 'sdk-before-app' });
-    for (const logical of logicals) if (!failed.some(({ target }) => target === refusedTables.get(logical))) refusedTables.delete(logical);
-    return failed;
-  };
-  const publishReconciledTables = async () => {
-    const failed = await sendReconciledTables();
+    refusals.tables?.sentAgain(failed.map(({ target }) => target));
     if (!failed.length) return;
     // A table whose publish the SDK refused (by value: it never throws for one) still holds its saved labels
     // unpublished, and the app's publish below would strand them for good - so the build stops before it writes the
@@ -238,11 +216,6 @@ function setupPublishAndApp(run) {
     // refusal at once, and once no retry follows it publishes them without the app (settleOwedPublishes).
     throw reconciledPublishHalt(failed, { checked: tablePublication.checked });
   };
-  // The end of a run with no phase 8 (run.js): a table still refused, which no write of the app came after, is sent once more, and one refused again leaves the run unfinished.
-  const settleRefusedTables = async () => {
-    for (const { target, error } of await sendReconciledTables()) run.markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_REFUSED', message: `table ${[...refusedTables.keys()].find((logical) => refusedTables.get(logical) === target)}: its publish was refused (${failureWords(error)}), so these changes are saved and not published: ${target[2].join(', ')}. ${RUN_AGAIN}.` });
-  };
-  run.settleRefusedTables = () => (refusedTables.size ? settleRefusedTables() : null); // null: nothing is owed, and the run waits for nothing
 
   // ...and the tables the app is PROVEN to hold a form or chart of, and the charts this run wrote. The measured strand follows from the order of the
   // publishes, not from who saved the label. The app's publish ships the forms it holds, so a label a maker saved in Maker and never published on one
@@ -298,7 +271,9 @@ function setupPublishAndApp(run) {
   const appAdded = new Set();
   const publishTablesBeforeApp = (existingAppId, { addedTables, publishPhaseAsk, carriesStepAsk } = {}) => {
     const tablesRun = beforeApp.then(async () => {
-      const reconciled = new Set([...reconciledTables, ...refusedTables.keys()]);
+      // One refused since a request named it is named again.
+      for (const logical of refusals.tables?.tables() || []) { reconciledTables.add(logical); namedBeforeApp.delete(logical); }
+      const reconciled = new Set(reconciledTables);
       const client = requestClientOf(provision);
       let added;
       const readHoldings = async () => {
@@ -356,10 +331,7 @@ function setupPublishAndApp(run) {
       const outcome = await tablePublication.plain(client, tables, { observed: 'plain-before-app' });
       for (const logical of tables) namedBeforeApp.add(logical);
       if (outcome.ok) {
-        reconciledTables.clear();
-        for (const logical of tables) refusedTables.delete(logical);
-        // One refused since an earlier request named its table is not in this one.
-        if (refusedTables.size) await publishReconciledTables();
+        reconciledTables.clear(); refusals.tables?.sentAgain([]);
         return undefined;
       }
       await publishReconciledTables();
@@ -595,7 +567,7 @@ function setupPublishAndApp(run) {
           if (!owed.barrier.allow(String(target.id).toLowerCase(), label)) {
             return { type: target.artifact.type, id: target.artifact.id, shipped: false, publish: { kind: 'failed', error: { code: 'publication-withheld', message: `the publish of table ${target.id} is withheld in this run` } } };
           }
-          return tablePublication.one(target.artifact.type, target.artifact.id, logical, label, { observed: 'sdk-app-publication' });
+          return tablePublication.one(target.artifact.type, target.artifact.id, logical, label, { observed: 'sdk-app-publication', keptElsewhere: true });
         },
       },
     },

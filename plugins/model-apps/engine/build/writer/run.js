@@ -461,8 +461,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   if (managedTables && owed.barrier.routedWanted().length) await tablePublication.managed(owed.barrier.routedWanted(), { phase: 'publish', path: 'managed publication', observed: 'managed-end-of-build' });
   for (const logical of owed.barrier.routedWanted()) markIncomplete({ phase: 'publish', code: 'managed-publication-owed', message: (pubRecovery && pubRecovery.says(logical)) || `table ${logical}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it` });
   // Without a publish phase: a table whose own publish was refused, and which no write of the app sent again.
-  const settling = run.settleRefusedTables();
-  if (settling) await settling;
+  if (run.refusals.tables?.size) await run.refusals.tables.settle({ tablePublication, barrier: owed.barrier, markIncomplete });
   // A table whose publish was refused: whether what this build saved there is live all the same.
   if (attemptState.refusedPublishes && attemptState.refusedPublishes.size) await require('./publication.js').settleRefusedPublishes(attemptState.refusedPublishes, { client: requestClientOf(provision), warn: opts.warn, markIncomplete, checked: Boolean(commandStateRun) });
   // An app publish the customization lock refused (whichever step sent it) and no publish the service took since.

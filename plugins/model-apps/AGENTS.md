@@ -846,7 +846,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (`reconciled-publish-failed`), since the app's publish would strand its labels; the halt carries what
   is owed, so the CLI's retry, or its settle once no retry follows, publishes the table without the app.
   Without `--publish` the same rule holds: each reconcile and the default-view enrichment publish their table
-  themselves (`publishReconciled`), a refused one is kept (`refusedTables`, in `build/writer/run-publish-app.js`) until a later
+  themselves (`createTablePublication` `one`), a refused one is kept (`build/writer/refused-tables.js`) until a later
   publish of the table, sent after it was refused, is accepted, and a table still refused is sent once more before
   the next write of the app, which stops with the same halt when it is refused again. A run that writes no app
   after it ends unfinished (`TABLE_PUBLISH_REFUSED`). The halt carries no owed publish there: the same command
