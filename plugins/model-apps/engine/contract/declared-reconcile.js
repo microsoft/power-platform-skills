@@ -17,6 +17,7 @@ const { sha256Hex: sha256 } = require('../support/sha256.js');
 const { hasUnsyncedEdits } = require('../support/unsynced-edits.js');
 const { mayHaveWritten, pushFactsOf, wroteNothing, writeReceiptOf, writeReceiptWords } = require('../support/push-facts.js');
 const { canonicalJson, approvalKey, normalizeGuid } = require('./reconcile-common.js');
+const { diagnosticText } = require('./token-shapes.js');
 
 /** The sha256 of a value's canonical JSON - the `intentSha256` of a managed binding. */
 function intentSha256(value) {
@@ -207,7 +208,7 @@ async function createThroughPort(ctx, request, execute) {
         pushed = await execute(ids, create);
       } catch (err) {
         // A local workspace edit threw before any push: nothing reached the service.
-        pushed = { outcome: 'refused', code: codeOf(err) || 'LOCAL_EDIT_FAILED' };
+        pushed = Object.defineProperty({ outcome: 'refused', code: codeOf(err) || 'LOCAL_EDIT_FAILED' }, 'failure', { value: err });
       }
       return pushed;
     });
@@ -236,11 +237,21 @@ async function createThroughPort(ctx, request, execute) {
   // only a string is a name (String() would turn a missing id into "undefined", which the name pattern accepts).
   const matchedAt = request && request.kind === 'command' ? !!out && typeof out.id === 'string' && /^[a-z][a-z0-9_]*$/i.test(out.id) : !!normalizeGuid(out && out.id);
   if (out && out.outcome === 'matched' && out.evidence === 'native-match' && matchedAt) return { status: 'matched', ...base, code: '' };
-  if (out && out.outcome === 'refused') return { status: 'refused', ...base, code: (pushed && pushed.code) || 'PUSH_NOT_SAVED', rules: pushed && pushed.rules };
+  // The local step's own failure is kept, unlisted, for the stop's words (refusedWhy).
+  if (out && out.outcome === 'refused') return Object.defineProperty({ status: 'refused', ...base, code: (pushed && pushed.code) || 'PUSH_NOT_SAVED', rules: pushed && pushed.rules }, 'failure', { value: pushed && pushed.failure });
   // Still unknown whatever came back (the receipt and the hold stay), but the push's own failure is kept, unlisted, for the stop's words,
   // and what its facts proved and left open (pushChecked's `writeReceipt`), listed, when it has them.
   const writeReceipt = pushed && pushed.writeReceipt ? { writeReceipt: pushed.writeReceipt } : {};
   return Object.defineProperty({ status: 'unknown', ...base, code: (pushed && pushed.code) || 'WRITE_OUTCOME_UNKNOWN', ...writeReceipt }, 'failure', { value: pushed && pushed.failure });
+}
+
+/**
+ * Why a refused create (createThroughPort) was not sent, as ' (<the failure's words>)' to follow the stop's own sentence; '' where nothing more is known. A draft that
+ * was refused as not this build's is said on its own beside it (create-local-draft-changed), so it is not repeated. Another program's words: redacted whole, then cut.
+ */
+function refusedWhy({ failure } = {}) {
+  const text = failure && failure.code !== 'create-local-draft-changed' && typeof failure.message === 'string' ? diagnosticText(failure.message).replace(/\s+/g, ' ').trim() : '';
+  return text ? ` (${text.slice(0, 400)})` : '';
 }
 
 /**
@@ -474,8 +485,13 @@ function createFeatureSettlement({ barrier, markIncomplete, settled, recordBindi
   };
 }
 
+// The file of the local copy of `id` in the workspace, e.g. <workspace>\dashboards\<id>.json, and what a maker does about one that is in the way.
+const DRAFTS = { view: 'views', chart: 'charts', dashboard: 'dashboards' };
+const localCopyFile = (workspaceDir, type, id) => [workspaceDir || '.maker-workspace', DRAFTS[type], `${id}.json`].join(/\\/.test(workspaceDir || '') ? '\\' : '/');
+const discardSteps = (file) => `A build never removes it: put anything you want to keep of it into the spec, delete the file ${file}, then run the same command again`;
+
 module.exports = {
-  withWriteReceipt,
+  withWriteReceipt, localCopyFile, discardSteps,
   canonicalJson,
   intentSha256,
   emptyResult,
@@ -491,7 +507,7 @@ module.exports = {
   projectionBaseline,
   partsDriftVerdict,
   boundIdentity,
-  createThroughPort,
+  createThroughPort, refusedWhy,
   driftVerdict,
   bindsUnchanged,
   pushChecked,

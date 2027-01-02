@@ -40,7 +40,7 @@ const BASIC_CONSTRAINTS = oid('0603551d13');
 
 /**
  * @param {{ dnsNames?: string[] }} [options] more DNS names the certificate is for, beside 127.0.0.1 and localhost: a test that sends
- *   to a service's own host name and routes the connection to a loopback server (scripts/tests/process-socket.test.js)
+ *   to a service's own host name and routes the connection to a loopback server (scripts/tests/hosts/process-socket.test.js)
  * @returns {{ key: string, cert: string, dir: string }} PEM texts, also written to `dir` as key.pem and cert.pem
  */
 function makeTestCertificate({ dnsNames = [] } = {}) {

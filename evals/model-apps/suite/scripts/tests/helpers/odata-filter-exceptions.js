@@ -22,6 +22,9 @@ module.exports = {
   "engine/build/writer/plan.js": { why: "artifactIdentityQuery builds the complete filter with escaped values.", sites: [
     ["SDK","filter:","q.filter"],
   ] },
+  "engine/build/writer/refused-creates.js": { why: "The complete filter of a refused create's name comes from its kind's builder, which quotes the name and the table.", sites: [
+    ["URL","","encodeURIComponent(filter)"],
+  ] },
   "engine/build/writer/security.js": { why: "roleBuClause builds the complete business-unit clause using a GUID.", sites: [
     ["SDK","'","roleBuClause(bu)"],
   ] },
@@ -106,8 +109,14 @@ module.exports = {
   "engine/features/tables/lookup-labels.js": { why: "The complete filter uses odataFilterLiteral for each requested column.", sites: [
     ["URL","","filter"],
   ] },
-  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the rows' own encodes each sample key term using odataLit; the key columns' uses odataFilterLiteral for each name.", sites: [
+  "engine/features/tables/keyed-sample-rows.js": { why: "A complete OR filter, which uses odataGuid for each id.", sites: [
+    ["URL","","[...some.keys()].map((id)=>table.id eq odataGuid(id)).join( or )"],
+  ] },
+  "engine/features/tables/sample-row-reads.js": { why: "A complete OR filter, which encodes each sample key term using odataLit.", sites: [
     ["URL","","filter"],
+  ] },
+  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the key columns' uses odataFilterLiteral for each name; the sample rows' uses odataGuid for each id.", sites: [
+    ["URL","","ids.slice(from,from+size).map((id)=>column eq odataGuid(id)).join( or )"],
     ["URL","","columns.map((c)=>LogicalName eq odataFilterLiteral(c,{preserveSpelling:true})).join( or )"],
   ] },
   "engine/gates/theme-read.js": { why: "Parsed filter metadata: this property does not construct a request.", sites: [

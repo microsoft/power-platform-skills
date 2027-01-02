@@ -1,6 +1,6 @@
 'use strict';
 // app.teardown.plan REPLAYED FROM THE COMMAND LINE'S OWN PLAN, for the proofs that hold the registered operation to it
-// (scripts/tests/teardown-plan-engine.test.js, strict-teardown-plan.test.js, and the app.teardown.plan row of the engine parity eval).
+// (scripts/tests/teardown/teardown-plan-engine.test.js, strict-teardown-plan.test.js, and the app.teardown.plan row of the engine parity eval).
 //
 //   recordPlan(name, { root })   one case of the plan's differential oracle (teardown-plan-oracle.js CASES), run IN PROCESS: the
 //                                kitchen-sink app built into the stateful fake environment (the oracle's seeded GUIDs, so every

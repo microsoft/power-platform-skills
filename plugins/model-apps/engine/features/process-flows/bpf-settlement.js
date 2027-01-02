@@ -47,8 +47,8 @@
 
 const { intentSha256, normalizeGuid, isApproved } = require('../../contract/declared-reconcile.js');
 const { identityFor, reserveChildren } = require('../../contract/creates-catalog.js');
-const { CODES, rootCreateAcknowledged } = require('../../managed/binding-facts.js');
-const { takeUnbound, createCopyGuard, answeredRefusal, coded, completionBytesFor, completionWithin, HASH_BOUND, NAME_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
+const { CODES, rootCreateAcknowledged, createRefused } = require('../../managed/binding-facts.js');
+const { takeUnbound, createCopyGuard, answeredRefusal, refusedCreateWords, coded, completionBytesFor, completionWithin, HASH_BOUND, NAME_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
 const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
 const { bpfDef, bpfFilter, bpfBackingFilter } = require('./bpf-def.js');
@@ -691,8 +691,8 @@ async function settleBpf(hands, input, runFeature = null) {
       if (live.missing) {
         if (live.stranger) throw coded('create-completion-required', `${label}: the workflow ${id} is not this table's process flow; nothing is bound to it`);
         if (failure && answeredRefusal(failure)) {
-          throw coded('create-completion-required', `${label}: the create was refused (${failure.message}) and no row is there now. That answer does not prove the `
-            + `create never started, so it is not sent again from this attempt; a later run reads ${id} again`, { cause: failure });
+          const { attempt, effects } = attemptOf(token);
+          throw coded('create-completion-required', refusedCreateWords(label, id, failure, createRefused(attempt, effects)), { cause: failure });
         }
         throw coded(CODES.pending, `${label}: the create of ${id} has not appeared; it is not sent again, and a later run reads the row again`, { cause: failure });
       }

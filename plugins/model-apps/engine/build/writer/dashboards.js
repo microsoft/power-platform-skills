@@ -193,7 +193,7 @@ async function dashboardsPhase(callInputs, attemptState) {
             dashboard: dash,
             catalog: dashboardCatalog,
             sdk: provision,
-            workspaceScope,
+            workspaceScope, workspaceDir: opts.workspaceDir,
             store,
             barrier: owed.barrier,
             halt: declaredDashboardStop,

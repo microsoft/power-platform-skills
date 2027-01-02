@@ -49,7 +49,7 @@ const { MANAGED_BINDINGS_STORE_METHODS } = require('../ports/managed-bindings-st
 const {
   COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, DECLARATION_MAX_BYTES, CODES, ROW_FAMILIES, ROW_PROOF_SCHEMA, ROOT_KIND, UNCERTAIN, CONSUMER_KEYS, JWT,
   isObj, storeError, invalid, scopeKey, validateDeclaration, declarationChecker, checkCompletionBytes, classifyPersisted,
-  attemptProvenUnsent, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
+  attemptProvenUnsent, createRefused, refusedCreatesOf, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
   publicationRiskApproval, publicationRemedy, blockedPublication,
 } = require('./binding-facts.js');
 
@@ -1549,9 +1549,16 @@ function createManagedBindings(port) {
       return committed;
     }
 
+    // Whether the create of the rule or flow attempt `token` was answered, or lost its answer, and is not proved.
+    const createNoted = (env, token) => env.workflowEffects.some((e) => e.attemptToken === token && e.effect === 'create' && e.state === 'unconfirmed');
+    // A dashboard has no such effect: the attempts whose own create was the last request answered with a refusal. Each send of that create is noted first (noteDashboardCreateDispatch), and takes it out again.
+    const dashboardRefused = new Set();
+
     const handle = {
       get file() { return ctx.full; },
       snapshot() { return snapshotOf(state); },
+      /** Copies of the attempts whose create the service refused (refusedCreatesOf). A healthy store copies nothing. */
+      refusedCreates: () => clone(refusedCreatesOf(state.envelope)),
       /**
        * The create identity each retired lineage takes when it is declared again (see validateIncarnations), as the file
        * was last read or written by this handle: [{ family, key, identity, rootId, epoch }]. Hand it to the create catalog
@@ -1762,6 +1769,8 @@ function createManagedBindings(port) {
           const a = requireAttempt(env, disk, token); spend(token);
           if (!a.sendWindow) return;
           if (epoch !== undefined && (epoch === null ? WORKFLOW_FAMILIES.has(a.family) : a.sendWindow.epoch !== epoch)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt was claimed by another run since this send began; the request is not sent`);
+          // The refused create of a rule, flow or dashboard is not sent again: the publish of the tables, which follows, is not counted, so the record says what was refused (createRefused).
+          if (a.sendWindow.possible === 0 && a.sendWindow.notStarted > 0 && (dashboardRefused.has(token) || createNoted(env, token))) return;
           a.sendWindow.possible += 1;
         }, { key });
       },
@@ -1776,8 +1785,10 @@ function createManagedBindings(port) {
           const a = requireAttempt(env, disk, token); spend(token);
           if (!a.sendWindow || a.sendWindow.possible < 1) throw storeError(CODES.notSettled, 'the managed attempt has no counted send to answer');
           if (epoch !== undefined && (epoch === null ? WORKFLOW_FAMILIES.has(a.family) : a.sendWindow.epoch !== epoch)) throw storeError(CODES.pending, 'the managed attempt was claimed by another run since this send was counted; it stays possibly applied');
+          // A rule's or flow's create is answered here before its effect is noted: after that, the refusal is a later request's, and a lost create never reads as a refused one.
+          if (createNoted(env, token)) return;
           a.sendWindow.possible -= 1;
-          a.sendWindow.notStarted += 1;
+          a.sendWindow.notStarted += 1; if (a.dashboardCreate) dashboardRefused.add(token);
         }, { key });
       },
       /**
@@ -1821,7 +1832,7 @@ function createManagedBindings(port) {
        * POST. Answers { dispatchToken }. Grants no acknowledgement and lowers no count. A refusal leaves the POST unsent.
        */
       noteDashboardCreateDispatch(token, { sendEpoch, bodySha256 } = {}, key) {
-        let dispatchToken = null;
+        let dispatchToken = null; dashboardRefused.delete(token);
         mutate((env, disk, spend) => {
           const a = requireAttempt(env, disk, token);
           spend(token);
@@ -2495,6 +2506,19 @@ function createManagedBindings(port) {
         // As retireUnsentAttempt: only after the durable write does the attempt's own hold end.
         if (barrier) barrier.release(token);
         return { retired: true, effects: removed };
+      },
+      /**
+       * Let go of the attempt `token`, a create the service refused (createRefused), after the caller's fresh read showed nothing of it (build/writer/refused-creates.js):
+       * the attempt and its effects, in one write under the lease. Its key keeps its create id, so the corrected entry is made there. Then its hold ends.
+       */
+      releaseRefusedCreate({ token } = {}) {
+        mutate((env, disk) => {
+          const a = requireAttempt(env, disk, token);
+          if (!createRefused(a, env.workflowEffects) || env.groups.some((x) => x.family === a.family && x.key === a.key)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt is no create the service refused; it is recovered, never released`);
+          env.attempts = env.attempts.filter((x) => x !== a);
+          env.workflowEffects = env.workflowEffects.filter((e) => e.attemptToken !== a.token);
+        });
+        if (barrier) barrier.release(token);
       },
       /**
        * Stop tracking the unfinished configuration attempt `token` of (`family`, `key`), under the maker's exact approval

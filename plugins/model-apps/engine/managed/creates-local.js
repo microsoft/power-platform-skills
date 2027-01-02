@@ -19,6 +19,7 @@
 // spec, then refreshes the local copy on purpose. There is no overwrite approval that skips this check.
 
 const { createStop } = require('../contract/creates-identity.js');
+const { discardSteps } = require('../contract/declared-reconcile.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The refusal category the build already uses for a local copy that differs from the server's (sdk-build.js refuseUnsentCopy).
@@ -63,12 +64,14 @@ async function readLocalCreateState(sdk, type, id) {
  *   a pending local create (a draft at this id the server never acknowledged);
  *   an orphaned baseline, a malformed or unreadable workspace.
  * `advice` replaces what the stop tells the maker to do next (creates-stable-build.js: the order that settles a change still
- * pending in the binding store); by default, to put the change into the spec and refresh the local copy.
+ * pending in the binding store); by default, to put the change into the spec and refresh the local copy. `draft(type, id)` answers the file of a create the server never
+ * acknowledged, named where the stop is about one: once it is deleted nothing of it is left. A synced copy that was edited keeps the default: the SDK still
+ * knows what it last fetched, so a missing file stops here again.
  */
-async function assertCleanContinuation(sdk, type, id, { advice } = {}) {
+async function assertCleanContinuation(sdk, type, id, { advice, draft } = {}) {
   const next = advice || `Put any change you want to keep into the spec, then refresh the local copy of this ${type}. Running the build again without that stops here again`;
-  const stop = (found) => {
-    const err = createStop('create-completion-required', `the local copy of the ${type} ${id} in the workspace ${found}, so the build stopped before it fetched over, reapplied or pushed it; the local copy was kept exactly as it is and this attempt wrote nothing. ${next}`, { create: { kind: type, id } });
+  const stop = (found, then = next) => {
+    const err = createStop('create-completion-required', `the local copy of the ${type} ${id} in the workspace ${found}, so the build stopped before it fetched over, reapplied or pushed it; the local copy was kept exactly as it is and this attempt wrote nothing. ${then}`, { create: { kind: type, id } });
     err.category = UNSENT_EDITS;
     return err;
   };
@@ -85,7 +88,7 @@ async function assertCleanContinuation(sdk, type, id, { advice } = {}) {
     const at = (local.changes || []).map((c) => c && c.pointer).filter((p) => typeof p === 'string' && p).slice(0, 4);
     throw stop(at.length ? `holds edits the server has not seen (${at.join(', ')})` : 'is marked as edited and the server has not seen the edit');
   }
-  if (local.state === 'pending') throw stop('holds a local create the server never acknowledged');
+  if (local.state === 'pending') throw stop('holds a local create the server never acknowledged', draft && !advice ? discardSteps(draft(type, id)) : next);
   throw stop(`cannot be continued from (${local.why || local.state})`);
 }
 

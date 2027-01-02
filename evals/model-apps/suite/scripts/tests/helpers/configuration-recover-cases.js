@@ -1,8 +1,8 @@
 'use strict';
 // The configuration recovery pins, dealt over test files: the command line's (configuration-recovery-pins*.test.js) and the
 // dispatcher's (configuration-recover-dispatch*.test.js). The bare-V8 proofs run them again in a child `node --test` that gives each
-// file 60 s (its --test-timeout, helpers/bare-engine-swap.js); with every dispatcher pin in one file, that file took more than the 60 s
-// on a slow Windows runner and was cut off. Dealt by group, each file runs in under half of it there, and each group's files run bare
+// file 60 s by default (its --test-timeout, helpers/bare-engine-swap.js); the sampled faults still exceeded that limit under load
+// after the split, though the dispatcher took 16–22 s alone. Only that group gets an expanded budget for its real subprocesses. Each group's files run bare
 // in a child and a test file of their own (configuration-recover-bare-v8-<group>.test.js).
 //
 // Here: the case tables the files run (TABLES), which file declares which tests and runs which tables (GROUPS), the guard that the
@@ -117,12 +117,12 @@ const GROUPS = Object.freeze({
 // The recovery pin files that are in scripts/tests now: every one of them must be in exactly one group, so a pin file added (or one
 // split again) is run bare too, and a group naming a file that is gone fails.
 const PIN_FILE = /^configuration-recover(?:y-pins|-dispatch)(?:-[\w-]+)?\.test\.js$/;
-const pinFiles = () => fs.readdirSync(TESTS).filter((name) => PIN_FILE.test(name)).map((name) => name.replace(/\.test\.js$/, ''));
+const pinFiles = () => fs.readdirSync(TESTS, { recursive: true }).map((name) => path.basename(name)).filter((name) => PIN_FILE.test(name)).map((name) => name.replace(/\.test\.js$/, ''));
 const filesOf = (group) => Object.keys(GROUPS[group].files);
 
 // What the split must keep, as problems (empty when it kept all): every pin file in one group, each file declaring the tests its group
 // lists and naming the tables it runs, and every table run by some file. `read(name)` answers a pin file's source.
-function splitProblems({ files = pinFiles(), read = (name) => fs.readFileSync(path.join(TESTS, `${name}.test.js`), 'utf8') } = {}) {
+function splitProblems({ files = pinFiles(), read = (name) => fs.readFileSync(fs.readdirSync(TESTS, { recursive: true }).map((one) => path.join(TESTS, one)).find((one) => path.basename(one) === `${name}.test.js`), 'utf8') } = {}) {
   const { titleIndex } = require('./test-durations-refresh.js');
   const problems = [];
   const listed = Object.keys(GROUPS).flatMap(filesOf);
@@ -161,7 +161,8 @@ function bareGroupProof(group) {
   if (!Object.hasOwn(GROUPS, group)) throw new Error(`configuration-recover-cases: no group ${JSON.stringify(group)}`);
   const { runSwapped } = require('./bare-engine-swap.js');
   const tests = Object.values(GROUPS[group].files).reduce((sum, file) => sum + file.titles.length, 0);
-  const run = runSwapped({ modules: MODULES, suites: filesOf(group) });
+  const budget = group === 'sample' ? { testTimeoutMs: 300000, runTimeoutMs: 360000 } : {};
+  const run = runSwapped({ modules: MODULES, suites: filesOf(group), ...budget });
   assert.equal(run.status, 0, run.out.slice(-4000));
   assert.ok(run.tests >= tests && run.fail === 0, `${run.tests} tests (${tests} expected), ${run.fail} failed`);
 }
