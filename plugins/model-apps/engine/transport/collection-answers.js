@@ -179,13 +179,16 @@ function writtenRows() {
   };
 }
 
+/** What the SDKs of one run know of its forms, views and charts: `<collection>(<id>)` -> its table, and which of them the run wrote. */
+const rowMemory = () => ({ tables: new Map(), written: writtenRows() });
+
 /**
  * `client` with two additions: the table of a form, view or chart that an answer leaves out is filled in where the run knows it, and a PublishXml that would name no table is not sent. Every other request and answer is
- * the client's own: the promise it gave is handed on, so a request this has nothing to do with settles when it always did. An apply puts it over its one client, under both of its SDKs (scripts/host/build-root-bases.js).
+ * the client's own: the promise it gave is handed on, so a request this has nothing to do with settles when it always did. Put over the client of an apply's two SDKs, and of no other (sdk-session.js `rowTables`), with one `memory` for both (scripts/host/build-root-bases.js).
  * @param {object} client - the SDK's HttpClient
+ * @param {ReturnType<typeof rowMemory>} memory
  */
-function nameRowTables(client) {
-  const tables = new Map(), written = writtenRows();
+function nameRowTables(client, { tables, written } = rowMemory()) {
   // A row is its collection and its id: two rows of different kinds may have one id.
   const keyOf = (set, id) => (set && idOf(id) ? `${set}(${idOf(id)})` : '');
   const learn = (set, id, table) => { if (keyOf(set, id) && typeof table === 'string' && !namesNone(table)) tables.set(keyOf(set, id), table.trim().toLowerCase()); };
@@ -248,4 +251,4 @@ function nameRowTables(client) {
   });
 }
 
-module.exports = { nameRowTables, WRITTEN_ROWS, requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE, TABLE_LIST_READ, tablesUnreadableMessage };
+module.exports = { nameRowTables, rowMemory, WRITTEN_ROWS, requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE, TABLE_LIST_READ, tablesUnreadableMessage };

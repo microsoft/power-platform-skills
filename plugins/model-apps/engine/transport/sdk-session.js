@@ -17,7 +17,7 @@
 //   table lists   engine/transport/collection-answers.js: the read of the environment's table list must answer a list. The SDK's findTables()
 //                 used to read a 2xx with no `value` list - a sign-in or proxy page, `{}`, `null` - as "no tables", and every caller turns "no
 //                 tables" into a conclusion (a table is missing, create it; nothing clashes; delete it). The bundled SDK now refuses such an answer
-//                 itself, but as a ConnectionError with no word of what to do; this answers first with TABLES_UNREADABLE and its remedy.
+//                 itself, but as a ConnectionError with no word of what to do; this answers first with TABLES_UNREADABLE and its remedy. Beside it, for an apply's SDKs alone (`rowTables`, nameRowTables): the known table of each form, view and chart.
 //   app header    engine/transport/app-header-writes.js: a PATCH of an app module row whose name or description is not a string - through `patch`,
 //                 `patchRaw`, or in a change set sent raw - is refused before it is sent (APP_HEADER_NOT_PLAIN_TEXT). The SDK's push of an app writes
 //                 every text its copy holds whenever its own comparison read cannot be made, so the request is the last place to stop one.
@@ -49,7 +49,7 @@
 // as the retired SDK's one object; the decorator above decorates that object's factory.
 
 const { guardPageNesting } = require('../support/page-nesting.js');
-const { guardTableLists } = require('./collection-answers.js');
+const { guardTableLists, nameRowTables } = require('./collection-answers.js');
 const { guardAppHeaderWrites } = require('./app-header-writes.js');
 const { scrubStoredText } = require('./stored-text-scrub.js');
 const { keepSensitiveConfigurationInMemory, legacyCopyWarning, holdAppRecords, HOLD_APP_RECORD, APP_SENT_RECORD } = require('./sensitive-configuration.js');
@@ -147,7 +147,7 @@ function createSessionDecorator(host) {
 
   function decorate(create) {
     return (options) => {
-      const { connectivity, themeReads, ...forSdk } = options || {};
+      const { connectivity, themeReads, rowTables, ...forSdk } = options || {};
       const made = { typescript: () => guardPageNesting(loadCompiler(), makeError), ...forSdk };
       let themeGuard = null;
       let theme = null;
@@ -156,7 +156,7 @@ function createSessionDecorator(host) {
         theme = loadThemeReads();
         made.httpClient = themeGuard = theme.guardAppThemeReads(made.httpClient, makeError);
       }
-      if (made.httpClient) made.httpClient = guardTableLists(made.httpClient, makeError);
+      if (made.httpClient) made.httpClient = guardTableLists(rowTables ? nameRowTables(made.httpClient, rowTables) : made.httpClient, makeError);
       if (made.httpClient) made.httpClient = guardAppHeaderWrites(made.httpClient, makeError, { parseUrl });
       if (made.workspaceStorage) {
         const own = made.workspaceStorage;

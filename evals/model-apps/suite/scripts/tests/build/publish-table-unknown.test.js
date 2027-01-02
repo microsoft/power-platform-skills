@@ -10,7 +10,7 @@ const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('../helpers/lifecycle-harness.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-const { nameRowTables, WRITTEN_ROWS } = require(path.join(PLUGIN_ROOT, 'engine', 'transport', 'collection-answers.js'));
+const { nameRowTables, rowMemory, WRITTEN_ROWS } = require(path.join(PLUGIN_ROOT, 'engine', 'transport', 'collection-answers.js'));
 
 const { createMakerSdk } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'maker-sdk.js'));
 
@@ -29,10 +29,10 @@ async function world(answerOf) {
     if (req.method === 'POST' && pathOf(req) === '/PublishXml' && entitiesOf(req).some((name) => !name || name === 'none')) return json(400, NOT_FOUND);
     return (await answerOf(req, org)) || org.request(req);
   };
-  // As an apply makes its two SDKs (scripts/host/build-root-bases.js makeApplyBases): one layer over the run's one client.
-  const layers = new WeakMap();
-  const over = (client) => { if (!layers.has(client)) layers.set(client, nameRowTables(client)); return layers.get(client); };
-  const harness = createLifecycleHarness({ ...org, request }, makeTempDir('publish-none-'), { createMakerSdk: (options) => createMakerSdk({ ...options, httpClient: over(options.httpClient) }), observer: { line: (kind, text) => { if (kind === 'warn') printed.push(text); } } });
+  // As an apply makes its two SDKs (scripts/host/build-root-bases.js makeApplyBases): one memory for both, and one for each run.
+  const memories = new WeakMap();
+  const memoryOf = (client) => { if (!memories.has(client)) memories.set(client, rowMemory()); return memories.get(client); };
+  const harness = createLifecycleHarness({ ...org, request }, makeTempDir('publish-none-'), { createMakerSdk: (options) => createMakerSdk({ ...options, rowTables: memoryOf(options.httpClient) }), observer: { line: (kind, text) => { if (kind === 'warn') printed.push(text); } } });
   return { org, build: async (spec, options = {}) => {
     sent = [];
     printed = [];
