@@ -509,18 +509,15 @@ test('a create under its turn, run again with no usable record of its compiled o
   assert.deepStrictEqual(seen.missing.slice(0, -1), seen.kept.slice(0, -1));
 });
 
-test('a create under a turn whose placement alone is left stops over a replaced compiled output that is not live, and goes on over one that is', async () => {
+test('a create under a turn whose placement alone is left stops over a replaced compiled output too: its marker does not say which is left', async () => {
   const env = world();
   env.fault = { at: 'app', applied: false };
   failed(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
   assert.strictEqual(readMarker(env.file).unfinished, 'place');
   CHANGES['the compiled output alone'].make(env, env.page());
+  env.server.otherWorkspacePublishes(env.page()); // live as well, so the page itself has nothing left to publish
   env.sent = [];
   stopsOver(env, await env.upload(...PLACED, ...TABLE, '--turn-id', TURN), 'compiled output');
-  env.server.otherWorkspacePublishes(env.page()); // live as well, so the page itself has nothing left to publish, and nothing of theirs is written over
-  const layers = layersOf(env, env.page());
-  ok(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
-  assert.deepStrictEqual([env.sent, layersOf(env, env.page())], [['publish app'], layers]);
 });
 
 const TOO_MANY = { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } };
@@ -661,7 +658,7 @@ test('--overwrite-deployed over a page whose compiled output is gone compiles it
   }
 });
 
-test('a page whose placement was left, finished in Maker: the stop said that the same command then finishes the turn', async () => {
+test('a page whose placement was left, finished in Maker and with add-to-app: the stop said that the same command then finishes the turn', async () => {
   const env = world();
   const run = () => env.upload(...PLACED, ...TABLE, '--turn-id', TURN);
   env.fault = { at: 'app', applied: false };
@@ -671,6 +668,7 @@ test('a page whose placement was left, finished in Maker: the stop said that the
   const said = stopsOver(env, await run(), 'compiled output');
   assert.match(said, / After that, this command, run again under its turn id, finishes the turn\./);
   env.server.otherWorkspacePublishes(env.page());
+  stopsOver(env, await run(), 'compiled output'); // published alone, it is not kept
   ok(await commandMain(['add-to-app', ...commandIn(said, 'add-to-app')], env.deps));
   assert.ok(env.app.state.publishedXml.includes(env.page()));
   env.sent = [];
@@ -1359,7 +1357,7 @@ test('an update whose answer is lost records what it sent beside what was known,
   const before = known(env);
   const lose = async (...args) => { env.fault = LOST; assert.strictEqual(failed(await env.upload('--page-id', env.page(), ...args)).code, 'PUSH_OUTCOME_UNKNOWN'); };
   await lose('--model', 'model-b');
-  const sent = { source: readMarker(env.file).deployedSha256, settings: { ...before, ...marksOf({ model: 'model-b' }) } };
+  const sent = { source: readMarker(env.file).deployedSha256, settings: { ...before, ...marksOf({ model: 'model-b' }) }, runtime: require('node:crypto').createHash('sha256').update(env.server.rowText(env.page(), 'src/pages/page.compiled')).digest('hex') };
   assert.deepStrictEqual([known(env), readMarker(env.file).settingsSent], [before, [sent]]);
   // The page holds the lost write, so the same command writes nothing; its answer settles it.
   env.sent = [];
@@ -2086,6 +2084,7 @@ test('the next edit after an update whose answer was lost goes on from it; what 
 for (const [what, change] of Object.entries({
   'a setting': (env) => THEIR_MODEL.make(env, env.page()),
   'the code': (env) => env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs')),
+  'the compiled output': (env) => CHANGES['the compiled output alone'].make(env, env.page()),
 })) {
   test(`after an update whose answer was lost, ${what} someone changed since still stops the same command and the next edit`, async () => {
     for (const run of [(env) => env.again(), (env) => edits(env.edit('Stock, next'))]) {
@@ -2104,7 +2103,12 @@ test('the same code saved by someone without such a write on record is not taken
 });
 
 // A run with nothing to write over a page someone changed and published: what is saved is live, and nothing of theirs is written over. Off (the published copy not looked at before the stop): it stops for nothing.
-for (const turn of [[], ['--turn-id', TURN]]) for (const [what, { make, said }] of Object.entries(CHANGES).filter(([, change]) => change !== CHANGES['a table they removed'])) {
+const LIVE_CHANGES = {
+  'the model they set': { ...THEIR_MODEL },
+  'tables they removed, which compiles the page again': { make: (env, page) => { TABLES.make(env, page); CHANGES['the compiled output alone'].make(env, page); }, said: 'data sources, compiled output' },
+};
+// Under a turn that gives no tables, others on the page make the command another request (host/page-turn-intent.js), which is refused before this.
+for (const turn of [[], ['--turn-id', TURN]]) for (const [what, { make, said }] of Object.entries(LIVE_CHANGES).filter(([, change]) => !turn.length || change.said === 'model')) {
   test(`${what}, published by someone after an update whose publish failed${turn.length ? ', under a turn' : ''}: a run with nothing to write goes on, and only then`, async () => {
     const env = world();
     ok(await env.upload(...PLACED, ...TABLE));
@@ -2185,3 +2189,20 @@ test('two settings to leave out are named as two, and the command that leaves th
   ok(await env.again());
   assert.deepStrictEqual([liveConfig(env).dataSources, liveConfig(env).model, /Stock, next/.test(liveSource(env))], [[], 'their-model', true]);
 });
+// What was sent is saved and does not run. Off (the compiled output taken for a setting): the run reports an edit done that nobody sees.
+for (const what of ['the compiled output alone', 'the model and the compiled output']) {
+  test(`${what}, published by someone after an update or a create whose publish failed, still stops a run with nothing to write`, async () => {
+    for (const created of [false, true]) {
+      const env = world();
+      if (!created) { ok(await env.upload(...PLACED)); env.edit(); }
+      env.fault = { at: 'page', applied: false };
+      const run = () => env.upload(...(created ? PLACED : []), ...(created && !env.page() ? [] : ['--page-id', env.page()]));
+      failed(await run());
+      CHANGES[what].make(env, env.page());
+      env.server.otherWorkspacePublishes(env.page());
+      env.sent = [];
+      assert.deepStrictEqual([failed(await run()).code, env.sent], ['deployed-changed', []]);
+      ok(await env.upload(...(created ? PLACED : []), '--page-id', env.page(), '--overwrite-deployed'));
+    }
+  });
+}

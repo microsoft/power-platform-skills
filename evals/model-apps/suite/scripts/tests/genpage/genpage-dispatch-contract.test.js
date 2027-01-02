@@ -649,7 +649,7 @@ test('the genpage skill gives the advice for a page write whose answer was lost,
   assert.match(skill, /\*\*`"outcome": "nothing"`\*\* — nothing was written \(the SDK refused before it sent anything, or the service rejected the whole change set\): fix what the message names and run the command again\./);
   // An update that may have landed is compared with the file first, through the base marker.
   assert.match(skill, /\*\*An update with `"outcome": "unknown"`\*\* "MAY HAVE LANDED" and is not sent again\. Compare the deployed page with your file first: `node "\$\{PLUGIN_ROOT\}\/scripts\/genpage-base\.js" check --env '<org-url>' --app-id '<app-id>' --page-id '<page-id>' --file '<working-dir>\/<file>\.tsx'`/);
-  assert.match(skill, /`"contentSame": true` means the update landed: do not upload it again/);
+  assert.match(skill, /`"contentSame": true` means the update landed: run the same command again — it takes the page for its own, writes nothing and publishes what was saved\. When it stops with `deployed-changed`, a setting was changed since, or this machine has no record of the update: treat it as that refusal above\./);
   assert.match(skill, /`"deployed": "unchanged"` means it did not land, and re-running the update is safe\./);
   // A create that may have landed is looked for by its id before it is made again: a second run would mint a second page.
   assert.match(skill, /\*\*A create with `"outcome": "unknown"`\*\* is an \*uncertain\* create: its message says to look for the page by its `pageId` before creating it again, and it is never run again until that is done — a second run mints a second page\./);

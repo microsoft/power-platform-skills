@@ -48,4 +48,4 @@ function codeFileOf(flags, fail) {
   return path.resolve(String(flags['code-file']));
 }
 
-module.exports = { recordFinished, andFinish, codeFileOf };
+module.exports = { andFinish, codeFileOf };

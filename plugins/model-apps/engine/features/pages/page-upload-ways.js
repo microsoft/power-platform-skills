@@ -157,8 +157,8 @@ function changedPageWays(error, { flags, pageId, solution, placing, replaceable,
   const leaveOut = flagsGiving(error.leaveOut, flags);
   const out = leftOut(error.conflicts || [], flags);
   const keep = owed ? `, and then run ${keepCommand(flags, pageId)}, which lets your next upload start from the page as it is then${out ? `: make that one with ${out}, or it writes over what you kept` : ''}` : '';
-  // Once the change is kept, the command finishes its turn only when it has nothing to write (`error.idle`, for a page that is then live as it is saved): with an edit it writes over what was kept, and one the page's history holds stops again (`applied`).
-  const turn = !flags['turn-id'] ? '' : error.idle && !error.turnOpen ? ' After that, this command, run again under its turn id, finishes the turn.' : !owed || error.applied ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.'
+  // Once the change is kept, the command finishes its turn only when it has nothing to write (`error.idle`, for a page that is then live as it is saved), or when add-to-app recorded the page as finished with that change: with an edit it writes over what was kept, and one the page's history holds stops again (`applied`).
+  const turn = !flags['turn-id'] ? '' : (error.idle || (error.nothingToWrite && placing)) && !error.turnOpen ? ' After that, this command, run again under its turn id, finishes the turn.' : !owed || error.applied ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.'
     : error.edits || error.turnOpen ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.'
       : ' After that, this command, run again under its turn id, finishes the turn.';
   const without = [...leaveOut, ...(flags['turn-id'] ? ['turn-id'] : [])].map((flag) => `--${flag}`).join(' and ');

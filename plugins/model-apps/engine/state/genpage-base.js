@@ -29,7 +29,7 @@ const UNFINISHED = new Set(['publish', 'place']);
 // `settings` is what this maker knows of the page's settings (page-content-marks.js SETTINGS): a hash of each as they last GAVE it to an upload or DOWNLOADED it, null for one known to be
 // empty. A setting that is not there is one nothing is known of, as in the marker of an earlier release, which has no `settings`. It is never what the page was merely found to hold, which may be
 // someone else's, but for a page its maker keeps as it is (keepPage). A value that cannot be read is no page's (readSettings). An earlier release ignores the key, and drops it with the next marker it writes.
-// `settingsSent`, beside it: for each update sent whose outcome nobody learned, { source, settings }, the page as that write leaves it. An upload writes a page in one change set, so only a
+// `settingsSent`, beside it: for each update sent whose outcome nobody learned, { source, settings, runtime }, the page as that write leaves it (`runtime`, its compiled output, where the SDK could still say it). An upload writes a page in one change set, so only a
 // page that holds that very source can be that write's. An entry that cannot be read vouches for nothing and is left out; the next answered write drops them all.
 //
 // A page an earlier release deployed through pac carries a UTF-8 BOM and a final CRLF that pac's
@@ -76,7 +76,7 @@ const unfinishedOf = (marker) => (marker && UNFINISHED.has(marker.unfinished) ? 
 
 const settingsOf = ({ settings, settingsSent } = {}) => {
   const sent = (Array.isArray(settingsSent) ? settingsSent : []).filter((write) => write && SHA256_RE.test(write.source) && write.settings && typeof write.settings === 'object')
-    .map((write) => ({ source: write.source, settings: readSettings(write.settings) }));
+    .map((write) => ({ source: write.source, settings: readSettings(write.settings), ...(SHA256_RE.test(write.runtime) ? { runtime: write.runtime } : {}) }));
   return { ...(settings === undefined ? {} : { settings: readSettings(settings) }), ...(sent.length ? { settingsSent: sent } : {}) };
 };
 

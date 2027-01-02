@@ -72,9 +72,11 @@ function settingsOfConfig(text) {
 }
 
 // The base marker `marker` with the page as it is now (`page`, `source` its hash) known as this maker's own, or null. An ordinary update that got no answer is on record there (`settingsSent`): a page that
-// holds that write's source and every setting known of it is the page that write left, so it arrived (`arrived`). With one of them otherwise, someone changed the page after it, or alone.
+// holds that write's source, its compiled output and every setting known of it is the page that write left, so it arrived (`arrived`). With one of them otherwise, or a compiled output that is not on
+// record, someone may have changed the page after it, or alone.
 function ownLostWrite(marker, page, source) {
-  const write = (marker.settingsSent || []).find((sent) => sent.source === source && Object.entries(settingsMarks(page, Object.keys(sent.settings))).every(([key, mark]) => mark === sent.settings[key]));
+  const { runtime } = contentMarks(page);
+  const write = (marker.settingsSent || []).find((sent) => sent.source === source && sent.runtime !== undefined && sent.runtime === runtime && Object.entries(settingsMarks(page, Object.keys(sent.settings))).every(([key, mark]) => mark === sent.settings[key]));
   return write ? { ...marker, deployedSha256: source, settings: write.settings, arrived: true } : null;
 }
 

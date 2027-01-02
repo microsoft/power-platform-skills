@@ -1290,7 +1290,7 @@ function createGenpageBackend(host) {
         let pushed = await pushThroughThrottle(sdk, id, await pushOnce(sdk, id), waited, budget, `generative page ${who()}`);
         if (waited.length) warnings.push(throttleNote(`generative page ${who()}`, waited));
         for (let send = 1; !pushed.saved; send += 1) {
-          if (pushed.final) throw finalPushError(pushed.error, `generative page ${who()}`, id, 'updating it');
+          if (pushed.final) throw Object.assign(finalPushError(pushed.error, `generative page ${who()}`, id, 'updating it'), known && await finishingPage().outputSent(sdk, id, baseline, sha256Of));
           // The one outcome that is known: the first send is the only one so far, and it wrote nothing. A version conflict is that when it is the first -
           // the SDK compared the page's version tokens before it wrote anything and found them moved - and so is a refusal or a 4xx. Every later failure
           // is read first: a send whose answer was lost is still open, it can reach the service after this send, a refusal of the resend or a page

@@ -75,11 +75,14 @@ function changedSinceSent(held, page, pageId, hash) {
 }
 
 // The same for a run that has nothing to write (`idle`): a page that is live as it is saved holds nothing that run would write over, or put live unseen, so it goes on. Only a page that would stop it is
-// asked about (`live`), and one that cannot be read stops as it is. Answers the sentence that says what stayed, in a list, for the run's warnings.
-async function changedAndNotLive(held, page, pageId, hash, idle, live) {
+// asked about (`live`), and one that cannot be read stops as it is. So does a page whose compiled output is not that run's, unless its tables were changed too, which compiles it again: what was sent
+// is saved there and does not run, and the run would report it done. Answers the sentence that says what stayed, in a list, for the run's warnings.
+async function changedAndNotLive(held, page, pageId, hash, nothingToWrite, live) {
   try { changedSinceSent(held, page, pageId, hash); } catch (error) {
-    if (!idle || !await live().catch((unread) => { if (unread && unread.name === 'AbortError') throw unread; return false; })) throw Object.assign(error, { idle });
-    return error.differing.length ? [`page ${pageId} keeps the ${error.differing.join(' and the ')} someone changed since the run that wrote it: that is live already, and nothing was written over it`] : [];
+    const changed = error.conflicts;
+    const idle = nothingToWrite && changed.length > 0 && (!changed.includes('runtime') || changed.includes('dataSources'));
+    if (!idle || !await live().catch((unread) => { if (unread && unread.name === 'AbortError') throw unread; return false; })) throw Object.assign(error, { idle, nothingToWrite });
+    return [`page ${pageId} keeps the ${error.differing.join(' and the ')} someone changed since the run that wrote it: that is live already, and nothing was written over it`];
   }
   return [];
 }
@@ -97,6 +100,15 @@ async function outputToSend(sdk, pageId, hash, refused) {
   const { payload } = await sdk.preparePush('genPage', pageId).catch((error) => { throw refused(error); });
   const { content } = payload.files.find((file) => file.name.includes('page.compiled'));
   return content.status === 'retain' ? { kept: true } : { runtime: hash(decodeBase64(content.data)) };
+}
+
+// The compiled output an update sent, asked of the SDK once the send ended without an answer: nothing has read the page since, so the SDK still holds what it sent. `runtimeSent`, for the upload to put on
+// record with the write; nothing when it cannot be told, and the page is then not known by that write.
+async function outputSent(sdk, pageId, baseline, hash) {
+  try {
+    const { kept, runtime } = await outputToSend(sdk, pageId, hash, (error) => error);
+    return { runtimeSent: kept ? contentMarks(baseline, hash).runtime : runtime };
+  } catch { return {}; }
 }
 
 // Right before such a run sends its staged edits: an update whose publish is owed is held to what it writes, and `onSend` is told the marks of the page as this write leaves it:
@@ -238,4 +250,4 @@ function removalPublishFailure(published, saved, { appId, pageId }) {
   { code: owed ? 'publish-owed' : 'GENPAGE_APP_PUBLISH_FAILED', ...(owed ? { cause: published.cause } : {}), saved: true, appId, pageId });
 }
 
-module.exports = { turnOnRecord, contentMarks, heldToCompared, heldToKnown, heldBy, changedSinceSent, changedAndNotLive, remakes, beforeSend, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };
+module.exports = { turnOnRecord, contentMarks, heldToCompared, heldToKnown, heldBy, changedSinceSent, changedAndNotLive, remakes, outputSent, beforeSend, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };

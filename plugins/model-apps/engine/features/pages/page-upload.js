@@ -570,7 +570,7 @@ async function deploy(context) {
     if (e && e.sourceSaved) return done(false, { ...sourceChanged(e.sourceSaved), outcome: e.outcome, ...(turnId ? { turnId } : {}) });
     let unrecorded = '';
     if (known.pageId && e && e.outcome === 'unknown') try {
-      base.writeMarker(flags['code-file'], { ...known, recordedAt: undefined, ...(sending ? { later: withOne(known.later, sending) } : {}), settingsSent: withOne(known.settingsSent, { source: base.pageHash(checkedText), settings }) });
+      base.writeMarker(flags['code-file'], { ...known, recordedAt: undefined, ...(sending ? { later: withOne(known.later, sending) } : {}), settingsSent: withOne(known.settingsSent, { source: base.pageHash(checkedText), settings, ...(e.runtimeSent ? { runtime: e.runtimeSent } : {}) }) });
     } catch (w) { unrecorded = notOnRecord(w, flags, id); }
     const changed = e && (e.code === 'deployed-changed' || e.renamed) && Array.isArray(e.differing);
     const said = { flags, pageId: id, solution: joins, placing, draft, owed: Boolean(owedMarker) };
