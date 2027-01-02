@@ -104,7 +104,8 @@ if (require.main === module) {
     const name = path.basename(file);
     if (Buffer.byteLength(md) > JUDGE_MAX_BYTES && file !== OUT) { console.error(`${name} is ${Buffer.byteLength(md)} bytes; keep it under ${JUDGE_MAX_BYTES} so a judge reads it in one call.`); process.exit(1); }
     if (check) {
-      const cur = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      // A Windows checkout (core.autocrlf) has \r\n where render() makes \n: that is no change of the file.
+      const cur = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : '';
       if (cur !== md) { console.error(`${name} is stale. Run: node scripts/lib/design-grade/render-rubric.js`); stale = true; } else console.log(`${name} is up to date.`);
     } else {
       fs.writeFileSync(file, md);
