@@ -261,3 +261,16 @@ for (const kind of ['rule', 'bpf', 'dashboard']) {
     assert.equal((await followed(world, 'corrected')).exitCode, 0);
   });
 }
+
+test('a dashboard create is called refused only where the answer itself was a refusal: a 5xx, or no answer, says nothing of that', () => {
+  const { rateLimitedWords } = require('../../../../../../plugins/model-apps/engine/features/dashboards/dashboard-create-reopen.js');
+  const ID = '0d0d0d0d-1111-4111-8111-111111111111';
+  // A record that proves the create unsent, as after a refusal: what failed now need not be that create.
+  const pending = { family: 'dashboard', key: 'board', token: 't', baseGeneration: null, phase: 'sending', root: { id: ID }, expected: { baseObservation: null, baseProofSha256: null }, savedObservation: null,
+    sendWindow: { possible: 0, notStarted: 1, epoch: 1 }, dashboardCreate: { rootId: ID, draftSha256: 'a'.repeat(64), dispatchToken: 'd', sendEpoch: 1, acknowledged: false } };
+  const said = (failure) => rateLimitedWords(failure, 'board', ID, pending, []);
+  for (const failure of [Object.assign(new Error('Server error'), { statusCode: 500 }), new Error('socket hang up'), undefined]) assert.equal(said(failure), null, String(failure));
+  const refused = said(Object.assign(new Error('The label is not set'), { statusCode: 400 }));
+  assert.equal(refused.refused, true);
+  assert.match(refused.words, /^Dataverse refused the create of dashboard 'board' \(The label is not set\)\. Correct the entry, or take it out of the spec, and run the build again/);
+});

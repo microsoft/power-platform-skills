@@ -71,7 +71,7 @@ async function reopenedDraft(s, id, { committed, pending, effects }) {
 function rateLimitedWords(failure, key, id, pending, effects) {
   const answer = answerBeneath(failure);
   const limited = rateLimitedCreate(answer, KIND, key, id);
-  if (!limited && provenRefusedCreate(pending, effects, key, guid(id))) {
+  if (!limited && answer && answer.statusCode >= 400 && answer.statusCode < 500 && provenRefusedCreate(pending, effects, key, guid(id))) {
     return { refused: true, words: `Dataverse refused the create of dashboard '${key}' (${answer && answer.message}). Correct the entry, or take it out of the spec, and run the build again: it reads ${id} first, and goes on when nothing of it is there.` };
   }
   if (!limited || !limited.refused || provenRefusedCreate(pending, effects, key, guid(id))) return limited;
