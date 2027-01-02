@@ -1463,7 +1463,8 @@ restores (one the store proves this field's build created). The only value is `"
   build never removes a local draft, not even its own: a create that was refused or lost its answer keeps
   the draft it made and stops with `create-local-draft-kept`, and the next build stops as above. Only a view
   whose create was never sent, such as when the connection was lost before it, is created by the same command
-  again, as long as neither the spec nor the draft was changed. In every other case its
+  again, as long as neither the spec nor the draft was changed. Where Dataverse refused the create and a fresh read shows nothing
+  of it, the next build names the one file to delete, and the same command then goes on. In every other case its
   change is still pending, and it is proved only against the declaration it was prepared from, so settle
   it in this order (a changed declaration first stops with `create-completion-required` and keeps it
   pending):

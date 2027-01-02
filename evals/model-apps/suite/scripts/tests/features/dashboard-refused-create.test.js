@@ -143,12 +143,13 @@ test('a refused dashboard create whose copy is edited after the rerun read it is
 });
 
 // A refusal the store does not prove unsent keeps the uncertainty: the build neither continues the create nor rewrites the store.
-// A store written before such refusals were noted holds them as still possible, and so does one with an earlier send no refusal
-// accounts for: each offers the existing adoption path. A window at zero with no note proves nothing either: today's stop.
+// A store written before such refusals were noted holds them as still possible: it offers the existing adoption path. One with a refusal and a send that no
+// refusal accounts for looks as 2.32.0 leaves every refused dashboard, whose table it published afterwards: where fresh reads show nothing of it, the one file is
+// named (build/refused-create-way-out.test.js follows that). A window at zero with no note proves nothing either: today's stop.
 const draftText = (id) => `the workspace copy of dashboard "${L.KEY}" is this build's create draft for ${id}. The build could not confirm that create, so it may have been carried out; no second create was sent. Keep the workspace copy and check dashboard ${id}; if it is the dashboard you want, run the build again with --authorize "adopt:dashboard:${L.KEY}" to adopt it`;
 const NOT_PROVED = [
   ['written before refusals were noted', { possible: 3, notStarted: 0 }, draftText],
-  ['with an earlier send no refusal accounts for', { possible: 1, notStarted: 2 }, draftText],
+  ['with an earlier send no refusal accounts for', { possible: 1, notStarted: 2 }, (id) => `${id}.json, then run the same command again. It goes on from there, with the entry corrected or as it is`],
   ['at zero with no note', { possible: 0, notStarted: 0 }, () => `the workspace copy of dashboard "${L.KEY}" holds edits that were never sent`],
 ];
 const decided = (folder, id) => { const s = L.bindingStore(folder); return provenRefusedCreate(s.attempts[0], s.workflowEffects.filter((e) => e.family === 'dashboard'), L.KEY, id); };

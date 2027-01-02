@@ -86,7 +86,7 @@ async function letGoOfCreate({ store, client, attempt }) {
   return '';
 }
 
-// The entry of today's spec that declares the attempt, or undefined; and `other`, the other entry that makes a rule or flow of its name on its table, if any:
+// The entry of today's spec that declares the attempt, or undefined; and `other`, the other entry that makes a rule or flow of its name on its table, or a dashboard of its name, if any:
 // a plain one, or a declared one with a key of its own. It would be made under another id.
 function entryOf(spec, attempt) {
   const { family, key } = attempt;
@@ -101,7 +101,7 @@ function entryOf(spec, attempt) {
   }[family]();
   const entry = (list || []).find((x) => isDeclared(x) && keyOf(x) === key);
   const { name, table } = namedBy(attempt);
-  return { entry, other: (list || []).find((x) => x !== entry && lc(x.entity) === table && lc(x.name) === lc(name)) };
+  return { entry, other: (list || []).find((x) => x !== entry && (family === 'dashboard' || lc(x.entity) === table) && lc(x.name) === lc(name)) };
 }
 // Whether this view create was refused by the service protection limits (429) and the workspace has the record of it, readable or not: while its entry is
 // declared, the next build sends the same create again by that record, with steps of its own (engine/managed/stable-view-refusal.js).
@@ -131,15 +131,18 @@ async function releaseRefusedCreates(run, refused) {
     const { noun, drafts } = KINDS[family];
     // The maker's copy of a refused dashboard create is taken up again as it is while its entry is unchanged (dashboard-create-reopen.js).
     const { entry, other } = entryOf(spec, attempt);
-    // A rule or flow an older version left need not say which of its requests was refused (`exact`, binding-facts.js createRefused). Its first create may still arrive,
-    // and is made only once as long as its id is kept: so not while another entry of its name would be made under an id of its own. A plain entry meets the
-    // stop of the phase, which holds its name and says what to do (run-artifacts.js holdRemovedWorkflowAttempts); a declared one is stopped here.
-    if (!entry && !exact && (other || attempt.sendWindow.epoch > 1)) {
-      if (!other || other.reconcile !== 'declared') continue;
-      const message = `declared ${noun} "${key}": an earlier build's create of it is still waiting to be proved, and the spec now has the same ${noun} under another key, which could make it twice. Put its entry back under the key it had and run the build again; once that build settles it, the key can be changed`;
+    // A rule, flow or dashboard an older version left need not say which of its requests was refused (`exact`, binding-facts.js createRefused). Its first create may still arrive,
+    // and is made only once as long as its id is kept: so not while another entry of its name would be made under an id of its own. A plain rule or flow meets the
+    // stop of the phase, which holds its name and says what to do (run-artifacts.js holdRemovedWorkflowAttempts); any other is stopped here. A dashboard's attempt
+    // goes on in a later epoch only where nothing of the earlier ones was carried out, so its epoch says nothing.
+    const dashboard = family === 'dashboard';
+    if (!entry && !exact && (other || (!dashboard && attempt.sendWindow.epoch > 1))) {
+      const plain = other && other.reconcile !== 'declared';
+      if (!other || (plain && !dashboard)) continue;
+      const message = `declared ${noun} "${key}": an earlier build's create of it is still waiting to be proved, and the spec now has the same ${noun} ${plain ? 'without "reconcile": "declared"' : 'under another key'}, which could make it twice. Put its entry back as "reconcile": "declared" under the key it had, run the build again, and keep that key: a build does not move a ${noun} it has made to another key`;
       throw run.managedStop('preflight', `declared ${noun} "${key}"`, 'managed-not-settled', { cause: refusal(message, { code: 'managed-not-settled' }) });
     }
-    if (family === 'dashboard' && unchangedDashboard(entry, attempt)) continue;
+    if (dashboard && exact && unchangedDashboard(entry, attempt)) continue;
     if (entry && rateLimitedView(run.ports.stores.refusedViewCreates, store, attempt)) continue;
     const absent = client ? await absentCreate({ store, client, attempt }) : { kept: 'no client' };
     if (absent.kept) continue;
@@ -151,7 +154,7 @@ async function releaseRefusedCreates(run, refused) {
     const was = `Dataverse refused the create of the declared ${noun} "${key}" in an earlier build, and a fresh read shows that nothing of it exists in the environment`;
     if (entry && !clean) {
       const message = `${was}. What is left is its local draft, which a build never removes: put anything you want to keep of it into the spec, delete the file ${file}, then run the same command again. It goes on from there, with the entry corrected or as it is`;
-      if (family === 'dashboard') throw run.managedStop('preflight', `declared dashboard "${key}"`, 'create-completion-required', { cause: Object.assign(refusal(message, { code: 'create-completion-required' }), { orderedSteps: true }) });
+      if (dashboard) throw run.managedStop('preflight', `declared dashboard "${key}"`, 'create-completion-required', { cause: Object.assign(refusal(message, { code: 'create-completion-required' }), { orderedSteps: true }) });
       advice.set(`${family}\0${key}`, message);
       continue;
     }

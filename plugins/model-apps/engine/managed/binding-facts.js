@@ -373,13 +373,15 @@ function resumableCreate(group, a, effects) {
  * A rule or flow an older version left can have `possible` above 0, e.g. { possible: 5, notStarted: 1 }: it counted what its run sent after it stopped as well
  * (the publishes of its tables), so its record says which of them was refused only where the create's own effect does (`definitely-unsent`). `exact` is that,
  * or a count that leaves nothing open. A create made under the same id can not double a late first one; a caller that would let its name have another id
- * keeps one that is not exact (refused-creates.js). Answers null, or { exact }.
+ * keeps one that is not exact (refused-creates.js). A dashboard an older version left is the same, e.g. { possible: 1, notStarted: 1 }: its receipt says that the
+ * create left and was not acknowledged, and not which request was refused. Answers null, or { exact }.
  */
 function createRefused(a, effects) {
   if (!a || a.phase !== 'sending' || a.baseGeneration !== null || !a.expected || a.expected.baseObservation !== null) return null;
   if (a.acknowledgedRoot || a.savedObservation !== null || !a.sendWindow || a.sendWindow.notStarted < 1) return null;
   if (attemptProvenUnsent(a, effects)) return { exact: true };
   const owned = ownedEffects(a, effects);
+  if (a.family === 'dashboard') return a.dashboardCreate && a.dashboardCreate.dispatchToken && !a.dashboardCreate.acknowledged && !owned.length ? { exact: false } : null;
   const [create] = owned;
   if (owned.length !== 1 || create.effect !== 'create' || (create.state !== 'definitely-unsent' && !UNCERTAIN.has(create.state))) return null;
   return { exact: a.sendWindow.possible === 0 || create.state === 'definitely-unsent' };

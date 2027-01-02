@@ -24,7 +24,7 @@ const KINDS = {
     list: 'forms', fix: (x) => { x.tabs[0].label = 'Main'; }, post: /\/systemforms(\?|$)/, set: 'systemforms',
   },
   dashboard: {
-    spec: () => org.spec({ ...stable, dashboards: [{ name: 'Status board', reconcile: 'declared', tiles: [{ key: 'status', type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] }] }),
+    spec: () => org.spec({ ...stable, entities: [ITEM], appShell, dashboards: [{ name: 'Status board', reconcile: 'declared', tiles: [{ key: 'status', type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] }] }),
     list: 'dashboards', fix: (x) => { x.tiles[0].url = 'https://contoso.example/other'; }, post: /\/systemforms(\?|$)/, set: 'systemforms', drafts: 'dashboards',
   },
   view: {
@@ -49,7 +49,7 @@ const FIRST = {
 };
 // What is done with the entry besides: a plain one in its place, one under a key of its own, and the declared one back.
 const OTHER = {
-  plain: (spec, K) => { const x = spec[K.list][0]; delete x.reconcile; for (const stage of x.stages || []) { delete stage.key; for (const step of stage.steps) delete step.key; } },
+  plain: (spec, K) => { const x = spec[K.list][0]; delete x.reconcile; for (const tile of x.tiles || []) delete tile.key; for (const stage of x.stages || []) { delete stage.key; for (const step of stage.steps) delete step.key; } },
   'declared under another key': (spec, K) => { spec[K.list][0].key = 'another-key'; },
   'declared again': () => {},
 };
@@ -150,7 +150,8 @@ for (const [kind, K] of Object.entries(KINDS)) {
   test(`a ${kind} that was refused and saved all the same is not made a second time`, async (t) => {
     const world = await afterFirst(t, kind, 'refused, and saved all the same');
     if (world.first.attempt) world.file = null;
-    for (const change of ['corrected', 'taken out']) {
+    // An unchanged form is the one that sends its create again, under the same id, as 2.32.0 does: Dataverse refuses the second.
+    for (const change of [...(kind === 'form' ? [] : ['left']), 'corrected', 'taken out']) {
       const next = await world.build(change);
       assert.equal(next.sends, 0, change);
       assert.doesNotMatch(next.words, /nothing of it exists/);
@@ -191,17 +192,26 @@ for (const [kind, K] of Object.entries(KINDS)) {
   });
 }
 
-// The store of a rule or flow whose create an older version had refused: it counted the publish after it as well, so its record does not say which of the two
+// The store of a rule, flow or dashboard whose create an older version had refused: it counted the publish after it as well, so its record does not say which of the two
 // requests was refused (the same record is left by a create whose answer was lost, and a refused publish).
 // `said`: the create's own effect says that it was not carried out, as 2.32.0 leaves it where Dataverse answered that it could not host the rule.
 const older = (folder, said = false) => {
   const file = fs.readdirSync(folder.workspaceDir).filter((name) => /^managed-bindings\..+\.json$/.test(name)).map((name) => require('node:path').join(folder.workspaceDir, name))[0];
   const store = JSON.parse(fs.readFileSync(file, 'utf8'));
-  store.attempts[0].sendWindow = { possible: 5, notStarted: 1, epoch: 1 }; // as 2.32.0 was seen to leave it for a rule
+  store.attempts[0].sendWindow = { possible: store.attempts[0].family === 'dashboard' ? 1 : 5, notStarted: 1, epoch: 1 }; // as 2.32.0 was seen to leave it
   if (said) Object.assign(store.workflowEffects[0], { state: 'definitely-unsent', dispatchToken: null });
   fs.writeFileSync(file, JSON.stringify(store, null, 2));
 };
-for (const kind of ['rule', 'bpf']) {
+// The next build, and, where it stops at a local draft, the one after its file is deleted as the stop says.
+async function followed(world, change) {
+  const next = await world.build(change);
+  if (next.exitCode === 0 || !world.K.drafts || !next.words.includes(`delete the file ${world.file()}`)) return next;
+  assert.equal(next.sends, 0);
+  assert.doesNotMatch(next.words, /--authorize/, 'no other way is printed beside it');
+  fs.unlinkSync(world.file());
+  return world.build(change);
+}
+for (const kind of ['rule', 'bpf', 'dashboard']) {
   for (const change of ['plain', 'declared under another key']) {
     if (kind === 'bpf' && change !== 'plain') continue; // a flow takes no key
     test(`a refused ${kind} that an older version left, whose entry is now ${change}: it is not made under another id, and putting it back goes on`, async (t) => {
@@ -210,18 +220,23 @@ for (const kind of ['rule', 'bpf']) {
       const { token, root } = world.first.attempt;
       const held = await world.build(change);
       assert.deepEqual([held.attempt && held.attempt.token, held.sends, held.exitCode === 0], [token, 0, false], held.words.slice(0, 1500));
-      assert.match(held.words, change === 'plain' ? /Put its business(Rules|ProcessFlows)\[\] entry back with reconcile "declared" and run the build again/ : /Put its entry back under the key it had and run the build again/);
-      const back = await world.build('declared again');
+      assert.match(held.words, change === 'plain' ? /Put its (business(Rules|ProcessFlows)\[\] )?entry back (with reconcile|as "reconcile":) "declared"/ : /Put its entry back as "reconcile": "declared" under the key it had, run the build again, and keep that key/);
+      const back = await followed(world, 'declared again');
       assert.deepEqual(ended(back), { exitCode: 0, sends: 1, pending: false, groups: 1 }, back.words.slice(0, 1500));
       assert.equal(back.root, root.id, 'under the id of the refused create');
+      if (change === 'plain') return;
+      // As the stop says: what is made stays under its key. Another one stops the build and makes nothing, and the old one goes on.
+      const moved = await world.build(change);
+      assert.deepEqual([moved.exitCode === 0, moved.sends], [false, 0], moved.words.slice(0, 1500));
+      assert.deepEqual(ended(await world.build('declared again')), { exitCode: 0, sends: 0, pending: false, groups: 1 });
     });
   }
-  for (const said of [false, true]) for (const change of ['left', 'corrected', 'taken out', ...(said ? ['plain'] : [])]) {
+  for (const said of kind === 'dashboard' ? [false] : [false, true]) for (const change of ['left', 'corrected', 'taken out', ...(said ? ['plain'] : [])]) {
     test(`a refused ${kind} that an older version left${said ? ', whose effect says so' : ''}, whose entry is ${change}: one command goes on`, async (t) => {
       const world = await afterFirst(t, kind, 'refused');
       older(world.folder, said);
       const made = change === 'taken out' ? 0 : 1;
-      const next = await world.build(change);
+      const next = await followed(world, change);
       assert.deepEqual(ended(next), { exitCode: 0, sends: made, pending: false, groups: change === 'plain' ? 0 : made }, next.words.slice(0, 1500));
       if (next.groups) assert.equal(next.root, world.first.attempt.root.id, 'under the same id');
     });
@@ -232,7 +247,7 @@ for (const kind of ['rule', 'bpf']) {
     const next = await world.build('plain');
     assert.deepEqual(ended(next), { exitCode: 0, sends: 1, pending: false, groups: 0 }, next.words.slice(0, 1500));
   });
-  test(`a ${kind} whose create a proxy answered: nothing says that a correction is enough, and the next build keeps it`, async (t) => {
+  if (kind !== 'dashboard') test(`a ${kind} whose create a proxy answered: nothing says that a correction is enough, and the next build keeps it`, async (t) => {
     const world = await afterFirst(t, kind, 'answered 400 by a proxy');
     assert.match(world.first.words, /That answer does not prove the create never started, so it is not sent again from this attempt/);
     assert.doesNotMatch(world.first.words, /Correct the entry/);
@@ -243,6 +258,6 @@ for (const kind of ['rule', 'bpf']) {
   test(`a refused ${kind}: the stop says what to do, and doing it goes on`, async (t) => {
     const world = await afterFirst(t, kind, 'refused');
     assert.match(world.first.words, /Correct the entry, or take it out of the spec, and run the build again/);
-    assert.equal((await world.build('corrected')).exitCode, 0);
+    assert.equal((await followed(world, 'corrected')).exitCode, 0);
   });
 }
