@@ -576,7 +576,7 @@ async function runManagedFeature(args, reclaim, env) {
     if (!a || a.token !== token) throw codedError(CODES.notSettled, `${label}: its attempt is no longer on disk`);
     // A child-create receipt is not this: it never acknowledges the root.
     if (rootCreateAcknowledged(a)) return;
-    throw codedError(CODES.adoptionRequired, `${label} was proved on the service, but its create was never acknowledged; binding it needs its adoption approval (${family === 'view' ? require('../contract/cli-failure.js').authorizeFlag(`adopt:view:${key}`) : `${family}:${key}`})`);
+    throw codedError(CODES.adoptionRequired, `${label} was proved on the service, but its create was never acknowledged; binding it needs its adoption approval (${family === 'view' ? ((flags) => flags.flagWithin(flags.authorizeFlag(`adopt:view:${key}`)))(require('../contract/cli-failure.js')) : `${family}:${key}`})`);
   }
 }
 

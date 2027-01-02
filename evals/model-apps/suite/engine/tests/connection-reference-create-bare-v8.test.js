@@ -44,5 +44,5 @@ test('connectionReference.create makes, plans and applies the reference in the r
 test('connectionReference.create answers a refused rebind as the same failure in the realm as on Node', async () => {
   const { answer } = await sameInRealmAsOnNode(ccrCase({ refused: [{ code: 'DESTRUCTIVE_CHANGE_UNAUTHORIZED', authorize: ['connectionReference:contoso_ref:connectionId'] }] }));
   assert.equal(answer.ok, false);
-  assert.match(answer.error.message, /bound to another connection.*--authorize connectionReference:contoso_ref:connectionId\. Nothing was written\.$/);
+  assert.match(answer.error.message, /bound to another connection.*--authorize connectionReference:contoso_ref:connectionId added\. Nothing was written\.$/);
 });

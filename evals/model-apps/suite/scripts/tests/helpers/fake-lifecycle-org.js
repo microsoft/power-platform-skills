@@ -838,6 +838,10 @@ function createLifecycleOrg(options = {}) {
       delete own[name];
     }
     const data = { ...(CREATE_DEFAULTS[set] ? CREATE_DEFAULTS[set]() : {}), ...coerce(bindLookups(set, own)) };
+    // A Main form created through the Web API returns ClassicForm (0) when
+    // presentation is omitted; the platform-generated Information form is AirForm (1).
+    // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform#BKMK_FormPresentation
+    if (set === 'systemforms' && data.type === 2 && data.formpresentation === undefined) data.formpresentation = 0;
     // A dashboard is a form of no table: the platform stores `objecttypecode` "none" for it.
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
@@ -1177,6 +1181,9 @@ function createLifecycleOrg(options = {}) {
     if (method === 'POST' && p === '/AddSolutionComponent') {
       const solution = solutionByName(body.SolutionUniqueName);
       if (!solution) return failure(400, '0x8004f01e', `Solution ${body.SolutionUniqueName} does not exist.`);
+      // Only a role of the root business unit can be in a solution (live-verified: a role made in a unit below answers this, whatever else it is).
+      const role = Number(body.ComponentType) === 20 ? rowsOf('roles').get(bare(body.ComponentId)) : null;
+      if (role && bare(role.data._businessunitid_value) !== IDS.businessUnit) return failure(400, '0x80048536', `Subcomponent ${bare(body.ComponentId)} cannot be added to the solution because the root component Role is missing.`);
       addComponent(solution.id, { objectid: body.ComponentId, componenttype: Number(body.ComponentType), rootcomponentbehavior: body.DoNotIncludeSubcomponents ? 1 : 0 });
       return json(200, { id: randomUUID() });
     }

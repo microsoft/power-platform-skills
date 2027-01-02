@@ -202,6 +202,8 @@ function inChild({ root, argv, authorize, folder, serve, answer }) {
   const { fork } = require('node:child_process');
   return new Promise((resolve, reject) => {
     const child = fork(__filename, [CHILD_FLAG], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: process.env });
+    // The child instance identifies this launch even when Windows recycles a PID after exit.
+    const invocation = Symbol('build child');
     const output = [];
     child.stdout.on('data', (chunk) => output.push(chunk));
     child.stderr.on('data', (chunk) => output.push(chunk));
@@ -228,7 +230,7 @@ function inChild({ root, argv, authorize, folder, serve, answer }) {
     child.on('exit', (code, signal) => {
       clearTimeout(timer);
       if (!done) { reject(new Error(`the build's process ended (${code}, ${signal}) before it reported: ${Buffer.concat(output).toString('utf8').slice(-2000)}`)); return; }
-      resolve({ ...done.run, processExit: code });
+      resolve({ ...done.run, invocation, processExit: code });
     });
     child.send({ type: 'start', root, argv, authorize, folder: { appDir: folder.appDir, specPath: folder.specPath, workspaceDir: folder.workspaceDir, lock: folder.lock } });
   });
@@ -274,7 +276,6 @@ function runChild() {
       const settled = await started.result;
       run = { exit: settled.exitCode, thrown: errorFacts(settled.thrown), printed: plain(started.run.printed), stderr: started.run.cli.stderrText() };
     }
-    run.pid = process.pid;
     for (const fn of cleanups.reverse()) await fn();
     process.send({ type: 'done', run }, () => process.disconnect());
   });

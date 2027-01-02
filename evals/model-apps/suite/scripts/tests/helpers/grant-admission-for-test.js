@@ -51,7 +51,7 @@ const readOver = (client, origin) => async (apiPath, options) => {
  * @param {{ get(url: string): Promise<{ status: number, body: any }> }} client the test's HTTP client over its fake org
  * @param {string} origin the fake org's origin
  * @param {string[]} [authorize] the `grant:role:…` keys the maker passed
- * @returns {Promise<{ opts: object, runBuild?: (spec: object, opts: object) => Promise<object> } | { refusal: object }>}
+ * @returns {Promise<{ opts: object, runBuild?: (spec: object, opts: object) => Promise<object>, takes?: string[] } | { refusal: object }>} `takes`: what the command prints before it writes
  */
 async function admitForTest(spec, opts, client, origin, authorize = []) {
   if (!opts.apply || !declaresGrants(spec)) return { opts };
@@ -70,6 +70,7 @@ async function admitForTest(spec, opts, client, origin, authorize = []) {
   return {
     opts: { ...opts, firstBuild: undefined, env: origin, ...(authorize.length ? { authorizedRoleGrants: new Set(authorize) } : {}), grantAdmission: answer.verdict },
     runBuild: replayBody([answer.verdict]),
+    takes: answer.takes,
   };
 }
 

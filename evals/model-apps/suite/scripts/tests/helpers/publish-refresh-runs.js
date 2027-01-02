@@ -425,8 +425,10 @@ function losing() {
 // fault met), every publish the SDK was asked to make and its targets (`sdk`), every credential answer (`credential`), every wait, and
 // every warning and progress line. Nothing is sorted. Each event is stamped with how many requests had reached the socket when it
 // happened, so the two records are merged exactly by that count. Ids are renamed by what they are - a view, a form - and any other id by
-// its first appearance (`#1`, `#2`), so two different targets never read alike.
-const watch = { events: null, env: null };
+// its first appearance (`#1`, `#2`), so two different targets never read alike. The rights whose names are asked for have a count of their own
+// (`right #1`): nothing else has those ids, and where that one read stands must not move the number of everything after it.
+const RIGHT_NAMES = /^(?:try|wire) GET \/privileges\?\$select=privilegeid,name&/;
+const watch = { events: null, env: null, rejections: false };
 const stamp = (event) => { if (watch.events) watch.events.push({ w: watch.env.wire.length, ...event }); };
 const resourceOf = (url) => decodeURIComponent(String(url).replace(/^https?:\/\/[^/]+/, '')).replace(/^\/api\/data\/v9\.\d/, '');
 // A ParameterXml without its envelope, its ids kept (ordered() renames them): `<savedqueries><savedquery>{view contoso_project:Open Projects}</savedquery></savedqueries>`.
@@ -460,7 +462,15 @@ const recordingSession = (session) => {
     Object.defineProperty(answered, member, { configurable: true, value: (...args) => {
       const targets = member === 'publishArtifacts' ? [].concat(args[0] || []).map((t) => `${t.type} ${t.id}`) : [`${args[0]} ${args[1]}`];
       stamp({ kind: 'sdk', text: `${member} [${targets.join(', ')}]`, targets });
-      return publish.apply(session, args);
+      const out = publish.apply(session, args);
+      if (watch.rejections && member === 'publishArtifact') {
+        // Observe the rejection before the caller's await, without replacing its promise.
+        const events = watch.events;
+        out.then(undefined, (error) => {
+          if (watch.events === events) stamp({ kind: 'reject', text: `[${targets[0]}] ${error?.message ?? String(error)}` });
+        });
+      }
+      return out;
     } });
   }
   own.set(answered, session);
@@ -503,10 +513,11 @@ function namesOf(env, names = new Map()) {
 // The watched events after `mark`, merged with the socket's record in the exact order both happened, their ids renamed.
 function ordered(env, mark, events, before) {
   const names = namesOf(env, new Map(before));
-  let seen = 0;
+  const seen = { '#': 0, 'right #': 0 };
   const rename = (text) => String(text).replace(GUID, (id) => {
     const key = id.toLowerCase();
-    if (!names.has(key)) names.set(key, `#${++seen}`);
+    const count = RIGHT_NAMES.test(text) ? 'right #' : '#';
+    if (!names.has(key)) names.set(key, `${count}${++seen[count]}`);
     return `{${names.get(key)}}`;
   });
   const out = [];
@@ -539,7 +550,7 @@ async function reconciledRebuild(body, signIn, { answer = refusal(body) } = {}) 
   const mark = env.arm(answer ? { at: REBUILD_PLAIN, every: true, answer } : null);
   const before = namesOf(env);
   const events = [];
-  Object.assign(watch, { events, env });
+  Object.assign(watch, { events, env, rejections: signIn === 'its sign-in lapsed' });
   const buildWaits = [];
   let halt = null;
   let out = null;
@@ -548,7 +559,7 @@ async function reconciledRebuild(body, signIn, { answer = refusal(body) } = {}) 
   } catch (error) {
     halt = error;
   } finally {
-    Object.assign(watch, { events: null, env: null });
+    Object.assign(watch, { events: null, env: null, rejections: false });
   }
   const trace = ordered(env, mark, events, before);
   return {
@@ -592,14 +603,13 @@ const PROJECT_FIRST = '<entities><entity>contoso_project</entity><entity>contoso
 const TASK_FIRST = '<entities><entity>contoso_task</entity><entity>contoso_project</entity></entities>';
 const RECONCILED_SDK = 'sdk publishArtifacts [view {view contoso_task}, view {view contoso_project}]';
 const RECONCILED_SDK_REVERSED = 'sdk publishArtifacts [view {view contoso_project}, view {view contoso_task}]';
-// On a lapsed sign-in both SDK view lookups fail before a send. The build reports whichever failure
-// the SDK surfaces from the batch; the comparison still pins both attempted reads and each table's warning.
-const LAPSED_VIEW_LOG = /^(log\s+\[\d+\/\d+\] ✗ app "Kitchen Sink" — Transport failure reaching https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/savedqueries\(\{view contoso_)project(\}\): Failed to get Azure CLI token for https:\/\/contoso\.crm\.dynamics\.com\. Run 'az login' first\.)$/;
+// The lapsed rebuild's ordered check ties this halt to the first failed single publish.
+const FIRST_VIEW_LOG = /(^log .* app "Kitchen Sink" — Transport failure reaching \S+\/savedqueries\(\{view )(contoso_project|contoso_task)(\}\): Failed to get Azure CLI token )/;
 const reconciledLine = (line) => {
   if (line === RECONCILED_SDK_REVERSED) return RECONCILED_SDK;
   if (line === `try POST /PublishXml ${PROJECT_FIRST}`) return `try POST /PublishXml ${TASK_FIRST}`;
   if (line === `wire POST /PublishXml ${PROJECT_FIRST}`) return `wire POST /PublishXml ${TASK_FIRST}`;
-  return line.replace(LAPSED_VIEW_LOG, '$1task$2');
+  return line;
 };
 function reconciledView(run) {
   const refused = run.trace.findIndex((line) => line.startsWith('wire !'));
@@ -615,6 +625,74 @@ function reconciledView(run) {
     ended: run.ended,
   };
 }
+
+const FALLBACK_TABLES = ['contoso_project', 'contoso_task'];
+const VIEW_READ_ATTEMPT = /^try GET \/savedqueries\(\{view contoso_(?:project|task)\}\)\?\$select=savedqueryid$/;
+const FALLBACK_WARNING = /^warn the build stopped before its publish phase; publish .* FAILED: .*\/savedqueries\(\{view (contoso_(?:project|task))\}\):/;
+// A single publish's preflight, not the batch's: the named view must be the
+// one the SDK was asked to publish and whose request failed to get a token.
+const VIEW_REJECTION = /^reject \[view (\{view (contoso_(?:project|task))(?::[^}]+)?\})\] (Transport failure reaching \S+\/savedqueries\(\1\): Failed to get Azure CLI token .+)$/;
+
+const lapsedSummary = (view) => ({ ...view, afterRefusal: view.afterRefusal
+  .filter((line) => !VIEW_READ_ATTEMPT.test(line) && !VIEW_REJECTION.test(line)).map((line) => line.replace(FIRST_VIEW_LOG, '$1<either>$3')) });
+
+// The SDK batch preflights views in the supplied order and fails before its
+// second read when the credential is missing. Each table then has one single
+// fallback of its own. Keep the real batch head in each wave (the two heads need
+// not be the same), but count the batch read separately from the two siblings.
+function lapsedFallbackOrder(trace) {
+  const start = trace.findIndex((line) => line.startsWith('wire !'));
+  const raw = trace.slice(Math.max(start, 0));
+  const lines = raw.map(byTable);
+  const first = lines.findIndex((line) => line === RECONCILED_SDK || line === RECONCILED_SDK_REVERSED);
+  const halted = lines.findIndex((line) => FIRST_VIEW_LOG.test(line));
+  const verify = lines.findIndex((line) => line.startsWith('try GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'));
+  const prefix = lines.slice(0, first);
+  const wave = (events, serial = false) => {
+    const [batch, read, credential, ...rest] = events.map(byTable);
+    const head = batch === RECONCILED_SDK ? 'contoso_task' : batch === RECONCILED_SDK_REVERSED ? 'contoso_project' : null;
+    const readOf = (table) => `try GET /savedqueries({view ${table}})?$select=savedqueryid`;
+    const chains = Object.fromEntries(FALLBACK_TABLES.map((table) => [table, []]));
+    const launches = [];
+    const failures = [];
+    const unexpected = [];
+    for (let i = 0; i < rest.length; i += 1) {
+      const line = rest[i];
+      const offered = FALLBACK_TABLES.find((table) => line === `sdk publishArtifact [view {view ${table}}]`);
+      const asked = FALLBACK_TABLES.find((table) => line === readOf(table));
+      const failed = VIEW_REJECTION.exec(events[i + 3]);
+      const warning = FALLBACK_WARNING.exec(line);
+      if (offered) {
+        if (serial && launches.length && !chains[launches.at(-1)].includes('warning')) unexpected.push(line);
+        launches.push(offered);
+        chains[offered].push('single publish');
+      } else if (asked) {
+        // mapLimit starts both workers synchronously; the SDK gets to the read
+        // only after acquiring that view's lock asynchronously. Cleanup has one worker.
+        if (!serial && launches.length !== FALLBACK_TABLES.length) unexpected.push(line);
+        chains[asked].push('view read', rest[++i]);
+      } else if (failed) {
+        failures.push(failed[3]);
+        chains[failed[2]].push('credential rejection');
+      } else if (warning) chains[warning[1]].push('warning');
+      else unexpected.push(line);
+    }
+    return { failures, readsHead: head !== null && read === readOf(head),
+      launchesHeadFirst: head !== null && launches[0] === head, credential, chains, unexpected };
+  };
+  const { failures, ...publish } = wave(raw.slice(first, halted));
+  const { failures: cleanupFailures, ...cleanup } = wave(raw.slice(halted + 1, verify), true);
+  return {
+    prefix,
+    publish,
+    // The unsent batch is superseded by the concurrent singles. Both take the
+    // same rejection path, so mapLimit reports the first after both drain.
+    haltNamesFirstSingleFailure: failures.length === 2 && raw[halted]?.endsWith(` — ${failures[0]}`),
+    cleanup: { ...cleanup, bothRejected: cleanupFailures.length === 2 },
+    verification: lines.slice(verify),
+  };
+}
+
 // A teardown's reset and everything after it, in the order it happened: from its read of the first table's default views (`querytype eq
 // 0`) to the end. What came before - the reads that find the app, its pages, forms and views to delete - is not the reset's.
 const resetOrder = (trace) => { const from = trace.findIndex((line) => / querytype eq 0\b/.test(line)); return from < 0 ? null : trace.slice(from); };
@@ -622,5 +700,5 @@ const resetOrder = (trace) => { const from = trace.findIndex((line) => / queryty
 module.exports = {
   BODIES, SIGN_IN, TRACED_SIGN_IN, refusal, clientOf, elide, refusedBuild, refusedCreate, refusedTeardown, PAGE, createRejectingSdk, rejected,
   createEnvelopeRejectingSdk, createPairedRejectingSdk, tracedBuild, tracedCreate, tracedTeardown, accounts, arms, losing,
-  createObservedSdk, reconciledRebuild, REBUILD_PLAIN, orderedTeardown, reconciledView, resetOrder,
+  createObservedSdk, reconciledRebuild, REBUILD_PLAIN, orderedTeardown, reconciledView, lapsedSummary, lapsedFallbackOrder, resetOrder,
 };

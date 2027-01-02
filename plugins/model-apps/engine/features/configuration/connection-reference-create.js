@@ -80,7 +80,7 @@ function settle(plan, result, logicalName, seen, refusalText) {
   if (refused) {
     const left = result.saved.length || seen.memberAdded ? 'partial' : 'nothing';
     if (refused.code === 'DESTRUCTIVE_CHANGE_UNAUTHORIZED' && refused.authorize) {
-      return failed(`${what} failed: it is bound to another connection, and rebinding it replaces that binding. To rebind it, run this again with ${refused.authorize.map((t) => `--authorize ${t}`).join(' ')}. Nothing was written.`, left);
+      return failed(`${what} failed: it is bound to another connection, and rebinding it replaces that binding. To rebind it, run this again with ${refused.authorize.map((t) => `--authorize ${t}`).join(' ')} added. Nothing was written.`, left);
     }
     if (MESSAGES[refused.code]) return failed(`${what} failed: ${MESSAGES[refused.code]}. Nothing was written.`, left);
     if (seen.refusal) return failed(refusalLine(logicalName, seen.refusal, refusalText), left);

@@ -2,7 +2,7 @@
 // One attempt's run state, part 1: the result it reports, the CLI approval, the feature context, the bindings, the workflow store and
 // the managed stop. Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { authorizeFlag } = require('../../contract/cli-failure.js');
+const { authorizeFlag, flagWithin } = require('../../contract/cli-failure.js');
 const { RESET_WORKSPACE } = require('../../features/tables/entity-provision.js');
 const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../transport/retry-policy.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../contract/declared-reconcile.js');
@@ -72,7 +72,7 @@ function setupFeatureState(run) {
   };
   const featureIncomplete = (phase, label, detail = {}) => {
     const flag = cliApproval(label, String(detail.code || ''));
-    const remedy = detail.remedy && flag ? `${detail.remedy}: ${flag}` : detail.remedy;
+    const remedy = detail.remedy && flag ? `${detail.remedy} with ${flagWithin(flag)}` : detail.remedy;
     run.markIncomplete({ ...detail, phase, code: detail.code || 'feature-incomplete', message: remedy ? `${label} (${remedy})` : label });
     runner.emit({ phase, status: 'error', label, n: 0, total: runner.total, detail: detail.remedy || (detail.unknownOutcome ? 'outcome unknown' : '') });
   };
@@ -241,7 +241,7 @@ function setupFeatureState(run) {
   const managedStop = (phase, label, stopCode, { cause, findings = [] } = {}) => {
     const items = findings.filter((x) => x && x.code).map((x) => {
       const flag = cliApproval(`${x.label || label}: ${x.code} \u2014 `, x.code);
-      return { text: `${x.code} \u2014 ${x.message}${flag ? ` (approve with ${flag})` : ''}`, ordered: x.orderedSteps === true };
+      return { text: `${x.code} \u2014 ${x.message}${flag ? ` (approve with ${flagWithin(flag)})` : ''}`, ordered: x.orderedSteps === true };
     });
     if (!items.length && cause && typeof cause.message === 'string' && cause.message) items.push({ text: `${stopCode} \u2014 ${cause.message}`, ordered: cause.orderedSteps === true });
     const said = items.map((i) => i.text);

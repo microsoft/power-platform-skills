@@ -85,6 +85,8 @@ async function labelGrantPlan(items, spec, { provision, approved, firstBuild }) 
       },
       table: (name) => { const f = facts.tables.get(name); return f && (f.presence === 'present' || f.presence === 'absent') ? f.presence : undefined; },
     });
+    // What goes, as the apply says it before it writes. A missing approval stops the apply first, and the lines above name its key.
+    labels.push(...(facts.takes || []));
   }
   items.splice(0, items.length, ...labels.map((label) => ({ phase: 'security', label })));
 }

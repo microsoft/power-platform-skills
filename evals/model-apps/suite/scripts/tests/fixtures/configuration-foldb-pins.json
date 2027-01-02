@@ -3335,7 +3335,7 @@
             "phase": "data-model",
             "code": "configuration-incomplete",
             "retry": "never",
-            "message": "2 configuration items not completed: environmentVariable contoso_ApiBase (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize environmentVariableValue:contoso_apibase:value), connectionReference contoso_sp (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize connectionReference:contoso_sp:connectionId)",
+            "message": "2 configuration items not completed: environmentVariable contoso_ApiBase (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize environmentVariableValue:contoso_apibase:value added), connectionReference contoso_sp (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize connectionReference:contoso_sp:connectionId added)",
             "items": [
               {
                 "kind": "environmentVariable",
@@ -3438,7 +3438,7 @@
       "incomplete": {
         "threw": {
           "name": "BuildHalt",
-          "message": "2 configuration items not completed: environmentVariable contoso_ApiBase (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize environmentVariableValue:contoso_apibase:value), connectionReference contoso_sp (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize connectionReference:contoso_sp:connectionId)",
+          "message": "2 configuration items not completed: environmentVariable contoso_ApiBase (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize environmentVariableValue:contoso_apibase:value added), connectionReference contoso_sp (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize connectionReference:contoso_sp:connectionId added)",
           "code": "configuration-incomplete",
           "retry": "never",
           "phase": "data-model"

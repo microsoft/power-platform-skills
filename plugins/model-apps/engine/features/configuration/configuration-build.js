@@ -23,6 +23,7 @@
 //                suppliers of the modules the module required lazily, each called where it required it, so a build without
 //                configuration creates loads none of them
 //   parseUrl(produce)   the URL produce() names, made as `new URL` makes it (the global read before its argument)
+const { flagWithin } = require('../../contract/cli-failure.js');
 const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
@@ -166,7 +167,7 @@ function sweepPendingConfiguration(spec, opts = {}) {
   }
   if (!halts.length) return { halts };
   // Each further possibly-sent attempt keeps its own exact approval in the one stop, so one run can settle them all.
-  const others = halts.slice(1).map((h) => `${h.kind} ${h.key}${Array.isArray(h.authorize) && h.authorize.length ? ` (or stop tracking it with ${C.authorizeFlags(h.authorize)})` : ''}`);
+  const others = halts.slice(1).map((h) => `${h.kind} ${h.key}${Array.isArray(h.authorize) && h.authorize.length ? ` (or stop tracking it with ${flagWithin(C.authorizeFlags(h.authorize))})` : ''}`);
   throw preflightHalt(halts[0].code, `${halts[0].kind} ${halts[0].key}: ${halts[0].message}${others.length ? ` Also held: ${others.join(', ')}.` : ''}`);
 }
 
