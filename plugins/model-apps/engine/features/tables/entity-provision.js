@@ -85,7 +85,7 @@ const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, se
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 const { refusesSampleRows } = require('../../contract/sample-row-key.js'); const { sampleRowValueFindings } = lazyFunctions(() => require('../../contract/sample-row-values.js'));
-const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
+const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, saidByCheck, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -3311,7 +3311,7 @@ function sampleDataHalt(err) {
 // the tables the invocation made, both optional: without them each such table this run's data model did not make is read here.
 // `writeStderr` takes the warning each such table gets. `whoAmI`, optional: a reader of the WhoAmI answer the run already has (identityReader). `now`, `sleep` and `random`: the waits for a lookup this run has just made (new-metadata-lag.js); without them nothing waits.
 async function provisionSampleData(options) {
-  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr', 'unkeyed', 'createdTables', 'whoAmI', 'now', 'sleep', 'random']);
+  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr', 'unkeyed', 'createdTables', 'whoAmI', 'specWarnings', 'now', 'sleep', 'random']);
   requirePorts('provisionSampleData', args, { writeStderr: null });
   const { sdk, provision, runner, spec: given, dataModel, seeded = null, writeStderr, unkeyed: prior = null, createdTables = null } = args;
   if (dataModel === null || dataModel === undefined) throw Object.assign(new TypeError('provisionSampleData: the caller must supply the dataModel provisionDataModel answered'), { code: 'INVALID_INPUT' });
@@ -3359,7 +3359,7 @@ async function provisionSampleData(options) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
     const keyless = deciding ? await deciding.decide(e) : undefined;
-    if (keyless) writeStderr(unkeyedRowsWarning(e, records.length, keyless));
+    if (keyless && !saidByCheck(args.specWarnings, e, keyless)) writeStderr(unkeyedRowsWarning(e, records.length, keyless)); // `specWarnings`, optional: what the check of the spec found, printed already
     if (keyless && keyless.inPart) writeStderr(readInPartWarning(e));
     if (keyless && keyless.state === 'there') createdIds[e.schemaName.toLowerCase()] = result.records[e.schemaName] = keyless.ids; // what binds to these rows finds them
     if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }

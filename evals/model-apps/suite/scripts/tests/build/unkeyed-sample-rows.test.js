@@ -75,7 +75,7 @@ test('a build adds rows with no key to the table it makes, and a later build lea
   const s = spec({ contoso_log: NO_KEY });
   const first = await env.build(s);
   assert.equal(first.result && first.result.ok, true, JSON.stringify(first.thrown || first.result).slice(0, 800));
-  assert.deepEqual([inserts(first.sent).length, first.said, env.rows('contoso_logs').length], [1, [added('contoso_log', 2)], 2]);
+  assert.deepEqual([inserts(first.sent).length, first.said, env.rows('contoso_logs').length], [1, [], 2]);
   assert.deepEqual(looks(first.sent), [], 'the run made the table, so nothing is asked');
   // The unchanged rebuild: no row is added, the reason and the way to a key are said, and the build ends as a healthy one.
   const second = await env.build(s);
@@ -92,7 +92,7 @@ test('a table that is there and empty takes the rows, after one read of its rows
   await env.build(bare);
   const r = await env.build(spec({ contoso_log: NO_KEY }));
   assert.equal(r.result && r.result.ok, true, JSON.stringify(r.thrown || r.result).slice(0, 800));
-  assert.deepEqual([inserts(r.sent).length, r.said, env.rows('contoso_logs').length], [1, [added('contoso_log', 2)], 2]);
+  assert.deepEqual([inserts(r.sent).length, r.said, env.rows('contoso_logs').length], [1, [], 2]);
   assert.deepEqual(looks(r.sent), [LOOK_AT('contoso_log'), COUNT_OF('contoso_log')]);
   const asked = r.sent.indexOf(COUNT_OF('contoso_log'));
   assert.deepEqual(r.sent.slice(asked + 1, r.sent.indexOf(inserts(r.sent)[0])).filter((l) => !l.startsWith('GET ')), [], 'asked right before the insert, nothing written in between');
@@ -109,7 +109,7 @@ test('each table is asked right before its own insert: rows another run adds to 
   });
   assert.equal((await other).statusCode, 204);
   assert.equal(r.result && r.result.ok, true, JSON.stringify(r.thrown || r.result).slice(0, 800));
-  assert.deepEqual([inserts(r.sent).length, env.rows('contoso_entrys').length, r.said], [1, 1, [added('contoso_log', 2), left('contoso_entry', 1, '1 row')]]);
+  assert.deepEqual([inserts(r.sent).length, env.rows('contoso_entrys').length, r.said], [1, 1, [left('contoso_entry', 1, '1 row')]]);
   assert.deepEqual(looks(r.sent), [LOOK_AT('contoso_log'), COUNT_OF('contoso_log'), LOOK_AT('contoso_entry'), COUNT_OF('contoso_entry')], 'two reads a table, as before');
   assert.ok(r.sent.indexOf(COUNT_OF('contoso_entry')) > r.sent.indexOf(inserts(r.sent)[0]));
 });
@@ -323,7 +323,7 @@ test('rows whose names repeat and whose key is a whole number go only to an empt
     const why = `${read}${generic}`;
     const first = await env.build(coded({ type: 'Integer' }, declared, numbered));
     succeeded(first);
-    assert.deepEqual([typeRead(first.sent), inserts(first.sent).length, first.said], [declared ? [] : [TYPE_OF], 1, [`WARNING: the 2 sample row(s) for contoso_log have no key, so a later build cannot match them. ${why}\n`]]);
+    assert.deepEqual([typeRead(first.sent), inserts(first.sent).length, first.said], [declared ? [] : [TYPE_OF], 1, declared ? [] : [`WARNING: the 2 sample row(s) for contoso_log have no key, so a later build cannot match them. ${why}\n`]], 'the check of the App Spec does not know the type of a column that is not declared');
     const second = await env.build(coded({ type: 'Integer' }, declared, numbered));
     succeeded(second);
     assert.deepEqual([inserts(second.sent), env.rows('contoso_logs').length, second.said],

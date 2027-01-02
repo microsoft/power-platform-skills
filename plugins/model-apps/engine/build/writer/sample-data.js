@@ -56,7 +56,7 @@ async function sampleDataPhase(callInputs, attemptState) {
     const seeded = seededOf(opts);
     // The waits for a lookup this run has just made (features/tables/new-metadata-lag.js): only a run whose data-model phase, which takes the same port, came first can have made one.
     const lag = has('data-model') ? takePorts('sampleDataPhase', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag : {};
-    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, seeded, writeStderr: line, unkeyed: attemptState.unkeyedSampleRows, createdTables: attemptState.createdTables, whoAmI: opts.whoAmI, ...lag });
+    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, seeded, writeStderr: line, unkeyed: attemptState.unkeyedSampleRows, createdTables: attemptState.createdTables, whoAmI: opts.whoAmI, specWarnings: opts.specWarnings, ...lag });
     Object.assign(result.created.records, sd.records);
   }
 }

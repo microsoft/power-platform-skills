@@ -301,8 +301,10 @@ function setupFormReconcile(run) {
     // implicit `statecode eq 0` of `activeOnly` into the same `filters.conditions` array as the
     // author's own - so a non-empty array does not mean the author declared anything, and warning
     // off it would fire on every rebuild of every view. `--verify` proves the deployed fetchxml
-    // separately and FAILS on a divergence; this explains what verification will report.
-    if (authoredQuery && typeof opts.warn === 'function') {
+    // separately and FAILS on a divergence; this explains what verification will report. Not of a view this build made itself, which it finds when it runs
+    // again from the start: that one has the filters and sort of the spec.
+    const madeHere = opts.createdTables instanceof Set && require('../../transport/write-outcome.js').viewsMade(opts.createdTables).has(String(viewId).toLowerCase());
+    if (authoredQuery && !madeHere && typeof opts.warn === 'function') {
       opts.warn(`view '${def.name}' already exists \u2014 its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.`);
     }
     // Push only when the copy holds an edit the server has not seen - a new column or description above, or

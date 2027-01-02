@@ -266,7 +266,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         sdk: deps.sdk,
         provisionSdk: deps.provisionSdk,
         owedLengths,
-        createdTables, seededSamples, sampleKeyTypes,
+        createdTables, seededSamples, sampleKeyTypes, specWarnings: v.warnings,
         // The read-only admission's verdict (engine/build/grant-admission.js), which the security phase requires of an apply that grants.
         ...(opts.grantAdmission ? { grantAdmission: opts.grantAdmission } : {}),
         ...(opts.apply ? { retryFreshRead } : {}),

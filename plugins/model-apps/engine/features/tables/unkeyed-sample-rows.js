@@ -570,9 +570,16 @@ function unkeyedRowsWarning(e, rows, decision) {
   }
   return `WARNING: the ${rows} sample row(s) for ${e.schemaName} ${decision.ownIds ? 'are added under the ids the spec states. A later build does not look for sample rows by such ids, and adds these only while the table is empty' : 'have no key, so a later build cannot match them'}. ${sampleRowKeyAdvice(e, decision.problem, { ownIds: decision.ownIds })}\n`;
 }
+/** Whether the check of the App Spec said the same of rows that are added: that they have no key, with the same advice. Not where the build knows more, as the type of a key's column. */
+function saidByCheck(warnings, e, decision) {
+  if (decision.state !== 'add' || !Array.isArray(warnings)) return false;
+  const advice = sampleRowKeyAdvice(e, decision.problem, { ownIds: decision.ownIds });
+  const at = `sampledata['${String(e.schemaName).toLowerCase()}'][`;
+  return warnings.some((w) => String(w).toLowerCase().startsWith(at) && String(w).endsWith(advice));
+}
 /** The second one, for a table that reads as empty to an account that does not read every row of it (`inPart`): its rows are added all the same. */
 const readInPartWarning = (e) => `WARNING: ${e.schemaName} reads as empty, but this account may not read every row of it, so its sample rows may already be there and be added a second time. Check the table with an account that reads every row.\n`;
 /** What the step's line says after its name when the rows are left out. */
 const leftOutNote = (decision) => (decision.state === 'there' ? (decision.anchored ? 'already there: another build added them' : decision.known ? 'already there: a build of this spec added them' : 'already there, left as they are') : decision.saw ? `not added: ${cameFirst(decision.of)}, and these are not known to be all there` : `left out: the table ${holds(decision)}, and this build cannot tell whether these rows are there`);
 
-module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, anchorRefusal, rowsThere, decideRefused, identityReader, proofOf, rowsToRemove, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice, idTwiceNote };
+module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, anchorRefusal, rowsThere, decideRefused, identityReader, proofOf, rowsToRemove, unkeyedRowsWarning, saidByCheck, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice, idTwiceNote };

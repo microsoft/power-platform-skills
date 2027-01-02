@@ -137,7 +137,7 @@ test('a change somebody saved in a script a form loads is not written over, and 
   await full(OLD_CODE);
   for (const [more, warning] of [
     [{}, `web resource ${SCRIPT}: its deployed content differs from the App Spec's and this build does not replace it: somebody saved a change in it and did not publish it. That change ${LIVE}. ${KEEP}.`],
-    [{ publish: false }, `web resource ${SCRIPT}: its deployed content differs from the App Spec's and this build does not replace it: a build without --publish does not write it. A change that somebody saved in it and did not publish ${LIVE}. Build again with --publish.`],
+    [{ publish: false }, `web resource ${SCRIPT}: its deployed content differs from the App Spec's and this build does not replace it: a build without --publish does not write it. A change that somebody saved in it and did not publish ${LIVE}. Build again with --publish. If such a change went live, that build leaves it there too, and says how to keep or replace it.`],
   ]) {
     s.edit(SCRIPT, 'draft();', { saved: true });
     const kept = await full(NEW_CODE, more);
@@ -149,6 +149,16 @@ test('a change somebody saved in a script a form loads is not written over, and 
     assert.equal(s.row(SCRIPT).publishedContent, base64('draft();'), 'it is live now, as it was said');
     s.edit(SCRIPT, OLD_CODE);
   }
+  // Followed as it is said: the build with --publish leaves what went live, and says how to keep or replace it.
+  s.edit(SCRIPT, 'draft();', { saved: true });
+  await full(NEW_CODE, { publish: false });
+  const followed = await full(NEW_CODE);
+  assert.deepEqual([followed.writes.filter((w) => !/PublishXml/.test(w.path)), followed.warnings.length], [[], 1]);
+  assert.match(followed.warnings[0], /somebody changed it since a build of this app last wrote it\. .*To keep what is there, put it into the App Spec\. To replace it/);
+  // That change is live now, so a build without --publish says it at once, and still names a saved change, which it does not look for.
+  const again = await full(NEW_CODE, { publish: false });
+  assert.deepEqual(again.warnings, [`web resource ${SCRIPT}: its deployed content differs from the App Spec's and this build does not replace it: somebody changed it since a build of this app last wrote it. A change that somebody saved in it and did not publish ${LIVE}. To keep what is there, put it into the App Spec. ${REPLACE(SCRIPT).replace(', and take', ' --publish, and take')}.`]);
+  s.edit(SCRIPT, OLD_CODE);
   // The way on the warning names ends with a verify that passes, and "reconcile" is taken out again.
   s.edit(SCRIPT, 'draft();');
   await full(NEW_CODE);
@@ -310,6 +320,12 @@ test('an emptied content, a build that does not publish, and a record that is no
   assert.deepEqual([empty.writes, empty.warnings], [[], [LEFT(SCRIPT, 'the App Spec empties it', REPLACE(SCRIPT).replace(', and take', ' --allow-destructive, and take'))]]);
   const quiet = await s.build(script(NEW_CODE), { publish: false });
   assert.deepEqual([quiet.writes, quiet.warnings], [[], [LEFT(SCRIPT, 'a build without --publish changes nothing that is live', 'Build again with --publish')]]);
+  // Somebody's change is live already: a build with --publish would not write either, so it is not what is advised.
+  s.edit(SCRIPT, 'theirs();');
+  const theirs = await s.build(script(NEW_CODE), { publish: false });
+  assert.deepEqual([theirs.writes, theirs.warnings], [[], [LEFT(SCRIPT, 'somebody changed it since a build of this app last wrote it', `To keep what is there, put it into the App Spec. ${REPLACE(SCRIPT).replace(', and take', ' --publish, and take')}`)]]);
+  assert.deepEqual(theirs.calls.filter((c) => c.method === 'GET').length, quiet.calls.filter((c) => c.method === 'GET').length, 'no request more');
+  s.edit(SCRIPT, OLD_CODE);
   const folder = path.join(s.dir, 'written-web-resources');
   const [file] = fs.readdirSync(folder);
   for (const text of ['{', 'null', '{"version":1}', fs.readFileSync(path.join(folder, file), 'utf8').replace('"version":1', '"version":2')]) {
