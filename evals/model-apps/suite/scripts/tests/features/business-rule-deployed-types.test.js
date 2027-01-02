@@ -176,7 +176,7 @@ test('a declared create is switched on only with its types known, whichever run 
   assert.deepEqual([[...wire.rows.values()].map((r) => r.statecode), dark.out.skipped.rulesLeftOut[0].off], [[0], true]);
   const b = await green(specWith([rule]), { wire, dir: first.dir });
   assert.deepEqual([[...wire.rows.values()].map((r) => r.statecode), b.out.skipped.rulesLeftOut], [[1], undefined]);
-  // A create that was prepared and not sent goes out as it was recorded: also when the types cannot be read now, and then it stays a Draft.
+  // A create that was prepared and not sent is not sent while the types cannot be read.
   const held = createWorkflowWire();
   held.script(creating, CANNOT_HOST);
   const before = await build(specWith([rule]), { wire: held });
@@ -190,10 +190,8 @@ test('a declared create is switched on only with its types known, whichever run 
 
 const CANNOT_HOST = { statusCode: 400, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, unapplied: true };
 const creating = (e) => /CreateProcess/.test(e.path);
-for (const [what, answer, more] of [
-  ['prepared and did not send', CANNOT_HOST, {}],
-  ['sent without an answer', { error: 'socket hang up' }, {}],
-]) {
+// One that was prepared and not sent: business-rule-recorded-creates.test.js.
+for (const [what, answer, more] of [['sent without an answer', { error: 'socket hang up' }, {}]]) {
   test(`a create an earlier version typed wrong and ${what} ends as a Draft that is never switched on; the build names it and goes on`, async () => {
     const wire = createWorkflowWire();
     const rule = declared(ruleOf(when('new_Count', 42)));

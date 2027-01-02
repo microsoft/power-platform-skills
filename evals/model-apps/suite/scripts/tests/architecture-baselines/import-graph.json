@@ -113,6 +113,7 @@
       "engine/build/writer/web-resource-writes.js": 0,
       "engine/build/writer/web-resources.js": 0,
       "engine/build/writer/when-used.js": 0,
+      "engine/build/writer/workflow-row-gone.js": 0,
       "engine/capability-object.js": 0,
       "engine/codec/batch.js": 0,
       "engine/codec/inflate.js": 0,

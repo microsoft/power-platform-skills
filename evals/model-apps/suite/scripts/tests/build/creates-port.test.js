@@ -440,7 +440,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // not say, engine/contract/rule-settlement.js, the pure contract that types those values, engine/build/writer/business-rule-values.js, which
 // leaves out a rule whose values cannot be written right, and engine/features/process-flows/declared-rule-io.js, its read of one that is
 // there - no stable-identity module.
-const TODAYS_ROUTE = { modules: 816, sha256: 'c91a3fd7caf7ce08b70336d17085d6c2597ec6aa5062c3d1df85068d01e97de5' };
+// 817 with engine/build/writer/workflow-row-gone.js, which lets go of what the store holds of a rule or flow whose row is gone, moved out of run-artifacts.js:
+// a lazy edge there - no stable-identity module.
+const TODAYS_ROUTE = { modules: 817, sha256: '1d5c025a222a28de56c86e67bf17ee2d72d5fe0a7dc6c6000348c4f8c13f39fe' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

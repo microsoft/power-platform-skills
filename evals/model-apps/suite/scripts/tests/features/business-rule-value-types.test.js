@@ -103,7 +103,7 @@ test('each value is sent in the form its column takes: through the SDK, each con
 
 const UNFIT = [['new_Count', 'many', /"many" is not a whole number/], ['new_Count', '1.5', /is not a whole number/], ['new_Count', '3000000000', /is not a whole number/], ['new_rate', '12,5', /is not a number: write it with a point/], ['new_rate', '1,234', /can be read as 1234 or as 1\.234: write the one you mean/], ['new_Count', '0,123', /is not a whole number/], ['new_rate', '1'.repeat(29), /is not a number/],
   ['new_price', '5 EUR', /is not a number/], ['new_done', 'maybe', /is not yes or no: write true or false/], ['new_status', 'Gone', /is no option of the column: write the label of one, or its number/],
-  ['new_due', '15.03.2026', /is not a date: write it as 2026-03-15/], ['new_due', '2026-02-30', /is not a date/], ['new_due', 'today', /is not a date/]];
+  ['new_due', '15.03.2026', /is not a date: write it as 2026-03-15/], ['new_due', '2026-02-30', /is not a date/], ['new_due', 'today', /is not a date/], ['new_due', '2026-03-15T', /is not a date/], ['new_price', '12,5', /is not a number/]];
 test('a value that is none of its column\'s is named by the spec check, which does not stop: the rule may be there already', () => {
   for (const [field, value, said] of UNFIT) {
     const notes = notesOf(ruleOf(when(field, value)));
@@ -249,6 +249,9 @@ test('a column kind nobody measured is left as it was, and the spec check says w
   const big = ruleOf(when('new_big', '5'));
   assert.match(notesOf(big, { columns })[0], /which type of value a BigInt column needs here is not known, so the value is sent as text/);
   assert.deepEqual(literalFor(when('new_big', '5', { dataType: 'Integer' }), { type: 'BigInt' }, 'Equals').code, '5');
+  // The platform takes a comma out of a number: 12,5 would be 125. That goes out of no build, whatever kind the column is.
+  for (const dataType of ['Decimal', 'Money', 'Integer']) assert.match(notesOf(ruleOf(when('new_big', '12,5', { dataType })), { columns })[0], /"12,5" is not a (whole )?number.*A build does not create this rule/);
+  assert.doesNotMatch(notesOf(ruleOf(when('new_big', '125', { dataType: 'Integer' })), { columns })[0], /does not create/);
   for (const operator of ['On', 'NotOn', 'IsLessThan']) assert.deepEqual(notesOf(ruleOf({ field: 'new_due', operator, value: '2026-03-15' })), []);
 });
 
@@ -256,22 +259,26 @@ test('On and NotOn with a time in the value: the spec check names the rule, the 
   const noteOf = (operator, value, { shape = (r) => r, ...more } = {}) => notesOf(shape(ruleOf({ field: 'new_due', operator, value, ...more })));
   const kept = '. A rule that is there already keeps its value: to change it, delete the rule in Maker and build again';
   for (const value of ['2026-03-15T10:30:00Z', '2026-03-15T10:30', '2026-03-15 10:30:00', '2026/3/15T10:30:00.500Z', '2026-03-15T23:30:00-05:00']) {
-    assert.deepEqual(noteOf('On', value), [`business rule 'A rule': the condition on 'new_due': 'On' compares the day, and with a time in its value it can match no record: write 2026-03-15${kept}`], value);
+    assert.deepEqual(noteOf('On', value), [`business rule 'A rule': the condition on 'new_due': 'On' compares the day, and with a time of day in its value it never matches a record: write 2026-03-15${kept}`], value);
   }
-  assert.match(noteOf('NotOn', '2026-03-15T10:30:00Z')[0], /'NotOn' compares the day, and with a time in its value it can match every record: write 2026-03-15\. /);
+  assert.match(noteOf('NotOn', '2026-03-15T10:30:00Z')[0], /'NotOn' compares the day, and with a time of day in its value it can match every record: write 2026-03-15\. /);
   // A declared rule follows the spec, so nothing has to be deleted.
   assert.match(noteOf('On', '2026-03-15T10:30:00Z', { shape: declared })[0], /: write 2026-03-15$/);
   assert.match(noteOf('On', '2026-03-15T10:30:00Z', { dataType: 'String' })[0], /^business rule 'A rule': .*leave dataType out\. 'On' compares the day/, 'neither note hides the other');
   // The value it names is one it is quiet about, and a moment is compared with the other operators.
   for (const [operator, value] of [['On', '2026-03-15'], ['NotOn', '2026-03-15'], ['Equals', '2026-03-15T10:30:00Z'], ['IsGreaterThan', '2026-03-15T10:30:00Z']]) assert.deepEqual(noteOf(operator, value), [], `${operator} ${value}`);
-  // Live-measured: midnight acts the whole day on every kind of date column, and a date-only column cuts the time. Neither is named, unless
-  // the zone moves the value to another day than the one written.
+  // Live-measured: midnight acts the whole day on every kind of date column, and a date-only column cuts the time. Neither is named. What counts
+  // is the moment that is sent: a zone can make midnight another time.
   const dateOnly = COLUMNS.map((c) => (c.schemaName === 'new_due' ? { ...c, dateTimeBehavior: 'DateOnly' } : c));
   const onDateOnly = (value) => notesOf(ruleOf({ field: 'new_due', operator: 'On', value }), { columns: dateOnly });
   for (const value of ['2026-03-15T00:00', '2026-03-15T00:00:00Z', '2026-03-15T00:00:00.000Z']) assert.deepEqual([noteOf('On', value), noteOf('NotOn', value), onDateOnly(value)], [[], [], []], value);
   assert.deepEqual(onDateOnly('2026-03-15T10:30:00Z'), []);
-  for (const value of ['2026-03-15T00:00:00+02:00', '2026-03-14T20:00:00-04:00']) assert.match(noteOf('On', value)[0], new RegExp(`write ${value.slice(0, 10)}`), value);
-  assert.match(onDateOnly('2026-03-15T23:30:00-05:00')[0], /write 2026-03-15/);
+  assert.match(noteOf('On', '2026-03-15T00:00:00+02:00')[0], /never matches a record: write 2026-03-15/);
+  assert.deepEqual(noteOf('On', '2026-03-15T02:00:00+02:00'), []);
+  // A column that was there before, whose kind of date the spec does not say.
+  const there = (columns) => notesOf(ruleOf({ field: 'new_due', operator: 'On', value: '2026-03-15T10:30:00Z' }), { columns, entity: { existing: true } });
+  assert.match(there(COLUMNS)[0], /never matches a record, unless the column holds a date without a time: write 2026-03-15/);
+  assert.match(there(COLUMNS.map((c) => (c.schemaName === 'new_due' ? { ...c, dateTimeBehavior: 'UserLocal' } : c)))[0], /never matches a record: write 2026-03-15/);
   const bad = noteOf('On', 'today');
   assert.match(bad[0], /"today" is not a date: write it as 2026-03-15\. A build does not create/, 'the form with a time is not offered for On');
 });
@@ -284,7 +291,7 @@ for (const [path, shape] of PATHS) {
       const made = await sentBy(spec, { deployed: { new_due: 'DateTime' } });
       assert.deepEqual(made.sent, [['new_due', '2', '2026-03-15T10:30:00']]);
       assert.equal(said(made).length, times, made.warnings.join('\n'));
-      if (times) assert.equal(said(made)[0], 'business rule "A rule" on new_ticket: the condition on \'new_due\': \'On\' compares the day, and with a time in its value it can match no record: write 2026-03-15');
+      if (times) assert.equal(said(made)[0], 'business rule "A rule" on new_ticket: the condition on \'new_due\': \'On\' compares the day, and with a time of day in its value it never matches a record, unless the column holds a date without a time: write 2026-03-15');
       const again = await build(spec, { wire: made.wire, dir: made.dir, deployed: { new_due: 'DateTime' } });
       assert.equal(again.err, undefined, textOf(again.err));
       assert.deepEqual([again.creates.length, said(again)], [0, []]);

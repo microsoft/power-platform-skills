@@ -184,7 +184,7 @@ async function businessRulesPhase(callInputs, attemptState) {
     // A rule's values, typed by their columns, and the rules whose values this version cannot write right (business-rule-values.js).
     // Made for the first rule: a build without rules loads nothing for them.
     let made = null;
-    const values = () => made || (made = require('./business-rule-values.js').createRuleValueSteps({ spec, provision, warn: opts.warn, result, runner, readFresh, createdTables }));
+    const values = () => made || (made = require('./business-rule-values.js').createRuleValueSteps({ spec, provision, env: opts.env, warn: opts.warn, result, runner, readFresh, createdTables }));
     // A rule is skipped only for this ONE reason; anything else still halts. Matching is on the
     // SDK's documented `code`, never on `err.name` - the bundle is minified, so the class name is a
     // rebuild-unstable string (`Xe`, which is really the base SdkError), and matching it would
@@ -282,8 +282,8 @@ async function businessRulesPhase(callInputs, attemptState) {
       }
       if (bindingGroups && bindingGroups.store && await values().leaveOutDeclared(rule, bindingGroups.store.readGroup('rule', key))) return;
       let unavailable = null;
-      let keptOff = null;
-      await runner.run('business-rules', label, async () => {
+      let [keptOff, leftWhy] = [null, ''];
+      await runner.run('business-rules', label, async function settleOnce() {
         const store = bindingGroups && bindingGroups.store;
         // Every write of the rule is screened by the gate of THIS store (its effect record is what makes the write send-once); on the engine route the workflow port binds it, to the store the owner latched.
         // A build whose client has no gate bound to it - no store (a dry run, no app), or a caller that wired none - stops
@@ -331,6 +331,11 @@ async function businessRulesPhase(callInputs, attemptState) {
             freshTable: createdTables.has(String(rule.entity).toLowerCase()) ? String(rule.entity).toLowerCase() : null,
             retryFreshRead,
           }, bound ? boundRunner(bound, 'provision') : undefined);
+          // Its recorded create is not one this version would send, and nothing of it left: planned anew under a fresh id, or left out.
+          if (out && out.skipped === 'recorded-otherwise') {
+            leftWhy = await values().planAnew(rule, before.pending, store);
+            if (!leftWhy) { ruleCatalog = null; return settleOnce(); }
+          }
         } catch (err) {
           // Every stop of a declared rule is final for this run - a refusal (workflow-edit-refused, rule-drift, ...) or a held
           // attempt is never retried by the runner and never read as a match - save the identity read that met the metadata-cache
@@ -338,7 +343,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           if (err instanceof BuildHalt) throw err;
           throw halt('business-rules', label, (err && typeof err.code === 'string' && err.code) || 'managed-not-settled', { cause: err });
         }
-        if (out && out.skipped === 'kept-off') { keptOff = refusal(out.why); throw keptOff; }
+        if (out && (out.skipped === 'kept-off' || leftWhy)) { keptOff = refusal(leftWhy || out.why); throw keptOff; }
         if (out && out.skipped === 'unavailable') {
           // The documented "this environment cannot host rules" answer to a create that wrote nothing. It means that only for the
           // first create of this build: once a rule was created here, the environment plainly hosts them and the answer is a failure.
@@ -358,7 +363,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         if (out && out.id && (rule.status || 'Active') === 'Active') await values().checkStored(rule, out.id, { running: true, root: out.root });
       }, {
         skipIf: (err) => {
-          if (keptOff && err === keptOff) return `switched off, and stays off \u2014 ${keptOff.message}`;
+          if (keptOff && err === keptOff) return `${leftWhy ? 'left out' : 'switched off, and stays off'} \u2014 ${keptOff.message}`;
           if (!unavailable || err !== unavailable) return false;
           businessRulesSwitchedOff = true;
           result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);

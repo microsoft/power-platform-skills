@@ -7,12 +7,13 @@ const { runEnded } = require('../../features/tables/unkeyed-sample-rows.js');
 const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { familiesOf } = require('../../support/sdk-families.js');
+const { retireGoneWorkflow } = require('./workflow-row-gone.js');
 
 const UNREAD_TYPES = 'what its columns hold in the environment could not be read';
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 
 // `readFresh(table, read)`: the build's read of a table it may have made moments ago. `createdTables`: the tables this run made.
-function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner, readFresh, createdTables }) {
+function createRuleValueSteps({ spec, provision, env, warn = () => {}, result, runner, readFresh, createdTables }) {
   const client = requestClientOf(provision);
   const { valuesOf, judge } = createRuleTyper({ spec, client, warn, madeThisRun: (table) => createdTables.has(table), readFresh });
   const labelOf = (rule) => `business rule "${rule.name}" on ${lower(rule.entity)}`;
@@ -50,6 +51,18 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
     return Array.isArray(there) && !there.length && leaveOut(rule, literalOf);
   }
   /**
+   * A declared rule whose recorded create has values of another type than this version would send, and was never carried out: the store lets go
+   * of it, when a fresh read shows no row of its id, so that it is planned anew. Answers '', or why it is left out instead: nothing was sent.
+   */
+  async function planAnew(rule, pending, store) {
+    const left = newRuleProblems(rule, await valuesOf(rule));
+    const { kept } = left ? {} : await retireGoneWorkflow({ store, provision, env, family: 'rule', key: pending.key, generation: null, rootId: pending.root.id.toLowerCase(), attemptToken: pending.token });
+    if (!left && !kept) return '';
+    const why = left ? left.why : `an earlier build prepared it with values of another type than its columns hold, and that could not be taken back (${kept})`;
+    leftOut(rule, `${why}. ${left ? left.advice : 'Run the build again. If it says the same then, give the rule another "key" in the spec'}`);
+    return why;
+  }
+  /**
    * A rule that is there. `running`: it is on, and is looked at only when the spec gives it a value that every version so far wrote as
    * text. Not running: it is about to be switched on, and is always looked at, whatever the spec says of it now - so that a rule a maker
    * switched off because nothing could be saved is not switched on again. `root`: its condition tree, when the caller has read it. Answers
@@ -73,7 +86,7 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
   async function keepOff(rule, root) {
     return judgedOff(rule, await judge(lower(rule.entity), valuesOfTree(root)), UNREAD_TYPES);
   }
-  return { valuesOf, leaveOut, leaveOutDeclared, checkStored, keepOff };
+  return { valuesOf, leaveOut, leaveOutDeclared, planAnew, checkStored, keepOff };
 }
 
 module.exports = { createRuleValueSteps };

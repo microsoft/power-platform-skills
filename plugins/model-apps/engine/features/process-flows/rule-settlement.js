@@ -546,7 +546,7 @@ async function settleRule(hands, input, runFeature = null) {
       const art = privately ? await privately() : (await familiesOf(sdk).session.fetchArtifact(ARTIFACT, id, { overwrite: true }), await familiesOf(sdk).session.getArtifact(ARTIFACT, id));
       if (!art) return { missing: true };
       const view = projectRule(art);
-      run.root = view.root;
+      [run.root, run.view] = [view.root, view];
       if (view.unsupported) throw coded('rule-shape-unsupported', `${label}: ${view.unsupported}; this shape is not managed (nothing is changed)`);
       return view;
     } catch (err) {
@@ -569,18 +569,15 @@ async function settleRule(hands, input, runFeature = null) {
     await guard.assertClean(id);
     if (!privately) guard.noteStaged(id);
     const now = compileRuleIntent(rule, await typed());
-    // An attempt whose create an earlier version laid out, its values typed by the declaration alone, is sent only as it was recorded:
-    // the store holds its expected proof, and any other body would read as another declaration and stop a build that used to go on.
-    const sent = run.pending && run.pending.expected;
-    const before = sent ? compileRuleIntent(rule) : now;
-    const unfit = unfitValue(rule, literalOf);
+    // An attempt may be sent only as it was recorded (the store holds its expected proof). One an earlier version typed by the declaration alone is not: its rule
+    // would stay a Draft, and an attempt that sent something and is not committed refuses every later send of the run. Nothing of it left; the caller plans it anew.
+    const [sent, unfit] = [run.pending && run.pending.expected, unfitValue(rule, literalOf)];
     if (!sent && unfit) throw coded('rule-value-unfit', `${label}: ${unfit}`);
-    if (canonicalJson(before) === canonicalJson(now)) return layOut(id, privately, now);
-    if (!unfit) {
-      const staged = await layOut(id, privately, now);
-      if (isSent(sent, staged.sent, staged.desiredStatus)) return staged;
-    }
-    return layOut(id, privately, before); // created as a Draft, it is not switched on while its values would stop records (keepOff)
+    // A reclaimed activation's create was carried out and is not sent again: it is planned as the row was read.
+    if (privately) return layOut(id, privately, wholeBodyErrors(rule, { ...run.view, status: ACTIVE }).length ? now : compileRuleIntent(rule));
+    const staged = unfit ? null : await layOut(id, privately, now);
+    if (!sent || (staged && isSent(sent, staged.sent, staged.desiredStatus)) || canonicalJson(compileRuleIntent(rule)) === canonicalJson(now)) return staged || layOut(id, privately, now);
+    throw Object.assign(new Error(`${label}: its recorded create has values of another type`), { [SKIP]: 'recorded-otherwise' });
   }
   async function layOut(id, privately, def) {
     if (privately) return prepared(id, def.status, await privateDraft(privately.prepareDraft, { ...def, status: DRAFT }, () => coded(CODES.notSettled, `${label}: a reclaimed activation is replanned in its private workspace only`)));
@@ -649,6 +646,11 @@ async function settleRule(hands, input, runFeature = null) {
     return finishCreate(token, id, failure);
   }
 
+  // Never on with values that would stop records from being saved, whoever made the row last read: the Draft and the attempt stay as they are.
+  async function mayBeOn() {
+    const why = input.keepOff ? await input.keepOff(run.root) : ''; if (why) throw Object.assign(new Error(why), { [SKIP]: 'kept-off' });
+  }
+
   /**
    * Prove this attempt's own create by reading (never by sending it again), then complete its own activation. The
    * activation needs no edit switch - the row is the one this exact attempt created - and is held to the version of the
@@ -682,9 +684,7 @@ async function settleRule(hands, input, runFeature = null) {
     const desired = statusFor(attempt.expected, live.view);
     if (desired === null) throw coded('create-completion-required', `${label}: the workflow ${id} is not the rule this build sent`);
     if (desired === ACTIVE) {
-      // Never on with values that would stop records from being saved, whoever made the row: the Draft and the attempt stay as they are.
-      const why = live.view.status !== ACTIVE && input.keepOff ? await input.keepOff(live.view.root) : '';
-      if (why) throw Object.assign(new Error(why), { [SKIP]: 'kept-off' });
+      if (live.view.status !== ACTIVE) await mayBeOn();
       if (live.view.status !== ACTIVE && !acknowledged && !approved) {
         throw coded(CODES.adoptionRequired, `${label}: the workflow ${id} carries what this build sent, but no answer acknowledged its create, so it is not known `
           + `to be this build's; it is neither activated nor bound without the adoption approval adopt:rule:${approvalIdOf(rule)}. The attempt is kept`);
@@ -1029,7 +1029,7 @@ async function settleRule(hands, input, runFeature = null) {
   const haltOrSkip = (ph, lbl, code, extra) => {
     const cause = extra && extra.cause;
     if (cause && cause[SKIP]) {
-      try { (runFeature ? store : barrier || store).release(run.token); } catch { /* nothing held */ }
+      try { (runFeature ? store : barrier || store).release(run.token || run.held); } catch { /* nothing held */ }
       return Object.assign(new Error(cause.message), { [SKIP]: cause[SKIP], cause: cause.cause });
     }
     return halt(ph, lbl, code, extra);
@@ -1039,7 +1039,7 @@ async function settleRule(hands, input, runFeature = null) {
   // workspace or sent: the local copy of every row this attempt may touch holds no unsent edit. No request is made.
   async function preflight({ committed, pending, effects }) {
     // With the edit switch off, an attempt that still has to send a write to an existing row stops here, before any read.
-    refuseRecordedEdits({ pending, effects });
+    refuseRecordedEdits({ pending, effects }); run.held = pending && pending.token;
     const ids = [committed && committed.root && committed.root.id, pending && pending.root && pending.root.id, pending && pending.expected && pending.expected.rootId];
     if (!committed) {
       try { ids.push(identityFor('businessRule', key, { catalog }).id); } catch { /* resolve reports a catalog without this rule */ }
@@ -1059,8 +1059,8 @@ async function settleRule(hands, input, runFeature = null) {
     const out = await (workflowLifecycleRunner({ runFeature, workflowEffect, halt, phase, label }) || hands.runManagedFeature)({
       phase, family: FAMILY, key, label, knownScopes: [], knownIds: [],
       // The engine route's feature also answers the one read a reclaim of its refused activation is decided on (activationDraftAt).
-      // Its clean-copy check comes before either read; the body (`readBody(id, privately)`) is read in the lease's private workspace.
-      ...(runFeature ? { activationPending: (o) => guard.assertClean(o.rowId).then(() => activationDraftAt(o, (id) => readLive(id, o.readBody), (view) => statusFor(o.expected, view) === ACTIVE)) } : { store, barrier }), halt: haltOrSkip,
+      // Its clean-copy check comes before either read; the body (`readBody(id, privately)`) is read in the lease's private workspace. Whether the rule may be on is asked before the claim.
+      ...(runFeature ? { activationPending: (o) => guard.assertClean(o.rowId).then(() => activationDraftAt(o, (id) => readLive(id, o.readBody), (view) => statusFor(o.expected, view) === ACTIVE)).then(async (seen) => { if (seen === 'draft-at-version') await mayBeOn(); return seen; }) } : { store, barrier }), halt: haltOrSkip,
       preflight, resolve, plan, apply, prove, ensureMembership, resumeCreate, adoptionApproved: approved,
       ...(sendObserver ? { sendObserver } : {}),
       // The catalog's incarnation token of this key: a plan made before its root was retired again is refused by the store
@@ -1070,7 +1070,7 @@ async function settleRule(hands, input, runFeature = null) {
     const id = out.committedGroup && out.committedGroup.root ? out.committedGroup.root.id : null;
     return Object.defineProperty({ ...out.result, id }, 'root', { value: run.root, enumerable: false }); // the rule as last read
   } catch (err) {
-    if (err && err[SKIP] === 'kept-off') return { skipped: 'kept-off', why: err.message };
+    if (err && typeof err[SKIP] === 'string') return { skipped: err[SKIP], why: err.message };
     if (err && err[SKIP]) return { skipped: 'unavailable', cause: err.cause };
     throw err;
   } finally {

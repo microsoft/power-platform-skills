@@ -293,7 +293,7 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   its label, and a date as `2026-03-15` or `2026-03-15T10:30:00Z`. A label is looked up in the
   environment; for one that two options share, write the number.
 - **`On` and `NotOn` compare the day: write only the day**, `2026-03-15`, also for a column that holds a
-  time. With a time of day in its value, `On` can match no record, so the rule never acts. The spec check
+  time. With a time of day in its value, `On` never matches a record, so the rule never acts. The spec check
   and the build of a new rule warn and name the value to write; the value is sent as you wrote it. Midnight
   counts as the day, and a date-only column ignores the time. On a user-local column the day is that of the
   user who works with the record. For a moment, use `Equals`, `IsGreaterThan` and the like, which take the time.
