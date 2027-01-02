@@ -1171,7 +1171,8 @@ async function siblingsInEnglish({ cells = true, third = false } = {}) {
   const fields = ['new_name', 'new_code'];
   const specOfForm = (name, more = []) => formSpec([{ name: 'sec_main', columns: 1, fields: [...fields, ...more] }], { name });
   let waits = 0;
-  const settle = { sleep: async () => { waits += 1; } };
+  let inWait = null;
+  const settle = { sleep: async () => { waits += 1; if (inWait) { const fn = inWait; inWait = null; fn(); } } };
   const run = async ({ more = [], settleOther = true, approve = [] } = {}) => {
     const at = wire.publishes().length;
     let last;
@@ -1183,8 +1184,8 @@ async function siblingsInEnglish({ cells = true, third = false } = {}) {
     const ended = await publishTable(ctx, last.sdk, flr.publishDeclaredFormTable, { settle, approvals: () => new Set(approve) });
     return { ended, sent: wire.publishes().length - at, waits };
   };
-  const colleague = (from, to) => { const row = wire.saved.get(other); assert.ok(row.formxml.includes(`"${from}" languagecode="1033"`), from); row.formxml = row.formxml.replace(`"${from}" languagecode="1033"`, `"${to}" languagecode="1033"`); };
-  const liveText = () => /"([^"]*)" languagecode="1033"/.exec(wire.published.get(other).formxml)[1];
+  const colleague = (from, to, name = 'other') => { const row = wire.saved.get(forms[name]); assert.ok(row.formxml.includes(`"${from}" languagecode="1033"`), from); row.formxml = row.formxml.replace(`"${from}" languagecode="1033"`, `"${to}" languagecode="1033"`); };
+  const liveText = (name = 'other') => /"([^"]*)" languagecode="1033"/.exec(wire.published.get(forms[name]).formxml)[1];
   assert.equal((await run()).sent, 1);
   const forget = async (recorded = null, name = 'other') => {
     const fs = require('node:fs');
@@ -1197,7 +1198,7 @@ async function siblingsInEnglish({ cells = true, third = false } = {}) {
     fs.writeFileSync(file, JSON.stringify(stored));
     Object.assign(ctx, openRun(ctx.dir));
   };
-  return { reads, run, colleague, liveText, forget, publishInMaker: () => wire.published.set(other, { ...wire.saved.get(other) }) };
+  return { reads, run, colleague, liveText, forget, duringWait: (fn) => { inWait = fn; }, publishInMaker: () => wire.published.set(other, { ...wire.saved.get(other) }) };
 }
 
 for (const settleOther of [true, false]) test(`a caption a colleague saved on a sibling form, in the language this account is answered, is not published with the table while the published read answers another (${settleOther ? 'the sibling settled in the same run' : 'the sibling not settled'})`, async () => {
@@ -1294,6 +1295,18 @@ test('a colleague\'s caption an earlier release proved with the form, and record
     assert.match(String(held.ended.error && held.ended.error.message), /managed form "new_ticket\/main\/other" has a saved change this build did not make/, String(published));
     assert.deepEqual([held.sent, f.liveText()], [0, 'Overview']);
   }
+});
+
+test('a sibling somebody changes while the publish waits for a read that can compare another one is read again before the publish', async () => {
+  const f = await siblingsInEnglish({ third: true });
+  await f.forget(null, 'other');
+  f.reads.published = null;
+  const { approval } = asks(await f.run({ more: ['new_extra'] }), 'the unrecorded one');
+  f.duringWait(() => f.colleague('Overview', 'Start here', 'third'));
+  const held = await f.run({ more: ['new_extra'], approve: [approval] });
+  assert.ok(held.waits > 0);
+  assert.match(String(held.ended.error && held.ended.error.message), /managed form "new_ticket\/main\/third" has a saved change this build did not make/);
+  assert.deepEqual([held.sent, f.liveText('third')], [0, 'Overview']);
 });
 
 test('every such form of the table is named in one stop, and one approval is for all of them', async () => {

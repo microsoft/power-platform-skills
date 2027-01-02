@@ -1267,8 +1267,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
     const unsettled = (o) => !o.safe && o.unseen && o.group.publication.state !== 'owed';
     for (let attempt = 0; attempt < waits.length && before.some(unsettled); attempt += 1) {
       await pause(waits[attempt]);
-      const again = await readAll(before.filter(unsettled));
-      before = before.map((o) => again.find((a) => a.family === o.family && a.key === o.key) || o);
+      before = await readAll(cover.groups); // every group: what was safe before the wait may have been changed in it
     }
   } catch (e) {
     // Nothing is sent, but what is saved on the scope is not shown safe: no sibling may publish it either.
