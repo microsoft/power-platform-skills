@@ -237,11 +237,18 @@ const LAPSED_ORDER = {
   verification: [verificationRead, 'credential plain none', verificationWarning],
 };
 
+// The names of the rights a persona's role holds beside its own. The recorded build asked for them in the security step, right before the role would be written; they are asked for at the start now, to see whether a right would be
+// taken out of the role (engine/build/role-takeover.js). A rebuild that runs to its end sends what the recorded one did. One that stops before that step has asked already: that read, and no other, is what it sends more.
+const ROLE_NAMES = /^GET \/privileges\?\$select=privilegeid,name&/;
+// Whose the role is, which is asked only where a right would go (engine/build/role-owner.js).
+const ROLE_OWNER = /appmoduleroles_association\/any|\$select=objectid,_solutionid_value|\$select=solutionid,uniquename,friendlyname/;
 test('a refused refresh preserves the nonempty reconciled-table fallback before the app', async (t) => {
   for (const mode of [LAPSED, RESUMED]) {
     for (const body of BODY_NAMES) {
       const label = `${mode}, ${body}`;
       const run = await runs.reconciledRebuild(body, mode);
+      assert.deepEqual([run.requests.filter((r) => ROLE_NAMES.test(r)).length, run.requests.filter((r) => ROLE_OWNER.test(r)).length], [1, 0], `${label}: a rebuild that takes no right away asks for the names once, and not whose the role is`);
+      if (mode === LAPSED) run.requests = run.requests.filter((r) => !ROLE_NAMES.test(r));
       const { trace } = run;
       const first = (from, pred) => { for (let i = from; i < trace.length; i += 1) if (pred(trace[i])) return i; return -1; };
       // 1. The reconciled target exists before the publish: the edited view is saved, on the wire, before it.

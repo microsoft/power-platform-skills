@@ -144,14 +144,14 @@ async function hearing(fn) {
 // --apply on the engine host, which opens the app folder's workspace through host/build-root-bases.js; a dry run or --preview-push on
 // the plan host. The environment answers every request 503, so a build the folder lets through stops at its first read of it — but for
 // the read-only grant admission's reads, which an apply whose spec grants makes before it opens the workspace
-// (engine/build/grant-admission.js): the organisation the folder describes answers those, and the kitchen-sink spec's approval keys are
+// (engine/build/grant-admission.js), the names of the rights its role holds among them: the organisation the folder describes answers those, and the kitchen-sink spec's approval keys are
 // passed, so the admission lets the build through to the folder as the earlier release's build was let through.
 // `keys: false` passes none, as a maker who has not approved the grants yet runs it. With `answers: true` the organisation answers
 // everything, so the build runs to its end.
 // Resolves with what the run ended with (`error`: the halt it threw, or { exitCode }), every line it wrote to stderr, and every request
 // the root's socket was handed (`wire`).
 const REFUSED = Object.freeze({ statusCode: 503, headers: {}, body: 'the environment does not answer in this test' });
-const ADMISSION_READ = /\/api\/data\/v[\d.]+\/(?:WhoAmI$|businessunits\?|roles[?(]|roleprivilegescollection\?|EntityDefinitions\?(?:%24|\$)select=LogicalName%2CPrivileges$|EntityDefinitions\?\$select=LogicalName%2CMetadataId%2CPrivileges&\$filter=LogicalName%20eq%20|EntityDefinitions\(LogicalName='[^']+'\)\?(?:%24|\$)select=LogicalName%2CMetadataId%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName,MetadataId,Privileges$)/;
+const ADMISSION_READ = /\/api\/data\/v[\d.]+\/(?:WhoAmI$|businessunits\?|roles[?(]|roleprivilegescollection\?|privileges\?\$select=privilegeid%2Cname&\$filter=privilegeid%20eq%20|EntityDefinitions\?(?:%24|\$)select=LogicalName%2CPrivileges$|EntityDefinitions\?\$select=LogicalName%2CMetadataId%2CPrivileges&\$filter=LogicalName%20eq%20|EntityDefinitions\(LogicalName='[^']+'\)\?(?:%24|\$)select=LogicalName%2CMetadataId%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName,MetadataId,Privileges$)/;
 async function runBuild(t, app, argv, { keys = true, answers = false } = {}) {
   const apply = argv.includes('--apply');
   const route = engineEntryOver(t, { org: app.org, answer: async (req) => (answers || (req.method === 'GET' && ADMISSION_READ.test(req.url)) ? null : REFUSED) });
