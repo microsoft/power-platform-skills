@@ -97,6 +97,12 @@
       "affected": "Who gives a sample row a parent in a table that refers back to its own.",
       "changelog": null,
       "test": "build/sample-rows-stop-first.test.js"
+    },
+    "warnings-beside-the-total": {
+      "why": "A verification says how many of its lines warn, beside how many checks there are. The total stays what it is without them.",
+      "affected": "Nobody has to change anything: it passes as before, and the line has one word more where something is to be known.",
+      "changelog": null,
+      "test": "build/setting-checks-command.test.js"
     }
   },
   "rows": [
@@ -334,6 +340,8 @@
     ["state-of-a-key",["key-index-failed/build-and-verify","key-index-pending/build-and-verify"],"says","{\"ok\":true,\"skipped\":{\"businessRules\":[],\"aiSummaries\":[],\"layout\":[],\"unauthorizedRemovals\":[]},\"verify\":{\"ok\":true,\"present\":18,\"total\":18,\"missing\":[]},\"records\":{\"contoso_entry\":1}}",null],
     ["state-of-a-key",["key-index-failed/build-and-verify"],"says",null,"⚠ alternate-key: contoso_entry.contoso_codekey — the key is there, but its index could not be built (Failed), so Dataverse does not enforce it. The usual cause is rows of contoso_entry that have the same contoso_code: change or remove the repeated rows, then delete the key and run a full build, which makes it again (or use the ReactivateEntityKey action). A build that finds the key by its name does not repair its index"],
     ["state-of-a-key",["key-index-failed/build-and-verify"],"says",null,"{\"ok\":true,\"skipped\":{\"businessRules\":[],\"aiSummaries\":[],\"layout\":[],\"unauthorizedRemovals\":[]},\"verify\":{\"ok\":true,\"present\":18,\"total\":18,\"missing\":[],\"warnings\":[\"alternate-key:contoso_entry.contoso_codekey (the key is there, but its index could not be built (Failed), so Dataverse does not enforce it. The usual cause is rows of contoso_entry that have the same contoso_code: change or remove the repeated rows, then delete the key and run a full build, which makes it again (or use the ReactivateEntityKey action). A build that finds the key by its name does not repair its index)\"]},\"records\":{\"contoso_entry\":1}}"],
+    ["warnings-beside-the-total",["key-index-failed/build-and-verify"],"says","✓ verify PASS (18/18 present)",null],
+    ["warnings-beside-the-total",["key-index-failed/build-and-verify"],"says",null,"✓ verify PASS (18/18 present, 1 warning)"],
     ["state-of-a-key",["key-index-pending/verify","key-index-pending/build-and-verify"],"says",null,"✓ verify PASS (17/17 present)"],
     ["state-of-a-key",["key-index-pending/verify","key-index-pending/build-and-verify"],"says",null,"⊘ 1 check could not be verified — it is neither passed nor failed:"],
     ["state-of-a-key",["key-index-pending/verify","key-index-pending/build-and-verify"],"says",null,"⊘ alternate-key:contoso_entry.contoso_codekey (the key is there, but its index is still being built (Pending), so Dataverse does not refuse a repeated value yet, and the index fails if rows repeat one: run verify again later)"],
