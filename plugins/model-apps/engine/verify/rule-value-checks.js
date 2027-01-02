@@ -47,7 +47,7 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
     // Values that fit what the spec says, for a column whose deployed type nobody saw: neither passed nor failed, and said once.
     const { unseen } = found;
     if (isActive && wantActive && unseen.length && !found.unsure.length && !found.faults.length) {
-      unverified.push(`${kind}:${name} (the environment does not say what the column${unseen.length > 1 ? 's' : ''} ${unseen.map((c) => `'${c}'`).join(', ')} hold${unseen.length > 1 ? '' : 's'}, so whether the values of the rule fit is not known: create a record of ${lower(rule.entity)} to see that it can be saved)`);
+      unverified.push(`${kind}:${name} (the environment does not say what the column${unseen.length > 1 ? 's' : ''} ${unseen.map((c) => `'${c}'`).join(', ')} hold${unseen.length > 1 ? '' : 's'}, so whether the values of the rule fit is not known: create a record of ${lower(rule.entity)} that meets the rule's condition to see whether it can be saved (others are saved even where such a record is refused))`);
     }
     // A rule the spec wants off is judged by its state alone: off, it harms nothing.
     if (!found.faults.length || !wantActive) return false;

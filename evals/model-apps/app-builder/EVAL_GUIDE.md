@@ -33,8 +33,9 @@ run SDK reconciliation. Fixture 9 exercises the real decision core and pure snap
 the build CLI's flag handoff, workspace lease, live identity discovery or partial-apply side effects.
 
 The **process** oracle exists because both surfaces share a failure mode nothing downstream detects:
-the platform *accepts* a definition whose column bindings are wrong or missing, and the artifact then
-does nothing. A business rule with a mis-shaped condition tree deploys, activates and never fires; a
+the platform *accepts* a definition whose column bindings are wrong or missing, and nothing says so before
+somebody uses the app. A business rule with a mis-shaped condition tree deploys, activates and never fires; with a
+column the table does not have, no record that meets its condition can be created; a
 BPF step with no bound field is refused only at push time, on a live environment. Counting artifacts
 would stay green through both, so the assertions grade the **bindings** the pure def builders emit.
 

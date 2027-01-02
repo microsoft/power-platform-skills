@@ -309,7 +309,7 @@ for (const [name, shape] of PATHS) {
     const healthy = await over();
     assert.deepEqual([healthy.checks.every((c) => c.present && !c.warning), healthy.unverified], [true, []], 'a healthy app reads as it did');
     const unknown = (...names) => (rows) => rows.map((r) => (names.includes(r.logicalName) ? { ...r, attributeType: 'Unknown' } : r));
-    const said = (what) => [`${healthy.checks.at(-1).kind}:${healthy.checks.at(-1).name} (the environment does not say what ${what}, so whether the values of the rule fit is not known: create a record of new_ticket to see that it can be saved)`];
+    const said = (what) => [`${healthy.checks.at(-1).kind}:${healthy.checks.at(-1).name} (the environment does not say what ${what}, so whether the values of the rule fit is not known: create a record of new_ticket that meets the rule's condition to see whether it can be saved (others are saved even where such a record is refused))`];
     for (const [rowsOf, what] of [
       [unknown('new_rate'), "the column 'new_rate' holds"],
       [unknown('new_rate', 'new_count'), "the columns 'new_rate', 'new_count' hold"],

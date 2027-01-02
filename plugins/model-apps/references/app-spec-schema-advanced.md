@@ -316,8 +316,8 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   `Integer` · `Double` · `Decimal` · `Money`. It counts only on a `State`, `Status` or `BigInt`
   column. Where it says something else than the column, the column decides, with a warning.
 - Every `field` must be a column on the rule's own `entity` (its own columns, its primary name, or a
-  lookup a relationship creates). A rule naming a column that does not exist is accepted by the
-  platform and then simply **never fires**, so this is validated up front.
+  lookup a relationship creates). The platform accepts a rule naming a column that does not
+  exist, and then **no record that meets the rule's condition can be created**, so this is validated up front.
 - **A rule is validated against the designer's own completeness rules before it is written.** The
   push cannot tell you a rule is wrong — a condition tree in an unexpected shape is ignored by the
   serializer and written as a rule with no clauses and no actions, which returns 204, activates, and

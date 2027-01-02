@@ -59,7 +59,7 @@ test('a well-formed business rule validates', () => {
 test('a rule must name a known entity and its own columns', () => {
   assert.ok(errorsFor([{ ...RULE, entity: 'new_nope' }]).some((e) => /unknown entity/.test(e)));
   // A column that does not exist on the table is the silent case that matters: the platform accepts
-  // such a rule and it simply never fires, so nothing downstream would catch it.
+  // such a rule, and then no record that meets its condition can be created.
   assert.ok(errorsFor([{ ...RULE, conditions: [{ field: 'new_ghost', operator: 'Equals', value: '1' }] }])
     .some((e) => /'new_ghost', which is not a column on new_ticket/.test(e)));
   assert.ok(errorsFor([{ ...RULE, actions: [{ type: 'SetVisibility', field: 'new_ghost', visible: false }] }])

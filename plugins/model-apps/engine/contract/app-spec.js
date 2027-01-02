@@ -3620,7 +3620,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   }
   // Business rules. Every reference is checked against the spec's own columns, because a rule that
   // names a column the app does not create is authored against nothing - and the platform accepts it
-  // silently (the rule just never fires), so nothing downstream would catch it.
+  // silently. Live-measured: every create of a record that meets its condition then fails (400, "entity doesn't contain attribute with Name = '...'"), and other records save.
   //
   // A declared rule (reconcile: "declared", while its build is switched on in engine/contract/declared-features.js) is managed whole by
   // host/rule-settlement.js, which compiles and proves every action shape the SDK models. So it also takes the three shapes the

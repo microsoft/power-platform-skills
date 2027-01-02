@@ -450,8 +450,8 @@ ASSERTIONS.set('teardown: every declared command bar has a teardown step', ({ fa
 // declarative logic: businessRules[] + businessProcessFlows[] ------------------------------------
 //
 // Both surfaces share one failure mode that no downstream check catches: the platform ACCEPTS a
-// definition whose column bindings are wrong or missing, and the artifact then simply does nothing.
-// A business rule that binds a column the app never creates deploys, activates and never fires; a
+// definition whose column bindings are wrong or missing, and nothing says so before somebody uses the app.
+// A business rule that binds a column the app never creates deploys, activates, and then no record that meets its condition can be created; a
 // BPF is refused outright for a field-less step, but only at push time on a live environment.
 //
 // So these grade the BINDINGS, against the spec's own data model, from the same pure def builders
