@@ -7,6 +7,7 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 const { distinctRows } = require('../support/query-completeness.js');
 const { businessRuleFilter } = require('../features/process-flows/business-rule-filter.js');
 const { bpfFilter } = require('../features/process-flows/bpf-def.js');
+const { ruleIdentity } = require('../contract/rule-settlement.js');
 const { boundWorkflowOf } = require('./binding-identity.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
 
@@ -129,6 +130,12 @@ function registerProcessFlows(ctx) {
     }
     if (more) { unverified.push(`business-rule:${name} (${incompleteDuplicateRead(list.length)})`); continue; }
     if (!list.length) {
+      // Missing, and this workspace's last build left it out because the environment cannot host business rules (engine/state/unavailable-rules.js). Its own
+      // outcome, as in the build's verify above.
+      if (((opts.managedManifest && opts.managedManifest.unavailableRules) || []).includes(ruleIdentity(rule))) {
+        environmentSkipped.push(`business-rule:${name}`);
+        continue;
+      }
       // Name the most likely cause instead of the bare fact. The SDK writes rules ONLY through the
       // bound `CreateProcessWithWfomJson` member and no longer compiles a workflow-XAML fallback, so
       // an environment that does not declare that member cannot host business rules at all - and
@@ -139,7 +146,8 @@ function registerProcessFlows(ctx) {
       // It stays a FAIL, not a pass or a skip: the app genuinely does not have the rule the spec
       // asks for, and verify's job is to report the deployed truth.
       add('business-rule', name, false,
-        'not deployed \u2014 if the build reported "business rules were NOT created", this environment does not expose the CreateProcessWithWfomJson member and cannot host them');
+        'not deployed \u2014 if the build reported "business rules were NOT created", this environment does not expose the CreateProcessWithWfomJson member and cannot host them'
+        + (opts.insideBuild ? '' : '. Verify cannot ask the environment that, and this workspace has no record of a build that left this rule out for it (each maker\'s workspace has its own), so the rule counts as missing'));
       continue;
     }
     const wantActive = (rule.status || 'Active') === 'Active';

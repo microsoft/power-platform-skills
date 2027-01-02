@@ -37,9 +37,9 @@
 36 a1 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #- o2
 37 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #- o1
 38 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o2
-39 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=EntitySetName,PrimaryIdAttribute #- o1
+39 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=EntitySetName,PrimaryIdAttribute,TableType,IsActivity #- o1
 40 a1 GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' #- o1
-41 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=EntitySetName,PrimaryIdAttribute #- o1
+41 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=EntitySetName,PrimaryIdAttribute,TableType,IsActivity #- o1
 42 a1 GET /contoso_tasks?$select=contoso_title,contoso_taskid&$filter=contoso_title eq 'Kickoff' #- o1
 43 a1 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #- o1
 44 a1 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #- o1
@@ -267,7 +267,7 @@
 259 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #- o1
 267 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=1 #- o1
 268 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=1 #- o1
-262 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #- o1
+262 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus #- o1
 263 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o2
 263 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o4
 270 a1 GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' #- o1

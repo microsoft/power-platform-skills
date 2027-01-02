@@ -40,7 +40,7 @@ change, not just the ones you add.
 
 **CI enforcement (partial).** `node scripts/validate-no-real-environments.js` (wired into the
 `validate-repository-metadata` workflow) fails the build when a real Dataverse host, tenant, or
-previously-removed identifier appears under `plugins/model-apps/**`, `evals/model-apps/**`, `plugins/pcf/**`, or `evals/pcf/**`. It
+previously-removed identifier appears under `plugins/model-apps/**`, `evals/model-apps/**`, `plugins/pcf/**`, `evals/pcf/**`, or `.github/hosting-package/**`. It
 matches on *shape* — `org<8 hex>` is what Dataverse auto-generates, so it is rejected even though it
 starts with the otherwise-allowed word `org` — rather than only re-catching known strings. Run it
 locally after touching eval fixtures or any file that quotes an environment URL.
@@ -110,7 +110,7 @@ and runner live in `evals/model-apps/suite/` (run `node scripts/run-tests.js` fr
 relative paths (`require('../../../../../plugins/model-apps/engine/index.js')` from `scripts/tests/`). There is no `package.json`
 at the repository root: one there would make the whole checkout a package for npm and Node, which changes behaviour for every
 other plugin. The plugin itself must never require anything under `evals/` (an installed plugin has no such folder), which
-`evals/model-apps/suite/scripts/tests/no-tests-in-plugin.test.js` enforces along with no root `package.json` and no test
+`evals/model-apps/suite/scripts/tests/architecture/no-tests-in-plugin.test.js` enforces along with no root `package.json` and no test
 file, fixture or runner reappearing under `plugins/model-apps`.
 
 ## CI
@@ -123,7 +123,7 @@ runs standalone installer regression tests on Linux and Windows.
 Its path filter covers Code Apps, its Codex catalog, and the compatibility validators.
 
 **Every test workflow is path-filtered** — to a single plugin (`power-pages` → `plugins/power-pages/**`;
-`model-apps` → `plugins/model-apps/**` + `evals/model-apps/**` (its suite lives in `evals/model-apps/suite`) + the `shared/` sources it bundles;
+`model-apps` → `plugins/model-apps/**` + `evals/model-apps/**` (its suite lives in `evals/model-apps/suite`) + `.github/release-comparison/**` + `.github/hosting-package/**` + the `shared/` sources it bundles;
 `pcf` → `plugins/pcf/**` + `evals/pcf/**` + the model-apps/shared sources it bundles), or,
 for code no plugin owns, to that code (`shared-telemetry-tests` → `shared/telemetry/**`;
 `showcase-site` → `site/**` plus every input the site reads: `marketplace.json`, plugin manifests and
@@ -132,6 +132,16 @@ This is deliberate — a PR should not spend CI on a plugin it never touched —
 *a green PR does not mean the repo is green*, only that the paths you touched are. A plugin that ships
 copies of `shared/` sources may list those sources too, so a change to one runs that plugin's drift
 test in the PR that made it rather than in the plugin's next, unrelated PR.
+
+**A release of model-apps or pcf is compared with the version makers have today.** `model-apps-release-comparison` starts on a
+pull request that changes either plugin's version (one that changes the tool runs only its controls), or by hand for any commit, and reports every difference that no reviewed list
+explains; `model-apps-script-tests` runs its short form on every change.
+[`.github/release-comparison/README.md`](.github/release-comparison/README.md) says how to read a result, explain a difference that
+is meant, and move on after a release.
+
+**What a service that hosts the model-apps engine builds against** is in [`.github/hosting-package`](.github/hosting-package/README.md):
+the engine's wire as a JSON Schema, generated from the engine, shared hashing examples, the cases a host must pass, and the build of the package a service pins by its commit.
+No workflow publishes that package. The model-apps suite fails when a generated file is out of date.
 
 **A test suite with no workflow silently never runs.** When you add tests to a plugin, add or extend
 that plugin's own path-filtered workflow in the same PR; do not widen another plugin's filter to
@@ -211,7 +221,7 @@ jobs:
 
 This opt-out suppresses **transmission only** (the local diagnostic mirror is still written), so it is safe and has no effect on what the job actually tests. Tests that need to assert that emission *happens* clear the var in their own spawned-process env and route the event to a local `POWER_PLATFORM_SKILLS_FAKE_HTTPS` probe instead of the real collector — so the job-level opt-out never breaks them. Existing reference: `.github/workflows/power-pages-script-tests.yml`. When you add a new such workflow (or a new emitting step to an existing one), add this env var in the same change; treat a CI job that runs the tests without it as a production-telemetry leak.
 
-Current adopters: `power-pages`, `mobile-apps`, `model-apps`, `pcf`, `power-automate`, and `power-apps-mobile-extension` (all transmitting; `pcf` shares model-apps' tenant). Others adopt on demand. The library's own tests (`shared/telemetry/tests`) run in `.github/workflows/shared-telemetry-tests.yml` on a change to the source or to any bundled copy, and its `bundled-copies.test.js` fails when any adopter's `plugins/<plugin>/scripts/lib/telemetry/lib` differs from `shared/telemetry/lib`. The workflow sets every adopter's opt-out — add a new adopter's variable there too. power-pages and model-apps also keep a `scripts/tests/telemetry-lib-copy.test.js` that runs the same comparison in their own suites (model-apps also checks its shared skill copies, and lists `shared/telemetry/**` in its workflow's path filter so a source edit runs it too).
+Current adopters: `power-pages`, `mobile-apps`, `model-apps`, `pcf`, `power-automate`, and `power-apps-mobile-extension` (all transmitting; `pcf` shares model-apps' tenant). Others adopt on demand. The library's own tests (`shared/telemetry/tests`) run in `.github/workflows/shared-telemetry-tests.yml` on a change to the source or to any bundled copy, and its `bundled-copies.test.js` fails when any adopter's `plugins/<plugin>/scripts/lib/telemetry/lib` differs from `shared/telemetry/lib`. The workflow sets every adopter's opt-out — add a new adopter's variable there too. Power Pages (`plugins/power-pages/scripts/tests/telemetry-lib-copy.test.js`) and Model Apps (`evals/model-apps/suite/scripts/tests/architecture/telemetry-lib-copy.test.js`) run the same comparison in their own suites. Model Apps also checks its shared skill copies and lists `shared/telemetry/**` in its workflow's path filter so a source edit runs its suite too.
 
 ## Legacy Marketplace Compatibility
 

@@ -23,7 +23,20 @@ process.on('message', async (message) => {
     return;
   }
   if (!message.start) return;
-  const { origin, spec, appDir, argv } = message.start;
+  const { origin, spec, appDir, argv, cutAfterBaseline } = message.start;
+  if (cutAfterBaseline) {
+    const rename = fs.promises.rename;
+    const folder = path.join(appDir, '.maker-workspace', '.metadata', cutAfterBaseline);
+    fs.promises.rename = async (from, to) => {
+      await rename(from, to);
+      if (path.dirname(to) !== folder || !to.endsWith('.baseline.json')) return;
+      const id = path.basename(to, '.baseline.json');
+      if (fs.existsSync(path.join(folder, `${id}.meta.json`))) return;
+      // End before the caller resumes and can write the header. The service is in the parent process.
+      process.send({ cut: id }, () => process.kill(process.pid, 'SIGKILL'));
+      await new Promise(() => {});
+    };
+  }
   const org = {
     origin,
     requests: [],

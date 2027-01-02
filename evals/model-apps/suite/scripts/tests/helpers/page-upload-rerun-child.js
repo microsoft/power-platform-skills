@@ -27,6 +27,19 @@ const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// This fixture's parent can reserve fd 3 as a lifetime pipe. Pass it to the
+// detached dispatcher too, so the parent's close event follows its last write.
+if (process.env.PAGE_RERUN_JOIN_DISPATCHER === '1') {
+  const cp = require('node:child_process');
+  const spawn = cp.spawn;
+  cp.spawn = function (command, args, options) {
+    if (options?.detached && args?.some((arg) => path.basename(arg) === 'emit-dispatcher.js')) {
+      options = { ...options, stdio: [...options.stdio, 3] };
+    }
+    return spawn.call(this, command, args, options);
+  };
+}
+
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const LOG = process.argv[3];
 const ATTEMPTS = `${LOG}.attempts`;

@@ -1319,6 +1319,8 @@ why they need naming here at all.
   `"enabled": false` really does deploy a disabled handler. `enabled` and `passExecutionContext` must
   be booleans and `parameters` a string; a string `"false"` is rejected rather than coerced, because it
   is truthy in JS and would silently enable a handler you meant to disable.
+  A handler is known by its event, library and function, and for `onchange` its column: the same function on two columns is
+  two entries. A rebuild adds only those the form does not have yet and removes none.
   The build fetches the pushed form and injects the handlers; they go live when the form is published
   (with `--publish`, in the one publish of the tables the build changed, made before it publishes the app; without it,
   as soon as they are wired).
@@ -1364,7 +1366,9 @@ the same order, were served with the `isdefault` form *last*.
   for this app; creating an app is exact, but existing members are never removed automatically.
 - **`--verify`** checks the stored order (`form-order`) and the order the platform serves the user
   running verify (`form-order-served`, read with the public `RetrieveFilteredForms` function). When
-  that user may not open the first form, the check is reported as not applicable, not as a pass.
+  that user is not served the first form, verify asks once more at its end (two more reads a table, on
+  every verify by a user the form is hidden from), since a form published a moment ago can take a short time to be served. A check that still cannot be made is listed as
+  `unverified`, not as a pass.
 
 ### Explicit layout — tabs, form-columns, sections
 
@@ -1670,6 +1674,10 @@ the text *"Error loading control"* on every record. The `auto` layout therefore 
 columns** — the column is still created and still readable/writable through the API, it just is not
 placed. An explicit layout still honours a BigInt you list by name (you may be pairing it with a
 custom control), but the spec validator emits a warning.
+
+**A `File` column cannot go on a Quick Create form**: Dataverse refuses to save the form. The `auto` layout of a
+`QuickCreate` form leaves `File` columns out, and the spec check names them; do not list one in an explicit layout of such a form (the spec check warns: the build would stop at that form, after the tables). Users add the file
+on the Main form once the row is saved.
 
 ## pages[] (optional — generative pages / genux)  [schemaVersion 2]
 ```jsonc
@@ -2185,12 +2193,28 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   anything for that table and names the rows it found, rather than guessing; rename one of them in the
   environment or the spec. Seeding reads those answers through the SDK's own view of its transport
   (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
-- **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings.
+- **A number column takes a number.** Write it without quotes, or leave the column out (`null` does the same). What Dataverse refuses in an `Integer`,
+  `BigInt`, `Decimal`, `Double` or `Money` column is refused before anything is written, naming the table, the row and the column: any text in a
+  `Decimal`, `Money` or `BigInt` column (`"12"` too), and text that is no plain number (`"lots"`, `"$12"`, `""`) or `true` in every one. An `Integer`
+  column takes a plain whole number (`"12"`) and no other text; a `Double` column takes `"1.5"` too, and not `"5%"`, `"1/2"`, `"1:30"` or a date.
+  Text with a comma is a warning there: Dataverse takes it and drops the comma, so `"1,5"` may be stored as 15.
+- **A lookup column takes no plain value.** `"new_customerid": "Northwind"` is refused before anything is written, since Dataverse refuses such a
+  row (one with `null` or an object under the lookup's lower-case name as well, and one with text or `null` in a `Customer` column): bind the parent with `$parent`, or, for a row that is already in the environment, write
+  `"new_CustomerId@odata.bind": "/new_customers(<row id>)"`, whose name before `@` is the lookup's `schemaName` exactly as the relationship writes it.
+  For a `Customer` column it is the column's `schemaName`, exactly as written, with `_account` or `_contact`: `"new_ClientRef_account@odata.bind": "/accounts(<row id>)"`. A name in another case is a warning.
+- **A name declared twice with two types** (`new_note` as Text and `new_Note` as Integer) is not judged for its values: a build creates one of the two and skips the other.
+- **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings, and about values a column cannot take.
   The warning explains what would stop a full build that loads these rows. Only key findings that stop both a 2.30.0 build and a current loading build remain errors.
+- **State an id for one row only.** Two rows of a table that state the same `<table>id` stop a run that would add rows of that table, before it writes anything: Dataverse refuses the second.
 - **A key on a column the spec does not declare**, that every row fills, is the rows' key when the column is a text one, ahead of the name: a row that a maker
   renamed is then still that row, and what binds to it still finds it. Only the environment knows the type, so a run that adds sample data reads it, with one
   request for each such table, also on an unchanged rebuild. Declare the column to save the request. If the type cannot be read, rows that would be found by
   their names stop the run before it writes anything (`SAMPLE_DATA_STATE_UNREAD`); so do two values that are one in a text column (`SAMPLE_DATA_KEY_REPEATED`).
+- **A row with a key is added once**, also when an insert that looked lost arrives late, or when two builds add it at the same moment. In a standard table that is no activity table each such row gets
+  an id made of its key, so Dataverse refuses a second one. The run that lost then adds only the rows that are not there, says how many were, links child rows to them and goes on. A row that such a build
+  added and **you renamed** since is still that row: it is left as it is, with a warning, and is not added again under its old name, unless its new name is another row of the spec: then it counts as that row, and a warning says so. If you delete it, the next
+  run adds it again; the deleted one [cannot be restored](https://learn.microsoft.com/power-apps/developer/data-platform/restore-deleted-records#dont-specify-primary-key-values-when-creating-records) while the
+  new one is there. Rows an earlier version added are found by their key as before. In an elastic, virtual or activity table nothing refuses the second insert: run one build at a time there.
 - **Repeated or missing names beside a key that tells the rows apart** do not stop a build, when that key is on a column the spec does not
   declare, or on one that is not text. Where such a key turns out to be no text key, the rows are treated as rows with
   no key (next). The warning names the column. Declare it in the table's `columns[]`, with its type, or give every row its own name.
@@ -2200,15 +2224,31 @@ set a custom status with `statusReason`. All are topologically inserted and boun
 - **Rows with no key** (a row with no name, and no alternate key every row fills) are a warning, never an error by
   themselves. A run that adds sample data (a build, or the page flow's table provisioning) adds them only where
   none can be there already: to a table that run creates, or one that a read of its rows, right before its own first row is added,
-  shows is empty. Two runs that read it in the same moment can still both add them, so run one at a time. It says that later builds
-  cannot match them. A table that **already has rows**, whose answer does not show that it is empty, or that
+  shows is empty. It says that later builds
+  cannot match them, or, when every row states its own id, that later builds do not look for them by it. These rows get ids that every run of the spec works out alike, the first one's the same for every spec, so when two runs add rows to one table at once, or an
+  insert that looked lost arrives late, Dataverse takes one run's rows and refuses the other's. That run then reads the ids in the table: when
+  every one of its rows is there, they count as added, whatever was edited in them since (when the spec states all of their ids itself they count too, but no row still to be added is bound to them, since such ids do not show whose rows they are: the run stops, and running it again after the other one is right), child rows bind to them and the run goes on; when
+  not (another spec's rows, some since deleted, a table with a single sample row, whose id does not say which spec it is from, or the table could not be read again),
+  it leaves its rows out with a warning that says what it found and goes on. It stops only when sample rows it still has to add bind to those rows (`SAMPLE_DATA_ROWS_NOT_THERE`), rows of the same table included when it cannot show that they are there.
+  This needs both runs to use this version or a later one, and a standard table (not an activity, elastic or virtual one) whose first row does not state an id of its own;
+  otherwise run one build at a time. An account that may not read every row of a table that looks empty gets one more warning, since
+  the rows may be there already. If you delete all of these rows and build again, they are added again under the same ids, and a deleted row
+  [cannot be restored](https://learn.microsoft.com/power-apps/developer/data-platform/restore-deleted-records#dont-specify-primary-key-values-when-creating-records) while the new one is there. A table that **already has rows**, whose answer does not show that it is empty, or that
   the signed-in account may not read, is left as it is: its keyless rows are not added, a warning
-  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. Two
-  things stop the run: a table whose rows cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added), and rows
-  to add that bind through `$parent` to a row that is left out (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
+  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. If all of these sample rows are there, nothing has to be done; if some are missing, a later run does not add them either until the table is empty. Look, and remove rows, with an account that reads every row.
+  **Do not only give them names or a key in the App Spec:** the rows that are there do not have it. A build finds them all the same when 2.32.0 or a later version added them, there are at least two, and nothing else of them changed in the App Spec:
+  then it leaves them as they are and says to give them their names in the table too. Else they are added a second time, also where only some of them got a name or some were removed before. To be sure, remove the rows that are there first, those of tables that refer to them before, with an account that reads every row. When rows of another table are still to be added
+  below them, the run first reads whether they are this spec's own by the ids it gave them - an earlier run's whose answer was lost, for one - and, when all are, adds the rows below them.
+  An id that the spec states itself does not show that, so a table whose rows all state their own id, or all but the first, is not looked at so, nor is one with a single row or one that is not standard.
+  In a child table that is not standard nothing refuses the second insert of a row, so there the run stops as for parents it does not know. Two
+  things stop the run: a table whose rows, or whether they are this spec's, cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added; run it again), and rows
+  to add that bind through `$parent` to a row that is left out and not known by its id (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
   anything is written).
+  When an insert of such rows got no answer (`SAMPLE_DATA_OUTCOME_UNKNOWN`), **run the same command again first**: it adds the rows if the table is still empty, and, when all are there, leaves them and, in most cases, adds
+  the rows below them; where it cannot tell whose they are, it stops and says so. Remove rows only if that run stops because of them, or leaves out rows you need. In a table that is not standard, wait some minutes and look at the table
+  first, since a late insert would add the rows a second time.
   A child table whose rows have a key and are all there already is left as it is, with a warning, so an unchanged
-  rebuild finishes; give a **parent** table's rows a key to add more child rows later.
+  rebuild finishes; give a **parent** table's rows a key from the start if you want to add more child rows later. Without one, a run adds them only where it can tell that the parents are this spec's.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect
   row links to every parent it points at (the engine sets each `<lookup>@odata.bind`).
 - **Self-referencing parents work.** A row may point at another row of the **same** entity — an org
@@ -2231,7 +2271,12 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   would be ambiguous, so `validateAppSpec` **rejects** it rather than silently picking the first
   declared relationship and asserting something false about the data.
 - **`statusReason`** must match a declared `statusReasons[]` label on the entity; the engine resolves
-  it to the right `statecode` + `statuscode` (so "Completed orders with Passed/Pending QA" just work).
+  it to the right `statecode` + `statuscode`. Use a reason of the **Active** state: Dataverse refuses to add a row in the Inactive
+  state (a `statuscode` of the row's own too, and it passes over `statecode: 1` alone), so deactivate it in the app after the build; it is then left as it is. A build that has to add such a row
+  stops: before it writes anything when its table is there, and otherwise, in a first build, after the tables and before the first sample row. The check of
+  the spec warns of it beforehand. What counts is the state the code has in the environment, not the one the spec gives it. Sometimes the build cannot tell:
+  when rows are found by a key on a column the spec does not declare, or when the environment does not answer, Dataverse refuses the row instead, after the tables
+  were written.
   The status option value is captured during the **data-model** phase — if you set `statusReason` on
   a sample row, **don't `--skip data-model`** in the same run (the build halts loudly rather than
   silently inserting a default status). Re-running *with* `data-model` is safe: status reasons are

@@ -7,7 +7,8 @@
 // Made over a host (createOpDiffDiscovery); the text below is the entry's as it was, kept at its indent inside the factory. Each
 // takes the members it calls first, before it reads its arguments (portsOnUse), each the Node entry's own binding:
 // appUniqueName(spec), compileFormIntent(spec, form, options), resolveExistingFormId(provision, def, options), isDeclaredForm(form),
-// findExistingTable(provision, logicalName, options) and entityHasLocalizedLabels(entity). The site-map reader is this engine's
+// findExistingTable(provision, logicalName, options) and entityHasLocalizedLabels(entity); and, only for an app whose workspace copy holds an edit an
+// earlier run could not save, stuckCopies(where), which puts it aside (engine/features/app/save-conflict.js). The site-map reader is this engine's
 // (engine/features/app/op-diff.js), loaded at its first use.
 
 const { portsOnUse } = require('../support/required-ports.js');
@@ -16,7 +17,7 @@ const { navigationHolds } = require('../contract/app-navigation.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
 const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
-const HOST = Object.freeze({ appUniqueName: null, compileFormIntent: null, resolveExistingFormId: null, isDeclaredForm: null, findExistingTable: null, entityHasLocalizedLabels: null });
+const HOST = Object.freeze({ appUniqueName: null, compileFormIntent: null, resolveExistingFormId: null, isDeclaredForm: null, findExistingTable: null, entityHasLocalizedLabels: null, stuckCopies: null });
 
 function createOpDiffDiscovery(host) {
 const take = portsOnUse('createOpDiffDiscovery', host, HOST);
@@ -47,7 +48,7 @@ async function checkCollisions(spec, provision) {
   const own = unsent.size ? await require('../features/app/unfinished-app.js').unfinishedApp(provision, appUnique, unsent, undefined, false, spec) : null;
   // One the build will not finish whatever is approved is left to the stop that says so; a live one of these is an app that exists, as any other.
   const ours = own && !own.foreign && !own.shared.length ? own : null;
-  const changed = ours && ours.changes.length ? ours : null;
+  const changed = ours && ours.changes.length + ours.absent.length ? ours : null;
   const unfinished = live && ours && !changed ? ours : null;
   return {
     appExists: (!!live && !unfinished) || !!changed, appId: String(live || (own && own.id) || '').toLowerCase() || null,
@@ -62,8 +63,9 @@ async function checkCollisions(spec, provision) {
 // result, deployed EXPLICIT-layout forms (an auto layout never prunes, so it can't be destructive), and
 // the deployed app's sitemap targets - using read-only SDK calls (queryRecords via checkCollisions, then
 // findArtifact/fetchArtifact + getArtifact). No writes. `provision` is the header-less SDK client.
-// Returns the `discovered` shape classifyOps consumes.
-async function discoverOpDiffState(spec, provision) {
+// Returns the `discovered` shape classifyOps consumes. `where`, when the caller has a
+// workspace, is it and the environment ({ workspaceDir, environment }).
+async function discoverOpDiffState(spec, provision, where = null) {
   // appUniqueName is taken here too, though only checkCollisions calls it: a missing member of the six is named with the others, before
   // any is read. Taking a binding does not call it, so the entry's lazy group still loads at the same call as before.
   const { compileFormIntent, resolveExistingFormId, isDeclaredForm, findExistingTable, entityHasLocalizedLabels } = take('appUniqueName', 'compileFormIntent', 'resolveExistingFormId', 'isDeclaredForm', 'findExistingTable', 'entityHasLocalizedLabels');
@@ -109,7 +111,13 @@ async function discoverOpDiffState(spec, provision) {
       // The workspace's copy may be the create of this very app, never confirmed (one change: the whole app, added): it holds no edit, only what was
       // sent. The live app replaces it, so its own navigation is judged; a plain fetch would keep that copy, and the build refuse it as unsent edits.
       const onlyCreated = (await unconfirmedApps(provision, appId)).size > 0;
-      await familiesOf(provision).session.fetchArtifact('app', appId, ...(onlyCreated ? [{ overwrite: true }] : []));
+      try {
+        await familiesOf(provision).session.fetchArtifact('app', appId, ...(onlyCreated ? [{ overwrite: true }] : []));
+      } catch (error) {
+        // An earlier run's save was refused and its edit is still in the copy: put aside, so that the live navigation can be read. The save of this
+        // run is held to it (build/writer/run-save-conflicts.js).
+        if (!error || error.code !== 'LOCAL_EDITS_WOULD_BE_LOST' || !where || !where.workspaceDir || !(await take('stuckCopies').stuckCopies(where).takeCopy(provision, 'app', appId, { name: spec.app && spec.app.name }))) throw error;
+      }
       const deployed = await familiesOf(provision).session.getArtifact('app', appId) || {};
       sitemap = { deployedTargets: sitemapTargets(deployed.siteMap || {}), wantTargets: sitemapTargets(spec.appShell) };
     }

@@ -12,7 +12,7 @@ const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, 
 // table's default public view. A spec view is found in the environment by its (table, name), exactly one row; the default
 // view as the build finds it (the `isdefault` row of the table's public views, else the first). Answers { id }, or
 // { missing } when a view the spec declares is not in the environment (the grid the build would embed cannot be there),
-// or { unverified } when the answer is ambiguous, unreadable or empty: never an unconstrained target.
+// or { unverified } when the answer is ambiguous, unreadable or empty (`none`: the table has no public view): never an unconstrained target.
 // A DECLARED spec view (views[].reconcile "declared") with a managed binding or a viewId pin is identified as the top-level view check
 // identifies it (viewIdentity), never by its name: the build embeds the id it holds for that (table, name), which is the LAST
 // declaration of that name (sdk-build.js records created views by table and name, so a later twin overwrites an earlier one) - so
@@ -50,7 +50,7 @@ async function resolveSubgridView(spec, sg, child, read, viewIdentity) {
     return { unverified: `the default view of '${child}' that the sub-grid shows could not be read: ${String((error && error.message) || error)}` };
   }
   const def = (rows || []).find((r) => r.isdefault) || (rows || [])[0];
-  return def && def.savedqueryid ? { id: def.savedqueryid } : { unverified: `'${child}' has no public view the sub-grid could show` };
+  return def && def.savedqueryid ? { id: def.savedqueryid } : { unverified: `'${child}' has no public view the sub-grid could show`, none: true };
 }
 // A sub-grid's declared view, read by the id its binding or pin gives (`who` from viewIdentity: { id, by }). The answer, e.g.
 // [{ savedqueryid: '<guid>', returnedtypecode: 'contoso_child', querytype: 0 }], must be that one row, on the child table, a public

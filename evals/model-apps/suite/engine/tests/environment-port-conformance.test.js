@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The in-memory `environment` port (helpers/memory-environment.js) held to the conformance cases of the Web API request port
-// (port-conformance/environment.js); scripts/tests/environment-port-conformance.test.js runs the same cases on the Node port.
+// (port-conformance/environment.js); scripts/tests/hosts/environment-port-conformance.test.js runs the same cases on the Node port.
 // The conformance cases run the port on its own default clock.
 const test = require('node:test');
 const assert = require('node:assert/strict');

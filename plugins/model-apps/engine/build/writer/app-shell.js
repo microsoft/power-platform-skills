@@ -97,7 +97,9 @@ async function appShellPhase(callInputs, attemptState) {
     result.created.app = await runner.run('app-shell', `app "${def.name}"`, async () => {
       // Whether the app exists says whether its components can be read to prove which tables it holds forms or charts of (publishTablesBeforeApp), so it is looked up first.
       // An app this build created and did not get to publish is not found by that lookup, and one whose first publish took effect with its answer lost is: the workspace
-      // still holds its create as not confirmed. Either is finished first, and is an existing app from here on.
+      // still holds its create as not confirmed. Either is finished first, and is an existing app from here on - but for one this same invocation created and has just read back whole
+      // (`asCreated`): the steps after this one find it as a new app's create leaves it, so they do what they do for a new app. Writing its navigation again, adding the same
+      // components and publishing it once more would change nothing, and could put an edit saved meanwhile live.
       const liveId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: def.uniqueName });
       // It must be the app the preflight judged, or the one this run made since, in every attempt: another one was never asked about. Where there was none, a run that may update an app that
       // exists (one with prompts, or --allow-destructive) goes on with the one it finds, as it would have when the preflight had found it.
@@ -107,7 +109,9 @@ async function appShellPhase(callInputs, attemptState) {
         if (judged.id || !judged.approved) throw require('../../features/app/unfinished-app.js').anotherAppHalt(def.uniqueName, liveId, judged.id);
         judged.id = found;
       }
-      const existingId = await appWriters.finishUnfinished(def, liveId, judged) || liveId;
+      const finished = await appWriters.finishUnfinished(def, liveId, judged);
+      const existingId = finished ? finished.id : liveId;
+      const asCreated = Boolean(finished && finished.asCreated);
       // Before anything below publishes the app: see publishTablesBeforeApp and publishReconciledTables. This step makes the request for the whole build, whether or not it writes the app
       // itself (it also pays the publishes the reconciles deferred), and says whether the app is pushed by a write it is sure to make, and that write sends the spec's navigation: a new app is
       // (its create), an existing one by the sitemap write of this step or of the finalizer (existingAppSitemapIsWritten). A push that is not certain - the routing description's, made only when the
@@ -116,15 +120,15 @@ async function appShellPhase(callInputs, attemptState) {
       const writesSpecNavigation = !existingId || existingAppSitemapIsWritten(spec, phases, opts.changedOnly);
       if (existingId || pagesFirst) await publishTablesBeforeApp(existingId, writesSpecNavigation ? { addedTables: () => appWriteTables(spec, mainFormsByTable) } : undefined);
       if (existingId) {
-        attemptState.appWasExisting = true;
-        await familiesOf(provision).session.fetchArtifact('app', existingId);
+        attemptState.appWasExisting = !asCreated;
+        try { await familiesOf(provision).session.fetchArtifact('app', existingId); } catch (error) { if (!(await attemptState.saveConflicts.takeKeptApp(error, existingId, def.name))) throw error; }
         // Refused here, before anything is applied, whenever this run pushes the app: the finalizer (every
         // pages-phase run that rewrites the sitemap), or the app-shell pushes below (refuseUnpushedAppCopy).
         const routingSet = typeof (spec.app && spec.app.aiDescription) === 'string' && !!spec.app.aiDescription.trim();
         const pushesApp = has('pages')
           ? !(opts.changedOnly && opts.changedOnly.skipSitemapFinalize)
           : (!appHasPageSubareas(spec) || routingSet);
-        if (pushesApp) await refuseUnpushedAppCopy(provision, existingId, def.name);
+        if (pushesApp) await refuseUnpushedAppCopy(provision, existingId, def.name, attemptState.saveConflicts);
         // Re-assert the app module's own solution membership on every reuse, as the page manifest's is. A
         // create that failed after its push (a pin, its read-back, a publish) left the app outside the
         // solution, and a re-run lands here: without this add, a later green build exported a solution
@@ -133,8 +137,8 @@ async function appShellPhase(callInputs, attemptState) {
         // never by this membership, so the add changes nothing it removes.
         await ensureInSolution(existingId, COMPONENT_TYPE.app);
         // Existing-app app-shell often makes NO SDK push: its sitemap commit is in the pages finalizer.
-        // Pin now, independently, and let that normal publish make the proven current layer live.
-        await pinTables(existingId, false);
+        // Pin now, independently, and let that normal publish make the proven current layer live (one left as created gets none of its own, so the pin publishes, as after a create).
+        await pinTables(existingId, asCreated);
         // app.theme: before every publication of the app that follows (this step's, the pages finalizer's), so the first pays it.
         await ensureThemeApplied(existingId);
         // #583: the routing description rides an app push this run ALREADY makes - never a second push from

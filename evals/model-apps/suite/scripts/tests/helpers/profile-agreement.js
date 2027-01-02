@@ -4,21 +4,22 @@
 // verdict, on the number, codes and paths of the findings, and on every authored text (the preview, the wireframes and the
 // document, byte for byte). Where `hosting` refuses what `local` allows, the refusal must be one of the named refusal codes.
 // An answer that is not a complete envelope for the operation asked never agrees, and an operation that throws under both
-// profiles is a crash, not an agreement.
+// profiles is a crash, not an agreement. One field is the hosting answer's alone, and required there: `unsupported`, the list of
+// what a build of the spec would be refused for (engine/contract/unsupported-items.js). `local` refuses nothing, so it has none.
 //
-// Shared by the plugin's own test (scripts/tests/engine-profile-agreement.test.js, a few specs in Node) and the two-host parity eval
+// Shared by the plugin's own test (scripts/tests/engine-core/engine-profile-agreement.test.js, a few specs in Node) and the two-host parity eval
 // (evals/model-apps/engine, every App Spec, and the hosting profile in a strict realm as well), so the two judge alike.
 //
-// The safe projection (engine/safe-envelope.js) turns each validator or lint line into a finding
-// { code, path } without its text. The finding each `local` line should become is derived here from the line itself, by the
-// rule that file documents, rather than by calling the projection: a projection that dropped, reordered or misfiled a line is
-// then a difference here instead of being reproduced on both sides.
+// A hosted engine turns each validator or lint line into a finding { code, rule?, path, related?, message } in words of its own
+// (engine/contract/finding-rules.js), never the line's text. What each `local` line says of its finding is derived here from the line
+// itself, and not by asking the engine: a finding that was dropped, reordered or misfiled is then a difference here instead of being
+// reproduced on both sides. A line names the gate, and at most the section it is about; the finding's path goes on from there:
 //   in a result's errors/warnings (the lint report and the validator's answer name the gate that found each line):
 //     "schema: entities[1].columns: ..."  -> { code: 'SPEC_<severity>', path: ['entities', 1] }
 //     "lint: forms: ..."                  -> { code: 'LINT_<severity>', path: ['forms'] }
 //     "app.name is required"              -> { code: 'SPEC_<severity>', path: ['app'] }
 //   in a refused spec's error details (validator lines only):  "entities[0]: ..." -> { code: 'SPEC_ERROR', path: ['entities', 0] }
-//   a line that does not start with a top-level App Spec section has the path [].
+//   a line that does not start with a top-level App Spec section has the path [], which any path goes on from.
 
 const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
 const { VALIDATION_PROFILES } = require('../../../../../../plugins/model-apps/engine/operations/spec-validate.js');
@@ -57,6 +58,11 @@ const RESULT_SHAPE = Object.freeze({
   'spec.render doc': { view: 'string', markdown: 'string', gaps: 'array' },
 });
 
+// The field only a hosting answer has: a list whose items each say what, where, why and what to do.
+const HOSTING_ONLY = 'unsupported';
+const isUnsupportedList = (v) => Array.isArray(v) && v.every((u) => u !== null && typeof u === 'object' && typeof u.code === 'string'
+  && typeof u.id === 'string' && Array.isArray(u.path) && typeof u.message === 'string' && Array.isArray(u.options) && u.options.length > 0);
+
 // The code of a failure the operation itself threw (a renderer or validator that crashed on a malformed spec): it is not an
 // answer the two profiles can agree on, so where both crash agree() says 'crash', never 'equal'.
 const CRASH = 'OPERATION_FAILED';
@@ -86,7 +92,14 @@ function expectedFinding(line, severity) {
 }
 /** The finding a refused spec's validator line should be. */
 const expectedSpecFinding = (line) => ({ code: 'SPEC_ERROR', path: sectionPath(typeof line === 'string' ? line : '') });
-const bounded = (lines, make) => ({ findings: lines.slice(0, MAX_FINDINGS).map(make), count: lines.length, truncated: lines.length > MAX_FINDINGS });
+const FINDING_FIELDS = ['code', 'rule', 'path', 'related', 'message'];
+const isText = (v) => typeof v === 'string' && v.trim() !== '';
+// Whether a hosted finding is a whole one and the one the line should be: of the same gate, and at the line's section or inside it.
+const fitsLine = (finding, { code, path }) => finding !== null && typeof finding === 'object' && Object.keys(finding).every((key) => FINDING_FIELDS.includes(key))
+  && finding.code === code && Array.isArray(finding.path) && same(finding.path.slice(0, path.length), path) && isText(finding.message) && (finding.rule === undefined || isText(finding.rule));
+// Whether a hosted findings record is the one of these lines: one finding a line, in their order, as many as an answer shows, and the real number.
+const foundAs = (record, lines, make) => isFindings(record) && record.count === lines.length && record.truncated === (lines.length > MAX_FINDINGS)
+  && record.findings.length === Math.min(lines.length, MAX_FINDINGS) && record.findings.every((finding, i) => fitsLine(finding, make(lines[i])));
 const isFindings = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.findings) && 'count' in v && 'truncated' in v;
 const SEVERITY = { errors: 'ERROR', warnings: 'WARNING' };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -123,7 +136,8 @@ function envelopeProblem(answer, label, side) {
   const result = r.result;
   if (!shape) return `no result shape is known for ${label}`;
   if (result === null || typeof result !== 'object' || Array.isArray(result)) return `no result (${brief(result)})`;
-  const fields = Object.keys(result).sort();
+  if (side === 'hosting' && !isUnsupportedList(result[HOSTING_ONLY])) return `result.${HOSTING_ONLY} is not the list of what a build would be refused for: ${brief(result[HOSTING_ONLY])}`;
+  const fields = Object.keys(result).filter((key) => side === 'local' || key !== HOSTING_ONLY).sort();
   if (!same(fields, Object.keys(shape).sort())) return `result fields ${brief(fields)}, expected ${brief(Object.keys(shape).sort())}`;
   for (const [key, type] of Object.entries(shape)) {
     const v = result[key];
@@ -160,7 +174,7 @@ function agree(local, hosting, label) {
     // A spec the operation refuses carries the validator's lines; the safe answer, a finding for each. Any other failure's
     // message is free text under `local` and a fixed sentence under `hosting` by design, so only its code is compared.
     const lines = l.error.details && Array.isArray(l.error.details.errors) ? l.error.details.errors : null;
-    if (lines && !same(h.error.details, bounded(lines, expectedSpecFinding))) {
+    if (lines && !foundAs(h.error.details, lines, expectedSpecFinding)) {
       return { status: 'differ', reason: `error.details: local ${lines.length} line(s) ${brief(lines.slice(0, 3))}, hosting ${brief(h.error.details)}` };
     }
     return l.error.code === CRASH ? { status: 'crash', message: l.error.message } : { status: 'equal' };
@@ -168,13 +182,13 @@ function agree(local, hosting, label) {
   // A safe answer never carries an operation's free-text warnings: it carries the one fixed note that there were some.
   const withheld = l.warnings.length ? [WITHHELD_WARNINGS] : [];
   if (!same(h.warnings, withheld)) return { status: 'differ', reason: `warnings: local gave ${l.warnings.length}, hosting carries ${brief(h.warnings)}` };
-  const keys = Object.keys(h.result);
+  const keys = Object.keys(h.result).filter((key) => key !== HOSTING_ONLY);
   if (!same([...keys].sort(), Object.keys(l.result).sort())) return { status: 'differ', reason: `result fields: local ${brief(Object.keys(l.result))}, hosting ${brief(keys)}` };
   for (const key of keys) {
     const [lv, hv] = [l.result[key], h.result[key]];
     if (isFindings(hv) && Array.isArray(lv)) {
       if (!SEVERITY[key]) return { status: 'differ', reason: `result.${key}: a findings field this comparison has no severity for` };
-      if (!same(hv, bounded(lv, (line) => expectedFinding(line, SEVERITY[key])))) {
+      if (!foundAs(hv, lv, (line) => expectedFinding(line, SEVERITY[key]))) {
         return { status: 'differ', reason: `result.${key}: local ${lv.length} line(s) ${brief(lv.slice(0, 3))}, hosting ${brief(hv)}` };
       }
     } else if (!same(lv, hv)) {

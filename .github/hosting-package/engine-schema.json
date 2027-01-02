@@ -1,0 +1,4456 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:model-apps-hosting:engine-wire:1",
+ "$comment": "Generated from plugins/model-apps/engine by node .github/hosting-package/engine-schema.js --write. Do not edit by hand. A result field that is not required is left out when the engine can not state it: treat it as not known.",
+ "title": "model-apps engine, hosting profile: requests, answers, errors and ports",
+ "oneOf": [
+  {
+   "$ref": "#/$defs/request.spec.validate"
+  },
+  {
+   "$ref": "#/$defs/request.spec.lint"
+  },
+  {
+   "$ref": "#/$defs/request.spec.render"
+  },
+  {
+   "$ref": "#/$defs/request.data.plan"
+  }
+ ],
+ "x-operations": {
+  "spec.validate": {
+   "kind": "pure",
+   "services": [
+    {
+     "service": "url"
+    },
+    {
+     "service": "facts"
+    }
+   ],
+   "invocation": [],
+   "ports": [],
+   "later": []
+  },
+  "spec.lint": {
+   "kind": "pure",
+   "services": [
+    {
+     "service": "url"
+    },
+    {
+     "service": "facts"
+    }
+   ],
+   "invocation": [],
+   "ports": [],
+   "later": []
+  },
+  "spec.render": {
+   "kind": "pure",
+   "services": [
+    {
+     "service": "url",
+     "when": "view is form"
+    },
+    {
+     "service": "facts",
+     "when": "view is form"
+    }
+   ],
+   "invocation": [],
+   "ports": [],
+   "later": []
+  },
+  "data.plan": {
+   "kind": "read",
+   "services": [
+    {
+     "service": "url"
+    },
+    {
+     "service": "facts"
+    }
+   ],
+   "invocation": [
+    "ports",
+    "target",
+    "deadlineMs",
+    "maxResponseBytes",
+    "app"
+   ],
+   "ports": [
+    {
+     "capability": "sdk"
+    },
+    {
+     "capability": "http",
+     "audience": "dataverse",
+     "access": "read",
+     "signing": [
+      "engine",
+      "host"
+     ]
+    },
+    {
+     "capability": "clock"
+    },
+    {
+     "capability": "entropy"
+    },
+    {
+     "capability": "cancel"
+    },
+    {
+     "capability": "url"
+    }
+   ],
+   "later": []
+  }
+ },
+ "$defs": {
+  "path": {
+   "type": "array",
+   "maxItems": 8,
+   "items": {
+    "type": [
+     "string",
+     "integer"
+    ]
+   }
+  },
+  "notice": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "enum": [
+      "TEARDOWN_LEAVES_ROWS"
+     ]
+    },
+    "message": {
+     "type": "string"
+    },
+    "details": {
+     "type": "object",
+     "properties": {
+      "section": {
+       "enum": [
+        "entities",
+        "webResources",
+        "sampleData",
+        "personas",
+        "fieldSecurityProfiles",
+        "charts"
+       ]
+      },
+      "index": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "rows": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 101,
+     "description": "how many of this kind there are, when they are named together; without it the entry is one"
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.UNKNOWN_OPERATION": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "UNKNOWN_OPERATION"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome"
+   ],
+   "additionalProperties": false
+  },
+  "error.OPERATION_NOT_CALLABLE": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "OPERATION_NOT_CALLABLE"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "type": "object",
+     "properties": {
+      "operation": {
+       "type": "string"
+      },
+      "profile": {
+       "const": "hosting"
+      },
+      "cell": {
+       "enum": [
+        "on",
+        "off",
+        "later"
+       ]
+      }
+     },
+     "required": [
+      "operation",
+      "profile",
+      "cell"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.INVALID_INPUT": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "INVALID_INPUT"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "type": "object",
+     "properties": {
+      "findings": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "enum": [
+           "not-an-object",
+           "required",
+           "unknown-property",
+           "wrong-type",
+           "not-in-enum",
+           "not-applicable",
+           "section-malformed",
+           "entry-malformed",
+           "unencodable",
+           "not-plain-data",
+           "cycle",
+           "too-deep",
+           "too-large",
+           "SPEC_ERROR",
+           "SPEC_WARNING",
+           "LINT_ERROR",
+           "LINT_WARNING",
+           "VERIFY_ERROR",
+           "invalid"
+          ]
+         },
+         "path": {
+          "$ref": "#/$defs/path"
+         }
+        },
+        "required": [
+         "code",
+         "path"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "findings",
+      "count",
+      "truncated"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.SPEC_INVALID": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "SPEC_INVALID"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "type": "object",
+     "properties": {
+      "findings": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "enum": [
+           "SPEC_ERROR"
+          ]
+         },
+         "rule": {
+          "type": "string",
+          "pattern": "^[a-z][a-z-]*\\.[a-z][a-z-]*$",
+          "description": "the name of the check, for a log; a later version can have others"
+         },
+         "path": {
+          "$ref": "#/$defs/path"
+         },
+         "related": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "$ref": "#/$defs/path"
+          },
+          "description": "the other places it is about"
+         },
+         "message": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "code",
+         "path",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "findings",
+      "count",
+      "truncated"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.PLAN_REFUSED": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "PLAN_REFUSED"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "type": "object",
+     "properties": {
+      "findings": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "enum": [
+           "SPEC_ERROR"
+          ]
+         },
+         "rule": {
+          "type": "string",
+          "pattern": "^[a-z][a-z-]*\\.[a-z][a-z-]*$",
+          "description": "the name of the check, for a log; a later version can have others"
+         },
+         "path": {
+          "$ref": "#/$defs/path"
+         },
+         "related": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "$ref": "#/$defs/path"
+          },
+          "description": "the other places it is about"
+         },
+         "message": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "code",
+         "path",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "findings",
+      "count",
+      "truncated"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.POLICY_REFUSED": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "POLICY_REFUSED"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "type": "object",
+     "properties": {
+      "operation": {
+       "type": "string"
+      },
+      "profile": {
+       "const": "hosting"
+      },
+      "refusals": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 10000,
+       "items": {
+        "oneOf": [
+         {
+          "type": "object",
+          "properties": {
+           "rule": {
+            "enum": [
+             "solutionRequired",
+             "existingTableUnchanged",
+             "inlineContent",
+             "sampleDataKeyed",
+             "sampleDataBounded",
+             "noAssignment",
+             "chartMeasurePrimaryCount",
+             "enabledKinds"
+            ]
+           },
+           "code": {
+            "enum": [
+             "HOSTED_SOLUTION_REQUIRED",
+             "HOSTED_EXISTING_TABLE_MUTATION",
+             "HOSTED_INLINE_CONTENT_REQUIRED",
+             "HOSTED_SAMPLE_DATA_UNKEYED",
+             "HOSTED_SAMPLE_DATA_TOO_LARGE",
+             "HOSTED_ASSIGNMENT_UNSUPPORTED",
+             "HOSTED_CHART_MEASURE_UNSUPPORTED",
+             "HOSTED_KIND_NOT_ENABLED"
+            ]
+           },
+           "message": {
+            "type": "string"
+           },
+           "details": {
+            "type": "object",
+            "properties": {
+             "section": {
+              "enum": [
+               "entities",
+               "webResources",
+               "sampleData",
+               "personas",
+               "fieldSecurityProfiles",
+               "charts"
+              ]
+             },
+             "index": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "rows": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "columnIndex": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "kind": {
+              "enum": [
+               "entities",
+               "relationships",
+               "globalChoices",
+               "forms",
+               "views",
+               "charts",
+               "dashboards",
+               "businessRules",
+               "businessProcessFlows",
+               "commands",
+               "webResources",
+               "personas",
+               "roleGrants",
+               "sampleData"
+              ]
+             },
+             "aspect": {
+              "enum": [
+               "ai-summary",
+               "icon",
+               "default-views",
+               "column-visualization"
+              ]
+             },
+             "filterLength": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "maxRows": {
+              "type": "integer",
+              "minimum": 0
+             }
+            },
+            "required": [],
+            "additionalProperties": false
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 101,
+            "description": "how many of this kind there are, when they are named together; without it the entry is one"
+           }
+          },
+          "required": [
+           "rule",
+           "code",
+           "message",
+           "details"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "properties": {
+           "rule": {
+            "const": null
+           },
+           "code": {
+            "const": "NOT_ENABLED_IN_PROFILE"
+           },
+           "message": {
+            "type": "string"
+           },
+           "details": {
+            "type": "object",
+            "properties": {
+             "operation": {
+              "type": "string"
+             },
+             "feature": {
+              "enum": [
+               "schemaVersion",
+               "minimumPluginVersion",
+               "languageCode",
+               "solution",
+               "app",
+               "appShell",
+               "design",
+               "personas",
+               "roleGrants",
+               "entities",
+               "fieldSecurityProfiles",
+               "globalChoices",
+               "relationships",
+               "forms",
+               "views",
+               "charts",
+               "dashboards",
+               "businessRules",
+               "businessProcessFlows",
+               "duplicateDetectionRules",
+               "commands",
+               "commandStates",
+               "webResources",
+               "pages",
+               "sampleData",
+               "ai",
+               "environmentVariables",
+               "connectionReferences",
+               "customApis",
+               "configurationIdentity",
+               "createIdentity",
+               "forms.declared",
+               "dashboards.declared",
+               "businessRules.declared",
+               "businessProcessFlows.declared",
+               "views.declared",
+               "charts.declared",
+               "webResources.declared",
+               "commands.managed",
+               "webResources.script",
+               "forms.events"
+              ]
+             },
+             "profile": {
+              "const": "hosting"
+             },
+             "cell": {
+              "enum": [
+               "off",
+               "later"
+              ]
+             },
+             "reason": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "operation",
+             "feature",
+             "profile",
+             "cell"
+            ],
+            "additionalProperties": false
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 101,
+            "description": "how many of this kind there are, when they are named together; without it the entry is one"
+           }
+          },
+          "required": [
+           "rule",
+           "code",
+           "message",
+           "details"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "properties": {
+           "rule": {
+            "const": null
+           },
+           "code": {
+            "const": "FEATURE_DISABLED"
+           },
+           "message": {
+            "type": "string"
+           },
+           "details": {
+            "type": "object",
+            "properties": {
+             "operation": {
+              "type": "string"
+             },
+             "feature": {
+              "enum": [
+               "forms.declared",
+               "dashboards.declared",
+               "businessRules.declared",
+               "businessProcessFlows.declared"
+              ]
+             },
+             "flag": {
+              "enum": [
+               "declared:forms",
+               "declared:dashboards",
+               "declared:rules",
+               "declared:bpf"
+              ]
+             }
+            },
+            "required": [
+             "operation",
+             "feature",
+             "flag"
+            ],
+            "additionalProperties": false
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 101,
+            "description": "how many of this kind there are, when they are named together; without it the entry is one"
+           }
+          },
+          "required": [
+           "rule",
+           "code",
+           "message",
+           "details"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       }
+      }
+     },
+     "required": [
+      "operation",
+      "profile",
+      "refusals"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.NOT_ENABLED_IN_PROFILE": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "NOT_ENABLED_IN_PROFILE"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string"
+        },
+        "profile": {
+         "const": "hosting"
+        },
+        "cell": {
+         "enum": [
+          "off",
+          "later"
+         ]
+        },
+        "reason": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "operation",
+        "profile",
+        "cell"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string"
+        },
+        "feature": {
+         "enum": [
+          "schemaVersion",
+          "minimumPluginVersion",
+          "languageCode",
+          "solution",
+          "app",
+          "appShell",
+          "design",
+          "personas",
+          "roleGrants",
+          "entities",
+          "fieldSecurityProfiles",
+          "globalChoices",
+          "relationships",
+          "forms",
+          "views",
+          "charts",
+          "dashboards",
+          "businessRules",
+          "businessProcessFlows",
+          "duplicateDetectionRules",
+          "commands",
+          "commandStates",
+          "webResources",
+          "pages",
+          "sampleData",
+          "ai",
+          "environmentVariables",
+          "connectionReferences",
+          "customApis",
+          "configurationIdentity",
+          "createIdentity",
+          "forms.declared",
+          "dashboards.declared",
+          "businessRules.declared",
+          "businessProcessFlows.declared",
+          "views.declared",
+          "charts.declared",
+          "webResources.declared",
+          "commands.managed",
+          "webResources.script",
+          "forms.events"
+         ]
+        },
+        "profile": {
+         "const": "hosting"
+        },
+        "cell": {
+         "enum": [
+          "off",
+          "later"
+         ]
+        },
+        "reason": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "operation",
+        "feature",
+        "profile",
+        "cell"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string"
+        },
+        "variant": {
+         "enum": [
+          "app.plan.changedOnly",
+          "app.build.changedOnly",
+          "spec.lint.appDir",
+          "spec.render.envUrl"
+         ]
+        },
+        "profile": {
+         "const": "hosting"
+        },
+        "cell": {
+         "enum": [
+          "off",
+          "later"
+         ]
+        },
+        "reason": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "operation",
+        "variant",
+        "profile",
+        "cell"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.FEATURE_DISABLED": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "FEATURE_DISABLED"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "type": "object",
+     "properties": {
+      "operation": {
+       "type": "string"
+      },
+      "feature": {
+       "enum": [
+        "forms.declared",
+        "dashboards.declared",
+        "businessRules.declared",
+        "businessProcessFlows.declared"
+       ]
+      },
+      "flag": {
+       "enum": [
+        "declared:forms",
+        "declared:dashboards",
+        "declared:rules",
+        "declared:bpf"
+       ]
+      }
+     },
+     "required": [
+      "operation",
+      "feature",
+      "flag"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.CAPABILITY_UNAVAILABLE": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "CAPABILITY_UNAVAILABLE"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "type": "object",
+     "properties": {
+      "operation": {
+       "type": "string"
+      },
+      "capability": {
+       "enum": [
+        "sources",
+        "sdk",
+        "http",
+        "credentials",
+        "clock",
+        "entropy",
+        "storage",
+        "records",
+        "compiler",
+        "authority",
+        "staging",
+        "cancel",
+        "url",
+        "selection"
+       ]
+      }
+     },
+     "required": [
+      "operation",
+      "capability"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.SERVICE_UNAVAILABLE": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "SERVICE_UNAVAILABLE"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "type": "object",
+     "properties": {
+      "operation": {
+       "type": "string"
+      },
+      "service": {
+       "enum": [
+        "url",
+        "facts"
+       ]
+      }
+     },
+     "required": [
+      "operation",
+      "service"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome",
+    "details"
+   ],
+   "additionalProperties": false
+  },
+  "error.IDENTITY_CHANGED": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "IDENTITY_CHANGED"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome"
+   ],
+   "additionalProperties": false
+  },
+  "error.NOT_PLAIN_DATA": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "NOT_PLAIN_DATA"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome"
+   ],
+   "additionalProperties": false
+  },
+  "error.OPERATION_FAILED": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "const": "OPERATION_FAILED"
+    },
+    "message": {
+     "type": "string"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "outcome": {
+     "enum": [
+      "nothing",
+      "partial",
+      "unknown"
+     ]
+    },
+    "details": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "sdkCode": {
+         "enum": [
+          "AMBIGUOUS_ARTIFACT",
+          "APP_COMPONENTS_NOT_PERSISTED",
+          "APP_COMPONENTS_UNVERIFIED",
+          "APP_DELETE_NOT_ATOMIC",
+          "APP_DRAFT_HEADER_NOT_WRITABLE",
+          "APP_ENTITY_COMPONENT_UNRESOLVED",
+          "APP_ICON_UNRESOLVED",
+          "APP_MAIN_FORM_PUBLISH_CONFLICT",
+          "APP_MAIN_FORM_PUBLISH_WITHHELD",
+          "APP_MAIN_FORM_REMOVAL_UNSUPPORTED",
+          "APP_MAIN_FORM_SET_NOT_APPLIED",
+          "APP_MAIN_FORM_SET_UNVERIFIED",
+          "APP_NOT_FOUND",
+          "APP_SITEMAP_SHARED",
+          "APP_SITEMAP_UNRESOLVED",
+          "APP_THEME_LOGO_INVALID",
+          "APP_THEME_NAME_TAKEN",
+          "APP_THEME_NOT_IN_SOLUTION",
+          "APP_THEME_NOT_RESOLVED",
+          "APP_THEME_NOT_SAVED",
+          "APP_THEME_PUBLISH_BLOCKED",
+          "APP_THEME_PUBLISH_FAILED",
+          "APP_THEME_UNAVAILABLE",
+          "APP_UPDATE_NO_ETAG",
+          "APP_UPDATE_OUTCOME_UNKNOWN",
+          "ARTIFACT_ALREADY_EXISTS",
+          "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "ARTIFACT_DELETE_NO_ETAG",
+          "ARTIFACT_DELETE_REFUSED",
+          "ARTIFACT_DELETE_UNKNOWN",
+          "ARTIFACT_DELETE_UNVERIFIABLE",
+          "ARTIFACT_IN_USE",
+          "ARTIFACT_LANGUAGE_MISMATCH",
+          "ARTIFACT_NOT_FOUND",
+          "ARTIFACT_PROJECTION_STALE",
+          "ARTIFACT_UPDATE_NO_ETAG",
+          "BPF_CREATE_NOT_ROLLED_BACK",
+          "BPF_CREATE_NO_TOKEN",
+          "BPF_CREATE_REMOVED_AFTER_CONFLICT",
+          "BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN",
+          "BPF_DEACTIVATE_OUTCOME_UNKNOWN",
+          "BPF_LEFT_DEACTIVATED",
+          "BPF_REACTIVATE_OUTCOME_UNKNOWN",
+          "BPF_STATE_UNREADABLE",
+          "BPF_WRITE_NOT_ECHOED",
+          "BUSINESS_RULE_ACTIVATIONS_LEFT",
+          "BUSINESS_RULE_ACTIVATIONS_UNREADABLE",
+          "BUSINESS_RULE_API_UNAVAILABLE",
+          "BUSINESS_RULE_CHANGED_BEFORE_DELETE",
+          "BUSINESS_RULE_LEFT_DEACTIVATED",
+          "CHANGE_SET_OUTCOME_UNKNOWN",
+          "CHANGE_SET_REJECTED",
+          "COLLECTION_READ_LIMIT_EXCEEDED",
+          "COLUMN_VISUALIZATION_BIND_FAILED",
+          "COMMAND_CHILD_LOCATION_MISMATCH",
+          "COMMAND_CONTEXT_ENTITY_UNRESOLVED",
+          "COMMAND_DUPLICATE_ROW",
+          "COMMAND_IMMUTABLE_COLUMN_CHANGED",
+          "COMMAND_PARENT_LOCATION_UNREADABLE",
+          "COMMAND_ROW_NOT_IN_BAR",
+          "COMMAND_TABLE_MISMATCH",
+          "CONNECTION_DISPOSED",
+          "CONNECTION_ERROR",
+          "CONNECTIVITY_CLOUD_UNSUPPORTED",
+          "CONNECTIVITY_ENVIRONMENT_UNVERIFIED",
+          "CONNECTIVITY_NOT_CONFIGURED",
+          "CONNECTIVITY_RESPONSE_UNREADABLE",
+          "CONNECTIVITY_ROUTE_DECOMMISSIONED",
+          "CONNECTIVITY_UNAUTHORIZED",
+          "CONNECTOR_NOT_TABULAR",
+          "CONNECTOR_OPERATION_NOT_FOUND",
+          "CONNECTOR_RUNTIME_UNSUPPORTED",
+          "CONNECTOR_SCHEMA_TOO_LARGE",
+          "CONNECTOR_SWAGGER_UNSUPPORTED",
+          "CUSTOM_API_DELETE_UNVERIFIABLE",
+          "CUSTOM_API_LABELS_UNSUPPORTED",
+          "CUSTOM_API_NOT_ATOMIC",
+          "CUSTOM_API_OPTION_UNRECOGNIZED",
+          "DATA_FIX_COLUMNS_INVALID",
+          "DATA_FIX_CONCURRENCY_UNSUPPORTED",
+          "DATA_FIX_HOST_CALLBACK_FAILED",
+          "DATA_FIX_PLAN_INVALID",
+          "DATA_FIX_PLAN_OTHER_ORG",
+          "DATA_FIX_READ_FAILED",
+          "DATA_FIX_TABLE_NOT_FOUND",
+          "DATA_FIX_TOO_MANY_ROWS",
+          "DATETIME_BEHAVIOR_MISSING",
+          "DEFAULT_VIEW_COPY_UNSENT_EDITS",
+          "DEFAULT_VIEW_TABLE_UNRESOLVED",
+          "DUPLICATE_RULE_IDENTITY_MISMATCH",
+          "DUPLICATE_RULE_PUBLISH_FAILED",
+          "DUPLICATE_RULE_READ_INCOMPLETE",
+          "DUPLICATE_RULE_UPDATE_NOT_ATOMIC",
+          "ENRICH_DEFAULT_VIEWS_PUBLISH_FAILED",
+          "ENVIRONMENT_LANGUAGES_UNREADABLE",
+          "ENVIRONMENT_VARIABLE_DELETE_NOT_ATOMIC",
+          "ENVIRONMENT_VARIABLE_DELETE_UNGUARDED",
+          "ENVIRONMENT_VARIABLE_SECRET_UNRECOGNIZED",
+          "ENVIRONMENT_VARIABLE_TYPE_UNRECOGNIZED",
+          "ENVIRONMENT_VARIABLE_VALUE_UNSETTLED",
+          "FIELD_PERMISSION_UNRECOGNIZED",
+          "FIELD_SECURITY_COLUMN_NOT_SECURED",
+          "FIELD_SECURITY_PROFILE_PLATFORM_MANAGED",
+          "FIELD_SECURITY_PROFILE_PUSH_NOT_ATOMIC",
+          "FORM_GENPAGE_TARGET_NOT_FOUND",
+          "FORM_GENPAGE_TARGET_UNVERIFIABLE",
+          "FORM_TYPE_IMMUTABLE",
+          "GENPAGE_COMPILER_INVALID",
+          "GENPAGE_COMPILER_UNAVAILABLE",
+          "GENPAGE_COMPILER_VERSION",
+          "GENPAGE_COMPILE_DEPTH_EXCEEDED",
+          "GENPAGE_CONTENT_NOT_TEXT",
+          "GENPAGE_CONTENT_UNREADABLE",
+          "GENPAGE_CONTENT_WRITE_UNSUPPORTED",
+          "GENPAGE_DATA_SOURCE_INCOMPLETE",
+          "GENPAGE_FILES_REQUIRED",
+          "GENPAGE_HISTORY_NOT_DELETED",
+          "GENPAGE_PUBLISHED_READ_MOVED",
+          "GENPAGE_PUBLISHED_READ_UNVERSIONED",
+          "GENPAGE_RETAINED_ROW_MISSING",
+          "GENPAGE_RETAIN_ON_CREATE",
+          "GENPAGE_RUNTIME_TYPES_INVALID",
+          "GENPAGE_TURN_CONFLICT",
+          "GENPAGE_TURN_NOT_ATOMIC",
+          "GENPAGE_WRITE_UNKNOWN",
+          "INCOMPATIBLE_WORKSPACE",
+          "INSPECTION_NOT_SUPPORTED",
+          "INSPECTION_UNREADABLE",
+          "INVALID_ARGUMENT",
+          "INVALID_JSON_POINTER",
+          "LOCAL_EDITS_WOULD_BE_LOST",
+          "NOT_IMPLEMENTED",
+          "PATH_NOT_FOUND",
+          "PATH_TRAVERSAL",
+          "PREVIEW_PLAN_INCOMPLETE",
+          "PREVIEW_WRITE_REFUSED",
+          "PRIMARY_COLUMN_REQUIRED_NOT_APPLIED",
+          "PROMOTION_CODEC_REQUIRED",
+          "PROMOTION_DESTRUCTIVE_SCHEMA_CHANGE",
+          "PROMOTION_ENVIRONMENT_MISMATCH",
+          "PROMOTION_JOURNAL_FAILED",
+          "PROMOTION_JOURNAL_REQUIRED",
+          "PROMOTION_PACKAGE_UNREADABLE",
+          "PROMOTION_PLAN_INVALID",
+          "PROMOTION_READ_BUDGET_EXCEEDED",
+          "PROMOTION_RECEIPT_UNVERIFIED",
+          "PROMOTION_STEP_FAILED",
+          "PROMOTION_UPGRADE_NOT_SUPPORTED",
+          "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "PUBLISH_SCOPE_INCOMPLETE",
+          "PUSH_NOT_ATTEMPTED",
+          "PUSH_PREPARATION_REMOTE_CHANGED",
+          "PUSH_PREPARATION_REMOTE_UNKNOWN",
+          "PUSH_PREPARATION_STALE",
+          "PUSH_PREPARATION_UNGUARDED",
+          "PUSH_PREPARATION_USED",
+          "PUSH_SAVED_NOT_RECORDED",
+          "READ_RESOURCE_INCOMPLETE",
+          "READ_RESOURCE_UNREADABLE",
+          "RECORD_CLIENT_IDS_UNSUPPORTED",
+          "RECORD_EXISTS_UNPROVEN",
+          "RECORD_WRITE_UNKNOWN",
+          "ROW_SUMMARY_MODEL_NAME_TAKEN",
+          "ROW_SUMMARY_MODEL_NOT_DELETED",
+          "ROW_SUMMARY_REMOVAL_UNCONFIRMED",
+          "ROW_SUMMARY_TEMPLATE_NOT_FOUND",
+          "SCHEMA_WRITE_REFUSED",
+          "SCHEMA_WRITE_UNKNOWN",
+          "SDK_OPERATION_STOPPED",
+          "SESSION_DISPOSED",
+          "SESSION_IN_USE",
+          "SESSION_STORAGE_IN_USE",
+          "SITEMAP_TARGET_NOT_FOUND",
+          "SITEMAP_TARGET_UNVERIFIABLE",
+          "SOLUTION_COMPONENT_UNCLASSIFIED",
+          "SOLUTION_STAGING_FAILED",
+          "SOLUTION_STAGING_UNREADABLE",
+          "STALE_ARTIFACT",
+          "SYSTEMFORM_KIND_MISMATCH",
+          "TABLE_BUSINESS_RULES_UNREADABLE",
+          "TABLE_HAS_BUSINESS_RULES",
+          "TABLE_METADATA_MALFORMED",
+          "TABLE_METADATA_NOT_VISIBLE",
+          "TABLE_SEARCH_NOT_ALLOWED",
+          "UPSERT_OUTCOME_UNKNOWN",
+          "VALIDATION_ERROR",
+          "VERSION_CONFLICT",
+          "WEB_RESOURCE_UNVERIFIED",
+          "WORKFLOW_DELETE_UNSETTLED",
+          "WORKFLOW_KIND_MISMATCH",
+          "WORKSPACE_BASELINE_CORRUPT",
+          "WORKSPACE_MANIFEST_NOT_RECORDED",
+          "WORKSPACE_NOT_INITIALIZED",
+          "WORKSPACE_ORG_MISMATCH"
+         ]
+        },
+        "statusCode": {
+         "type": "integer",
+         "minimum": 100,
+         "maximum": 599
+        },
+        "unknown": {
+         "const": true
+        },
+        "transient": {
+         "type": "boolean"
+        },
+        "recoverable": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "sdkCode"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "faultCode": {
+         "enum": [
+          "READ_CONTINUATION_UNISSUED",
+          "READ_CONTINUATION_UNFINISHED",
+          "READ_ONLY_SESSION_WRITE_REFUSED",
+          "SESSION_CLOSED",
+          "SESSION_ARGUMENT_UNAPPROVED",
+          "SESSION_RESULT_UNAPPROVED",
+          "SESSION_SURFACE_UNAPPROVED",
+          "SESSION_READ_FAILED",
+          "SESSION_SIGNATURE_FOREIGN",
+          "SESSION_DISPATCH_UNOBSERVED",
+          "SESSION_TARGET_UNPINNED",
+          "SESSION_AUDIENCE_UNSERVED",
+          "SESSION_HOST_SIGNING_UNSUPPORTED",
+          "SESSION_SIGNER_BINDING_MISMATCH",
+          "SESSION_REAUTH_REQUIRED",
+          "READ_ONLY_SURFACE_INCOMPLETE",
+          "APP_THEME_READ_INCOMPLETE",
+          "gate-scope-refused",
+          "SESSION_FAULTED"
+         ]
+        }
+       },
+       "required": [
+        "faultCode"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "message",
+    "retry",
+    "outcome"
+   ],
+   "additionalProperties": false
+  },
+  "error": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/error.UNKNOWN_OPERATION"
+    },
+    {
+     "$ref": "#/$defs/error.OPERATION_NOT_CALLABLE"
+    },
+    {
+     "$ref": "#/$defs/error.INVALID_INPUT"
+    },
+    {
+     "$ref": "#/$defs/error.SPEC_INVALID"
+    },
+    {
+     "$ref": "#/$defs/error.PLAN_REFUSED"
+    },
+    {
+     "$ref": "#/$defs/error.POLICY_REFUSED"
+    },
+    {
+     "$ref": "#/$defs/error.NOT_ENABLED_IN_PROFILE"
+    },
+    {
+     "$ref": "#/$defs/error.FEATURE_DISABLED"
+    },
+    {
+     "$ref": "#/$defs/error.CAPABILITY_UNAVAILABLE"
+    },
+    {
+     "$ref": "#/$defs/error.SERVICE_UNAVAILABLE"
+    },
+    {
+     "$ref": "#/$defs/error.IDENTITY_CHANGED"
+    },
+    {
+     "$ref": "#/$defs/error.NOT_PLAIN_DATA"
+    },
+    {
+     "$ref": "#/$defs/error.OPERATION_FAILED"
+    }
+   ]
+  },
+  "port.cancel": {
+   "type": "object",
+   "properties": {
+    "isCancelled": {
+     "description": "whether the run is cancelled",
+     "x-method": {
+      "takes": [],
+      "answers": {
+       "type": "boolean"
+      },
+      "async": false
+     }
+    },
+    "subscribe": {
+     "description": "calls the function once when the run is cancelled, at once when it already is; answers the function that unsubscribes",
+     "x-method": {
+      "takes": [
+       {
+        "x-javascript": "function"
+       }
+      ],
+      "answers": {
+       "x-javascript": "function"
+      },
+      "async": false
+     }
+    }
+   },
+   "required": [
+    "isCancelled",
+    "subscribe"
+   ]
+  },
+  "port.clock": {
+   "type": "object",
+   "properties": {
+    "now": {
+     "description": "epoch milliseconds",
+     "x-method": {
+      "takes": [],
+      "answers": {
+       "type": "number"
+      },
+      "async": false
+     }
+    },
+    "sleep": {
+     "description": "waits; a cancellation ends the wait itself",
+     "x-method": {
+      "takes": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "cancel": {
+          "$ref": "#/$defs/port.cancel"
+         }
+        },
+        "required": [
+         "cancel"
+        ],
+        "additionalProperties": false
+       }
+      ],
+      "answers": {
+       "$ref": "#/$defs/clock.slept"
+      },
+      "async": true
+     }
+    }
+   },
+   "required": [
+    "now",
+    "sleep"
+   ]
+  },
+  "clock.slept": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "elapsed",
+      "cancelled"
+     ]
+    }
+   },
+   "required": [
+    "kind"
+   ],
+   "additionalProperties": false
+  },
+  "port.entropy": {
+   "type": "object",
+   "properties": {
+    "uuid": {
+     "description": "a random id",
+     "x-method": {
+      "takes": [],
+      "answers": {
+       "$ref": "#/$defs/entropy.uuid"
+      },
+      "async": false
+     }
+    },
+    "bytes": {
+     "description": "exactly that many random bytes",
+     "x-method": {
+      "takes": [
+       {
+        "type": "integer",
+        "minimum": 0
+       }
+      ],
+      "answers": {
+       "x-javascript": "Uint8Array"
+      },
+      "async": false
+     }
+    }
+   },
+   "required": [
+    "uuid",
+    "bytes"
+   ]
+  },
+  "entropy.uuid": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+  },
+  "port.url": {
+   "type": "object",
+   "properties": {
+    "parse": {
+     "description": "the facts of a URL (engine/support/url-facts.js), or null where the URL Standard says parsing fails. The engine brings one: createEngineUrl()",
+     "x-method": {
+      "takes": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "string",
+        "description": "optional: the base"
+       }
+      ],
+      "answers": {
+       "type": [
+        "object",
+        "null"
+       ]
+      },
+      "async": false
+     }
+    }
+   },
+   "required": [
+    "parse"
+   ]
+  },
+  "port.sdk": {
+   "type": "object",
+   "properties": {
+    "core": {
+     "description": "the SDK file of this package, evaluated in the realm of the engine",
+     "x-javascript": "object"
+    },
+    "attestation": {
+     "type": "object",
+     "properties": {
+      "sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$",
+       "description": "of the bytes that were evaluated"
+      },
+      "byteLength": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     "required": [
+      "sha256",
+      "byteLength"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "core",
+    "attestation"
+   ]
+  },
+  "port.http": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/port.http.engine"
+    },
+    {
+     "$ref": "#/$defs/port.http.host"
+    }
+   ]
+  },
+  "port.http.engine": {
+   "description": "The engine signs: it reads a token from `tokens` and sets the one authorization header.",
+   "type": "object",
+   "properties": {
+    "credentials": {
+     "const": "engine"
+    },
+    "audiences": {
+     "type": "array",
+     "maxItems": 16,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "contains": {
+      "const": "dataverse"
+     },
+     "description": "the audiences this port has a list of allowed origins for"
+    },
+    "idleTimeout": {
+     "type": "boolean",
+     "description": "whether the port honours idleMs; absent is false"
+    },
+    "tokens": {
+     "$ref": "#/$defs/port.tokens"
+    },
+    "send": {
+     "description": "one attempt at one request; never rejects",
+     "x-method": {
+      "takes": [
+       {
+        "$ref": "#/$defs/http.call"
+       }
+      ],
+      "answers": {
+       "$ref": "#/$defs/http.outcome"
+      },
+      "async": true
+     }
+    },
+    "issuance": false
+   },
+   "required": [
+    "credentials",
+    "audiences",
+    "tokens",
+    "send"
+   ]
+  },
+  "port.http.host": {
+   "description": "The host signs reads, for the one credential its `issuance` names. No token reaches JavaScript. Before each attempt it compares the credential it holds with the issuance; another one is not-sent, binding-mismatch.",
+   "type": "object",
+   "properties": {
+    "credentials": {
+     "const": "host"
+    },
+    "audiences": {
+     "type": "array",
+     "maxItems": 16,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "contains": {
+      "const": "dataverse"
+     },
+     "description": "the audiences this port has a list of allowed origins for"
+    },
+    "idleTimeout": {
+     "type": "boolean",
+     "description": "whether the port honours idleMs; absent is false"
+    },
+    "issuance": {
+     "$ref": "#/$defs/http.issuance"
+    },
+    "send": {
+     "description": "one attempt at one read; never rejects",
+     "x-method": {
+      "takes": [
+       {
+        "$ref": "#/$defs/http.signedRead"
+       }
+      ],
+      "answers": {
+       "$ref": "#/$defs/http.signedOutcome"
+      },
+      "async": true
+     }
+    },
+    "tokens": false
+   },
+   "required": [
+    "credentials",
+    "audiences",
+    "issuance",
+    "send"
+   ]
+  },
+  "port.tokens": {
+   "type": "object",
+   "properties": {
+    "identity": {
+     "description": "an opaque name of who signs in now",
+     "x-method": {
+      "takes": [],
+      "answers": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "minLength": 1
+      },
+      "async": false
+     }
+    },
+    "read": {
+     "description": "a token for a resource, for that identity",
+     "x-method": {
+      "takes": [
+       {
+        "type": "object",
+        "properties": {
+         "resource": {
+          "type": "string",
+          "minLength": 1
+         },
+         "identity": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "minLength": 1
+         },
+         "fresh": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "resource",
+         "identity"
+        ],
+        "additionalProperties": false
+       }
+      ],
+      "answers": {
+       "$ref": "#/$defs/tokens.answer"
+      },
+      "async": false
+     }
+    }
+   },
+   "required": [
+    "identity",
+    "read"
+   ]
+  },
+  "tokens.answer": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "token": {
+       "type": "string",
+       "minLength": 1
+      },
+      "expiresOn": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "description": "epoch milliseconds"
+      },
+      "identity": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "minLength": 1
+      }
+     },
+     "required": [
+      "token"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "token": {
+       "const": null
+      },
+      "failure": {
+       "type": "string",
+       "pattern": "^[a-z][a-z-]{0,31}$"
+      }
+     },
+     "required": [
+      "token",
+      "failure"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "http.call": {
+   "type": "object",
+   "properties": {
+    "method": {
+     "type": "string",
+     "pattern": "^[A-Z]+$"
+    },
+    "url": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32768
+    },
+    "headers": {
+     "type": "object",
+     "maxProperties": 64,
+     "propertyNames": {
+      "pattern": "^(?:[!#$%&'*+.^_`|~0-9a-z-]|[A-Z])+$"
+     },
+     "description": "in any letter case. A host refuses a cookie, another authorization, an impersonation header and a framing header",
+     "additionalProperties": {
+      "oneOf": [
+       {
+        "type": "string",
+        "pattern": "^[^\\r\\n\\u0000]*$"
+       },
+       {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 64,
+        "items": {
+         "type": "string",
+         "pattern": "^[^\\r\\n\\u0000]*$"
+        }
+       }
+      ]
+     }
+    },
+    "body": {
+     "x-javascript": "Uint8Array"
+    },
+    "audience": {
+     "type": "string",
+     "minLength": 1
+    },
+    "deadlineMs": {
+     "type": "number",
+     "description": "epoch milliseconds, by the now() of the clock port"
+    },
+    "idleMs": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "milliseconds without progress; only for a port that declares idleTimeout"
+    },
+    "maxResponseBytes": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "cancel": {
+     "$ref": "#/$defs/port.cancel"
+    }
+   },
+   "required": [
+    "method",
+    "url",
+    "headers",
+    "audience",
+    "deadlineMs",
+    "maxResponseBytes",
+    "cancel"
+   ],
+   "additionalProperties": false
+  },
+  "http.signedRead": {
+   "type": "object",
+   "properties": {
+    "issuanceId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "method": {
+     "const": "GET"
+    },
+    "url": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32768
+    },
+    "headers": {
+     "type": "array",
+     "description": "[name, value] pairs in their order on the wire; never an authorization",
+     "items": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "string",
+       "pattern": "^[^\\r\\n\\u0000]*$"
+      }
+     }
+    },
+    "audience": {
+     "const": "dataverse"
+    },
+    "deadlineMs": {
+     "type": "number",
+     "description": "epoch milliseconds, by the now() of the clock port"
+    },
+    "idleMs": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "milliseconds without progress; only for a port that declares idleTimeout"
+    },
+    "maxResponseBytes": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "cancel": {
+     "$ref": "#/$defs/port.cancel"
+    }
+   },
+   "required": [
+    "issuanceId",
+    "method",
+    "url",
+    "headers",
+    "audience",
+    "deadlineMs",
+    "maxResponseBytes",
+    "cancel"
+   ],
+   "additionalProperties": false
+  },
+  "http.outcome": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "const": "not-sent"
+      },
+      "cause": {
+       "enum": [
+        "timeout",
+        "reset",
+        "tls",
+        "dns-temporary",
+        "dns-permanent",
+        "too-large",
+        "cancelled",
+        "refused-url",
+        "no-credential",
+        "binding-mismatch",
+        "other"
+       ]
+      }
+     },
+     "required": [
+      "kind",
+      "cause"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "const": "no-answer"
+      },
+      "cause": {
+       "enum": [
+        "timeout",
+        "reset",
+        "tls",
+        "dns-temporary",
+        "dns-permanent",
+        "too-large",
+        "cancelled",
+        "other"
+       ]
+      },
+      "phase": {
+       "const": "before-headers"
+      }
+     },
+     "required": [
+      "kind",
+      "cause",
+      "phase"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "const": "no-answer"
+      },
+      "cause": {
+       "enum": [
+        "timeout",
+        "reset",
+        "tls",
+        "dns-temporary",
+        "dns-permanent",
+        "too-large",
+        "cancelled",
+        "other"
+       ]
+      },
+      "phase": {
+       "const": "during-body"
+      },
+      "status": {
+       "type": "integer",
+       "minimum": 100,
+       "maximum": 599
+      },
+      "headers": {
+       "type": "object",
+       "description": "each name once, in lower case, with its values apart, as they arrived",
+       "maxProperties": 256,
+       "propertyNames": {
+        "pattern": "^[!#$%&'*+.^_`|~0-9a-z-]+$"
+       },
+       "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1024,
+        "items": {
+         "type": "string",
+         "pattern": "^[^\\r\\n\\u0000]*$"
+        }
+       }
+      }
+     },
+     "required": [
+      "kind",
+      "cause",
+      "phase"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "const": "reply"
+      },
+      "status": {
+       "type": "integer",
+       "minimum": 100,
+       "maximum": 599
+      },
+      "headers": {
+       "type": "object",
+       "description": "each name once, in lower case, with its values apart, as they arrived",
+       "maxProperties": 256,
+       "propertyNames": {
+        "pattern": "^[!#$%&'*+.^_`|~0-9a-z-]+$"
+       },
+       "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1024,
+        "items": {
+         "type": "string",
+         "pattern": "^[^\\r\\n\\u0000]*$"
+        }
+       }
+      },
+      "body": {
+       "x-javascript": "Uint8Array"
+      }
+     },
+     "required": [
+      "kind",
+      "status",
+      "headers",
+      "body"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "http.signedOutcome": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "const": "not-sent"
+      },
+      "cause": {
+       "enum": [
+        "timeout",
+        "reset",
+        "tls",
+        "dns-temporary",
+        "dns-permanent",
+        "too-large",
+        "cancelled",
+        "refused-url",
+        "no-credential",
+        "binding-mismatch",
+        "other"
+       ]
+      }
+     },
+     "required": [
+      "kind",
+      "cause"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "const": "no-answer"
+      },
+      "cause": {
+       "enum": [
+        "timeout",
+        "reset",
+        "tls",
+        "dns-temporary",
+        "dns-permanent",
+        "too-large",
+        "cancelled",
+        "other"
+       ]
+      },
+      "phase": {
+       "const": "before-headers"
+      },
+      "attestation": {
+       "$ref": "#/$defs/http.attestation"
+      }
+     },
+     "required": [
+      "kind",
+      "cause",
+      "phase",
+      "attestation"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "const": "no-answer"
+      },
+      "cause": {
+       "enum": [
+        "timeout",
+        "reset",
+        "tls",
+        "dns-temporary",
+        "dns-permanent",
+        "too-large",
+        "cancelled",
+        "other"
+       ]
+      },
+      "phase": {
+       "const": "during-body"
+      },
+      "status": {
+       "type": "integer",
+       "minimum": 100,
+       "maximum": 599
+      },
+      "headers": {
+       "type": "object",
+       "description": "each name once, in lower case, with its values apart, as they arrived",
+       "maxProperties": 256,
+       "propertyNames": {
+        "pattern": "^[!#$%&'*+.^_`|~0-9a-z-]+$"
+       },
+       "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1024,
+        "items": {
+         "type": "string",
+         "pattern": "^[^\\r\\n\\u0000]*$"
+        }
+       }
+      },
+      "attestation": {
+       "$ref": "#/$defs/http.attestation"
+      }
+     },
+     "required": [
+      "kind",
+      "cause",
+      "phase",
+      "attestation"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "const": "reply"
+      },
+      "status": {
+       "type": "integer",
+       "minimum": 100,
+       "maximum": 599
+      },
+      "headers": {
+       "type": "object",
+       "description": "each name once, in lower case, with its values apart, as they arrived",
+       "maxProperties": 256,
+       "propertyNames": {
+        "pattern": "^[!#$%&'*+.^_`|~0-9a-z-]+$"
+       },
+       "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1024,
+        "items": {
+         "type": "string",
+         "pattern": "^[^\\r\\n\\u0000]*$"
+        }
+       }
+      },
+      "body": {
+       "x-javascript": "Uint8Array"
+      },
+      "attestation": {
+       "$ref": "#/$defs/http.attestation"
+      }
+     },
+     "required": [
+      "kind",
+      "status",
+      "headers",
+      "body",
+      "attestation"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "http.issuance": {
+   "description": "who the run reads as. It holds no secret",
+   "type": "object",
+   "properties": {
+    "issuanceId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "tenant": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "subject": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "organisation": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "audience": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "generation": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    }
+   },
+   "required": [
+    "issuanceId",
+    "tenant",
+    "subject",
+    "organisation",
+    "audience",
+    "generation"
+   ],
+   "additionalProperties": false
+  },
+  "http.attestation": {
+   "description": "the credential the host did sign with; another than the issuance ends the run",
+   "type": "object",
+   "properties": {
+    "issuanceId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "generation": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "tenant": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "subject": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "audience": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024,
+     "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    }
+   },
+   "required": [
+    "issuanceId",
+    "generation",
+    "tenant",
+    "subject",
+    "audience"
+   ],
+   "additionalProperties": false
+  },
+  "selection": {
+   "description": "the app the host opened the run for. It is the host that says it, never the caller",
+   "type": "object",
+   "properties": {
+    "uniqueName": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 256,
+     "pattern": "\\S"
+    },
+    "appId": {
+     "type": "string",
+     "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+    }
+   },
+   "required": [
+    "uniqueName"
+   ],
+   "additionalProperties": false
+  },
+  "request.spec.validate": {
+   "type": "object",
+   "properties": {
+    "op": {
+     "const": "spec.validate"
+    },
+    "input": {
+     "type": "object",
+     "properties": {
+      "spec": {
+       "description": "the App Spec as read from app-spec.json (a legacy spec is migrated first)"
+      },
+      "profile": {
+       "type": "string",
+       "enum": [
+        "design",
+        "plan",
+        "deploy",
+        "structural"
+       ],
+       "description": "strictness; default plan (deploy also requires every page to be implemented)"
+      }
+     },
+     "required": [
+      "spec"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "op",
+    "input"
+   ],
+   "additionalProperties": false
+  },
+  "result.spec.validate": {
+   "type": "object",
+   "properties": {
+    "ok": {
+     "type": "boolean"
+    },
+    "profile": {
+     "enum": [
+      "design",
+      "plan",
+      "deploy",
+      "structural"
+     ]
+    },
+    "errors": {
+     "type": "object",
+     "properties": {
+      "findings": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "enum": [
+           "SPEC_ERROR",
+           "LINT_ERROR"
+          ]
+         },
+         "rule": {
+          "type": "string",
+          "pattern": "^[a-z][a-z-]*\\.[a-z][a-z-]*$",
+          "description": "the name of the check, for a log; a later version can have others"
+         },
+         "path": {
+          "$ref": "#/$defs/path"
+         },
+         "related": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "$ref": "#/$defs/path"
+          },
+          "description": "the other places it is about"
+         },
+         "message": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "code",
+         "path",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "findings",
+      "count",
+      "truncated"
+     ],
+     "additionalProperties": false
+    },
+    "warnings": {
+     "type": "object",
+     "properties": {
+      "findings": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "enum": [
+           "SPEC_WARNING",
+           "LINT_WARNING"
+          ]
+         },
+         "rule": {
+          "type": "string",
+          "pattern": "^[a-z][a-z-]*\\.[a-z][a-z-]*$",
+          "description": "the name of the check, for a log; a later version can have others"
+         },
+         "path": {
+          "$ref": "#/$defs/path"
+         },
+         "related": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "$ref": "#/$defs/path"
+          },
+          "description": "the other places it is about"
+         },
+         "message": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "code",
+         "path",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "findings",
+      "count",
+      "truncated"
+     ],
+     "additionalProperties": false
+    },
+    "unsupported": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "enum": [
+         "NOT_ENABLED_IN_PROFILE",
+         "FEATURE_DISABLED",
+         "HOSTED_SOLUTION_REQUIRED",
+         "HOSTED_EXISTING_TABLE_MUTATION",
+         "HOSTED_INLINE_CONTENT_REQUIRED",
+         "HOSTED_SAMPLE_DATA_UNKEYED",
+         "HOSTED_SAMPLE_DATA_TOO_LARGE",
+         "HOSTED_ASSIGNMENT_UNSUPPORTED",
+         "HOSTED_CHART_MEASURE_UNSUPPORTED",
+         "HOSTED_KIND_NOT_ENABLED",
+         "SPEC_NOT_OBJECT",
+         "SPEC_MALFORMED"
+        ]
+       },
+       "kind": {
+        "enum": [
+         "feature",
+         "rule",
+         "shape"
+        ]
+       },
+       "id": {
+        "enum": [
+         "schemaVersion",
+         "minimumPluginVersion",
+         "languageCode",
+         "solution",
+         "app",
+         "appShell",
+         "design",
+         "personas",
+         "roleGrants",
+         "entities",
+         "fieldSecurityProfiles",
+         "globalChoices",
+         "relationships",
+         "forms",
+         "views",
+         "charts",
+         "dashboards",
+         "businessRules",
+         "businessProcessFlows",
+         "duplicateDetectionRules",
+         "commands",
+         "commandStates",
+         "webResources",
+         "pages",
+         "sampleData",
+         "ai",
+         "environmentVariables",
+         "connectionReferences",
+         "customApis",
+         "configurationIdentity",
+         "createIdentity",
+         "forms.declared",
+         "dashboards.declared",
+         "businessRules.declared",
+         "businessProcessFlows.declared",
+         "views.declared",
+         "charts.declared",
+         "webResources.declared",
+         "commands.managed",
+         "webResources.script",
+         "forms.events",
+         "solutionRequired",
+         "existingTableUnchanged",
+         "inlineContent",
+         "sampleDataKeyed",
+         "sampleDataBounded",
+         "noAssignment",
+         "chartMeasurePrimaryCount",
+         "enabledKinds",
+         "not-an-object",
+         "section-malformed",
+         "entry-malformed",
+         "wrong-type",
+         "unencodable"
+        ]
+       },
+       "path": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       },
+       "item": {
+        "type": "string"
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "message": {
+        "type": "string"
+       },
+       "options": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "action": {
+           "enum": [
+            "remove",
+            "change",
+            "local"
+           ]
+          },
+          "text": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "action",
+          "text"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "required": [
+       "code",
+       "kind",
+       "id",
+       "path",
+       "count",
+       "message",
+       "options"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "ok",
+    "profile",
+    "errors",
+    "warnings",
+    "unsupported"
+   ],
+   "additionalProperties": false
+  },
+  "answer.spec.validate": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "ok": {
+       "const": true
+      },
+      "op": {
+       "const": "spec.validate"
+      },
+      "result": {
+       "$ref": "#/$defs/result.spec.validate"
+      },
+      "warnings": {
+       "type": "array",
+       "maxItems": 1,
+       "items": {
+        "const": "the operation gave warnings, which a safe answer does not carry: they are free text, and have no codes yet"
+       }
+      },
+      "policyNotices": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/notice"
+       }
+      }
+     },
+     "required": [
+      "ok",
+      "op",
+      "result",
+      "warnings"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "ok": {
+       "const": false
+      },
+      "op": {
+       "const": "spec.validate"
+      },
+      "result": {
+       "const": null
+      },
+      "warnings": {
+       "type": "array",
+       "maxItems": 1,
+       "items": {
+        "const": "warnings given before this failure were dropped: a safe answer that failed carries no operation text"
+       }
+      },
+      "error": {
+       "$ref": "#/$defs/error"
+      },
+      "policyNotices": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/notice"
+       }
+      }
+     },
+     "required": [
+      "ok",
+      "op",
+      "result",
+      "warnings",
+      "error"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "request.spec.lint": {
+   "type": "object",
+   "properties": {
+    "op": {
+     "const": "spec.lint"
+    },
+    "input": {
+     "type": "object",
+     "properties": {
+      "spec": {
+       "description": "the App Spec as read from app-spec.json"
+      },
+      "profile": {
+       "type": "string",
+       "description": "validation strictness: design, plan (default), deploy or structural"
+      },
+      "appDir": false
+     },
+     "required": [
+      "spec"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "op",
+    "input"
+   ],
+   "additionalProperties": false
+  },
+  "result.spec.lint": {
+   "type": "object",
+   "properties": {
+    "ok": {
+     "type": "boolean"
+    },
+    "profile": {
+     "type": "string"
+    },
+    "schemaVersion": {
+     "type": [
+      "string",
+      "number"
+     ]
+    },
+    "errors": {
+     "type": "object",
+     "properties": {
+      "findings": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "enum": [
+           "SPEC_ERROR",
+           "LINT_ERROR"
+          ]
+         },
+         "rule": {
+          "type": "string",
+          "pattern": "^[a-z][a-z-]*\\.[a-z][a-z-]*$",
+          "description": "the name of the check, for a log; a later version can have others"
+         },
+         "path": {
+          "$ref": "#/$defs/path"
+         },
+         "related": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "$ref": "#/$defs/path"
+          },
+          "description": "the other places it is about"
+         },
+         "message": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "code",
+         "path",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "findings",
+      "count",
+      "truncated"
+     ],
+     "additionalProperties": false
+    },
+    "warnings": {
+     "type": "object",
+     "properties": {
+      "findings": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "enum": [
+           "SPEC_WARNING",
+           "LINT_WARNING"
+          ]
+         },
+         "rule": {
+          "type": "string",
+          "pattern": "^[a-z][a-z-]*\\.[a-z][a-z-]*$",
+          "description": "the name of the check, for a log; a later version can have others"
+         },
+         "path": {
+          "$ref": "#/$defs/path"
+         },
+         "related": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "$ref": "#/$defs/path"
+          },
+          "description": "the other places it is about"
+         },
+         "message": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "code",
+         "path",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "findings",
+      "count",
+      "truncated"
+     ],
+     "additionalProperties": false
+    },
+    "unsupported": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "enum": [
+         "NOT_ENABLED_IN_PROFILE",
+         "FEATURE_DISABLED",
+         "HOSTED_SOLUTION_REQUIRED",
+         "HOSTED_EXISTING_TABLE_MUTATION",
+         "HOSTED_INLINE_CONTENT_REQUIRED",
+         "HOSTED_SAMPLE_DATA_UNKEYED",
+         "HOSTED_SAMPLE_DATA_TOO_LARGE",
+         "HOSTED_ASSIGNMENT_UNSUPPORTED",
+         "HOSTED_CHART_MEASURE_UNSUPPORTED",
+         "HOSTED_KIND_NOT_ENABLED",
+         "SPEC_NOT_OBJECT",
+         "SPEC_MALFORMED"
+        ]
+       },
+       "kind": {
+        "enum": [
+         "feature",
+         "rule",
+         "shape"
+        ]
+       },
+       "id": {
+        "enum": [
+         "schemaVersion",
+         "minimumPluginVersion",
+         "languageCode",
+         "solution",
+         "app",
+         "appShell",
+         "design",
+         "personas",
+         "roleGrants",
+         "entities",
+         "fieldSecurityProfiles",
+         "globalChoices",
+         "relationships",
+         "forms",
+         "views",
+         "charts",
+         "dashboards",
+         "businessRules",
+         "businessProcessFlows",
+         "duplicateDetectionRules",
+         "commands",
+         "commandStates",
+         "webResources",
+         "pages",
+         "sampleData",
+         "ai",
+         "environmentVariables",
+         "connectionReferences",
+         "customApis",
+         "configurationIdentity",
+         "createIdentity",
+         "forms.declared",
+         "dashboards.declared",
+         "businessRules.declared",
+         "businessProcessFlows.declared",
+         "views.declared",
+         "charts.declared",
+         "webResources.declared",
+         "commands.managed",
+         "webResources.script",
+         "forms.events",
+         "solutionRequired",
+         "existingTableUnchanged",
+         "inlineContent",
+         "sampleDataKeyed",
+         "sampleDataBounded",
+         "noAssignment",
+         "chartMeasurePrimaryCount",
+         "enabledKinds",
+         "not-an-object",
+         "section-malformed",
+         "entry-malformed",
+         "wrong-type",
+         "unencodable"
+        ]
+       },
+       "path": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       },
+       "item": {
+        "type": "string"
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "message": {
+        "type": "string"
+       },
+       "options": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "action": {
+           "enum": [
+            "remove",
+            "change",
+            "local"
+           ]
+          },
+          "text": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "action",
+          "text"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "required": [
+       "code",
+       "kind",
+       "id",
+       "path",
+       "count",
+       "message",
+       "options"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "ok",
+    "errors",
+    "warnings",
+    "unsupported"
+   ],
+   "additionalProperties": false
+  },
+  "answer.spec.lint": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "ok": {
+       "const": true
+      },
+      "op": {
+       "const": "spec.lint"
+      },
+      "result": {
+       "$ref": "#/$defs/result.spec.lint"
+      },
+      "warnings": {
+       "type": "array",
+       "maxItems": 1,
+       "items": {
+        "const": "the operation gave warnings, which a safe answer does not carry: they are free text, and have no codes yet"
+       }
+      },
+      "policyNotices": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/notice"
+       }
+      }
+     },
+     "required": [
+      "ok",
+      "op",
+      "result",
+      "warnings"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "ok": {
+       "const": false
+      },
+      "op": {
+       "const": "spec.lint"
+      },
+      "result": {
+       "const": null
+      },
+      "warnings": {
+       "type": "array",
+       "maxItems": 1,
+       "items": {
+        "const": "warnings given before this failure were dropped: a safe answer that failed carries no operation text"
+       }
+      },
+      "error": {
+       "$ref": "#/$defs/error"
+      },
+      "policyNotices": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/notice"
+       }
+      }
+     },
+     "required": [
+      "ok",
+      "op",
+      "result",
+      "warnings",
+      "error"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "request.spec.render": {
+   "type": "object",
+   "properties": {
+    "op": {
+     "const": "spec.render"
+    },
+    "input": {
+     "type": "object",
+     "properties": {
+      "spec": {
+       "description": "the App Spec as read from app-spec.json (a legacy spec is migrated first)"
+      },
+      "view": {
+       "type": "string",
+       "enum": [
+        "app",
+        "form",
+        "doc"
+       ],
+       "description": "app (whole-app preview), form (form wireframes) or doc (design document)"
+      },
+      "entity": {
+       "type": "string",
+       "description": "form view only: the table whose forms to draw (default: every form)"
+      },
+      "envUrl": false,
+      "envLabel": {
+       "type": "string",
+       "description": "doc view only: the environment to label the document with, as text; nothing is read from it"
+      }
+     },
+     "required": [
+      "spec",
+      "view"
+     ],
+     "additionalProperties": false,
+     "allOf": [
+      {
+       "if": {
+        "required": [
+         "entity"
+        ]
+       },
+       "then": {
+        "properties": {
+         "view": {
+          "const": "form"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "required": [
+         "envLabel"
+        ]
+       },
+       "then": {
+        "properties": {
+         "view": {
+          "const": "doc"
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "required": [
+    "op",
+    "input"
+   ],
+   "additionalProperties": false
+  },
+  "result.spec.render": {
+   "type": "object",
+   "properties": {
+    "view": {
+     "enum": [
+      "app",
+      "form",
+      "doc"
+     ]
+    },
+    "text": {
+     "type": "string"
+    },
+    "markdown": {
+     "type": "string"
+    },
+    "gaps": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "type": "string"
+     }
+    },
+    "unsupported": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "enum": [
+         "NOT_ENABLED_IN_PROFILE",
+         "FEATURE_DISABLED",
+         "HOSTED_SOLUTION_REQUIRED",
+         "HOSTED_EXISTING_TABLE_MUTATION",
+         "HOSTED_INLINE_CONTENT_REQUIRED",
+         "HOSTED_SAMPLE_DATA_UNKEYED",
+         "HOSTED_SAMPLE_DATA_TOO_LARGE",
+         "HOSTED_ASSIGNMENT_UNSUPPORTED",
+         "HOSTED_CHART_MEASURE_UNSUPPORTED",
+         "HOSTED_KIND_NOT_ENABLED",
+         "SPEC_NOT_OBJECT",
+         "SPEC_MALFORMED"
+        ]
+       },
+       "kind": {
+        "enum": [
+         "feature",
+         "rule",
+         "shape"
+        ]
+       },
+       "id": {
+        "enum": [
+         "schemaVersion",
+         "minimumPluginVersion",
+         "languageCode",
+         "solution",
+         "app",
+         "appShell",
+         "design",
+         "personas",
+         "roleGrants",
+         "entities",
+         "fieldSecurityProfiles",
+         "globalChoices",
+         "relationships",
+         "forms",
+         "views",
+         "charts",
+         "dashboards",
+         "businessRules",
+         "businessProcessFlows",
+         "duplicateDetectionRules",
+         "commands",
+         "commandStates",
+         "webResources",
+         "pages",
+         "sampleData",
+         "ai",
+         "environmentVariables",
+         "connectionReferences",
+         "customApis",
+         "configurationIdentity",
+         "createIdentity",
+         "forms.declared",
+         "dashboards.declared",
+         "businessRules.declared",
+         "businessProcessFlows.declared",
+         "views.declared",
+         "charts.declared",
+         "webResources.declared",
+         "commands.managed",
+         "webResources.script",
+         "forms.events",
+         "solutionRequired",
+         "existingTableUnchanged",
+         "inlineContent",
+         "sampleDataKeyed",
+         "sampleDataBounded",
+         "noAssignment",
+         "chartMeasurePrimaryCount",
+         "enabledKinds",
+         "not-an-object",
+         "section-malformed",
+         "entry-malformed",
+         "wrong-type",
+         "unencodable"
+        ]
+       },
+       "path": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       },
+       "item": {
+        "type": "string"
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "message": {
+        "type": "string"
+       },
+       "options": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "action": {
+           "enum": [
+            "remove",
+            "change",
+            "local"
+           ]
+          },
+          "text": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "action",
+          "text"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "required": [
+       "code",
+       "kind",
+       "id",
+       "path",
+       "count",
+       "message",
+       "options"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "view",
+    "unsupported"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "view": {
+        "enum": [
+         "app",
+         "form"
+        ]
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "text"
+      ]
+     },
+     "else": {
+      "properties": {
+       "text": false
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "view": {
+        "enum": [
+         "doc"
+        ]
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "markdown"
+      ]
+     },
+     "else": {
+      "properties": {
+       "markdown": false
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "view": {
+        "enum": [
+         "doc"
+        ]
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "gaps"
+      ]
+     },
+     "else": {
+      "properties": {
+       "gaps": false
+      }
+     }
+    }
+   ]
+  },
+  "answer.spec.render": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "ok": {
+       "const": true
+      },
+      "op": {
+       "const": "spec.render"
+      },
+      "result": {
+       "$ref": "#/$defs/result.spec.render"
+      },
+      "warnings": {
+       "type": "array",
+       "maxItems": 1,
+       "items": {
+        "const": "the operation gave warnings, which a safe answer does not carry: they are free text, and have no codes yet"
+       }
+      },
+      "policyNotices": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/notice"
+       }
+      }
+     },
+     "required": [
+      "ok",
+      "op",
+      "result",
+      "warnings"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "ok": {
+       "const": false
+      },
+      "op": {
+       "const": "spec.render"
+      },
+      "result": {
+       "const": null
+      },
+      "warnings": {
+       "type": "array",
+       "maxItems": 1,
+       "items": {
+        "const": "warnings given before this failure were dropped: a safe answer that failed carries no operation text"
+       }
+      },
+      "error": {
+       "$ref": "#/$defs/error"
+      },
+      "policyNotices": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/notice"
+       }
+      }
+     },
+     "required": [
+      "ok",
+      "op",
+      "result",
+      "warnings",
+      "error"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "invocation.data.plan": {
+   "type": "object",
+   "properties": {
+    "ports": {
+     "type": "object",
+     "properties": {
+      "sdk": {
+       "$ref": "#/$defs/port.sdk"
+      },
+      "http": {
+       "$ref": "#/$defs/port.http"
+      },
+      "clock": {
+       "$ref": "#/$defs/port.clock"
+      },
+      "entropy": {
+       "$ref": "#/$defs/port.entropy"
+      },
+      "cancel": {
+       "$ref": "#/$defs/port.cancel"
+      },
+      "url": {
+       "$ref": "#/$defs/port.url"
+      }
+     },
+     "required": [
+      "sdk",
+      "http",
+      "clock",
+      "entropy",
+      "cancel",
+      "url"
+     ]
+    },
+    "target": {
+     "type": "string",
+     "pattern": "^https://[^\\s]+$",
+     "description": "the URL of the one environment the run may talk to"
+    },
+    "deadlineMs": {
+     "type": "number",
+     "description": "the run's one deadline: epoch milliseconds, by the now() of the clock port"
+    },
+    "maxResponseBytes": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "the most one answer of the environment may hold"
+    },
+    "app": {
+     "$ref": "#/$defs/selection"
+    }
+   },
+   "required": [
+    "ports",
+    "target",
+    "deadlineMs",
+    "maxResponseBytes",
+    "app"
+   ]
+  },
+  "request.data.plan": {
+   "type": "object",
+   "properties": {
+    "op": {
+     "const": "data.plan"
+    },
+    "input": {
+     "type": "object",
+     "properties": {
+      "spec": {
+       "type": "object",
+       "description": "the App Spec, with its sampleData"
+      }
+     },
+     "required": [
+      "spec"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "op",
+    "input"
+   ],
+   "additionalProperties": false
+  },
+  "result.data.plan": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "enum": [
+      "ready",
+      "nothing",
+      "stops",
+      "undecided"
+     ]
+    },
+    "tables": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "table": {
+        "type": "string"
+       },
+       "exists": {
+        "type": "boolean"
+       },
+       "owner": {
+        "enum": [
+         "app",
+         "other"
+        ]
+       },
+       "key": {
+        "type": "string"
+       },
+       "stops": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "enum": [
+          "table-missing",
+          "rows-refused",
+          "column-not-secured",
+          "status-reason",
+          "bulk-not-supported",
+          "status-inactive"
+         ]
+        }
+       },
+       "statusReasons": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "reason": {
+           "type": "string"
+          },
+          "label": {
+           "type": "string",
+           "minLength": 1
+          },
+          "value": {
+           "type": [
+            "string",
+            "number"
+           ]
+          },
+          "state": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "differs": {
+           "type": "array",
+           "maxItems": 10000,
+           "items": {
+            "type": "object",
+            "properties": {
+             "what": {
+              "enum": [
+               "value",
+               "state"
+              ]
+             },
+             "spec": {
+              "type": [
+               "string",
+               "number"
+              ]
+             }
+            },
+            "required": [
+             "what",
+             "spec"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "reason",
+          "label",
+          "value",
+          "state",
+          "differs"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "undecided": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "what": {
+           "enum": [
+            "table",
+            "owner",
+            "key",
+            "columns",
+            "rows",
+            "values"
+           ]
+          },
+          "why": {
+           "enum": [
+            "forbidden",
+            "failed",
+            "partial",
+            "limit",
+            "ambiguous",
+            "no-key",
+            "value",
+            "refused",
+            "no-bulk"
+           ]
+          }
+         },
+         "required": [
+          "what",
+          "why"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "rows": {
+        "type": "array",
+        "maxItems": 10000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "row": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "state": {
+           "enum": [
+            "present",
+            "missing",
+            "undecided"
+           ]
+          },
+          "why": {
+           "enum": [
+            "forbidden",
+            "failed",
+            "partial",
+            "limit",
+            "ambiguous",
+            "no-key",
+            "value",
+            "refused",
+            "no-bulk"
+           ]
+          }
+         },
+         "required": [
+          "row",
+          "state"
+         ],
+         "additionalProperties": false,
+         "allOf": [
+          {
+           "if": {
+            "properties": {
+             "state": {
+              "enum": [
+               "undecided"
+              ]
+             }
+            }
+           },
+           "then": {
+            "required": [
+             "why"
+            ]
+           },
+           "else": {
+            "properties": {
+             "why": false
+            }
+           }
+          }
+         ]
+        }
+       }
+      },
+      "required": [
+       "table",
+       "stops",
+       "undecided",
+       "rows"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "approval": {
+     "type": "object",
+     "properties": {
+      "environment": {
+       "type": "string",
+       "minLength": 1
+      },
+      "app": {
+       "type": "string"
+      },
+      "solution": {
+       "type": "string"
+      },
+      "tables": {
+       "type": "array",
+       "maxItems": 10000,
+       "items": {
+        "type": "object",
+        "properties": {
+         "table": {
+          "type": "string"
+         },
+         "tableId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+         },
+         "entitySet": {
+          "type": "string",
+          "minLength": 1
+         },
+         "owner": {
+          "enum": [
+           "app",
+           "other"
+          ]
+         },
+         "key": {
+          "type": "string"
+         },
+         "options": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+           "type": "object",
+           "properties": {
+            "column": {
+             "type": "string"
+            },
+            "value": {
+             "type": [
+              "string",
+              "number"
+             ]
+            },
+            "label": {
+             "type": "string",
+             "minLength": 1
+            }
+           },
+           "required": [
+            "column",
+            "value",
+            "label"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "statusReasons": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+           "type": "object",
+           "properties": {
+            "reason": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string",
+             "minLength": 1
+            },
+            "value": {
+             "type": [
+              "string",
+              "number"
+             ]
+            },
+            "state": {
+             "type": "integer",
+             "minimum": 0
+            },
+            "differs": {
+             "type": "array",
+             "maxItems": 10000,
+             "items": {
+              "type": "object",
+              "properties": {
+               "what": {
+                "enum": [
+                 "value",
+                 "state"
+                ]
+               },
+               "spec": {
+                "type": [
+                 "string",
+                 "number"
+                ]
+               }
+              },
+              "required": [
+               "what",
+               "spec"
+              ],
+              "additionalProperties": false
+             }
+            }
+           },
+           "required": [
+            "reason",
+            "label",
+            "value",
+            "state",
+            "differs"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "rows": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+           "type": "object",
+           "properties": {
+            "row": {
+             "type": "integer",
+             "minimum": 0
+            },
+            "state": {
+             "enum": [
+              "present",
+              "missing"
+             ]
+            },
+            "key": {
+             "type": "string"
+            },
+            "id": {
+             "type": "string",
+             "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+            },
+            "renamed": {
+             "enum": [
+              "adopt",
+              "add",
+              "stop"
+             ]
+            },
+            "send": {
+             "type": "object",
+             "additionalProperties": {
+              "type": [
+               "string",
+               "number",
+               "boolean",
+               "null"
+              ]
+             }
+            },
+            "parents": {
+             "type": "array",
+             "maxItems": 10000,
+             "items": {
+              "type": "object",
+              "properties": {
+               "lookup": {
+                "type": "string"
+               },
+               "table": {
+                "type": "string"
+               },
+               "row": {
+                "type": "integer",
+                "minimum": 0
+               }
+              },
+              "required": [
+               "lookup",
+               "table",
+               "row"
+              ],
+              "additionalProperties": false
+             }
+            }
+           },
+           "required": [
+            "row",
+            "state",
+            "key"
+           ],
+           "additionalProperties": false,
+           "allOf": [
+            {
+             "if": {
+              "properties": {
+               "state": {
+                "enum": [
+                 "present"
+                ]
+               }
+              }
+             },
+             "then": {
+              "required": [
+               "id"
+              ]
+             },
+             "else": {
+              "properties": {
+               "id": false
+              }
+             }
+            },
+            {
+             "if": {
+              "properties": {
+               "state": {
+                "enum": [
+                 "missing"
+                ]
+               }
+              }
+             },
+             "then": {
+              "required": [
+               "renamed"
+              ]
+             },
+             "else": {
+              "properties": {
+               "renamed": false
+              }
+             }
+            },
+            {
+             "if": {
+              "properties": {
+               "state": {
+                "enum": [
+                 "missing"
+                ]
+               }
+              }
+             },
+             "then": {
+              "required": [
+               "send"
+              ]
+             },
+             "else": {
+              "properties": {
+               "send": false
+              }
+             }
+            },
+            {
+             "if": {
+              "properties": {
+               "state": {
+                "enum": [
+                 "missing"
+                ]
+               }
+              }
+             },
+             "then": {
+              "required": [
+               "parents"
+              ]
+             },
+             "else": {
+              "properties": {
+               "parents": false
+              }
+             }
+            }
+           ]
+          }
+         }
+        },
+        "required": [
+         "table",
+         "tableId",
+         "entitySet",
+         "owner",
+         "key",
+         "options",
+         "rows"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "environment",
+      "app",
+      "solution",
+      "tables"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "status",
+    "tables"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "status": {
+        "enum": [
+         "ready"
+        ]
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "approval"
+      ]
+     },
+     "else": {
+      "properties": {
+       "approval": false
+      }
+     }
+    }
+   ]
+  },
+  "answer.data.plan": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "ok": {
+       "const": true
+      },
+      "op": {
+       "const": "data.plan"
+      },
+      "result": {
+       "$ref": "#/$defs/result.data.plan"
+      },
+      "warnings": {
+       "type": "array",
+       "maxItems": 1,
+       "items": {
+        "const": "the operation gave warnings, which a safe answer does not carry: they are free text, and have no codes yet"
+       }
+      },
+      "policyNotices": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/notice"
+       }
+      }
+     },
+     "required": [
+      "ok",
+      "op",
+      "result",
+      "warnings"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "ok": {
+       "const": false
+      },
+      "op": {
+       "const": "data.plan"
+      },
+      "result": {
+       "const": null
+      },
+      "warnings": {
+       "type": "array",
+       "maxItems": 1,
+       "items": {
+        "const": "warnings given before this failure were dropped: a safe answer that failed carries no operation text"
+       }
+      },
+      "error": {
+       "$ref": "#/$defs/error"
+      },
+      "policyNotices": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/notice"
+       }
+      }
+     },
+     "required": [
+      "ok",
+      "op",
+      "result",
+      "warnings",
+      "error"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "answer.refused": {
+   "type": "object",
+   "properties": {
+    "ok": {
+     "const": false
+    },
+    "op": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "result": {
+     "const": null
+    },
+    "warnings": {
+     "type": "array",
+     "maxItems": 1,
+     "items": {
+      "const": "warnings given before this failure were dropped: a safe answer that failed carries no operation text"
+     }
+    },
+    "error": {
+     "$ref": "#/$defs/error"
+    },
+    "policyNotices": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/notice"
+     }
+    }
+   },
+   "required": [
+    "ok",
+    "op",
+    "result",
+    "warnings",
+    "error"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

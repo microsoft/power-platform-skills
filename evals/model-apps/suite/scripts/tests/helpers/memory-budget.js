@@ -181,6 +181,8 @@ async function startService(org, certificate, hooks = {}) {
         const type = String(req.headers['content-type'] || '');
         const request = { url: `${ENVIRONMENT}${req.url}`, method: req.method, headers: req.headers, body: body && /json|text|multipart|http/i.test(type) ? body.toString('utf8') : body };
         const answer = (hooks.answer && await hooks.answer(request, org)) || await org.request(request);
+        // `{ reset: true }`: the connection is closed without an answer, as where one was lost on its way.
+        if (answer.reset) { seen.answered = null; req.socket.destroy(); return; }
         const out = answer.body === undefined || answer.body === null ? '' : typeof answer.body === 'string' || Buffer.isBuffer(answer.body) ? answer.body : JSON.stringify(answer.body);
         seen.answered = answer.statusCode;
         res.writeHead(answer.statusCode, answer.headers || {}).end(out);
@@ -221,7 +223,8 @@ function listTree(dir) {
   return found;
 }
 
-function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig, traceGc = true, setup = false, nodeFlags = [], env: extraEnv = {}, setupNodeFlags = [], setupEnv = {}, closeStdin = false, timeoutMs = 600000 }) {
+function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig, traceGc = true, setup = false, nodeFlags = [], env: extraEnv = {}, setupNodeFlags = [], setupEnv = {}, closeStdin = false, timeoutMs = 600000, signal }) {
+  signal?.throwIfAborted();
   const peakFile = path.join(run, 'peak.txt');
   const rssFile = path.join(run, 'peak-rss.txt');
   const tmp = path.join(run, 'tmp');
@@ -243,10 +246,16 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
   const extra = setup ? setupNodeFlags : [...nodeFlags, ...(process.env.MEMORY_BUDGET_NODE_FLAGS ? process.env.MEMORY_BUDGET_NODE_FLAGS.split(' ').filter(Boolean) : [])];
   const flags = [...(traceGc ? ['--trace-gc'] : []), ...(budget === 'D' ? [] : [`--max-old-space-size=${budget}`]), ...extra, '--require', PRELOAD];
   const started = Date.now();
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     // fd 3 is a pipe the child, and every process it starts, holds open until it exits (memory-budget-preload.js): `close` waits
     // for all of them, not for the child alone, so the run's folder is read and removed only once nothing still writes in it.
-    const child = spawn(process.execPath, [...flags, path.join(plugin, 'scripts', script), ...args], { cwd: run, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [...flags, path.resolve(plugin, 'scripts', script), ...args], { cwd: run, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+    // Abort only this ChildProcess, not a PID that might have been reused. Keep
+    // the lifetime pipe open until close so cancellation cannot race cleanup.
+    const cancel = () => child.kill('SIGKILL');
+    signal?.addEventListener('abort', cancel, { once: true });
+    let childError;
+    child.on('error', (error) => { childError = error; });
     const out = [];
     const err = [];
     // When the first byte of output arrived, on either stream: a command's start-up cost as a maker sees it (the first line it prints;
@@ -280,9 +289,11 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
         for (const stream of child.stdio) if (stream) stream.destroy();
       }, OUTLIVED_MS);
     });
-    child.on('close', (code, signal) => {
+    child.on('close', (code, exitSignal) => {
       clearTimeout(timer);
       clearTimeout(lingering);
+      signal?.removeEventListener('abort', cancel);
+      if (childError) { reject(childError); return; }
       const text = Buffer.concat(out).toString('utf8');
       const lines = text.split(/\r?\n/);
       let tracePeak = 0;
@@ -305,7 +316,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
       fs.rmSync(peakFile, { force: true });
       fs.rmSync(rssFile, { force: true });
       resolve({
-        status: code === null ? signal : code,
+        status: code === null ? exitSignal : code,
         stdout: kept.join('\n'),
         // V8 prints a trace line through a buffer of its own, so one can be cut in two around the program's own write: the program's
         // output is whole in `text`, but its line can start with a trace's first half (and so be left out of `stdout`).
@@ -341,9 +352,15 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
  * `setupNodeFlags` / `setupEnv(run)` are the set-up runs' own flags and variables; `tokenGenerations` makes each token fetch answer a
  * new token (TOKEN_GENERATION_PREFIX + its number); `tokenText` is the token itself, `{{generation}}` in it being the number of the fetch;
  * `closeStdin` ends the measured run's stdin at once; `timeoutMs` kills it after
- * that long (`timedOut`). The result also has `stdoutBytes` / `stderrBytes`, the output as written.
+ * that long (`timedOut`). An optional abort `signal` stops setup or measurement and rejects after cleanup.
+ * The result also has `stdoutBytes` / `stderrBytes`, the output as written.
  */
-async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null, observe = null, prepare = null, env = {}, inspect = null, setupNodeFlags = [], setupEnv = null, tokenGenerations = false, tokenText = null, closeStdin = false, timeoutMs = 600000 }) {
+function measure(options) {
+  return require('./temp-dirs.js').beforeTempCleanup(measureRun(options));
+}
+
+async function measureRun({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null, observe = null, prepare = null, env = {}, inspect = null, setupNodeFlags = [], setupEnv = null, tokenGenerations = false, tokenText = null, closeStdin = false, timeoutMs = 600000, signal }) {
+  signal?.throwIfAborted();
   // A command is a name of COMMANDS or a command of the same shape ({ script, args(run), setup? }): a recorder runs command lines
   // this list does not hold (a script's help, the dispatcher) through the same fake, folders and preload.
   const spec = typeof command === 'string' ? COMMANDS[command] : command;
@@ -364,7 +381,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     // runs included), so a recorder can tell a refreshed token from the one it replaced (helpers/fake-pac-program.js `{{generation}}`).
     const token = tokenText ?? (tokenGenerations ? `${TOKEN_GENERATION_PREFIX}{{generation}}-${'0123456789abcdef'.repeat(4)}` : TOKEN);
     const az = installFakePac(azDir, { name: 'az', responses: [{ match: ['account', 'get-access-token'], status: 0, stdout: `${token}\n` }, { match: ['account', 'show'], status: 0, stdout: '{"user":{"name":"maker@contoso.onmicrosoft.com"}}\n' }] });
-    const common = { plugin, run, port: service.port, ca: path.join(certificate.dir, 'cert.pem'), azDir, azConfig: az.configPath, setupNodeFlags, setupEnv: setupEnv ? setupEnv(run) : {} };
+    const common = { plugin, run, port: service.port, ca: path.join(certificate.dir, 'cert.pem'), azDir, azConfig: az.configPath, setupNodeFlags, setupEnv: setupEnv ? setupEnv(run) : {}, signal };
     const setupPids = [];
     if (spec.setup === 'apply-small' || spec.setup === 'apply-small-here' || spec.setup === 'apply-input' || spec.setup === 'apply-certified') {
       const setupDir = spec.setup === 'apply-small' ? path.join(run, 'setup') : run;
@@ -375,6 +392,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
       const setup = await spawnRun({ ...common, script: 'build-model-app.js', args: first.args(setupDir), budget: 'D', setup: true });
       setupPids.push(setup.pid);
       if (setup.outlived) throw new Error(`memory-budget: a process the set-up apply started was still running ${OUTLIVED_MS / 1000} s after it exited`);
+      signal?.throwIfAborted();
       if (setup.status !== 0) throw new Error(`memory-budget: the set-up apply failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
     }
     let handed;
@@ -389,6 +407,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
         const setup = await spawnRun({ ...common, script: step.script, args: step.args(run, handed), budget: 'D', setup: true });
         setupPids.push(setup.pid);
         if (setup.outlived) throw new Error(`memory-budget: a process the set-up command started was still running ${OUTLIVED_MS / 1000} s after it exited`);
+        signal?.throwIfAborted();
         // `stops`: a set-up that a case's `answer` stops part way, whose rerun is the measured run.
         if (step.stops ? setup.status === 0 : setup.status !== 0) throw new Error(`memory-budget: the set-up command ${step.stops ? 'did not stop' : 'failed'} (${setup.status}): ${setup.stderr.slice(-2000)}`);
         handed = setup.stdout;
@@ -411,6 +430,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     hooks.observe = observe;
     const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run, handed, printed), budget, traceGc, nodeFlags, env: typeof env === 'function' ? env(run) : env, closeStdin, timeoutMs });
     if (result.outlived) throw new Error(`memory-budget: a process the ${label} run started was still running ${OUTLIVED_MS / 1000} s after it exited (exit ${result.status})`);
+    signal?.throwIfAborted();
     const writes = service.received.writes - writesBefore;
     if (command === 'noop') {
       // The row is a genuine no-op or it is nothing: a run that finished must report `"changedOnly":{"decision":"noop",...}`, and

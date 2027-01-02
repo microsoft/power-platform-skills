@@ -5,9 +5,10 @@
 //     emit(event) - one step's narration ({ phase, status, label, n, total }), as the runner makes it;
 //     checkLocalizedLabelLanguages(spec) - refuses (throws) a label in a language the organization has not provisioned, before
 //       anything is written; an unreadable language list does not stop the run;
-//     checkSampleRows(spec) - which tables' sample rows without a key this run adds (engine/features/tables/unkeyed-sample-rows.js),
+//     checkSampleRows(spec) - stops on a row to add with an inactive status reason (engine/features/tables/inactive-sample-rows.js), then says
+//       which tables' sample rows without a key this run adds (engine/features/tables/unkeyed-sample-rows.js),
 //       asked before anything is written; answers what provisionSampleData takes as `unkeyed`. Needed only by a run whose sample rows
-//       include some without a key (ENTITIES_PROVISION_ROW_CHECK, apart): a host that lacks it does every other run;
+//       include some without a key, two that state one id, or some with an inactive status reason (ENTITIES_PROVISION_ROW_CHECK, apart): a host that lacks it does every other run;
 //     provisionSolution({ runner, solution }) - the publisher and the solution;
 //     provisionDataModel({ runner, spec, apply, languageCode, localizedLabelsChecked }) - tables, columns, choices, keys and
 //       relationships; answers the data model ({ entities, columns, relationships }) the result is assembled from;

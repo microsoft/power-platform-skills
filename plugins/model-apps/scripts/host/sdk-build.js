@@ -221,6 +221,18 @@ function nodeWriterPorts() {
       }
       return require('../../engine/state/first-build-tables.js').openFirstBuildTables({ ...node, account: require('./first-build-account.js') }, opts);
     } }),
+    // A build of a spec without business rules only empties a record that is there (`clear`): it loads nothing where there is none.
+    unavailableRules: Object.freeze({ open: (opts) => {
+      if (opts.clear) {
+        try { files.lstat(files.join(opts.workspaceDir, 'unavailable-business-rules')); } catch { return undefined; }
+      }
+      return require('../../engine/state/unavailable-rules.js').openUnavailableRules(node, opts);
+    } }),
+    // One stat of the folder each time a save could meet a conflict; the module is loaded for a build that does.
+    saveConflicts: Object.freeze({
+      any: (workspaceDir) => require('../../engine/features/app/save-conflict-note.js').hasFolder(files, workspaceDir),
+      open: (...args) => require('./save-conflicts.js').openSaveConflicts(...args),
+    }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),

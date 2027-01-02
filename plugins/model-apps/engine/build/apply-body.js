@@ -215,6 +215,15 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // other halt (managed-binding-store-unreadable, never retried).
   let bindingGroups = deps.bindingGroups || null;
   let riskCheckedAtStart = false;
+  const hasImplementedPages = (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
+  // Mandatory trigger: pages are implemented AND the pages phase was part of this apply.
+  // A --stage data apply (STAGES.data) excludes the pages phase, so it must not trigger.
+  const appliedPagesPhase = opts.apply && (opts.phases || PHASES).includes('pages');
+  const mustVerifyPages = hasImplementedPages && appliedPagesPhase;
+  // A verify at the end of this invocation (below) judges what the build sent for its forms, so each attempt is handed a list of its own to keep that in. The writer
+  // puts it on the sessions it runs over (build/writer/steps.js): on the command's route those are opened in the attempt's lease, and are not known here.
+  const verifyFollows = Boolean(opts.apply && (opts.verify || mustVerifyPages) && deps.verify);
+  let formWrites;
   let r;
   // How many waits the HTTP client has been refused by the budget (engine/transport/throttle-budget.js, `declined`): the count at the start of a run of the phases says whether one happened in it.
   const declinedCount = () => (typeof throttle.declined === 'function' ? throttle.declined().count : 0);
@@ -245,9 +254,10 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           throw halt;
         }
       }
+      if (verifyFollows) formWrites = require('../features/forms/form-writes.js').createFormWrites();
       r = await runBuild(spec, {
         publicationBarrier,
-        ...(bindingGroups ? { bindingGroups } : {}),
+        ...(bindingGroups ? { bindingGroups } : {}), ...(formWrites ? { formWrites } : {}),
         ...(deps.sendObserver ? { sendObserver: deps.sendObserver } : {}), ...(deps.publicationSettle ? { publicationSettle: deps.publicationSettle } : {}), // a test's read-back pacing (sdk-build.js)
         // The client's workflow effect gate the test seam's old host hands (host/deferred-workflow-gate.js), bound to this store.
         ...(deps.workflowEffectGate ? { workflowEffectGate: deps.workflowEffectGate } : {}),
@@ -389,10 +399,10 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // retry follows now (see settleOwedPublishes, sdk-build.js). Best-effort, so the halt below is still
       // what this run reports. The spec's tables ride along so the settle can say what they still hold saved and
       // not published - but only for a build that stopped BEFORE a publish phase it has: an apply with --publish
-      // and the phase in its range, not a halt before anything was written, and not one after the phase completed
+      // and the phase in its range, not a halt before anything was written (`beforeWriting`, writer/run.js, in the first attempt), and not one after the phase completed
       // (`owedPaid`: the halt of a step that runs after it, the AI features' re-confirmation, say). What the phase
       // published is live, and a line that says the build stopped before it would be false.
-      const hadPublishPhase = opts.apply && opts.publish && (opts.phases || PHASES).includes('publish') && !(err && err.phase === 'preflight') && !(err && err.owedPaid);
+      const hadPublishPhase = opts.apply && opts.publish && (opts.phases || PHASES).includes('publish') && !(err && err.phase === 'preflight') && !(err && err.beforeWriting && attempt === 1) && !(err && err.owedPaid);
       // A halt that ends the invocation before any service write (`stopsServiceWrites`: a dashboard or form retirement the build could not confirm, sdk-build.js haltOnUnconfirmedRetirements, or a publication risk accepted as the run
       // started, or whose recording could not be confirmed, acceptPublicationRiskAtStart, or an app whose component pin stayed unconfirmed, writer/run-publish-app.js finishPinHalt) sends nothing here either: neither the publish an EARLIER attempt of this run deferred, nor the name column length it owed. The store that attempt and
       // this one read can no longer be trusted, so this run stops sending. What is left is said instead, and stays recoverable: the next build reconciles the same views and forms and publishes their tables again (publishReconciled,
@@ -443,11 +453,6 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     //     r.verify={ok:false,unableToRun:true} -> non-zero exit. An unverifiable page set never passes
     //     silently - distinguish reader-incapacity (unableToRun) from ordinary miss (ok:false only).
     //   - A page-LESS spec keeps the opt-in (--verify) behavior: a verify that throws is a warning.
-    const hasImplementedPages = (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
-    // Mandatory trigger: pages are implemented AND the pages phase was part of this apply.
-    // A --stage data apply (STAGES.data) excludes the pages phase, so it must not trigger.
-    const appliedPagesPhase = opts.apply && (opts.phases || PHASES).includes('pages');
-    const mustVerifyPages = hasImplementedPages && appliedPagesPhase;
     if (opts.verify || mustVerifyPages) {
       if (!deps.verify) {
         if (mustVerifyPages) {
@@ -477,7 +482,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           const managedManifest = spec.solution && spec.solution.uniqueName
             ? readVerifyManifest({ workspaceDir: applyWorkspaceOf(opts), environment: opts.env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
             : undefined;
-          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest });
+          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest, insideBuild: true, formWrites });
           const present = vr.checks.length - vr.missing.length;
           log(`\n${vr.ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${vr.missing.length} missing`} (${present}/${vr.checks.length} present)`);
           // Named explicitly rather than folded into the pass, so a green verify never reads as
@@ -497,13 +502,16 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
             log(`  \u2298 ${vr.unverified.length} check${vr.unverified.length === 1 ? '' : 's'} could not be verified \u2014 ${vr.unverified.length === 1 ? 'it is' : 'they are'} neither passed nor failed:`);
             for (const u of vr.unverified) log(`      \u2298 ${u}`);
           }
+          // What the verify command fails on, and this build goes on past (verify-spec.js `warning`): said each time, with what to do.
+          const warned = vr.checks.filter((c) => c.warning);
+          for (const c of warned) log(`  \u26a0 ${c.kind}: ${c.name} \u2014 ${c.warning}`);
           // Include `detail` on a failure so a READ that failed (throttling, auth expiry, a 5xx) is
           // not reported identically to an artifact that is genuinely absent.
           if (!vr.ok) for (const m of vr.missing) log(`  \u2717 ${m.kind}: ${m.name}${m.detail ? ` \u2014 ${m.detail}` : ''}`);
           // Propagate unableToRun from verifySpec: verifySpec itself sets
           // unableToRun when the reader lacks pages/pageCode methods. Only include the property
           // when truthy so existing callers using deepStrictEqual are not affected on the normal path.
-          r.verify = { ok: vr.ok, present, total: vr.checks.length, missing: vr.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`), ...(vr.unableToRun ? { unableToRun: true } : {}), ...(vr.environmentSkipped && vr.environmentSkipped.length ? { environmentSkipped: vr.environmentSkipped } : {}), ...(vr.phaseSkipped && vr.phaseSkipped.length ? { phaseSkipped: vr.phaseSkipped } : {}), ...(vr.unverified && vr.unverified.length ? { unverified: vr.unverified } : {}) };
+          r.verify = { ok: vr.ok, present, total: vr.checks.length, missing: vr.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`), ...(vr.unableToRun ? { unableToRun: true } : {}), ...(vr.environmentSkipped && vr.environmentSkipped.length ? { environmentSkipped: vr.environmentSkipped } : {}), ...(vr.phaseSkipped && vr.phaseSkipped.length ? { phaseSkipped: vr.phaseSkipped } : {}), ...(vr.unverified && vr.unverified.length ? { unverified: vr.unverified } : {}), ...(warned.length ? { warnings: warned.map((c) => `${c.kind}:${c.name} (${c.warning})`) } : {}) };
           if (journal) journal.record({ phase: 'verify', status: vr.ok ? 'ok' : 'error', label: `verify ${present}/${vr.checks.length} present`, ...(vr.ok ? {} : { detail: r.verify.missing.join(', ') }) });
         } catch (e) {
           if (mustVerifyPages) {

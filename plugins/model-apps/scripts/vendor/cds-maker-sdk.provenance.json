@@ -8,7 +8,7 @@
   "nostub": false,
   "esbuildVersion": "0.28.1",
   "nodeVersion": "v24.21.0",
-  "builtAt": "2026-12-29T00:50:20.705Z",
+  "builtAt": "2026-12-31T20:09:42.865Z",
   "thirdPartyPackages": {
     "@xmldom/xmldom": "0.8.15",
     "compare-versions": "3.4.0",
@@ -20,6 +20,16 @@
     "requires-port": "1.0.0",
     "url-parse": "1.5.9",
     "uuid": "11.1.1"
+  },
+  "bundledPackages": {
+    "@xmldom/xmldom@0.8.15": "MIT",
+    "compare-versions@3.4.0": "MIT",
+    "hoist-non-react-statics@3.3.2": "BSD-3-Clause",
+    "lodash@4.18.1": "MIT",
+    "p-defer@3.0.0": "MIT",
+    "querystringify@2.2.0": "MIT",
+    "requires-port@1.0.0": "MIT",
+    "url-parse@1.5.9": "MIT"
   },
   "typescriptVersion": "5.8.3",
   "rollupVersion": "4.59.0",
@@ -263,6 +273,10 @@
     "cds-maker-sdk.d.ts": {
       "sha256": "91991627a3f0fe6a191959dd75e43b202aa14c05f0b7aebd897b16846b26da42",
       "bytes": 121930
+    },
+    "cds-maker-sdk.notices.txt": {
+      "sha256": "85015c6ab3f4ba72abeda1c2f823dc09ae189ef404f47ccffc9ceca63b7a6cea",
+      "bytes": 12415
     }
   }
 }

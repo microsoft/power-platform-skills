@@ -5,10 +5,10 @@ const { unansweredCreateOf, createProvedUnsent } = require('./unanswered-create.
 const { HTTP_SEND_HISTORY } = require('./http-client.js');
 const { isServiceProtectionRefusal } = require('./answer-evidence.js');
 
-// A bulk insert of sample rows (the SDK's CreateMultiple, through seedRecordGraph) is one transaction that carries no identity of its rows:
-// the service cannot tell a second copy of it from the first, so a row with no key a re-run can match it by (chooseMatchOn in
-// entity-provision.js) is written again by every insert that runs. So an insert is sent again ONLY on proof that the earlier one did not
-// run - never because its failure is one a retry usually rides out. The SDK raises a failed insert as its ConnectionError:
+// A bulk insert of sample rows (the SDK's CreateMultiple, through seedRecordGraph) is one transaction. The service tells a second copy of it from the first
+// only where its rows carry ids of their own (features/tables/unkeyed-sample-rows.js), which not every insert has: a row with no key a
+// re-run can match it by (chooseMatchOn in entity-provision.js) is else written again by every insert that runs. So an insert is sent again ONLY on proof that the
+// earlier one did not run - never because its failure is one a retry usually rides out, and never because its rows have ids. The SDK raises a failed insert as its ConnectionError:
 //   HTTP 504 from https://<org>/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Gateway Timeout          statusCode 504
 //   HTTP 500 from https://<org>/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: SQL timeout expired.     statusCode 500
 //   Transport failure reaching https://<org>/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Request failed: socket hang up
@@ -44,11 +44,13 @@ function provedNotRun(error) {
   }
   return status >= 400 && status < 500 && status !== 408 && status !== 425;
 }
-// How an insert that may have run ended, for the maker's words - `{ status }`, `{ timedOut }`, `{ idsMissing }`, `{ unread }` - or null when
+// How an insert that may have run ended, for the maker's words - `{ status }`, `{ timedOut }`, `{ idsMissing }`, `{ unread }`, or `{ earlier }`: this
+// answer is a refusal, but an earlier send of the same rows was not answered (`earlierAmbiguous`), so it says nothing of that one - or null when
 // the failure is not the insert's (`sent`: the seeder's view saw the insert leave, which makes any failure after it the insert's), or proves
 // it did not run.
-function bulkInsertOutcomeUnknown(error, { sent = false } = {}) {
+function bulkInsertOutcomeUnknown(error, { sent = false, earlierAmbiguous = false } = {}) {
   if (idsMissing(error)) return { idsMissing: true };
+  if (earlierAmbiguous) return { earlier: true };
   if (!failedAtBulkInsert(error) && !sent) return null;
   if (provedNotRun(error)) return null;
   const unanswered = unansweredCreateOf(error);
@@ -78,6 +80,18 @@ function insertedIds(res) {
   const ids = inspect(Object(answerBody(res)), 'Ids');
   const count = ids.kind === 'data' && isList(ids.value) ? inspect(ids.value, 'length').value : null;
   return Number.isInteger(count) ? Array.from({ length: count }, (_, i) => inspect(ids.value, String(i)).value) : null;
+}
+// What the service answered an insert, read from the answer as it came, for whoever judges a refusal: its status, its code, and whether an earlier send of the same
+// request may have run (http-client.js HTTP_SEND_HISTORY, on the body of an answer that is not a success), undefined when nothing says. The SDK hands on none of them for a 412.
+// `sqlNumber` only where the message ends as the service ends it, with its own three numbers: `... CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: 2627`. The text in front of them can quote a row's value, and so
+// any number. A deadlock victim is told by the same ending (answer-evidence.js DEADLOCK_TRAILER, which has to stand alone, and governed-answer.js VICTIM_TRAILER).
+const SQL_ENDING = /(?:^|\s)CRM ErrorCode: -?\d+ Sql ErrorCode: -?\d+ Sql Number: (\d+)\s*$/;
+function insertAnswer(res) {
+  const { answerStatus, answerBody, answerFailure } = require('./dataverse-requests.js');
+  const history = (answerBody(res) || {})[HTTP_SEND_HISTORY];
+  const { code, message } = answerFailure(res) || {};
+  const [, sqlNumber] = (typeof message === 'string' && SQL_ENDING.exec(message)) || [];
+  return { status: answerStatus(res), code, earlierAmbiguous: history ? history.earlierAmbiguous : undefined, ...(sqlNumber ? { sqlNumber } : {}) };
 }
 // Joins the ids an insert handed back (`got`, one per row of it, in order) to the rows at `indexes`: answers the step's map of ids and their rows with
 // this insert's added, or null when one id is not proved to be its row's - and then none of them is. Each must be usable, and:
@@ -112,14 +126,32 @@ function joinIds(got, indexes, { keyOf, heard, sent, held }) {
   return heard && raw.length !== inserted.size ? null : joined;
 }
 
+// The other tables whose keyless rows this build already inserted.
+function addedElsewhere(seeded, table) {
+  const own = String(table).toLowerCase();
+  return seeded ? [...seeded.done.keys()].map((k) => JSON.parse(k)).filter(([env, t]) => env === seeded.environment && t !== own).map(([, t]) => t) : [];
+}
 // What the next build does: it adds the sample rows of a table without a key only while that table is empty - so it leaves out this one's when
 // the insert ran, and those of the tables this build already inserted (`seeded`, named), whose rows are there whatever became of this one.
-function rerunWords(seeded, table) {
-  const own = String(table).toLowerCase();
-  const done = seeded ? [...seeded.done.keys()].map((k) => JSON.parse(k)).filter(([env, t]) => env === seeded.environment && t !== own).map(([, t]) => t) : [];
+function rerunWords(seeded, table, ownIds = false) {
+  const done = addedElsewhere(seeded, table);
   const also = done.length ? ` (this build already added those of ${done.join(', ')})` : '';
-  return `The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is${also}. `
+  return `The next build with --sample-data adds sample rows that ${ownIds ? 'state their own ids' : 'have no key'} only to a table that is empty, and leaves a table that has rows as it is${also}. `
     + 'To have it add them all, first remove the sample rows already there.';
+}
+
+// What the same command does when it is run again after the insert of a table's keyless rows that may have run (unkeyed-sample-rows.js), and when rows have to be removed. `rerun`: `total`, how many
+// rows the spec gives the table; `unprotected`, that they went out without ids, so nothing refuses a second copy of them (a table that is not Standard); `known`, whether that build can tell by their ids that they are this spec's (ownRowsThere); `parents`, the tables of the keyless rows they bind to.
+function keylessRerunWords(seeded, table, { total, known, parents, unprotected }) {
+  const done = addedElsewhere(seeded, table);
+  if (unprotected) return `Do not run the same command again at once: if this insert still arrives, the rows would be there twice. Wait some minutes, then look whether they are in the ${table} table. If they are, leave --sample-data out from now on. If they are not, run the same command again.`;
+  return `Run the same command again first. If the ${table} table is empty then, that build adds its ${total} sample row(s)`
+    + `${parents.length ? `, unless it cannot tell whether the sample rows of ${parents.join(', ')} that they bind to are this spec's: then it stops` : ''}. `
+    + (known ? `If all ${total} are there, it leaves them as they are, and finds them by the ids they were sent with where rows of another table still have to be added below them. If only some of them are there, or only other rows, it adds none to ${table}, so some can still be missing`
+      : `If the table has rows, it adds none to it, since it cannot tell whether they are this spec's`)
+    + `, and stops only if rows of another table still have to be added below them. ${done.length ? `The rows this build already added to ${done.join(', ')} stay as they are. ` : ''}`
+    + 'Remove rows only if that build stops because of them, or leaves out rows you need: then remove the sample rows of the table it names, if nobody needs them, and run the command once more. '
+    + 'A row of any other table that refers to a removed one loses that link, which no build sets again, or keeps it from being removed.';
 }
 
 // What the earlier inserts of this step (a self-referencing table's earlier waves) did, `{ wrote, found, resolved }` row counts, in the
@@ -132,17 +164,18 @@ function earlierWords({ wrote = 0, found = 0, resolved = 0 } = {}, table) {
 }
 // The maker's words for an insert that may have run, and how to check. `names` are the rows' primary names as the spec gives them; `earlier`
 // what the earlier inserts of this step did (earlierWords).
-function sampleInsertUnknown(error, unanswered, { table, matchOn, names, earlier, seeded }) {
-  const how = unanswered.idsMissing ? 'the answer did not carry a valid id for every row'
+function sampleInsertUnknown(error, unanswered, { table, matchOn, names, earlier, seeded, rerun }) {
+  const how = unanswered.earlier ? 'it was refused, but an earlier send of it was not answered' : unanswered.idsMissing ? 'the answer did not carry a valid id for every row'
     : unanswered.unread ? 'no answer could be read'
       : unanswered.status ? `HTTP ${unanswered.status}` : unanswered.timedOut ? 'the request timed out' : 'the connection was reset';
   const shown = names.filter(Boolean).slice(0, 10).map((n) => `'${n}'`);
   const more = names.length > shown.length ? ` and ${names.length - shown.length} more` : '';
   const look = shown.length ? `look for the rows named ${shown.join(', ')}${more}` : 'count its rows';
   const parts = earlierWords(earlier, table);
-  const after = matchOn ? `A re-run finds this table's rows by ${matchOn} and inserts only the ones that are missing.` : 'These rows have no key a re-run can match them by.';
+  const next = matchOn ? `Open the ${table} table in the environment and ${look}. A re-run finds this table's rows by ${matchOn} and inserts only the ones that are missing. ${rerunWords(seeded, table)}`
+    : `${keylessRerunWords(seeded, table, rerun())}${shown.length ? ` The rows of this insert are named ${shown.join(', ')}${more}.` : ''}`;
   return refusal(`The insert of ${names.length} sample row(s) for ${table} got no answer that says whether it ran (${how}), so some or all of them may already be in the ${table} table${parts}. `
-    + `It was not sent again. Open the ${table} table in the environment and ${look}. ${after} ${rerunWords(seeded, table)}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, ...(error ? { cause: error } : {}) });
+    + `It was not sent again. ${next}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, ...(error ? { cause: error } : {}) });
 }
 // The words of a step that sent no insert - the lookup found its rows - and was not answered with an id of its own for each: this call wrote nothing.
 function sampleRowsNotIdentified({ table, matchOn, names, earlier, seeded }) {
@@ -152,9 +185,9 @@ function sampleRowsNotIdentified({ table, matchOn, names, earlier, seeded }) {
     + `A re-run looks them up by ${matchOn} again. ${rerunWords(seeded, table)}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN });
 }
 // The words of a keyless step that stops after an earlier insert of it ran (a self-referencing table inserts in waves): those rows are written.
-function sampleInsertPartial(error, { table, earlier, seeded }) {
+function sampleInsertPartial(error, { table, earlier, seeded, rerun }) {
   return refusal(`The sample rows for ${table} were inserted in parts, and a part after the first failed (${error && error.message ? error.message : error}). The ${earlier} row(s) of the earlier parts `
-    + `are in the ${table} table, and they have no key a re-run can match them by, so the build stops here. ${rerunWords(seeded, table)}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, cause: error });
+    + `are in the ${table} table, and ${rerun().ownIds ? 'a re-run does not look for rows by the ids they state' : 'they have no key a re-run can match them by'}, so the build stops here. ${rerunWords(seeded, table, rerun().ownIds)}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, cause: error });
 }
 
 // The keyless sample inserts this invocation of the build PROVED ran (a valid id came back for every row), kept by the process that owns the
@@ -162,6 +195,22 @@ function sampleInsertPartial(error, { table, earlier, seeded }) {
 // again, and a keyless insert sent again writes a second copy. Keyed by environment and table; the value reads the ids the attempt that
 // inserted them made, which a later table's rows bind to. It lives as long as the invocation, so a fresh build is not changed by it.
 const seededKey = (seeded, table) => JSON.stringify([seeded.environment, String(table).toLowerCase()]);
+// The keyless inserts of this invocation the service refused because rows were there, or may be (unkeyed-sample-rows.js decideRefused): what was then decided of the table. It is no proved
+// insert, so it is kept beside those, on the same Map: a later attempt leaves the rows out by it, and neither reads the table nor sends them again.
+const REFUSED = Symbol('refusedSampleInserts');
+function keepRefusedInsert(seeded, table, decision) {
+  if (!seeded) return;
+  if (!Object.hasOwn(seeded.done, REFUSED)) Object.defineProperty(seeded.done, REFUSED, { value: new Map() });
+  seeded.done[REFUSED].set(seededKey(seeded, table), decision);
+}
+const refusedThisRun = (seeded, table) => (seeded && Object.hasOwn(seeded.done, REFUSED) ? seeded.done[REFUSED].get(seededKey(seeded, table)) : undefined);
+/** The tables whose rows of an earlier or another build this invocation found and went on below (keyed-sample-rows.js keepOnce), by logical name: a set of the invocation's own, on the same Map. */
+const FOUND = Symbol('foundSampleTables');
+function foundTables(seeded) {
+  if (!seeded) return new Set();
+  if (!Object.hasOwn(seeded.done, FOUND)) Object.defineProperty(seeded.done, FOUND, { value: new Set() });
+  return seeded.done[FOUND];
+}
 /** Whether an earlier attempt of this invocation proved it inserted `table`'s keyless rows. */
 const insertedThisRun = (seeded, table) => Boolean(seeded) && seeded.done.has(seededKey(seeded, table));
 function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records }) {
@@ -179,8 +228,8 @@ function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records 
 // own return is then all there is to check). `keyOf(index)` is a row's key value, for a group with a `matchOn`. A keyless group is proved only by a
 // valid id for each of its rows, none a repeat; once every row is in, it is kept in `seeded` with `ids` (a reader of the ids the step made) so a
 // later run of the phases in this invocation does not insert it again. `late(error, inserted)` answers the stop of a refused insert whose wait for a new lookup ran out
-// (features/tables/new-metadata-lag.js), or null.
-function sampleInsertStep(seeder, { table, matchOn, rowNames, late = () => null, bulkSends = () => null, heard = () => null, keyOf = () => null, seeded = null, ids = null }) {
+// (features/tables/new-metadata-lag.js), or null. `rerun()` says of a keyless group what a stop's words take of it: keylessRerunWords, and `ownIds`, whether every row states its own id.
+function sampleInsertStep(seeder, { table, matchOn, rowNames, late = () => null, bulkSends = () => null, heard = () => null, keyOf = () => null, seeded = null, ids = null, rerun = () => ({ total: rowNames.length, known: false, parents: [] }) }) {
   let inserted = 0;
   const earlier = { wrote: 0, found: 0, resolved: 0 };
   let held = new Map();
@@ -192,12 +241,13 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, late = () => null,
       out = await seeder.seedRecordGraph([seedGroup], options);
     } catch (err) {
       const after = bulkSends();
-      const unanswered = bulkInsertOutcomeUnknown(err, { sent: before !== null && after !== null && after > before });
-      if (unanswered) throw sampleInsertUnknown(err, unanswered, { table, matchOn, names, earlier, seeded });
+      const { answer } = heard() || {};
+      const unanswered = bulkInsertOutcomeUnknown(err, { sent: before !== null && after !== null && after > before, earlierAmbiguous: !matchOn && Boolean(answer) && answer.earlierAmbiguous === true });
+      if (unanswered) throw sampleInsertUnknown(err, unanswered, { table, matchOn, names, earlier, seeded, rerun });
       // This insert proved not to have run, but an earlier one of a keyless step did: a re-run would write those rows again.
       const waited = late(err, inserted);
       if (waited) throw waited;
-      if (!matchOn && inserted > 0) throw sampleInsertPartial(err, { table, earlier: inserted, seeded });
+      if (!matchOn && inserted > 0) throw sampleInsertPartial(err, { table, earlier: inserted, seeded, rerun });
       throw err;
     }
     const got = isObject(out) && isObject(out.createdIds) ? out.createdIds[String(table).toLowerCase()] : undefined;
@@ -208,7 +258,7 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, late = () => null,
     const sent = before !== null && after !== null ? after > before : null;
     const joined = joinIds(got, indexes, { keyOf: matchOn ? keyOf : () => null, heard: heard(), sent, held });
     if (!joined && sent === false && matchOn) throw sampleRowsNotIdentified({ table, matchOn, names, earlier, seeded });
-    if (!joined) throw sampleInsertUnknown(null, { idsMissing: true }, { table, matchOn, names, earlier, seeded });
+    if (!joined) throw sampleInsertUnknown(null, { idsMissing: true }, { table, matchOn, names, earlier, seeded, rerun });
     held = joined;
     inserted += indexes.length;
     earlier[!matchOn ? 'wrote' : sent === false ? 'found' : 'resolved'] += indexes.length;
@@ -386,4 +436,4 @@ function choiceId(sdk, name, id, claims) {
     + 'Check the choice in Maker, then run the build again: it looks for it by name before it creates anything'), {}, claims);
 }
 
-module.exports = { choiceId, sampleInsertStep, insertedIds, insertedThisRun, acknowledgedCreate, createdIdentity, partIdentity, idText, takeRead, takeFound, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+module.exports = { choiceId, sampleInsertStep, insertedIds, insertAnswer, insertedThisRun, keepRefusedInsert, refusedThisRun, foundTables, acknowledgedCreate, createdIdentity, partIdentity, idText, takeRead, takeFound, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };

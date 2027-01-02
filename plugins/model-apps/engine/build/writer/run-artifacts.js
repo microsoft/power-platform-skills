@@ -461,7 +461,7 @@ function setupArtifacts(run) {
   // appWasExisting, createAppWithPages, appPublishedByPublishPhase). They are private allocations that send nothing and read nothing
   // the old positions did not, but a build that stops early has made them all, where it used to have made only those before its stop.
   const attemptState = createAttemptState({
-    publication: ops ? ops.publication : undefined, workflow: ops ? ops.workflow : undefined, sol, managedArtifacts, owed, runner, bindingReadsOfAttempt, checkLabelLanguagesEarly, result, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, bindingGroups, managedStop, stable: run.stable, stableCtx, managedTables, tablePublication, isRouted, settleStableResult, planStable, configurationRun, commandStateRun, unconfirmedWebResources, sayViewLabel, preflightResolved: run.preflightResolved, solutionMembers, ensureInSolution, declaredWorkflowStop, settleManagedResult, publishInPhase8, publishReconciled, commitSettledPublishes, publishTablesBeforeApp, appWriters, appPublication, markIncomplete, ensureThemeApplied, savedOnTable, noteSaved, noteDescribed, viewAsksForTable, readFresh, planFresh, throwFreshLag, fieldSecurityIds, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, applyMainFormOrder, buildArtifact, deferDefaultViewPublish, recordOwed, chartsToPublish, holdRemovedWorkflowAttempts, resolvedMainForms, pendingAiReconfirm,
+    publication: ops ? ops.publication : undefined, workflow: ops ? ops.workflow : undefined, sol, managedArtifacts, owed, runner, bindingReadsOfAttempt, checkLabelLanguagesEarly, result, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, bindingGroups, managedStop, stable: run.stable, stableCtx, managedTables, tablePublication, isRouted, settleStableResult, planStable, configurationRun, commandStateRun, unconfirmedWebResources, sayViewLabel, preflightResolved: run.preflightResolved, solutionMembers, ensureInSolution, declaredWorkflowStop, settleManagedResult, publishInPhase8, publishReconciled, commitSettledPublishes, publishTablesBeforeApp, appWriters, appPublication, saveConflicts: run.saveConflicts, markIncomplete, ensureThemeApplied, savedOnTable, noteSaved, noteDescribed, viewAsksForTable, readFresh, planFresh, throwFreshLag, fieldSecurityIds, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, applyMainFormOrder, buildArtifact, deferDefaultViewPublish, recordOwed, chartsToPublish, holdRemovedWorkflowAttempts, resolvedMainForms, pendingAiReconfirm,
     // 2. Data model - idempotent. Discover existing tables/columns/relationships via the SDK
     //    (find*/fetch*), then create only what's missing. Captures entitySetName for every
     //    entity (fresh -> createTable result, existing -> findTables hit).
@@ -479,6 +479,7 @@ function setupArtifacts(run) {
     // (`pendingPublish`) is then in force, and only needs proving (8b), not writing again.
     appPublishedByPublishPhase: false,
     unkeyedSampleRows: run.unkeyedSampleRows,
+    settledInactiveRows: run.settledInactiveRows,
     createdTables: undefined,
     retryFreshRead: undefined,
     entitySetFor: null,

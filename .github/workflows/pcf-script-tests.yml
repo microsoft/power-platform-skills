@@ -57,6 +57,7 @@ on:
             - "plugins/model-apps/scripts/check-auth.js"
             - "plugins/model-apps/scripts/resolve-interaction-mode.js"
             - "plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs"
+            - "plugins/model-apps/scripts/vendor/cds-maker-sdk.notices.txt"
             - "plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json"
             - "plugins/model-apps/scripts/vendor/.gitattributes"
             - "evals/model-apps/suite/scripts/tests/helpers/capability-ledger.js"

@@ -54,6 +54,10 @@ test('the comparison notices a planted difference in verdict, findings, authored
   const [localDoc, hostingDoc] = [await hosts.local(render), JSON.parse(await hosts.hostingText(render))];
   assert.equal(agree(localLint, hostingLint, 'spec.lint').status, 'equal');
   assert.equal(agree(localDoc, hostingDoc, 'spec.render doc').status, 'equal');
+  const check = { op: 'spec.validate', input: { spec: { ...sample, app: { ...sample.app, name: '' } }, profile: 'design' } };
+  const [localCheck, hostingCheck] = [await hosts.local(check), JSON.parse(await hosts.hostingText(check))];
+  assert.equal(agree(localCheck, hostingCheck, 'spec.validate design').status, 'equal');
+  assert.deepEqual(expectedFinding(localCheck.r.result.errors[0], 'ERROR').path, ['app']);
   assert.ok(localLint.r.result.warnings.length > 0, 'the sample has lint warnings to plant against');
 
   const planted = (answer, change) => { const copy = structuredClone(answer); change(copy.r); return copy; };
@@ -61,6 +65,8 @@ test('the comparison notices a planted difference in verdict, findings, authored
     ['a dropped finding', planted(hostingLint, (r) => { r.result.warnings.findings.pop(); }), 'spec.lint', localLint, /result\.warnings/],
     ['a miscounted finding', planted(hostingLint, (r) => { r.result.warnings.count += 1; }), 'spec.lint', localLint, /result\.warnings/],
     ['a misfiled finding', planted(hostingLint, (r) => { r.result.warnings.findings[0].code = 'SPEC_WARNING'; }), 'spec.lint', localLint, /result\.warnings/],
+    ['a finding in another section', planted(hostingCheck, (r) => { r.result.errors.findings[0].path = ['views']; }), 'spec.validate design', localCheck, /result\.errors/],
+    ['a finding without words', planted(hostingLint, (r) => { delete r.result.warnings.findings[0].message; }), 'spec.lint', localLint, /result\.warnings/],
     ['an authored text off by a byte', planted(hostingDoc, (r) => { r.result.markdown += ' '; }), 'spec.render doc', localDoc, /result\.markdown/],
     ['a warning carried as text', planted(hostingLint, (r) => { r.warnings = ['lint: a free-text warning']; }), 'spec.lint', localLint, /warnings/],
     ['a different verdict', planted(hostingLint, (r) => { r.ok = false; r.result = null; r.error = { code: 'OPERATION_FAILED', message: 'x', retry: false, outcome: 'nothing' }; }), 'spec.lint', localLint, /verdict/],

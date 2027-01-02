@@ -6,6 +6,10 @@ name* the policy knows (`engine/contract/request-policy.js` `REQUEST_OPERATIONS`
 an operation the engine runs. This page says which ones are, and what a host must supply before the others
 can be enabled.
 
+The exact requests, answers, errors and ports of what a host can call are a JSON Schema generated from the engine:
+`.github/hosting-package/engine-schema.json` in this repository. A safe answer's lists are whole and the fields it says are always there are
+there, or the run has no answer (`engine/contract/result-schema.js`).
+
 ## Callable, and policy only
 
 | Name | Callable through the engine | `local` | `hosting` | Who runs it today |
@@ -14,10 +18,12 @@ can be enabled.
 | `app.plan` | yes | on | later | the engine, over the host's `files` port (and its `environment` port for a live plan); under `hosting`, refused by its cell |
 | `app.verify` | yes | on | later | the engine, over the host's `environment` and `files` ports; under `hosting`, refused by its cell |
 | `app.read` | yes | on | later | the engine, over the host's per-call ports; under `hosting`, refused by its cell |
-| `app.teardown.plan` | yes | on | off | the engine, over the host's per-call ports |
+| `app.teardown.plan` | yes | on | off | under `local`, the engine, over the host's per-call ports; under `hosting`, built and off ("The teardown preview", below) |
 | `app.teardown` | yes | on | off | the engine, over the host's environment and journal ports (the command line's `scripts/teardown-model-app.js --apply`) |
 | `app.build` | under `local` yes; under `hosting` **no — policy only** | on | later | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, nothing: a call is refused `OPERATION_NOT_CALLABLE` |
-| `data.plan`, `data.add` | yes | on | off | the engine, over the host's per-call ports |
+| `data.plan` | yes | on | on | under `local`, the engine, from the spec alone; under `hosting`, the engine, reading the environment over the host's invocation ports ("The sample-data plan", below) |
+| `data.add` | yes | on | off | the engine, over the host's per-call ports |
+| `app.list` | yes | on | later | under `local`, the engine, listing every app over the host's `environment` port; under `hosting`, built to find one app over the host's invocation ports, and refused by its cell ("Finding an app", below) |
 
 The callable names are the operations in `engine/operations/registry.js`. The policy-only names are
 `POLICY_ONLY_OPERATIONS` in `engine/contract/request-policy.js` (none today), plus, per profile, the registered
@@ -33,8 +39,8 @@ name is in both lists, or in neither. For a policy-only name, a profile's cell d
   The refusal has `outcome: 'nothing'` and `retry: false`, and its details are
   `{ operation, profile, cell }`. A name the policy does not know is still `UNKNOWN_OPERATION`.
 
-So a hosted engine today validates, lints and renders, and nothing else. Every other hosting cell is
-`later` or `off`, the general Web API request (`dataverse.request`) and the reads included. The read-only
+So a hosted engine today validates, lints and renders a spec, and plans its sample data; nothing else. Every other hosting cell is
+`later` or `off`, the general Web API request (`dataverse.request`) and the other reads included. The read-only
 Web API request (`dataverse.read`: one GET, sent once, of a target the model-app download reads, never a
 `$batch`, under the bound environment) is `later`, and the two App Spec facets that put a maker's code into the
 app, web resources a browser can run as code (`webResources.script`: every type but a style sheet or a raster
@@ -46,7 +52,7 @@ has this tag), `[admin]` (an administrator's task), `[pro-dev]` (a developer's t
 built into). `engine/policy.js` refuses to load a profile in which such a reason has no tag; a rule's reason
 says why the rule is on and carries none. `engine/tests/hosted-scope.test.js` pins one row per hosting cell;
 `engine/tests/hosted-boundary.test.js` proves, on the shipped engine and its profiles, that nothing a hosted
-engine admits sends a write, a `$batch` or a staging commit; `scripts/tests/engine-profiles.test.js` holds the
+engine admits sends a write, a `$batch` or a staging commit; `scripts/tests/engine-core/engine-profiles.test.js` holds the
 claims above. The engine also refuses to load a profile whose `name` is not the name it is registered under
 (`engine/profiles/index.js`).
 
@@ -55,17 +61,297 @@ The `hosting` profile turns on seven rules, all `off` under `local`. Two of them
 because who holds a role is the environment administrator's decision; `chartMeasurePrimaryCount` refuses a
 chart whose `measure` is not a count (`HOSTED_CHART_MEASURE_UNSUPPORTED`), because a chart's series is its
 table's primary key. Rules are checked for every operation that carries an App Spec, apart from the three
-authoring ones (validate, lint, render); under `hosting` every such operation is `later` or `off`, so today
-neither of the two fires on any operation a hosted engine admits. A refusal names the App Spec section and
+authoring ones (validate, lint, render); under `hosting` the sample-data plan is the one that is on, and the early
+check below lists what they refuse. A refusal names the App Spec section and
 index it is about (`personas`, `fieldSecurityProfiles` or `charts`), and the safe projection a hosted caller
 receives keeps that section.
+
+## The early check: what this host cannot build, before there is a plan
+
+Under a profile that refuses part of an App Spec, the answer of `spec.validate`, `spec.lint` and `spec.render`
+has one more field, `unsupported`: everything in the spec that a build would be refused for, in one list. It is
+`[]` when a build would be refused for nothing, and absent under `local`, which refuses nothing. Each item is:
+
+| Field | What it is |
+|---|---|
+| `kind`, `id` | `feature` and the App Spec feature; `rule` and the rule (`enabledKinds` for a kind the server has not enabled); or `shape` and what is wrong with a part the rules cannot read |
+| `code`, `message` | the code and the words a build is refused with; the message says why |
+| `path`, `item` | where it is in the App Spec as it was given (`["dashboards", 0]`), and the name the spec gives it, when it has one |
+| `count` | how many places the item stands for: 1, unless more than 100 places in one section have the same item, which is then given once, at that section, with the options they share |
+| `options` | what the author can do, as `{ action, text }`: `remove`, `change` (another way this host builds) or `local` (build the app with the local skill) |
+
+- **It decides nothing of its own.** `engine/contract/unsupported-items.js` lists the refusals of `judgeSpec`
+  (`engine/contract/request-policy.js`), the same judgement a plan or a build is refused by, so the two cannot
+  disagree, and a new feature or rule is listed as soon as a profile refuses it.
+  `engine/tests/unsupported-items.test.js` holds them together for every feature, rule and kind.
+- **It is not part of the verdict.** `ok`, `errors` and `warnings` say whether the spec is valid, as they do
+  under `local`. A host that offers a plan or a build looks at `unsupported` as well.
+- **It takes nothing out of the spec**, and one entry can be listed more than once, for different reasons: a
+  dashboard with `reconcile: "declared"` is both a dashboard and a managed one. Group by `path` to show them together.
+- **Each option holds.** Doing what a `remove` or a `change` says takes that refusal away and brings no other, and
+  `local` is left out where the command line would stop at the same part (two sample rows with one name, a sum in a
+  managed chart). The same test file carries out every option.
+- **Pass `enabledKinds`** to these operations as to a build, so that the list knows what this server enabled.
+- A spec whose form view cannot be drawn is still refused `SPEC_INVALID`, with no list; `spec.validate` gives both.
+
+`spec.render` also takes `envLabel` on a hosted engine (doc view only, never beside `envUrl`): the environment
+to name in the design document, in the words `envUrl` gives it. It is text: no port, token or service is read for it.
+
+## What a finding says
+
+The validator's and the lint's messages quote the App Spec, so a hosted engine never hands them out. Each finding of `errors` and
+`warnings` (`spec.validate`, `spec.lint`, `app.plan`), and of a `SPEC_INVALID` or `PLAN_REFUSED` error, says in fixed words what the
+command line says in its own:
+
+```json
+{ "code": "SPEC_ERROR", "rule": "view.table-unknown", "path": ["views", 1, "entity"],
+  "message": "The view is of a table that entities[] does not declare. Name a declared table's schemaName as it is written there, or add the table." }
+```
+
+| | |
+|---|---|
+| `rule` | a stable id of the rule. Left out where the rule is not named yet: `message` is then a general one, and `path` the entry that was checked |
+| `path` | where to correct the spec. It has the format's own words where the format has them, indexes, and, for every other key (a table under `sampleData`, a column in a row, a language, a property that is not supported there), that key's position, counted from 0, also when it is spelled as a word the format has elsewhere. Every step but the last is there in the spec. It ends where the place is not known for certain |
+| `related` | other places the finding is about, such as the table in `entities` whose rows these are |
+| `message` | what is wrong, and what to do. It never holds a name or a value, of the spec or the environment: a host that wants to show one looks it up at `path` |
+
+- **The rule and the place are named where the message is made** (`engine/contract/spec-shape.js` `tag` and `each`), not read out of it, so two
+  equal messages about two views are two findings. A run hands the gates a trace in its `facts` (`engine/contract/finding-trace.js`), which keeps what is
+  known of each message BESIDE it, at its index in the list, up to the answer. Nothing is ever looked up by a message's text. The command line hands no
+  trace, and gets the same messages as before.
+- **The words are `engine/contract/finding-rules.js`.** A new message names its rule there. `engine/tests/finding-text.test.js` holds the
+  gates to that, with the messages that do not yet in `engine/tests/findings-untagged.json`, and holds every place to its message over the corpus.
+- A text no gate of the run made (a build's own refusal, a file check's) has no rule and no place, whatever it starts with, and a message of its own, which
+  does not say that the spec is wrong. A verification's findings have a code only.
+
+## The sample-data plan
+
+A hosted `data.plan` answers what adding the spec's sample rows would do in the environment now, by the sample-data step ALONE, as
+`data.add` runs it: no table, column or status reason is made first, as a whole build would; a status reason that is there is looked up. It is the same name as the
+command line's and another operation: `engine/operations/catalog/data.plan.json` names a `hostedModule`, the file a hosted
+engine runs, describes and loads under that name in place of the command line's. Only the public entry, `engine/index.js`, names
+the list of such files (`engine/hosted-operations.js`), so the command line cannot load one. The command line's `data.plan` counts the rows
+of a spec, asks the environment nothing, and is unchanged.
+
+- **Input:** `{ spec }`, the rows in it. The request policy decides on that spec as for a plan or a build, `enabledKinds` included, so
+  every table's rows have a key and are at most 200. The invocation is the one every native operation takes (`ports`, `target`,
+  `deadlineMs`, `maxResponseBytes`, and `app`: the app the host opened the plan for, which the spec must name). `describe()` lists it, marked
+  `native`, for a host that gave the engine a URL parser and the plugin version; the ports come with each call, and a call without one
+  is refused by its name before anything is read.
+- **Reads only, and only of what it plans.** It is handed a read session and nothing else, and `engine/transport/data-plan-reads.js` admits
+  exactly the reads it makes: the app's solution, the definitions of the tables the spec has sample rows for, whether one of them that came with the
+  platform takes rows in bulk, and their sample rows, looked up by the key. The last is admitted only for an entity set and id column that this session was told by a definition read of
+  one of those tables. A table takes about a dozen GETs. A plan makes at most 1000, and at most 20 for one table.
+- **It agrees with the step.** The key, the rows as they are sent, their parents and the lookup of the rows there are the sample-data step's own
+  functions (`engine/build/live-data-plan.js` says which). `scripts/tests/build/data-plan-live.test.js` plans, runs `data.add` on the
+  same environment, and holds what it did to the plan: the same inserts, none, or a stop.
+
+| `status` | What it means | `approval` |
+|---|---|---|
+| `ready` | everything was decided and at least one row is missing | yes |
+| `nothing` | every row is there | no |
+| `stops` | the step would stop, for certain: a table's `stops` says at what (below) | no |
+| `undecided` | something could not be decided, whatever else is known | no |
+
+Each of `tables` has `exists`, `owner` (`app`: the spec makes it and the app's solution holds it, unmanaged; else `other`), `key`, and its
+`rows` by position, each `present`, `missing` or `undecided`. A row is `missing` only when the environment answered the whole
+lookup and its option values stand. What would stop the step is in the table's `stops`:
+
+| `stops` | |
+|---|---|
+| `table-missing` | the table is not there |
+| `column-not-secured` | a column the spec secures is there, and not secured |
+| `rows-refused` | two rows are one under the key, two rows state one id and it is needed for both (one that is there under another id does not need it), their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet |
+| `status-reason` | a row has a `statusReason` that no option of the live table is called: a build of the spec makes it first. It stops the table even when every row is there |
+| `bulk-not-supported` | rows have to be added to a table of the platform that does not take them in bulk, as Dataverse's list of messages has it (an appointment or a knowledge article: 400 `0x80040800`). Nothing is asked when every row is there. Take the rows out of the spec |
+| `status-inactive` | a row to add would start inactive, which Dataverse refuses for a new row (400 `0x80048408`), with the state sent or without; or it writes `statecode` 1 alone, which Dataverse does not follow and does not refuse: it adds the row as active. Use a reason of the active state, and set the other one afterwards |
+
+A `statusReason` the live table has is planned at its LIVE value and state, whatever the spec says of it, and listed in the table's `statusReasons`
+(and in `approval`): `{ reason, label, value, state, differs }`. `differs` names the value or the state the spec's author wrote where it is another one,
+with that number (`{ what, spec }`): **show it before the approval**. A value or state the
+spec leaves out is no difference. Each reason is resolved once, and the rows, the options and what is shown all use that one answer. It is `undecided` for two
+options of that name, one number listed twice, a state the table does not have, or labels answered in part where the row's is on no option in its very
+letters. An alternate key over `statuscode` or `statecode` says nothing of the rows, whatever the spec declares: Dataverse makes no such key (400 `0x80040203`). The step reads no reason itself, so a
+host that adds the rows hands it these, after planning again: another value, state or label is another approval.
+
+What is not decided is in its `undecided`, as `{ what, why }`:
+
+| `what` | What is then not known |
+|---|---|
+| `table` | whether it exists, and so everything of it |
+| `owner` | whose table it is; its rows are still answered |
+| `key` | which column its rows are found by, and so its rows |
+| `columns` | whether the columns the spec secures are secured |
+| `rows` | which of its rows are there |
+| `values` | whether the option values of the rows not there stand; those there are still `present` |
+
+| `why` | |
+|---|---|
+| `forbidden`, `failed` | the read was answered 401 or 403; or failed in another way |
+| `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed. So is a list with fewer rows than it says there are, and a row whose id is all zeros, at which the step would stop. So is a list of columns with an entry that names no column, a column listed twice, or an option without its number or label, or options that go on: the column a row sends a value for may be that one |
+| `limit` | it would take more reads than a plan makes |
+| `ambiguous` | two rows there could be the one sample row: the step stops at it too |
+| `value` | an option value the live table does not have, or has under another option's label, or that is not of the live column's kind (one number for a choice, a list for a multi-select); or a bind the row writes in another case than the spec writes its lookup; or a row of a table of the platform that would start inactive |
+| `no-key`, `refused` | nothing says how a row is found; the step refuses the table's rows |
+| `no-bulk` | rows have to be added, and nothing shows that the table takes them in bulk, as the step adds them. Every custom table does that is no activity; of a custom activity nothing says so. Of a table that came with the platform Dataverse's list of messages is asked, with one request, and that was not answered |
+
+**`approval` is what an approval is bound to, whole:** the environment, app and solution; for each table its id, entity set, owner and key, the
+option values its rows use with their live labels; for each row its key, and either the id it was found under or `renamed`, the values and
+parents that would be sent. The engine does not sign it, and it does not name the maker. The host adds its own identity and
+expiry, and plans again before it writes: a row added in between is then `present`, and the approval no longer matches.
+
+`renamed` says what the step does with a `missing` row that a build added before and somebody has given another key since. `adopt`: the
+row is left as it is and counts as added, rows that refer to it are linked to it, and no new one is made. That is so in every standard
+table that is no activity table, where the rows go out under ids made of their keys (`engine/features/tables/keyed-sample-rows.js`). `add`: a
+new row is added. `stop`: the row states an id of its own, which is then taken, so the step adds no row of the table and says so. The plan cannot tell whether there is such a row, since it reads rows by their key only, so a host shows this
+to the person who approves.
+
+An option renamed in the environment still stands when nothing there says its number is another option's, as in a view filter
+(`engine/features/tables/filter-labels.js`); `approval` then has its live label for the maker to see. The plan does not check
+that every other column a row fills exists, nor that the account may create rows.
+
+## Finding an app
+
+Built and proved, and closed: its cell is `later` until the contract between the engine and its hosts has it.
+
+A hosted `app.list` finds the one app a person means: `{ app }` is its id, its unique name or its display name. It is another operation
+than the command line's of that name, which lists every app and is unchanged (`hostedModule`, as for the sample-data plan above). A list
+of every app is not offered here yet: a call without `app` is refused.
+
+- **It is bound to no app.** Every other native operation runs for the app the host opened it for. This one is how a host learns which app
+  that is, so its invocation carries no `app`, and one that does is refused. What it finds is an answer, not a permission.
+- **Reads only, and only that reference.** `engine/transport/app-find-reads.js` admits the lookups of the reference it was given, in both
+  layers, and whether an app that a saved lookup answered is published. Two to four GETs, and at most 20 pages of a lookup.
+- **The saved layer first**, so that an app its maker never published is found. An id is only an id. Any other reference is a unique name
+  first, and a display name only when a whole answer has no app of that unique name. The published layer is asked the same only after
+  every saved answer was whole and had no such app.
+- **It never chooses.** Names are compared as Dataverse compares them (letter case, most accents and trailing spaces aside). A pending
+  edit makes the platform answer one app with both of its layers; that is one app. Rows that do not say who an app is - no unique name,
+  two of them, no one current row - find nothing.
+
+| `status` | What it means | With it |
+|---|---|---|
+| `found` | one app, from a whole answer | `matchedBy`; `app` with `id`, `name`, `uniqueName`, `published` and `unpublishedChanges`. One of the last two that could not be read is left out |
+| `none` | every answer was whole, and none has it | |
+| `ambiguous` | two or more apps have that name | `matchedBy`, `count`, up to 50 `candidates`, and `complete`: false when there may be more. Two apps stay two, whatever a later page would have said |
+| `undecided` | an answer was not whole, so neither one app nor none is proven | `why`: `forbidden`, `failed`, `partial`, `limit` (too many pages), or `changed` (the app was deleted during the search) |
+
+`engine/tests/app-list-hosted.test.js` holds each of these. `isEmptyShell` (`engine/read/saved-app.js`) is for the download of such an app,
+which is not offered here yet: the spec of an app just created, with no table and no navigation, is taken for good only when the
+validator finds nothing else wrong with it.
+
+## The teardown preview
+
+A hosted `app.teardown.plan` answers what removing one app would remove now, what it would keep and why, and gives a digest that a person's
+approval can be bound to. The command line's, of the same name, lists the steps and lets the platform refuse what is still in use when they
+run; it is unchanged (`hostedModule`, as for the sample-data plan above).
+
+**Its hosting cell is off.** Nothing it reads proves yet that a build made a table or a relationship (`provesOrigin`, `engine/teardown/inventory-coverage.js`):
+the solution holds what a maker added by hand as well. So each is undecided (`origin-unproven`), and with it every app that has a table.
+The same file lists what the platform's answer about a table was shown to cover: the users of its columns, forms, views and charts.
+
+- **Input:** `{ spec, solutionId, appId }`, the two ids from the host's own record. When the environment's app or solution of those names is another one,
+  managed, or for the solution gone, all is kept and nothing more is read. What a hosted build cannot make yet is no reason to refuse a
+  preview: only the shape of the spec and `enabledKinds` are.
+- **Reads only.** `engine/transport/teardown-inventory-reads.js` admits lists by the names of the spec and by ids the session was told of. Which other apps
+  hold something is asked by the ids found, so the cost follows the app and not the environment.
+- **Read once, decided once.** `engine/teardown/inventory-discover.js` reads everything, `engine/teardown/inventory.js` decides without a read, and
+  the answer and the digest are both made from that decision.
+- **One check of every read** (`engine/features/tables/list-pages.js`): a refused, failed or cut off answer, a row that lacks a column that was asked for, a
+  count that is not the rows, and "there are more" without a link all make it one that was not read whole.
+
+An item is `removed` only when it is proven to be the app's (the solution holds it, nobody else's product, and a role carries the mark of this
+tooling too) and proven to be used by nothing that stays. What stays protects what it needs, and that again, until nothing changes.
+
+| `status` | What it means | `approval` |
+|---|---|---|
+| `ready` | all of it was read and decided, and there is something to remove | yes |
+| `nothing` | nothing is there to remove | no |
+| `undecided` | something was not read whole (`unread`), is ambiguous, or is of a kind this preview does not remove yet: a generative page, a row summary, a process flow, a table, a lookup on a table that stays | no |
+| `not-ours` | the app or the solution is not the one the host named | no |
+
+Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, `absent`, `kept`, `undecided`) and, for the last two, a `reason`:
+
+| `reason` of a kept item | |
+|---|---|
+| `used-by-app`, `needed-by` | another app holds it (`usedBy`), or something that stays still needs it (`neededBy`) |
+| `holds-button` | a command button is on the table: the platform refuses to delete a table that has one, and the preview removes none |
+| `holds-kept`, `has-own-process` | a table with something in it, or a relationship at its end, that must stay; or that a flow runs on which is not the app's |
+| `table-stays`, `still-holds` | it is on a table that stays; the solution still holds something of the app that stays |
+| `not-in-solution`, `part-of-table`, `other-publisher`, `managed`, `not-custom`, `existing` | it is not the app's |
+| `no-marker`, `created-by-other`, `modified-by-other` | a role this tooling did not make, or that someone else changed |
+| `default-view`, `last-main-form`, `no-other-form` | a table that stays keeps its default view and one main form that is on; no other form can take the place of this one without changing what is not the app's |
+
+What is on a table that the solution holds whole, and that is kept because it is not the app's, is kept for the table's reason: the solution lists
+the table once, and not what is in it.
+
+**Never suggest removing an installed solution to free a table.** A table kept as `managed` came with an installed (managed) solution or was taken over by
+one, and one kept as `holds-kept` may have a part of one in it. The answer does not name that solution. Removing it can delete the whole table with all
+its rows, also where the solution was made for a single column: an export of a column holds its table, its import made the whole table managed, and its
+removal deleted the table (live-verified in one environment). A host that names the solution says so beside it.
+
+**One approval covers a table and everything in it:** its rows, columns, keys, relationships, forms, views and charts. `includes` says so, and
+`beside` names the columns, forms, views, charts and business rules in it that the spec does not name, another maker's among them. They do not keep the
+table: a host shows them as a warning on the same card, with the sentence that all rows of the table are deleted, and the digest covers them, so one that
+appears afterwards needs a new approval. Only what is outside the table keeps it, and a part of an installed product in it (`holds-kept`): a column, key,
+relationship, form, view, chart or rule. What is cut short, cannot be read or contradicts itself about the columns, keys and relationships of a table
+leaves it undecided.
+
+A business rule of the spec is an item of its own, with its own `effects`. One the spec does not have is removed under the table's approval, by `effects` of
+the table: the platform deletes no table that a rule is on, and leaves the rule's activated copy behind, so each rule is switched off and deleted, and
+each copy deleted, before the table. A copy without its rule, of a product, or on while its rule is off leaves the table undecided (`rule-copy-unclear`).
+What the solution holds beside the app is in `other` and is not removed.
+
+**What the platform's answers do not say** was measured, and is read otherwise:
+- a view or chart that joins only the link table of an N:N is named neither by the tables nor by the relationship, and is broken once the N:N is gone. The
+  link table's own answer names it, so that one is asked too: a system view or chart that stays keeps the table, or the relationship (`needed-by`);
+- **no answer names a personal view, chart or dashboard, or a flow, that uses an N:N**, and not even an administrator can list another person's. So an item
+  that takes an N:N along says so in `untold`, and a host shows it on the card: these would stop working, and nobody can tell which there are;
+- another maker's N:N to a table that stays loses its links without a refusal, so it keeps the table;
+- the list of what apps hold keeps the rows of every earlier layer of an app for good. Only a layer that an app has now counts as an app. What a layer
+  holds that no app is answered for is asked about by itself: an app that this account cannot open is named there;
+- the apps of a role are cut without a word to those this account can open. The answer about the role's dependents is not;
+- a table with an alternate key is undecided (`contents-unproven`): nothing that refers to a key could be made to try it.
+
+**A process flow is not decided** (`origin-unproven`), and with it the table it runs on. A build adds a flow it finds under the spec's name to its own
+solution, whoever made it, so being in the solution, on a table of the app, or named `new_...` proves nothing. One that is shown to be somebody
+else's is kept: a managed one, or one that another solution holds too (`in-other-solution`, and `alsoIn` names them). `backing` names the
+table that would go with the flow: it holds where every record stands in it.
+
+**A lookup on a table that stays is not decided either**, for the same reason, and removing one
+takes its column, with every row's value, off a table that stays. The table it looks up stays undecided with it. One
+that is managed, reused by the spec or not in the solution is kept. A lookup between two tables that both go goes with them.
+
+**A change to something that stays is an effect of its own**, held to the same rules: the form that is switched on or made the default in place of
+those that go, one for each table and once. A form that was switched on is in force only after a `publish` of its table, which puts every other saved
+change of that table in force too, so that is an effect as well, and `releases` names the forms, views and charts with such a change, which the digest
+binds by their versions. A pending change of the table itself or of a column can be read nowhere (of labels, only that of a choice), so `releasesMore` is always there beside
+`releases`, also when that list is empty: a host shows on the card that every other saved change of the table goes live with it, other people's too, and
+that those of the table and its columns cannot be listed. The digest covers it. The command line does more there, and less: it switches on every other main form of
+the table and makes the first the default, whoever's they are, and publishes nothing.
+
+**For the removal that is to replay the effects**, each measured: the delete of an app leaves its navigation, which has an effect of its own; a rule must
+be switched off first, that changes its version and its activated copy's, and the copy stays until it is deleted itself (the version `as-left`: read
+again after the removal's own change); a table made again under its name has another id, so a table is deleted by its id; and a flow whose delete is
+refused stays switched off.
+
+**The digest covers** the engine's version, the spec, the environment, the app with its layers and navigation, the solution, every effect in its order
+with the version of the row, and what each decision rests on. The host adds who approved, until when, and for one use, and previews again before
+anything is removed: another digest is another decision.
+
+**Limits.** A preview makes at most 1,000 requests and reads at most 20 pages of a list, and the lists of its answer hold at most 10,000 entries together. What meets one is
+`undecided`, and `unread` says which read it was, with `limit`: its `kind` (`requests`, `pages`, `entries`), the `maximum`, and how much was
+`observed`, at least. It costs one request for each thing that would be removed, sent four at a time, two for each table, one for each link table of an N:N, and about twenty-three beside them, and
+one for each thing an earlier layer of an app holds; a request that the transport sends again is counted once. How long that takes is for the host to measure against its own time limit.
+
+`scripts/tests/teardown/teardown-plan-hosted.test.js` holds each of these, the numbers, and the effects to the command line's.
 
 ## Ports are inert declarations
 
 A host hands the engine its ports as objects whose members are the host's functions. Reading a port, or
 one of its members, is a declaration: it must run no host code and have no effect. Only a call does
 something. `engine/tests/refusal-before-send.test.js` proves this for the memory host's ports, and
-`scripts/tests/refusal-before-send.test.js` for the Node host's: reading every member leaves an empty
+`scripts/tests/build/refusal-before-send.test.js` for the Node host's: reading every member leaves an empty
 effect log.
 
 The engine does not rely on it to say what a failed run changed, because it cannot check it: a getter or
@@ -175,10 +461,10 @@ itself as the cause, of a run that obtained none. A command line's process guard
 (`scripts/host/output-redaction.js`), and its commands use what a run answers before anything is written — the download
 opens its read again for the app name a refusal names — so a second reading in the engine would change requests, exit
 codes and bytes. The public entry, the operation descriptors and the hosted bundle have no way to that reading: the
-factory's fourth argument is passed by that one module, which `scripts/tests/architecture-engine-layers.test.js` names.
+factory's fourth argument is passed by that one module, which `scripts/tests/architecture/architecture-engine-layers.test.js` names.
 
 `engine/tests/redaction-engine-rule.test.js` holds the first reading, under Node and through the bundled engine in a realm
-that has only the language; `engine/tests/redaction-scope.test.js` and `scripts/tests/bearer-echo-stand-in.test.js` the
+that has only the language; `engine/tests/redaction-scope.test.js` and `scripts/tests/cli/bearer-echo-stand-in.test.js` the
 second.
 
 ## Before a host enables writes

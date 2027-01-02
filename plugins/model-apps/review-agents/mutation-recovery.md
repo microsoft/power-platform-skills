@@ -16,7 +16,7 @@ decides a retry; or local state. In `plugins/model-apps/scripts/`, that includes
 
 1. `plugins/model-apps/REVIEW.md`.
 2. `plugins/model-apps/scripts/host/retry-policy.js` and its header.
-3. `evals/model-apps/suite/scripts/tests/halt-retry-policy.test.js` and
+3. `evals/model-apps/suite/scripts/tests/build/halt-retry-policy.test.js` and
    `evals/model-apps/suite/scripts/tests/helpers/halt-sites.js` (every halt is held to a retry policy).
 4. In `plugins/model-apps/AGENTS.md`: the paragraphs on page writes and retries (search
    `transient: false`), on `--allow-destructive`, and on the leases (search `lease`).

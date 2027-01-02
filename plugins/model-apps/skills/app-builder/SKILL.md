@@ -771,7 +771,8 @@ forms, views, charts, dashboards), in its saved and its published copy, with the
 access given since stays and asks nothing, and so does a setting, unless it is not published or the App Spec declares it. If
 anything else was changed, added or removed, or the workspace holds no record of what the build made (it was left by an earlier
 version of this plugin, or the build stopped before the app was whole), or the App Spec now drops an entry of that live navigation, it is an app that exists: the run warns, or without prompts
-asks for `--allow-destructive`, as for any other. A stop with `app-name-taken` means the unique name is held by something this build did not make, its own app changed while it ran, or another app uses that app's
+asks for `--allow-destructive`, as for any other. An app that is live in part, with something saved that its published copy
+lacks, is stopped at with or without that flag, and nothing is sent: the user checks it in Power Apps and publishes it there, then runs the same command again. A stop with `app-name-taken` means the unique name is held by something this build did not make, its own app changed while it ran, or another app uses that app's
 navigation: show the user the message, which names the ways out, and let them decide; never delete or publish another
 app for them unasked. If the build still **halts** (`BuildHalt`) on an
 unrecoverable error, surface it and ask the user how to proceed via `AskUserQuestion` (adjust the
@@ -804,6 +805,9 @@ rerun keeps it); do not delete or rename it. If the halt says its recovery recor
 a conflicting name/id, follow that explicit resolution instead — automatic retry is unsafe without the identity.
 One exception: an
 `already-exists` halt recurs on a rerun until that workspace directory is deleted — follow its message.
+If the halt says `missingHeader` for a form, view, or app, back up the workspace first. Move only the
+two files named by the halt out of the workspace, then rerun the same build. Keep the backup for local
+edits that were never sent to Dataverse; the build does not reapply those edits from the backup.
 Another: that workspace belongs to the environment it was first opened for. Only `--apply` opens it — a dry
 run works in a temporary workspace, so it binds nothing, previews from any folder, and warns when an `--apply`
 there would be stopped. A build pointed at a different `--env` **halts before reading or writing anything in
@@ -867,7 +871,9 @@ could **not decide** (it is in the JSON result's `unverified` list): it is neith
 was and what settles it — the language of the captions, which `--language-code` gives, or captions in a language the environment's
 form read does not carry that the translation export could not settle (the line says why), which only Power Apps can show, or a declared
 form (or its Quick View target) whose managed binding is pending or unusable, which only a build that settles it does — a form of
-the same name never does — never report the run as "everything deployed" while one is listed.
+the same name never does, or which form a table opens with right after a publish, which the same verify run again a moment later settles — never report the run as "everything deployed" while one is listed.
+`⊘ N not available here` (`environmentSkipped` in the JSON) names business rules that the last build in this workspace left out because the
+environment cannot host them: say that the app works without them. In a workspace without that build's record they count as missing.
 Declared views that share one name on one table are a case of this: a view no managed binding, `viewId` or stable id
 identifies is checked only as present — its `✓` line ends `present only: a distinct row is available, but view key "<key>"
 is not attributed to a row` — and its content is listed as `⊘`. Tell the user to keep the workspace's settled bindings

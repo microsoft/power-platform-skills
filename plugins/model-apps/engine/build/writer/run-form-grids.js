@@ -7,12 +7,14 @@ const {
   findSectionLocation,
   subgridSectionIntent,
   formEventsRegionIntent,
+  eventHandlerKey,
+  eventHandlersOf,
   firstColumnSectionsPointer,
 } = require('../../features/forms/artifact-intent.js');
 const { isEngineHostSection } = require('../../contract/form-container-match.js');
 const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../../contract/form-subgrid-placement.js');
 const { refusal } = require('../../transport/retry-policy.js');
-const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('./common.js');
+const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID, formWritesOf } = require('./common.js');
 const { createCancelController } = require('../../ports/cancel.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
@@ -67,6 +69,8 @@ function setupFormGrids(run) {
     return false;
   };
 
+  const noTabFor = (def, sg) => { const kept = formWritesOf(provision); if (kept) kept.leftOut(def, 'grid', sg.relationshipName, 'the form has no tab to put it in', false); };
+
   // Add each sub-grid to the form in its OWN full-width (1-column) section (#5), skipping any already
   // present (idempotent rebuild). Re-reads the form between adds so the sections pointer stays valid.
   // A sub-grid used to be spliced as a single cell into the first field section's rows, which rendered
@@ -104,7 +108,7 @@ function setupFormGrids(run) {
       }
       if (hasSubgrid(await familiesOf(provision).session.getArtifact('form', formId) || {}, sg.relationshipName)) continue;
       const sectionsPtr = firstColumnSectionsPointer(await familiesOf(provision).session.getArtifact('form', formId) || {});
-      if (!sectionsPtr) continue;
+      if (!sectionsPtr) { noTabFor(def, sg); continue; }
       await provision.addElement('form', formId, sectionsPtr, subgridSectionIntent({ subgridClassId: SUBGRID_CLASS_ID, targetEntity: sg.targetEntity, relationshipName: sg.relationshipName, viewId: sg.viewId, label: sg.label }));
     }
     for (const sg of subs.filter((s) => sideOf(s) === 'after')) await placeGridSection(formId, def, sg, groups, ctx);
@@ -248,7 +252,8 @@ function setupFormGrids(run) {
         + `${existing ? '; it stays where it is' : ', so it was added at the end of the first tab'}. Adjust the layout in the maker.`);
       if (existing) return;
       const sectionsPtr = firstColumnSectionsPointer(form);
-      if (sectionsPtr) await provision.addElement('form', formId, sectionsPtr, subgridSectionIntent({ subgridClassId: SUBGRID_CLASS_ID, targetEntity: sg.targetEntity, relationshipName: sg.relationshipName, viewId: sg.viewId, label: sg.label }));
+      if (!sectionsPtr) noTabFor(def, sg);
+      else await provision.addElement('form', formId, sectionsPtr, subgridSectionIntent({ subgridClassId: SUBGRID_CLASS_ID, targetEntity: sg.targetEntity, relationshipName: sg.relationshipName, viewId: sg.viewId, label: sg.label }));
       return;
     }
     const listPointer = `${dest.columnPointer}/sections`;
@@ -315,7 +320,7 @@ function setupFormGrids(run) {
 
   // Wire onload/onsave/onchange handlers into the form's root-bag <events> region. First build: the
   // region doesn't exist -> add it whole. Rebuild: MERGE (append only handlers not already present,
-  // keyed by event+function+library) so a re-run never duplicates a handler or appends a second
+  // keyed by event, column of an onchange, function and library) so a re-run never duplicates a handler or appends a second
   // <events> root. The adapter mints each handlerUniqueId at serialize (we omit it).
   const wireFormEvents = async (formId, events) => {
     const wanted = (events || []).filter((ev) => FORM_EVENTS.has(ev.event) && ev.library && ev.function);
@@ -328,17 +333,11 @@ function setupFormGrids(run) {
       await provision.addElement('form', formId, '/bag/c', { i: nextI, node: formEventsRegionIntent(wanted) });
       return true;
     }
-    // Existing region: append only handlers not already wired.
-    const region = bagC[regionIdx].node;
-    const attrOf = (node, key) => ((node.a || []).find((a) => a[0] === key) || [])[1];
-    const existing = new Set();
-    for (const evNode of region.c || []) {
-      const handler = (((evNode.c || [])[0] || {}).c || [])[0];
-      existing.add(`${attrOf(evNode, 'name')}|${handler && attrOf(handler, 'functionName')}|${handler && attrOf(handler, 'libraryName')}`);
-    }
+    // Existing region: append only handlers that are on the form nowhere, in no event.
+    const existing = new Set(eventHandlersOf(form).map(({ key }) => key));
     let added = false;
     for (const ev of wanted) {
-      if (existing.has(`${ev.event}|${ev.function}|${ev.library}`)) continue;
+      if (existing.has(eventHandlerKey(ev))) continue;
       await provision.addElement('form', formId, `/bag/c/${regionIdx}/node/c`, formEventsRegionIntent([ev]).c[0]);
       added = true;
     }

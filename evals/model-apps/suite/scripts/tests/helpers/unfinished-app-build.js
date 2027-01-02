@@ -30,6 +30,18 @@ function world() {
     attempted.push(seen);
     const met = rule && rule.left > 0 && rule.when(seen, rule.harness);
     if (rule && rule.met && rule.after && req.method !== 'GET') return rule.after();
+    if (rule?.holdCreateReplies?.(seen)) {
+      // Carry out every create but give none of their answers to the build. A
+      // sibling must not start committing its local baseline before this cut.
+      rule.creates.push(forward(req));
+      if (met) {
+        rule.met = true;
+        rule.left -= 1;
+        await Promise.all(rule.creates);
+        dead.end();
+      }
+      return new Promise(() => {});
+    }
     if (!met) return forward(req);
     rule.met = true;
     rule.left -= 1;
@@ -49,7 +61,7 @@ function world() {
       const mine = { over: false };
       const request = async (req) => { const answer = mine.over ? null : await env.org.request(req); return mine.over ? new Promise(() => {}) : answer; };
       const harness = createLifecycleHarness(Object.create(env.org, { request: { value: request } }), makeTempDir('unfinished-app-'));
-      rule = stop && { ...stop, harness, met: false, left: stop.times || 1 };
+      rule = stop && { ...stop, harness, met: false, left: stop.times || 1, creates: [] };
       if (w.folder) {
         fs.cpSync(w.folder.appDir, harness.appDir, { recursive: true });
         for (const name of fs.readdirSync(harness.workspaceDir)) if (name.endsWith('.lock')) fs.rmSync(path.join(harness.workspaceDir, name), { recursive: true });
@@ -166,6 +178,7 @@ async function inOneLayer(w, id, layer) {
 const settingsOf = (w, id) => [...w.env.org.rowsOf('appsettings').values()].filter((row) => row.data._parentappmoduleid_value === id);
 const iconOf = (w, id) => [...w.env.org.rowsOf('webresourceset').keys()].find((icon) => icon !== appRow(w, id).data.webresourceid);
 const patchApp = (body) => (w, id) => send(w, 'PATCH', `/appmodules(${id})`, typeof body === 'function' ? body(w, id) : body);
+const LIVE_IN_PART = /is live, but not all of it: its components are saved and not in the published app\..*so the build does not publish it again, and the app was kept\. Open the app in Power Apps, check it and publish it there\./;
 const LAYERED = [
   ['its name changed', 'its name was changed', edits['its name was changed']],
   ['its description changed', 'its description was changed', edits['its description was changed']],
@@ -189,7 +202,8 @@ const PLAIN = [
   ['a form made since added', 'a form or dashboard was added to it', async (w, id) => send(w, 'POST', '/AddAppComponents', { AppId: id, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.systemform', formid: await formMadeSince(w) }] })],
   ['a view made since added', 'a component was added to it', async (w, id) => send(w, 'POST', '/AddAppComponents', { AppId: id, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.savedquery', savedqueryid: await viewMadeSince(w) }] })],
   // An edit that is not published gives the saved copy a layer of its own, with components of its own. Off (one layer read): the other's change is not seen.
-  ['a view removed from its published layer alone', 'a component of it was removed', (w, id) => inOneLayer(w, id, 'published')],
+  // Saved as it was sent and not in the published app: a publish that stopped half-way looks the same, so the build says what to check.
+  ['a view removed from its published layer alone', LIVE_IN_PART, (w, id) => inOneLayer(w, id, 'published')],
   ['a view removed from its saved layer alone', 'a component of it was removed', (w, id) => inOneLayer(w, id, 'saved')],
 ];
 // The saved copy put back once the edit is published: only the copy people use has it.
@@ -212,6 +226,6 @@ const BEFORE_ITS_NAVIGATION = (r) => r.method === 'POST' && r.where === '/$batch
 
 module.exports = {
   UNIQUE, creates, afterFirst, publishesApp, world, UNATTENDED, refusedBy, finished, mapsOf, send, publish, liveUnconfirmed,
-  editNavigation, edits, appRow, membersOf, componentEdit, rolesOf, addRole, settingNamed, FORM_SINCE, formMadeSince, viewMadeSince, chartMadeSince,
+  editNavigation, edits, appRow, membersOf, componentEdit, rolesOf, addRole, settingNamed, addSetting, FORM_SINCE, formMadeSince, viewMadeSince, chartMadeSince,
   sentFile, publishedAlone, MATRIX, stateOf, BEFORE_ITS_NAVIGATION,
 };

@@ -18,10 +18,17 @@ function registerForms(ctx) {
   // formRow selects all of them. Memoized for THIS verify only: the reader is reused, and a later
   // verify must observe a row that changed in between (a recorded FormXML can be rewritten).
   const publishedFormP = new Map();
+  const ofAnotherForm = new Set(); // the ids a read answered with another form's row
   const useCombinedFormRead = typeof read.formRow === 'function';
   const publishedForm = (entity, formId) => {
     const key = String(formId || '').toLowerCase();
-    if (!publishedFormP.has(key)) publishedFormP.set(key, Promise.resolve().then(() => read.formRow(entity, formId)));
+    if (!publishedFormP.has(key)) {
+      publishedFormP.set(key, Promise.resolve().then(() => {
+        const answer = read.formRow(entity, formId);
+        Promise.resolve(answer).then((row) => { if (row && row.ofAnother) ofAnotherForm.add(key); }, () => {});
+        return answer;
+      }));
+    }
     return publishedFormP.get(key);
   };
   const readDefaultState = async (entity, formId) => {
@@ -40,6 +47,7 @@ function registerForms(ctx) {
   };
   const canReadDefault = useCombinedFormRead || typeof read.formDefaultState === 'function';
   const resolvedMainFormsByIndex = [];
+  const formIds = []; // by the form's index in the spec: the row it is, once `formsResolved`
   const formsResolved = plan.each(spec.forms || [], async ({ add, unverified }, forms, formIndex) => {
   for (const f of forms) {
     const name = f.name || `${f.entity} form`;
@@ -53,6 +61,7 @@ function registerForms(ctx) {
       let bound = null;
       let detail = '';
       try { bound = await readBoundFormId(f, who); } catch (e) { detail = e.message; }
+      formIds[formIndex] = bound;
       add('form', name, !!bound, bound ? '' : detail || boundFormAbsent(who));
       continue;
     }
@@ -65,6 +74,7 @@ function registerForms(ctx) {
     try {
       id = await resolveExistingFormId(read, { entityLogicalName: String(f.entity).toLowerCase(), name, formType: f.formType, formId: f.formId });
     } catch { id = null; }
+    formIds[formIndex] = id;
     add('form', name, id);
     const entityLogical = String(f.entity || '').toLowerCase();
     if (id && (declaredMainFormsByEntity.get(entityLogical) || []).includes(f)) {
@@ -129,11 +139,60 @@ function registerForms(ctx) {
   //                      running verify. It sees what the stored check cannot - a form this spec does
   //                      not declare whose order puts it first - but only through that user's security
   //                      roles, so a form they may not open cannot be placed from their answer: that is
-  //                      reported as not verifiable here, never as a pass.
+  //                      reported as unverified, never as a pass.
   // Neither sees a user's remembered form (the one they last switched to), which opens first for them
   // while they may open it; it is per user and not configuration (references/app-spec-schema.md).
+  // A first form this user is not served is either one they may not open, or one that was published a moment ago and that the
+  // platform does not serve yet (live: the same verify a moment later had one check more). The answer cannot tell the two
+  // apart, so such a table waits in `notServed` and is asked about once more when every other check has run (checkServedAgain).
+  const notServed = [];
+  const checkServed = (add, entityLogical, planned, served, cmp) => {
+    const first = planned[0].name;
+    if (cmp.reason === 'order') {
+      add('form-order-served', `${entityLogical} opens with '${first}'`, false, `'${cmp.before}' is served before '${cmp.after}' \u2014 build the spec again with --publish`);
+    } else if (cmp.reason === 'ahead') {
+      const ahead = (served || []).find((s) => String(s.id).replace(/[{}]/g, '').toLowerCase() === cmp.aheadId);
+      const aheadName = (ahead && ahead.name) || cmp.aheadId;
+      // The form served first can be one of this spec's declared forms (forms[].reconcile "declared"): formOrderSpecOf
+      // leaves it out of the order the build sets, and validation refuses it in entities[].mainFormOrder, so the spec
+      // remedy would fail. It is matched by its pinned formId or its name (a nameless form is "<entity> form", as
+      // verify names it); a served row with no name and no pinned id cannot be matched, so it gets the neutral wording.
+      const aheadNameLc = ahead && ahead.name ? String(ahead.name).toLowerCase() : null;
+      const aheadDeclared = (spec.forms || []).some((f) => isDeclaredFormOn(f) && isMainForm(f)
+        && String(f.entity || '').toLowerCase() === entityLogical
+        && ((f.formId && String(f.formId).replace(/[{}]/g, '').toLowerCase() === cmp.aheadId)
+          || (aheadNameLc !== null && String(f.name || `${f.entity} form`).toLowerCase() === aheadNameLc)));
+      const what = aheadDeclared
+        ? 'a declared form (forms[].reconcile "declared"), which is outside the form order the build sets'
+        : aheadNameLc !== null ? 'a Main form this spec does not declare' : 'a Main form outside the form order the build sets';
+      const remedy = aheadDeclared
+        ? 'Move it down in Maker (Form settings > Form order)'
+        : aheadNameLc !== null
+          ? 'Move it down in Maker (Form settings > Form order), or declare it in forms[] and list it in entities[].mainFormOrder'
+          : 'Move it down in Maker (Form settings > Form order)';
+      add('form-order-served', `${entityLogical} opens with '${first}'`, false,
+        `users without a remembered form open '${aheadName}' first: ${what}, whose form order is not after '${first}'. ${remedy}`);
+    } else {
+      add('form-order-served', `${entityLogical} opens with '${first}'`, true);
+    }
+  };
+  // The second and last look, after every other read of the pass. What it cannot check is named as `unverified`, never left out in
+  // silence; and a read that fails here fails nothing, since the first one was answered.
+  const checkServedAgain = async ({ add, unverified }) => {
+    for (const { entityLogical, planned } of notServed.splice(0)) {
+      const left = (why) => unverified.push(`form-order-served:${entityLogical} (whether it opens with '${planned[0].name}' was not checked: ${why})`);
+      let served = null;
+      try { served = await read.servedMainForms(entityLogical); } catch (e) {
+        left(`Dataverse did not serve that form to the user running verify, and could not be asked again: ${(e && e.message) || e}. Run verify again`);
+        continue;
+      }
+      const cmp = compareServedOrder(planned, (served || []).map((s) => s.id));
+      if (cmp.ok === null) left("Dataverse does not serve that form to the user running verify. If the form was published a moment ago, run verify again; if this stays, that user may not open the form, so verify as a user with its security roles");
+      else checkServed(add, entityLogical, planned, served, cmp);
+    }
+  };
   if (useCombinedFormRead || typeof read.formTopology === 'function') {
-    plan.each([...declaredMainFormsByEntity], async ({ add, environmentSkipped }, declaredMain) => {
+    plan.each([...declaredMainFormsByEntity], async ({ add }, declaredMain) => {
     for (const [entityLogical, declared] of declaredMain) {
       if (!plannedMainFormSequence(orderSpec, entityLogical)) continue;
       const resolvedMainFormsByEntity = await resolvedMainForms();
@@ -175,40 +234,19 @@ function registerForms(ctx) {
       }
       const planned = sequence.map((f) => ({ name: nameOf.get(f), id: idOf.get(f) }));
       const cmp = compareServedOrder(planned, (served || []).map((s) => s.id));
-      const first = planned[0].name;
-      if (cmp.ok === null) {
-        environmentSkipped.push(`form-order-served:${entityLogical} (the user running verify may not open '${first}' \u2014 check it as a user with that form's security roles)`);
-      } else if (cmp.reason === 'order') {
-        add('form-order-served', `${entityLogical} opens with '${first}'`, false, `'${cmp.before}' is served before '${cmp.after}' \u2014 build the spec again with --publish`);
-      } else if (cmp.reason === 'ahead') {
-        const ahead = (served || []).find((s) => String(s.id).replace(/[{}]/g, '').toLowerCase() === cmp.aheadId);
-        const aheadName = (ahead && ahead.name) || cmp.aheadId;
-        // The form served first can be one of this spec's declared forms (forms[].reconcile "declared"): formOrderSpecOf
-        // leaves it out of the order the build sets, and validation refuses it in entities[].mainFormOrder, so the spec
-        // remedy would fail. It is matched by its pinned formId or its name (a nameless form is "<entity> form", as
-        // verify names it); a served row with no name and no pinned id cannot be matched, so it gets the neutral wording.
-        const aheadNameLc = ahead && ahead.name ? String(ahead.name).toLowerCase() : null;
-        const aheadDeclared = (spec.forms || []).some((f) => isDeclaredFormOn(f) && isMainForm(f)
-          && String(f.entity || '').toLowerCase() === entityLogical
-          && ((f.formId && String(f.formId).replace(/[{}]/g, '').toLowerCase() === cmp.aheadId)
-            || (aheadNameLc !== null && String(f.name || `${f.entity} form`).toLowerCase() === aheadNameLc)));
-        const what = aheadDeclared
-          ? 'a declared form (forms[].reconcile "declared"), which is outside the form order the build sets'
-          : aheadNameLc !== null ? 'a Main form this spec does not declare' : 'a Main form outside the form order the build sets';
-        const remedy = aheadDeclared
-          ? 'Move it down in Maker (Form settings > Form order)'
-          : aheadNameLc !== null
-            ? 'Move it down in Maker (Form settings > Form order), or declare it in forms[] and list it in entities[].mainFormOrder'
-            : 'Move it down in Maker (Form settings > Form order)';
-        add('form-order-served', `${entityLogical} opens with '${first}'`, false,
-          `users without a remembered form open '${aheadName}' first: ${what}, whose form order is not after '${first}'. ${remedy}`);
-      } else {
-        add('form-order-served', `${entityLogical} opens with '${first}'`, true);
-      }
+      if (cmp.ok === null) notServed.push({ entityLogical, planned });
+      else checkServed(add, entityLogical, planned, served, cmp);
     }
     });
   }
-  return { useCombinedFormRead, readFormXml };
+  // The id of the quick view form `quickViews[]` names, as the pass resolved it, or null: at once where that form is resolved, else a promise of it.
+  const quickViewFormId = (qv) => {
+    const lower = (value) => String(value || '').toLowerCase();
+    const index = (spec.forms || []).findIndex((f) => f && f.name === qv.form && lower(f.entity) === lower(qv.targetEntity) && (f.formType || 'Main') === 'QuickView');
+    const idOf = () => (formIds[index] ? lower(formIds[index]).replace(/[{}]/g, '') : null);
+    return index < 0 || index in formIds ? idOf() : formsResolved.then(idOf);
+  };
+  return { useCombinedFormRead, readFormXml, quickViewFormId, ofAnotherForm, checkServedAgain };
 }
 
 module.exports = { registerForms };
