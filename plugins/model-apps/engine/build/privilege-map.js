@@ -170,15 +170,19 @@ const readTableDefinition = (read, path) => read(path, { headers: { Consistency:
 
 /**
  * Filter caller-supplied extra headers for the admission, live-plan, and write-boundary readers. Return a fresh
- * `{ Consistency: 'Strong' }` when requested on the map path or on a read of tables' definitions or ids; return `undefined` otherwise.
+ * `{ Consistency: 'Strong' }` when requested on the map path or on a read of tables' definitions or ids, and the one-row page size on a count of a role's
+ * holders (features/security/role-holders.js); return `undefined` otherwise.
  * @param {string} apiPath
  * @param {unknown} options what the read was handed beside its path
- * @returns {{ Consistency: 'Strong' }|undefined}
+ * @returns {{ Consistency: 'Strong' }|{ Prefer: string }|undefined}
  */
 function forwardedHeaders(apiPath, options) {
   const asked = options !== null && typeof options === 'object' && options.headers !== null && typeof options.headers === 'object' ? options.headers : undefined;
   const metadata = apiPath === PRIVILEGE_MAP_PATH || (typeof apiPath === 'string' && (apiPath.startsWith(DEFINITIONS_PATH) || apiPath.startsWith(DEFINITIONS_WITH_ROWS_PATH) || apiPath === IDS_PATH || apiPath.startsWith(`${IDS_PATH}&`) || NAMED_PATH.test(apiPath)));
-  return metadata && asked && asked.Consistency === 'Strong' ? { Consistency: 'Strong' } : undefined;
+  if (metadata) return asked && asked.Consistency === 'Strong' ? { Consistency: 'Strong' } : undefined;
+  if (!asked || asked.Prefer === undefined) return undefined; // the module below is loaded only for a count
+  const { isHoldersPath, ONE_ROW } = require('../features/security/role-holders.js');
+  return isHoldersPath(apiPath) && asked.Prefer === ONE_ROW.Prefer ? { ...ONE_ROW } : undefined;
 }
 
 // The privilege types one row lists, by privilege id (lower case), or null unless its list is whole and every privilege in it is well formed.

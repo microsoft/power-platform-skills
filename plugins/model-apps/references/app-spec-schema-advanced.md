@@ -263,7 +263,9 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   after it finds no new definition of that rule (the platform can also save a rule and then fail
   with the same answer). Otherwise — a new definition, a rule created earlier in the build, or any
   other code or status — the build halts as before. `--verify` will report those
-  rules as not applicable on this environment, which is the truth.
+  rules as not applicable on this environment, which is the truth. The build also records them in its workspace, so
+  a verify run from there on its own later lists them as not available here and passes too. It only reads, so without that record
+  (another maker's workspace, another folder, an environment built by an earlier release) a missing rule counts as missing, and the line says why.
 - **Same-name definitions are not automatically disposable.** Rebuild reuses the oldest matching
   definition and keeps additional pre-existing ids with a warning. After a create, the SDK's returned
   definition is kept. Every other same-name id is reported as not attributable to this run, including
@@ -540,6 +542,9 @@ for the example above:
 --authorize grant:role:contoso%20pm%20-%20project%20manager@root/contoso_projectbaseline/read=organization,create=organization,write=organization,delete=organization,append=organization,appendTo=organization,assign=organization,share=organization
 --authorize grant:role:contoso%20pm%20-%20viewer@root/contoso_projectbaseline/read=organization
 ```
+
+The refusal also says how many people and teams hold the role now, and so does the build right before it gives the access: they all get it. A role in a business unit below can be Dataverse's copy of another one.
+Dataverse does not let a copy be changed: the build says so and names the role to use instead.
 
 A `roleId` grant is keyed `id:<role id>`; a `businessUnitId` replaces `root`. When a key is missing, or a role, business unit or
 table cannot be read completely, the build stops before it sends anything. When a table the build was to create cannot be

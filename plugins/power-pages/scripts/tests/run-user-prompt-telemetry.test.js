@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { withProbeDispatcher } = require("./power-pages-telemetry-dispatchers");
 
 const PLUGIN_ROOT = path.resolve(__dirname, "..", "..");
 const HOOK = path.join(PLUGIN_ROOT, "hooks", "run-user-prompt-telemetry.js");
@@ -17,8 +18,8 @@ function mkConfigDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "ppskills-upt-"));
 }
 
-function runHook({ prompt, configDir, fakeProbe, ikeyPath, cwd, extraEnv = {} }) {
-  return spawnSync(process.execPath, [HOOK], {
+function runHook({ prompt, configDir, fakeProbe, ikeyPath, cwd, extraEnv = {}, expectProbe = Boolean(fakeProbe) }) {
+  const spawn = (ack = {}) => spawnSync(process.execPath, [HOOK], {
     input: JSON.stringify(cwd ? { prompt, cwd } : { prompt }),
     encoding: "utf8",
     env: {
@@ -30,6 +31,7 @@ function runHook({ prompt, configDir, fakeProbe, ikeyPath, cwd, extraEnv = {} })
       // so the emit-detection test still exercises the real path to its probe.
       POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: "",
       ...extraEnv,
+      ...ack,
     },
     // The enabled path shells out to `pac auth who` + `pac --version`, each
     // capped at 8s (see lib/pac-auth.js). The hook's documented budget is ~30s;
@@ -37,6 +39,7 @@ function runHook({ prompt, configDir, fakeProbe, ikeyPath, cwd, extraEnv = {} })
     // is installed. Match the hook budget so the integration path is reliable.
     timeout: 30_000,
   });
+  return expectProbe ? withProbeDispatcher(configDir, spawn, { ...process.env, ...extraEnv }) : spawn();
 }
 
 function writeDetectorFailurePreload(configDir) {
@@ -57,25 +60,9 @@ Module._load = function(request, parent, isMain) {
   return preload;
 }
 
-// Synchronous sleep that parks the thread instead of busy-spinning the CPU.
+// The negative probe still checks that no detached write appears after the hook exits.
 function sleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-// The detached dispatcher is a separate Node process. A full `node --test` run spawns
-// many processes in parallel, and under that load its cold start has taken > 5 s, so
-// give it generous headroom. Every caller waits for the probe to APPEAR, so the longer
-// deadline only costs time when the test is already failing.
-const DISPATCH_WAIT_MS = 20_000;
-
-// Poll for a file up to timeoutMs, sleeping between checks so the test runner
-// stays responsive. Returns whether the file exists at the end.
-function waitForFile(filePath, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  while (!fs.existsSync(filePath) && Date.now() < deadline) {
-    sleep(25);
-  }
-  return fs.existsSync(filePath);
 }
 
 // Writes an isolated, provisioned telemetry config into configDir (temp
@@ -145,7 +132,7 @@ test("hook emits PagesAIPluginEvent with top-level fields for tracked slash comm
     ikeyPath,
   });
   assert.equal(status, 0);
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should have written probe");
+  assert.ok(fs.existsSync(probePath), "dispatcher should have written probe");
   const probe = JSON.parse(fs.readFileSync(probePath, "utf8"));
   assert.ok(probe.body.endsWith("\n"), "body must be newline-terminated");
   const body = JSON.parse(probe.body);
@@ -182,7 +169,7 @@ test("hook reports the site framework in eventInfo from the payload cwd", () => 
     }),
   });
   assert.equal(status, 0);
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should have written probe");
+  assert.ok(fs.existsSync(probePath), "dispatcher should have written probe");
   const body = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   // eventInfo is JSON-stringified for the wire (the tenant-side field mapping
   // flattens data.<key> and doesn't recurse) — see emit-dispatcher buildEnvelope.
@@ -209,7 +196,7 @@ test("hook omits framework when cwd is not a Power Pages SPA site", () => {
     cwd: fs.mkdtempSync(path.join(os.tmpdir(), "ppskills-nosite-")),
   });
   assert.equal(status, 0);
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should have written probe");
+  assert.ok(fs.existsSync(probePath), "dispatcher should have written probe");
   const body = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   const eventInfo =
     typeof body.data.eventInfo === "string" ? JSON.parse(body.data.eventInfo) : {};
@@ -236,7 +223,7 @@ test("hook emits and exits 0 when optional detector fails to load", () => {
   assert.equal(status, 0);
   assert.equal(stdout, "");
   assert.equal(stderr, "");
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should still emit the event");
+  assert.ok(fs.existsSync(probePath), "dispatcher should still emit the event");
   const body = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   assert.equal(body.data.eventName, "skill_started");
   const eventInfo =
@@ -249,6 +236,7 @@ test("hook exits 0 and emits nothing for an unrelated prompt", () => {
   const probePath = path.join(configDir, "probe.json");
   const { status } = runHook({
     prompt: "just some user text",
+    expectProbe: false,
     configDir,
     fakeProbe: probePath,
   });

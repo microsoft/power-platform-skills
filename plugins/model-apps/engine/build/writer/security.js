@@ -149,7 +149,7 @@ const ofInvocation = (createdTables) => {
 async function securityPhase(callInputs, attemptState) {
   const { spec, provision } = callInputs;
   const boundary = callInputs.apply && ((spec.personas || []).length || (spec.roleGrants || []).length)
-    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, ...ofInvocation(attemptState.createdTables), provision, flowIdOf: (f) => attemptState.result.created.businessProcessFlows[`${f.entity}|${f.name}`], flowTableOf: (f) => attemptState.result.created.bpfBackingTables[`${f.entity}|${f.name}`], flowPhaseRan: callInputs.has('business-process-flows'), sampleIdsOf: (table) => sampleIdsOf(attemptState.result.created.records, table) })
+    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, ...ofInvocation(attemptState.createdTables), provision, flowIdOf: (f) => attemptState.result.created.businessProcessFlows[`${f.entity}|${f.name}`], flowTableOf: (f) => attemptState.result.created.bpfBackingTables[`${f.entity}|${f.name}`], flowPhaseRan: callInputs.has('business-process-flows'), sampleIdsOf: (table) => sampleIdsOf(attemptState.result.created.records, table), warn: callInputs.opts.warn })
     : null;
   try {
     if (boundary) await boundary.findUngrantable();
@@ -170,7 +170,8 @@ async function securityPhase(callInputs, attemptState) {
 
 async function securitySteps(callInputs, attemptState, boundary) {
   const { spec, provision } = callInputs;
-  const { sol, runner, result, ensureInSolution, fieldSecurityIds } = attemptState;
+  const { sol, runner, result, ensureInSolution, solutionMembers, fieldSecurityIds } = attemptState;
+  const { warn } = callInputs.opts;
 
   // 7c. Security (persona roles). Author ONE security role per persona (role name = persona), sized to
   //     the UNION of every job's declared entity access; the SDK converges the privilege set via
@@ -223,7 +224,16 @@ async function securitySteps(callInputs, attemptState, boundary) {
         // access in the target env, so it fails the phase fail-closed - same as the app/sitemap adds.
         // A role the SDK just created cannot be a member yet, so only a REUSED one consults the membership read.
         if (sol && sol.uniqueName) {
-          if (rr.reused) await ensureInSolution(rr.roleId, COMPONENT_TYPE.role);
+          if (rr.reused) {
+            // A role a build of this app finished with is in the app's solution, and no id of it is kept anywhere else. One that is proved not to be there may be somebody's copy of such a
+            // role (made by this account, or it had been refused): that is said, from the read the next line makes anyway.
+            const outside = typeof warn === 'function' && solutionMembers && typeof solutionMembers.status === 'function' && await solutionMembers.status(rr.roleId, COMPONENT_TYPE.role).catch(() => 'unknown') === 'absent';
+            await ensureInSolution(rr.roleId, COMPONENT_TYPE.role);
+            if (outside) {
+              rr.takenOver = true;
+              warn(require('../../features/security/role-holders.js').takenOverLine(`persona role '${roleName}' ${persona.businessUnitId ? `in business unit ${persona.businessUnitId}` : 'in the root business unit'}`, sol.uniqueName, false));
+            }
+          }
           else await provision.addSolutionComponent({ componentId: rr.roleId, componentType: COMPONENT_TYPE.role, solutionUniqueName: sol.uniqueName });
         }
         // Reconcile app availability to match `appAccess`: associate so the app appears for the persona
@@ -429,7 +439,10 @@ async function securitySteps(callInputs, attemptState, boundary) {
       }, WITHHELD_STEP);
     }
     // Every role's access must be on the tables that are there now (grant-recreated.js).
-    if (boundary) await boundary.checkTables();
+    if (boundary) {
+      await boundary.checkTables();
+      for (const made of [...Object.values(result.created.roles), ...Object.values(result.created.roleGrants)]) Object.assign(made, boundary.changesOf(made.roleId));
+    }
     // Every withheld grant call, said together: the run is incomplete, and nothing after the grants runs.
     if (boundary) boundary.haltIfWithheld();
 

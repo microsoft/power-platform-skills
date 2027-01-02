@@ -154,3 +154,13 @@ test('a descriptor\'s hosted input descriptions are text for properties its inpu
     ['words for a property the object inherits', Object.create({ probe: 'hosted words' })],
   ]) assert.throws(() => checkDescriptor(described(value)), /hostedInputDescriptions/, what);
 });
+
+// An input property only a hosted engine takes (bindings.js inputOf) is one the input declares and does not require: a required one
+// would leave the command line's engine without a property its operation counts on.
+test('a descriptor\'s hosted inputs name properties its input declares and does not require', () => {
+  const input = { type: 'object', required: ['needed'], properties: { needed: { type: 'string' }, probe: { type: 'string' } } };
+  const taking = (hostedInputs) => ({ ...appList, input, hostedInputs });
+  assert.doesNotThrow(() => checkDescriptor(taking(['probe'])));
+  assert.doesNotThrow(() => checkDescriptor(taking(undefined)));
+  for (const value of [['needed'], ['other'], 'probe', [5]]) assert.throws(() => checkDescriptor(taking(value)), /hostedInputs/, JSON.stringify(value));
+});
