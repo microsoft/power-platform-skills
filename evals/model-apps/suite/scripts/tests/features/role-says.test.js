@@ -110,7 +110,7 @@ test('a copy of a role in a business unit below: that it cannot be changed and w
   const { org, run, state } = await built();
   await giveTo(org, PM, { people: 3, below: 2 });
   const asked = await run(appSpec(pinned));
-  const isCopy = ' is a copy of a role in a business unit above. Dataverse does not let a copy be changed, so this grant fails, approved or not. Name the role it comes from in the App Spec instead: ' + PM + '.';
+  const isCopy = ' is a copy of a role in a business unit above. Dataverse does not let a copy be changed, so this grant fails, approved or not. Name the role it comes from in the App Spec instead: roleId ' + PM + '.';
   assert.equal(asked.refusal.message.split('\n')[0], `Role id ${copy}${isCopy}`);
   assert.doesNotMatch(asked.refusal.message, /them the access too|hold it|your account can see/);
   assert.deepEqual(counts(asked), []);

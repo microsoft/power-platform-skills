@@ -8,8 +8,7 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const lower = (v) => String(v).trim().toLowerCase();
 
 // What an approval of more rights for a role that is there reaches beyond the tables: who holds the role, and whether a persona's role is one a build of this app finished with. Read only for
-// a refusal that asks for approval - two counts a role, and for a persona's the solution's id once and one look a role - and it decides nothing: what does not read back is said as that, or not at all.
-const ROLE_COMPONENT = 20;
+// a refusal that asks for approval - two counts a role, and for a persona's the solution's id once and one look a role - and it decides nothing (20 is a role's component type, contract/solution-component-types.js): what does not read back is said as that, or not at all.
 async function withReach(text, asked, spec, facts, read) {
   const solution = spec.solution && spec.solution.uniqueName;
   const rows = async (path) => { try { return rowsOf(await read(path)); } catch { return null; } };
@@ -31,7 +30,7 @@ async function withReach(text, asked, spec, facts, read) {
       const found = await rows(`solutions${query([['$select', 'solutionid'], ['$filter', `uniquename eq '${odataLit(solution)}'`]])}`);
       solutionId = !found ? null : !found.length ? '' : GUID_RE.test(found[0].solutionid) ? lower(found[0].solutionid) : null;
     }
-    const holds = solutionId === '' ? [] : solutionId && await rows(`solutioncomponents${query([['$select', 'objectid'], ['$filter', `componenttype eq ${ROLE_COMPONENT} and objectid eq ${odataGuid(roleId)} and _solutionid_value eq ${odataGuid(solutionId)}`]])}`);
+    const holds = solutionId === '' ? [] : solutionId && await rows(`solutioncomponents${query([['$select', 'objectid'], ['$filter', `componenttype eq 20 and objectid eq ${odataGuid(roleId)} and _solutionid_value eq ${odataGuid(solutionId)}`]])}`);
     if (holds && !holds.length) lines.push(takenOverLine(label, solution, true));
   }
   // A grant that no approval helps comes before what is asked. The rest stands before the last line, which has every key in one place.

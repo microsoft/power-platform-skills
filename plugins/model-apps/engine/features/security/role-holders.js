@@ -67,7 +67,7 @@ function byTable(given) {
 }
 
 // Of a role that is a copy of another: no approval helps.
-const copyLine = (label, copyOf) => `${label[0].toUpperCase()}${label.slice(1)} is a copy of a role in a business unit above. Dataverse does not let a copy be changed, so this grant fails, approved or not. Name the role it comes from in the App Spec instead: ${copyOf}.`;
+const copyLine = (label, copyOf) => `${label[0].toUpperCase()}${label.slice(1)} is a copy of a role in a business unit above. Dataverse does not let a copy be changed, so this grant fails, approved or not. Name the role it comes from in the App Spec instead: roleId ${copyOf}.`;
 // Said once beside the counts: the service answers an account that may not read every role or person with the rest, and no sign that there are more.
 const AS_SEEN = 'The numbers are of the people and teams your account can see.';
 

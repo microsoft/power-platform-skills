@@ -107,9 +107,12 @@ const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description
 // builds the recordings were made on did not: that one read is left out, and a second would be compared.
 const TABLE_IDS = /^\/EntityDefinitions\?\$select=LogicalName,MetadataId&\$filter=/;
 const isTableIdsLine = (line) => { const m = /^\w+ GET (.*)$/.exec(line); return !!m && TABLE_IDS.test(m[1]); }; // the same read in a trace: `wire GET <where>`
+// One that gives more rights to a role that was there before it asks who holds the role (engine/features/security/role-holders.js): the App Spec of these builds does so once, to "Basic User"
+// (roleGrants). That one count of the people and the one of the teams are left out too, and a second of either would be compared.
+const ROLE_HOLDERS = ['systemusers?$select=systemuserid', 'teams?$select=teamid'].map((start) => (where) => where.startsWith(`/${start}&$filter=`) && where.includes('_association/any(r:r/_parentrootroleid_value eq ') && where.endsWith('&$count=true'));
 function sinceRecorded(sent) {
-  const at = sent.findIndex((r) => r.method === 'GET' && TABLE_IDS.test(r.where));
-  return at < 0 ? sent : sent.filter((_, i) => i !== at);
+  const left = [(where) => TABLE_IDS.test(where), ...ROLE_HOLDERS].map((is) => sent.findIndex((r) => r.method === 'GET' && is(r.where)));
+  return sent.filter((_, i) => !left.includes(i));
 }
 function observed(env, mark, state) {
   return {
