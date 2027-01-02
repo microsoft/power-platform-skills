@@ -117,6 +117,7 @@ module.exports = {
         present: R.boolean,
         detail: R.code('VERIFY_CHECK_DETAIL'),
         note: R.code('VERIFY_CHECK_NOTE'),
+        warning: R.code('VERIFY_CHECK_WARNING'),
       })),
       missing: R.counted,
       unableToRun: R.boolean,

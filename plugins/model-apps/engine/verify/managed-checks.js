@@ -137,7 +137,7 @@ async function verifyManagedRule(rule, g, read, { add, checks, unverified }, val
   const issues = verifyDeclaredRule({ rule, group: g, art: live && live.artifact });
   // Its content is read already: what its values do is told from that, with no request more.
   const at = { rule, kind: 'managed-rule', name, isActive: live.artifact.status === 'Active', wantActive: (rule.status || 'Active') === 'Active', fail: (why) => add('managed-rule', name, false, why) };
-  if (!issues.length && await values.checkReadValues(at, live.artifact, { checks, unverified })) return;
+  if (!issues.length && (await values.checkReadValues(at, live.artifact, { checks, unverified }) || await values.checkReadLevels(g.root.id, at, { checks, unverified }))) return;
   add('managed-rule', name, issues.length === 0, issues.map((i) => `${i.code}: ${i.message}`).join('; '));
 }
 // One committed process flow group the spec still declares, held to its last proof and its declaration (verifyDeclaredBpf) over a fresh

@@ -2,7 +2,7 @@
 // What the business-rules phase does about a rule it cannot write right (engine/contract/rule-settlement.js newRuleProblems): a new one is
 // left out and named, and the build goes on; one that is there is left as it is, with what to do. Nothing here writes.
 const { declaredColumnTypes, ruleValues, newRuleFaults, faultText, newRuleProblems, storedRuleAdvice, valuesOfTree } = require('../../contract/rule-settlement.js');
-const { createRuleTyper, readStoredValues } = require('../../features/process-flows/rule-column-types.js');
+const { createRuleTyper, readStoredRule } = require('../../features/process-flows/rule-column-types.js');
 const { runEnded } = require('../../features/tables/unkeyed-sample-rows.js');
 const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
@@ -72,7 +72,7 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
     if (running && !newRuleFaults(rule, ruleValues(rule, declaredColumnTypes(spec, rule.entity))).length) return '';
     let stored = root && valuesOfTree(root);
     if (!stored) {
-      try { stored = await readStoredValues(client, id); } catch (err) { if (runEnded(err)) throw err; }
+      try { stored = (await readStoredRule(client, id)).values; } catch (err) { if (runEnded(err)) throw err; }
     }
     const found = stored ? await judge(lower(rule.entity), stored) : { faults: [], unread: true };
     if (!running) return judgedOff(rule, found, stored ? UNREAD_TYPES : 'its content could not be read');

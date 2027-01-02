@@ -1,10 +1,27 @@
 'use strict';
-// verify's check of a business rule's values: a value whose type is not its column's can stop every record of the table from being saved,
+// verify's check of what a business rule holds.
+// Its values: a value whose type is not its column's can stop every record of the table from being saved,
 // and only the content of the rule shows it. The words are the build's (engine/contract/rule-settlement.js faultText), and so are the types
 // it goes by: the deployed ones, never the spec's.
 const { declaredColumnTypes, deployedColumnTypes, ruleLiterals, ruleValues, newRuleProblems, valuesOfTree, storedRuleFaults, faultText, storedRuleAdvice, optionsNamed } = require('../contract/rule-settlement.js');
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
+const LEVEL_WORDS = { Required: 'required', Recommended: 'recommended', None: 'not required' };
+
+/**
+ * Where a rule that is there makes a column more or less needed than the App Spec says, as one text, '' where it does not. Only a column both have an
+ * action for is compared. A build changes none of these: it leaves an undeclared rule as it is, and the SDK reads 'recommended' as required, so
+ * a declared rule looks to it as it was built.
+ */
+function levelText(rule, levels) {
+  const differ = [];
+  for (const action of (rule.actions || []).filter((a) => a && a.type === 'SetBusinessRequired')) {
+    const want = action.required === false ? 'None' : 'Required';
+    const there = levels.filter(({ field }) => field === lower(action.field));
+    if (there.length && !there.some(({ level }) => level === want)) differ.push(`it makes '${lower(action.field)}' ${LEVEL_WORDS[there[0].level]}, and the App Spec has it ${LEVEL_WORDS[want]}`);
+  }
+  return differ.length ? `${differ.join('; ')}. A build does not change that: set it back in the rule in Power Apps` : '';
+}
 
 /**
  * @param {object} ctx - the pass (verify-spec.js): spec, read, opts, `columnRows(table)`, the column rows the pass reads of a table anyway,
@@ -53,6 +70,12 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
     else fail(text);
     return true;
   }
+  // Only the verify command says it, as of other settings (a build does not), and only of a rule that runs as the spec has it: its state is said first.
+  function reportLevels(levels, { rule, kind, name, isActive, wantActive }, { checks }) {
+    const text = opts.insideBuild || !isActive || !wantActive ? '' : levelText(rule, levels);
+    if (text) checks.push({ kind, name, present: true, detail: '', warning: text });
+    return Boolean(text);
+  }
   /**
    * One undeclared rule that is there, by a read of its content: one request. It is made whatever the spec says of the rule now, since an
    * undeclared rule keeps what the build that made it wrote. Answers true when it reported the rule, so its state is not reported again.
@@ -63,7 +86,8 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
     let why = 'this reader cannot read a business rule\'s content';
     if (typeof read.ruleValues === 'function') {
       try {
-        return report(storedRuleFaults(await read.ruleValues(id), await columnsOf(rule)), at, out);
+        const { values, levels } = await read.ruleValues(id);
+        return report(storedRuleFaults(values, await columnsOf(rule)), at, out) || reportLevels(levels, at, out);
       } catch (error) {
         why = `its content could not be read: ${String((error && error.message) || error)}`;
       }
@@ -76,7 +100,20 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
   }
   /** The same of a declared rule whose content the caller has read already. */
   const checkReadValues = async (at, art, out) => report(storedRuleFaults(valuesOfTree(art && art.rootCondition), await columnsOf(at.rule)), at, out);
-  return { toldWhy, notCreatedWhy, checkRuleValues, checkReadValues };
+  /**
+   * The levels of a declared rule that is what its last build proved. That proof goes by the SDK's reading, which tells 'not required' and not
+   * 'recommended', so only an action that requires a column is asked about, in one request more.
+   */
+  async function checkReadLevels(id, at, out) {
+    if (opts.insideBuild || !at.isActive || !at.wantActive || !(at.rule.actions || []).some((a) => a && a.type === 'SetBusinessRequired' && a.required === true)) return false;
+    try {
+      return reportLevels((await read.ruleValues(id)).levels, at, out);
+    } catch (error) {
+      out.unverified.push(`${at.kind}:${at.name} (whether it still requires its columns could not be read: ${String((error && error.message) || error)})`);
+      return false;
+    }
+  }
+  return { toldWhy, notCreatedWhy, checkRuleValues, checkReadValues, checkReadLevels };
 }
 
 module.exports = { ruleValueChecks };

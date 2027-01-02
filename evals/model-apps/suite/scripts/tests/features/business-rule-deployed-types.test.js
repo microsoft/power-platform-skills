@@ -11,6 +11,7 @@ const { literalFor, comparableDate } = require('../../../../../../plugins/model-
 const { createRuleTyper } = require('../../../../../../plugins/model-apps/engine/features/process-flows/rule-column-types.js');
 const { createWorkflowWire } = require('../helpers/workflow-wire.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { renderVerification } = require('../../../../../../plugins/model-apps/engine/verify/verify-console.js');
 const { COLUMNS, specWith, when, ruleOf, declared, PATHS, build, textOf, comparisons, notesOf, green, WRITES, ruleWarnings, setTo, madeBefore, verifyOver } = require('../helpers/rule-values.js');
 
 const REFUSED = { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } };
@@ -433,3 +434,73 @@ for (const [name, shape] of PATHS) {
     assert.ok((await verifyOver(b.wire, specWith([both]), { dir: b.dir })).checks.some((c) => !c.present && /sets nothing.*records of new_ticket it applies to could not be saved/.test(c.detail)));
   });
 }
+// What Maker's rule designer stores for how much a column is needed: '0' not required, '1' required, '2' recommended. Changed on the rule that is there.
+const REQUIRE = (required = true, more = {}) => ruleOf(when('new_owner', 'x'), { actions: [{ type: 'SetBusinessRequired', field: 'new_Price', required }], ...more });
+const levelled = (wire, level, name = 'A rule') => {
+  const row = [...wire.rows.values()].find((r) => r.name === name);
+  const wfom = JSON.parse(row.wfom);
+  let steps = 0;
+  const walk = (n) => { if (!n || typeof n !== 'object') return; if (String(n.__class).startsWith('SetFieldRequiredLevelStep:')) { n.requiredLevel = level; steps += 1; } Object.values(n).forEach(walk); };
+  walk(wfom);
+  assert.ok(steps, 'the rule has such a step');
+  row.wfom = JSON.stringify(wfom);
+};
+const warningsOf = (v) => v.checks.filter((c) => c.warning).map((c) => [c.kind, c.present, c.warning]);
+for (const [name, shape] of PATHS) {
+  const kind = shape === declared ? 'managed-rule' : 'business-rule';
+  test(`${name} whose action was changed from required to recommended in Maker is a warning of the verify command, and no build changes or names it`, async () => {
+    const rule = shape(REQUIRE());
+    const { wire, dir } = await green(specWith([rule]));
+    const healthy = await verifyOver(wire, specWith([rule]), { dir });
+    assert.deepEqual([warningsOf(healthy), healthy.unverified], [[], []]);
+
+    levelled(wire, '2');
+    const said = await verifyOver(wire, specWith([rule]), { dir });
+    assert.deepEqual([warningsOf(said), said.unverified], [[[kind, true, "it makes 'new_price' recommended, and the App Spec has it required. A build does not change that: set it back in the rule in Power Apps"]], []]);
+    assert.deepEqual([said.checks.length, said.reads], [healthy.checks.length, healthy.reads], 'the same checks by the same requests');
+    assert.equal(said.reads, shape === declared ? 2 : 1, 'a declared rule is asked for its stored levels once more');
+    assert.deepEqual(warningsOf(await verifyOver(wire, specWith([rule]), { dir, insideBuild: true })), []);
+    assert.deepEqual(WRITES(await green(specWith([rule]), { wire, dir })), []);
+
+    const lines = [];
+    const { ok, result } = renderVerification({ report: { ok: true, checks: said.checks, missing: [] }, warnings: [] }, (line) => lines.push(line()));
+    assert.deepEqual([ok, result.total, result.warnings.length], [true, healthy.checks.length, 1]);
+    assert.match(lines.join(''), new RegExp(`  \u26a0 ${kind}: [^\\n]* \u2014 it makes 'new_price' recommended, [^\\n]*\\n[^]*verify PASS \\(${healthy.checks.length}/${healthy.checks.length} present, 1 warning\\)`));
+
+    levelled(wire, '1');
+    assert.deepEqual(warningsOf(await verifyOver(wire, specWith([rule]), { dir })), []);
+  });
+}
+test('which level of a rule verify names: that of a column both have an action for, in the branch the spec writes, of a rule that runs as the spec has it', async () => {
+  const optional = REQUIRE(false);
+  const { wire, dir } = await green(specWith([optional]));
+  levelled(wire, '1');
+  assert.match(warningsOf(await verifyOver(wire, specWith([optional]), { dir }))[0][2], /^it makes 'new_price' required, and the App Spec has it not required\. /);
+  levelled(wire, '9');
+  assert.deepEqual(warningsOf(await verifyOver(wire, specWith([optional]), { dir })), [], 'a level nobody knows');
+  levelled(wire, '2');
+  const other = { ...optional, actions: [{ type: 'SetBusinessRequired', field: 'new_rate', required: true }] };
+  assert.deepEqual(warningsOf(await verifyOver(wire, specWith([other]), { dir })), []);
+  const row = [...wire.rows.values()][0];
+  row.statecode = 0;
+  const off = await verifyOver(wire, specWith([optional]), { dir });
+  assert.deepEqual([off.checks.map((c) => [c.present, c.detail]), warningsOf(off)], [[[false, 'deployed but DRAFT \u2014 the rule does not run']], []]);
+
+  // An "otherwise" somebody added in Maker stands in a second branch and is not the spec's action.
+  const doc = JSON.parse(row.wfom);
+  const branches = doc.steps.list[0].steps.list;
+  branches.push({ ...structuredClone(branches[0]), conditionExpression: undefined });
+  branches[0].steps.list[0].requiredLevel = '0';
+  Object.assign(row, { statecode: 1, wfom: JSON.stringify(doc) });
+  assert.deepEqual(warningsOf(await verifyOver(wire, specWith([optional]), { dir })), []);
+});
+test('a declared rule whose stored levels cannot be read is said as not decided, and passes', async () => {
+  const rule = declared(REQUIRE());
+  const { wire, dir } = await green(specWith([rule]));
+  let reads = 0;
+  const answer = wire.request.bind(wire);
+  const refusing = { ...wire, request: async (...args) => (/RetrieveProcessWithWfomJson/.test(JSON.stringify(args)) && (reads += 1) === 2 ? { statusCode: 403, headers: {}, body: JSON.stringify({ error: { code: '0x80040220', message: 'no privilege' } }) } : answer(...args)) };
+  const v = await verifyOver(refusing, specWith([rule]), { dir });
+  assert.ok(v.checks.every((c) => c.present && !c.warning));
+  assert.match(v.unverified.join('|'), /^managed-rule:[^|]* \(whether it still requires its columns could not be read: [^|]*\)$/);
+});

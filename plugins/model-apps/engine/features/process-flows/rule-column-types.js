@@ -12,11 +12,26 @@ const { serviceFailure } = require('../../transport/retry-policy.js');
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 const whyOf = ({ thrown, status, why }) => why || (thrown && thrown.message) || `HTTP ${status}`;
 
-/** The values a rule that is there holds (valuesOfStored), by one request. Throws when they cannot be read. */
-async function readStoredValues(client, id) {
+// What a rule that is there does to how much a column is needed, as [{ field, level }], level 'Required', 'Recommended' or 'None': the steps of its first
+// branch alone, which is where the actions of a spec go. Read from the raw content, because the SDK reads this step as `required`, true for everything
+// but '0', so a recommended column looks required to it. E.g., beside the steps valuesOfStored reads:
+//   { "__class": "SetFieldRequiredLevelStep:#Microsoft.Crm.Workflow.ObjectModel", "controlId": "new_price", "requiredLevel": "2", ... }
+// A level with another code is left out: nothing is known of it.
+const LEVEL_CODES = { 0: 'None', 1: 'Required', 2: 'Recommended' };
+function levelsOfStored(wfomJson) {
+  const stepsOf = (node) => (node && node.steps && Array.isArray(node.steps.list) ? node.steps.list : []);
+  const isA = (node, name) => String((node && node.__class) || '').startsWith(`${name}:`);
+  const condition = stepsOf(JSON.parse(wfomJson)).find((step) => isA(step, 'ConditionStep'));
+  return stepsOf(stepsOf(condition).find((step) => isA(step, 'ConditionBranchStep')))
+    .filter((step) => isA(step, 'SetFieldRequiredLevelStep') && LEVEL_CODES[step.requiredLevel])
+    .map((step) => ({ field: lower(step.controlId), level: LEVEL_CODES[step.requiredLevel] }));
+}
+
+/** What a rule that is there holds, { values (valuesOfStored), levels (levelsOfStored) }, by one request. Throws when it cannot be read. */
+async function readStoredRule(client, id) {
   const res = await client.get(`/workflows(${odataGuid(id)})/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`);
   if (!res || res.status !== 200 || !res.body || typeof res.body.WfomJson !== 'string') throw serviceFailure(`HTTP ${res && res.status}`, { status: res && res.status, answered: res && res.body && res.body.error });
-  return valuesOfStored(res.body.WfomJson);
+  return { values: valuesOfStored(res.body.WfomJson), levels: levelsOfStored(res.body.WfomJson) };
 }
 
 /**
@@ -129,4 +144,4 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
   return { valuesOf, judge };
 }
 
-module.exports = { createRuleTyper, readStoredValues };
+module.exports = { createRuleTyper, readStoredRule };
