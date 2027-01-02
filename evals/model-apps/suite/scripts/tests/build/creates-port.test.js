@@ -439,7 +439,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 817 with the saves that can meet a change made meanwhile: run-save-conflicts.js, which every build sets up; and by lazy edges, taken only when a folder of
 // such saves is looked for or there, engine/features/app/save-conflict.js, save-conflict-facts.js, save-conflict-note.js and scripts/host/save-conflicts.js - no
 // stable-identity module.
-const TODAYS_ROUTE = { modules: 822, sha256: 'f5caa31270c1024a2863cbc0a56ffb01de8d3c844455e96962d05daf57dd8443' };
+// One more with engine/build/writer/refused-tables.js, the tables whose own publish was refused in a build without --publish: a lazy edge, taken at the first such refusal, so the runtime counts are
+// unchanged - no stable-identity module.
+const TODAYS_ROUTE = { modules: 823, sha256: '6aa65198139a3f3712bf41668b5ce562cda56c6bf74b9b6eede1cf26e580a991' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

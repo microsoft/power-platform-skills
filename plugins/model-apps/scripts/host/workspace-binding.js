@@ -32,11 +32,11 @@ function buildBasesOver({
   /**
    * @param {object} input the build's EngineInput (env, spec, workspaceDir, persistent, authoringLanguageCode)
    * @param {object} client the root's main Dataverse session
-   * @param {{ hostHash?: { sha256Hex: Function } }} [opt] `hostHash`: the hash port both SDKs hand the SDK as its host digest (an apply's
+   * @param {{ hostHash?: { sha256Hex: Function }, rowTables?: object }} [opt] `rowTables`: what both SDKs know of the rows an apply works on (engine/transport/collection-answers.js rowMemory). `hostHash`: the hash port both SDKs hand the SDK as its host digest (an apply's
    *   bases, build-root-bases.js makeApplyBases); without it they keep the SDK's own digest
    * @returns {Promise<Readonly<{sdk: object, provisionSdk: object, release: () => void}>>} `release` ends both and removes the throwaway folder
    */
-  async function makeBuildBases(input, client, { hostHash } = {}) {
+  async function makeBuildBases(input, client, { hostHash, rowTables } = {}) {
     assertWorkspaceDir(input.workspaceDir, { create: input.persistent });
     const asked = userAnswer(); // the command asked Windows who its user is as it started (host/windows-folder-acl.js ASKED EARLY)
     if (asked !== null) await asked;
@@ -44,7 +44,7 @@ function buildBasesOver({
     const { holdSdk, cleanup } = sdkWorkspace(tempDir);
     const provisionDir = input.persistent ? input.workspaceDir : path.join(tempDir, 'preview-workspace');
     const language = input.authoringLanguageCode ? { languageCode: input.authoringLanguageCode } : {};
-    const over = { instanceUrl: input.env, httpClient: client, callEntryOf, ...language, ...(hostHash !== undefined ? { hostHash } : {}) };
+    const over = { instanceUrl: input.env, httpClient: client, callEntryOf, ...language, ...(hostHash !== undefined ? { hostHash } : {}), ...(rowTables !== undefined ? { rowTables } : {}) };
     const spec = input.spec || {};
     try {
       const sdk = holdSdk(makerPorts.sdk({ workspaceStorage: makerPorts.workspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));

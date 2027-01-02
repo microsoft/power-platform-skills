@@ -12,7 +12,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 253 | ~26,900 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 771 | ~195,300 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 772 | ~195,600 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -104,7 +104,7 @@ else, tracked or new, whatever this doc says.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 15 | ~3,400 |
 | `engine/operations/` | 7 | 44 | ~5,000 |
-| `engine/build/` | 6 | 100 | ~25,500 |
+| `engine/build/` | 6 | 101 | ~25,600 |
 | `engine/data/` | 6 | 7 | ~2,300 |
 | `engine/read/` | 6 | 24 | ~6,200 |
 | `engine/teardown/` | 6 | 14 | ~3,800 |
@@ -126,7 +126,7 @@ else, tracked or new, whatever this doc says.
 | `engine/managed/` | 4 | 54 | ~16,600 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
 | `engine/state/` | 3 | 16 | ~2,700 |
-| `engine/transport/` | 2 | 47 | ~12,300 |
+| `engine/transport/` | 2 | 47 | ~12,400 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 100 | ~19,000 |
@@ -150,12 +150,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1095
+- Modules whose require closure reaches the SDK: 58 of 1096
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 862 of 1095.
+- Modules whose require closure reaches no hard I/O built-in: 863 of 1096.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

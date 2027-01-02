@@ -92,6 +92,7 @@
       "engine/build/writer/plan.js": 0,
       "engine/build/writer/publication.js": 0,
       "engine/build/writer/publish.js": 0,
+      "engine/build/writer/refused-tables.js": 0,
       "engine/build/writer/run-artifacts.js": 0,
       "engine/build/writer/run-feature-state.js": 0,
       "engine/build/writer/run-form-cells.js": 0,

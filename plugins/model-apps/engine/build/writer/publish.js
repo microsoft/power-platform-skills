@@ -105,6 +105,8 @@ async function publishPhase(callInputs, attemptState) {
       // publishTargets answers { appPublished, appResult, failed: [{ target, error }] }, `target` being the same array forTable made, listed only when the table's publish (and its one retry) was
       // refused. Every table the port deferred is in perEntity (oweTablePublish put it in owed.tables), so a deferred one not in `failed` was published; any other one the lock refused is incomplete, as the app is.
       const refusedTables = new Map(publishedTargets.failed.map(({ target, error }) => [tableOfTarget.get(target), error])); const deferredTables = appPublication.deferred('table');
+      // Looked at once more at the end of the build, when nothing more is published (publication.js settleRefusedPublishes).
+      attemptState.refusedPublishes = new Map(publishedTargets.failed.filter(({ target }) => tableOfTarget.has(target) && !deferredTables.includes(tableOfTarget.get(target))).map(({ target, error }) => [tableOfTarget.get(target), { error }]));
       for (const [logical, error] of refusedTables) if (logical && !deferredTables.includes(logical) && lockRefusalText(error)) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_LOCKED', message: `table ${logical}: its publish was refused${lockRefusalText(error)}; the change is saved, and ${require('../../support/publication-withheld-text.js').NOT_CONFIRMED}; re-run the build to publish it` });
       for (const logical of deferredTables) {
         // A table whose publish is withheld (owed.barrier) was left out of perEntity: it was not published.

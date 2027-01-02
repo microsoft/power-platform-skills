@@ -351,7 +351,7 @@ function reportTablePush(result, label, warn, checked) {
 // publication is said by its checked facts (host/command-state-contract.js
 // serviceAnswerText), never the service's text. `observed` names the call site in the observer's snapshot (`path`). The observer only
 // records; what it does or throws never changes a publication or a halt.
-function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn, createdTables, waits = () => false, heldBack = new Map() } = {}) {
+function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn, createdTables, waits = () => false, heldBack = new Map(), refusals = null } = {}) {
   const tell = (fn) => {
     if (!observer) return;
     try { fn(observer); } catch { /* told only */ }
@@ -441,16 +441,18 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
         throw error;
       }
     },
-    // One artifact's publish, witnessed as publishTargets' are: one sent and left open by its answer stops the build owed.
-    async one(type, id, table, label, { observed, phase } = {}) {
+    // One artifact's publish, witnessed as publishTargets' are: one sent and left open by its answer stops the build owed. A table refused here is kept (`refusals.tables`: refused-tables.js, loaded at the first), but for one its caller keeps (`keptElsewhere`: the app publication's own queue).
+    async one(type, id, table, label, { observed, phase, keptElsewhere = false } = {}) {
       if (waits(lc(table))) {
-        heldBack.set(lc(table), () => this.one(type, id, table, label, { observed, phase }));
+        heldBack.set(lc(table), () => this.one(type, id, table, label, { observed, phase, keptElsewhere }));
         return { type, id, shipped: false, publish: { kind: 'failed', error: { code: 'publication-withheld', message: `the publish of table ${table} is left until what somebody changed there is settled` } } };
       }
       heldBack.delete(lc(table));
+      const keeps = refusals && table && !keptElsewhere, before = keeps && refusals.tables?.target(lc(table));
       const stop = owedPublishes({ warn, createdTables, ...(phase ? { phase } : {}) });
       const answer = reportTablePush(await thrown(() => publishWitnessed(sdkPublish(provision, [type, id]), label || `${type} ${id}`, stop)), label, warn, checked);
       if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
+      if (keeps && (refusals.tables || answer?.publish?.kind === 'failed')) (refusals.tables ||= require('./refused-tables.js').createRefusedTables()).note(lc(table), [type, id, label || `${type} ${id}`], answer, before);
       return answer;
     },
     async sendHeldBack() {
@@ -473,7 +475,7 @@ function reconciledPublishHalt(failed, { checked = false } = {}) {
   const final = errors.some((error) => retryPolicyFor(error) === RETRY.NEVER);
   const status = errors.map((error) => error && (error.statusCode || error.status)).find(isTransientStatus);
   const words = errors.map((error) => (error && typeof error === 'object' ? judgeFailure(error).text : '')).filter(Boolean).join('; ');
-  return new BuildHalt(`publish ${names} FAILED before the app was written: ${detail} \u2014 the build stopped there, because the app's publish would leave the labels saved on these tables unpublished for good. The changes are saved; re-run the build once the cause is cleared.`, {
+  return new BuildHalt(`publish ${names} FAILED before the app was written: ${detail} \u2014 the build stopped there, because the app's publish would leave the labels saved on these tables unpublished for good. The changes are saved. ${require('../../support/publication-withheld-text.js').RUN_AGAIN}: it publishes these tables first, and then the app.`, {
     phase: 'app-shell', code: 'reconciled-publish-failed', recoverable: true, cause: errors[0], retry: final ? RETRY.NEVER : RETRY.SERVICE, retryText: words, ...(status ? { statusCode: status } : {}),
   });
 }
@@ -551,4 +553,43 @@ function collectOwedPublishes(byTarget, owed) {
   return byTarget;
 }
 
-module.exports = { collectOwedPublishes, createTablePublication, publishTargets, reconciledPublishHalt, settleOwedPublishes };
+// What a build says at its end of a table whose publish Dataverse refused (publish.js: the envelope and the table's own publish, both). The build goes on after such a refusal, and a later publish can have made the changes
+// live all the same - the app's publish ships the forms it holds - so what is live is read, once for all such tables and only then: a build whose publishes went through asks nothing.
+const MAX_NAMED = 10;
+const named = (rows) => `${rows.slice(0, MAX_NAMED).map((row) => `${row.kind} '${row.name}'`).join(', ')}${rows.length > MAX_NAMED ? ` and ${rows.length - MAX_NAMED} more` : ''}`;
+
+/**
+ * Whether a refusal is one to look behind: the service answered the publish and refused it. Not one the customization lock refused, which leaves the build unfinished already (publish.js TABLE_PUBLISH_LOCKED), nor a sign-in
+ * that lapsed (401) or a publish with no answer: the read would fail the same way, and the line printed when the publish failed says what is known.
+ */
+const isRefusal = (error) => { const status = answerOf().answeredStatusOf(error); return status >= 400 && status < 600 && status !== 401 && !require('../../transport/retry-policy.js').lockRefusalText(error); };
+
+/**
+ * Only what this run wrote counts as its own, by collection and id (transport/collection-answers.js WRITTEN_ROWS): a colleague's draft on the same table is not the build's to fail for, and a name can have changed since. What
+ * else is saved and not live there is named, and not claimed to be this run's: an earlier run of the same spec that was refused too may have saved it.
+ * @param {Map<string, { error: unknown }>} refused by table
+ * @param {{ client: object, warn?: Function, markIncomplete: Function, checked: boolean }} port `checked`: a build with commandStates prints no text of the service
+ */
+async function settleRefusedPublishes(refused, { client, warn, markIncomplete, checked }) {
+  const tables = [...refused].filter(([, { error }]) => isRefusal(error));
+  if (!tables.length) return;
+  const { WRITTEN_ROWS } = require('../../transport/collection-answers.js');
+  const written = client && client.httpClient ? client.httpClient[WRITTEN_ROWS] : undefined;
+  const read = written ? await readSavedNotPublished(client, tables.map(([table]) => table), { ids: true }) : { ok: false, reason: 'the client does not say what this run saved' };
+  const say = (line) => { if (typeof warn === 'function') warn(line); };
+  for (const [table, { error }] of tables) {
+    if (!read.ok) {
+      say(`table ${table}: its publish was refused above, and whether what this build saved there is live could not be read${checked ? '' : ` (${read.reason})`}. Look at it in the app, or run the same command again.`);
+      continue;
+    }
+    const pending = read.byTable.get(table) || [];
+    const own = pending.filter(({ row }) => written.has(row));
+    // Whether it is this run's, no answer said: not called somebody else's, and not passed over. The next run knows its rows by their ids again.
+    const maybe = own.length ? [] : pending.filter(({ row }) => written.mayHave(row, table));
+    if (own.length || maybe.length) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_REFUSED', message: `table ${table}: its publish was refused (HTTP ${answerOf().answeredStatusOf(error)}), so ${own.length ? `these changes of this build are saved but not live: ${named(own)}.` : `what is saved there is not live: ${named(maybe)}. This run may have saved it: the answer to a create was lost.`} ${require('../../support/publication-withheld-text.js').RUN_AGAIN}.` });
+    else if (pending.length) say(`table ${table}: its publish was refused above. What this run saved there is live, but not ${named(pending)}: an earlier run or somebody else saved that. The next publish of the table makes it live.`);
+    else say(`table ${table}: its publish was refused above, but everything this build saved there is live now.`);
+  }
+}
+
+module.exports = { collectOwedPublishes, createTablePublication, publishTargets, reconciledPublishHalt, settleOwedPublishes, settleRefusedPublishes };
