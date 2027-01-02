@@ -49,7 +49,7 @@ const { MANAGED_BINDINGS_STORE_METHODS } = require('../ports/managed-bindings-st
 const {
   COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, DECLARATION_MAX_BYTES, CODES, ROW_FAMILIES, ROW_PROOF_SCHEMA, ROOT_KIND, UNCERTAIN, CONSUMER_KEYS, JWT,
   isObj, storeError, invalid, scopeKey, validateDeclaration, declarationChecker, checkCompletionBytes, classifyPersisted,
-  attemptProvenUnsent, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
+  attemptProvenUnsent, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable, dashboardCreateEnded,
   publicationRiskApproval, publicationRemedy, blockedPublication,
 } = require('./binding-facts.js');
 
@@ -2559,8 +2559,8 @@ function createManagedBindings(port) {
        * and keeps what it holds; a later invocation observes again, reads every layer again, then retires. Never retry
        * in the same invocation with a fresh observation: it would be taken after the read.
        * `generation` is the committed group's generation, or null for a group never committed. `attemptToken` names the
-       * pending attempt to retire with it: required when one is pending, refused when none is, and accepted for a dashboard's own create whose answer was
-       * recorded and which sent nothing else (the answer says it ended, so nothing of it can still land), and else only for a
+       * pending attempt to retire with it: required when one is pending, refused when none is, and accepted for a dashboard's own create that is over
+       * (binding-facts.js dashboardCreateEnded; `synced`: the caller found the workspace copy of the row read from the service), and else only for a
        * workflow family (rule, bpf), whose every write is a journaled effect (sent through withWorkflowEffect, which
        * records it before it leaves), so its own record shows nothing on its way:
        * every effect it owns `confirmed`, `fulfilled` or `definitely-unsent` with no dispatch token, AND an affirmative
@@ -2595,7 +2595,7 @@ function createManagedBindings(port) {
        * quarantine this run installed is never cleared, so the invocation that met it stays stopped and the next one
        * proceeds from the file. Answers { retired: { family, key, generation, attempt: <token or null> } }.
        */
-      retireAbsentGroup({ family, key, generation, rootId, evidence, attemptToken, observation } = {}) {
+      retireAbsentGroup({ family, key, generation, rootId, evidence, attemptToken, observation, synced } = {}) {
         if (!FAMILIES.includes(family) || !nonempty(key)) throw storeError(CODES.notSettled, 'retireAbsentGroup needs the group\'s family and key');
         if (generation !== null && (typeof generation !== 'string' || !generation)) throw storeError(CODES.notSettled, 'retireAbsentGroup needs the generation the root was proved absent for (null for a group never committed)');
         if (attemptToken !== undefined && !nonempty(attemptToken)) throw storeError(CODES.notSettled, 'retireAbsentGroup takes attemptToken only as the pending attempt\'s token');
@@ -2616,8 +2616,8 @@ function createManagedBindings(port) {
           if ((g ? g.generation : null) !== generation) throw storeError(CODES.conflict, `${name} is at another generation than the one its root was proved absent for`);
           if (g && !sameRoot(g.root.id)) throw storeError(CODES.conflict, `${name} is bound to the root ${g.root.id}, not ${rootId}`);
           let owned = [];
-          // A dashboard's own create that was answered, and nothing else sent: it is over (dashboardCreateResumable).
-          const gone = !!a && family === 'dashboard' && dashboardCreateResumable(g, a, env.workflowEffects) && a.sendWindow.possible === 1;
+          // A dashboard's own create that is over (dashboardCreateEnded): nothing of it can still land.
+          const gone = !!a && family === 'dashboard' && dashboardCreateEnded(g, a, env.workflowEffects, synced === true);
           if (a) {
             if (attemptToken === undefined) throw storeError(CODES.pending, `${name} has a pending attempt; it is recovered, or retired with its group only when named (attemptToken)`);
             if (a.token !== attemptToken) throw storeError(CODES.conflict, `${name} has another pending attempt than the one named`);

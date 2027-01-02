@@ -1228,8 +1228,8 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // 362 with the draft flow's row version read before activation (business-process-flows.js activateOwn).
 // 363 with the local page read after a write, for the marks carried by its answer (genpage-backend.js withHeld).
 // 365 with the fresh fetch of a view or form whose description was written by language (run-stored-texts.js `again`).
-// 366 with the look for a deleted dashboard's own copy in the workspace (engine/features/dashboards/gone-create.js): a local read.
-const ROUTED_SITES = 366;
+// 367 with the look for a deleted dashboard's own copy in the workspace, and at what it holds (engine/features/dashboards/gone-create.js): two local reads.
+const ROUTED_SITES = 367;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();

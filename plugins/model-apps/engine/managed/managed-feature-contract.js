@@ -1246,12 +1246,14 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
       // A dashboard with captions in several languages is hashed in one of them, and its reader says beside that what is saved in all
       // (systemform-published.js readSystemFormRootLayers `savedAsProved`, `whollyPublished`); any other answer says everything by its hashes.
       const savedEqual = typeof desired === 'string' && read.savedSha256 === desired && read.savedAsProved !== false;
-      // Owed debt ships only its own saved layer. Anything else may stay as it is live, or be what it last desired.
-      const safe = o.group.publication.state === 'owed' ? savedEqual : savedEqual || (read.savedSha256 === read.publishedSha256 && read.whollyPublished !== false);
+      // Owed debt ships only its own saved layer. Anything else may stay as it is live, or be what it last desired. Captions this account is not shown published
+      // (`captionsUnseen`) never prove it live: it is then safe only as the row its recorded publication, or a dashboard's proof, was made of.
+      const live = read.savedSha256 === read.publishedSha256 && read.whollyPublished !== false && (!read.captionsUnseen || read.savedAsProved === true);
+      const safe = o.group.publication.state === 'owed' ? savedEqual : savedEqual || live;
       // A reader's caption diagnostic (systemform-published.js readSystemFormLayers) rides beside the hashes for the
       // message of a stop only: no decision below reads it, and every store write projects its own fields.
       const diagnostic = read.captionDifferences !== undefined ? { captionDifferences: read.captionDifferences } : {};
-      out.push({ ...o, savedSha256: read.savedSha256, publishedSha256: read.publishedSha256, equal: read.publishedSha256 === desired, paid: read.publishedSha256 === desired && read.whollyPublished !== false && !read.captionsUnseen, safe, ...diagnostic });
+      out.push({ ...o, savedSha256: read.savedSha256, publishedSha256: read.publishedSha256, equal: read.publishedSha256 === desired, paid: read.publishedSha256 === desired && read.whollyPublished !== false && !read.captionsUnseen, safe, unseen: read.captionsUnseen === true, ...diagnostic });
     }
     return out;
   };
@@ -1259,6 +1261,13 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   let before;
   try {
     before = await readAll(cover.groups);
+    // The published read answers one language or another from read to read: one that is unsafe only for that is read again before it stops the publish.
+    const unsettled = (o) => !o.safe && o.unseen && o.group.publication.state !== 'owed';
+    for (let attempt = 0; attempt < waits.length && before.some(unsettled); attempt += 1) {
+      await pause(waits[attempt]);
+      const again = await readAll(before.filter(unsettled));
+      before = before.map((o) => again.find((a) => a.family === o.family && a.key === o.key) || o);
+    }
   } catch (e) {
     // Nothing is sent, but what is saved on the scope is not shown safe: no sibling may publish it either.
     gate.blockScope(scope, `${names(cover.groups)} (its layers could not be read before the publish)`);
@@ -1279,11 +1288,12 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
     // form designer and has not published: its saved layer differs from the published one, and only the maker can decide
     // whether it goes live. A saved layer that equals the published one but not the proved one was published by someone
     // else already; the next build reads it afresh and names what it would overwrite.
-    const unpublished = drifted.some((o) => o.savedSha256 !== o.publishedSha256);
+    const unseen = drifted.every((o) => o.unseen);
+    const unpublished = unseen || drifted.some((o) => o.savedSha256 !== o.publishedSha256);
     const remedy = unpublished
       ? 'In the maker, publish that change if it should be kept, or undo it there and save, then run the build again'
       : 'Run the build again: it reads the saved layer afresh and names any change it would overwrite';
-    const stop = codedError(CODES.completion, `${names(drifted)} has a saved change this build did not make${unpublished ? ' and that is not published' : ''} (its saved layer is not the one its managed group proved), so the publish of its ${want.replace(':', ' ')} was not sent: it would put that change live. ${remedy}`);
+    const stop = codedError(CODES.completion, `${names(drifted)} has a saved change this build did not make${unseen ? ', and this account is not shown whether it is published' : unpublished ? ' and that is not published' : ''} (its saved layer is not the one its managed group proved), so the publish of its ${want.replace(':', ' ')} was not sent: it would put that change live. ${remedy}`);
     // The scope is blocked and the stop is built: only now are the other forms of the table that share a drifted form's
     // cell observed, for a note beside this message (the publish-or-undo advice above may not be enough for them).
     throw await explainCaptionSharing(sharing, gate, scope, drifted, 'drift', stop);

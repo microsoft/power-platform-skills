@@ -12,7 +12,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { mock } = require('node:test');
 const { ORIGIN, createManagedWire } = require('./helpers/managed-wire.js');
-const { CASES: INTERRUPTED, STOPPED, specOf, platformOf, languagesOf, contentWrites, replay, requestLine, LATER_MS } = require('./helpers/older-dashboard-attempts.js');
+const { CASES: INTERRUPTED, STOPPED, DELETED, specOf, platformOf, languagesOf, contentWrites, replay, requestLine, LATER_MS } = require('./helpers/older-dashboard-attempts.js');
 
 // Where the releases keep the modules this needs: scripts/host since 2.29.0, scripts/lib before.
 const load = (root, ...names) => {
@@ -26,7 +26,7 @@ const filesOf = (dir, at = '') => fs.readdirSync(path.join(dir, at), { withFileT
 });
 
 // One build of the release over `dir`: why it stopped, or null.
-async function build(root, wire, dir, { languages, more, own = 1033, authorize = {} }) {
+async function build(root, wire, dir, { languages, more, own = 1033, publishes, authorize = {} }) {
   const { runSdkBuild } = load(root, 'sdk-build.js');
   const { createPublicationBarrier } = load(root, 'publication-barrier.js');
   const { createAttemptSendObserver } = load(root, 'managed-feature-contract.js');
@@ -39,7 +39,10 @@ async function build(root, wire, dir, { languages, more, own = 1033, authorize =
   await sdk.initWorkspace();
   try {
     await runSdkBuild(specOf(more), { sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: () => {}, phases: ['dashboards'], publicationBarrier: barrier, sendObserver, publicationSettle: { sleep: async () => {} }, provisionedLanguages: async () => languagesOf(languages), ...authorize });
-  } catch (e) { return String(e.message).split('\n')[0]; }
+  } catch (e) {
+    if (publishes) await httpClient.post(`${ORIGIN}/api/data/v9.2/PublishXml`, { ParameterXml: `<importexportxml><entities><entity>${publishes}</entity></entities></importexportxml>` });
+    return String(e.message).split('\n')[0];
+  }
   return null;
 }
 
@@ -74,13 +77,14 @@ async function leave(root, goesOn, c) {
   mock.timers.enable({ apis: ['Date'], now: Date.now() + LATER_MS });
   const next = { stop: await build(goesOn, answering, dir, c), requests: answering.log.slice(from).map(requestLine), writes: contentWrites(answering.log.slice(from)) };
   mock.timers.reset();
+  const after = c.publishes ? { after: Object.fromEntries(filesOf(dir).filter(([name]) => !/\.(lock|tmp)$/.test(name))) } : {};
   fs.rmSync(dir, { recursive: true, force: true });
-  return { stop, files, writes, sent, next };
+  return { stop, files, writes, sent, next, ...after };
 }
 
 async function main() {
   const args = process.argv.slice(2).filter((a) => a !== '--stopped');
-  const CASES = process.argv.includes('--stopped') ? STOPPED : INTERRUPTED;
+  const CASES = process.argv.includes('--stopped') ? { ...STOPPED, ...DELETED } : INTERRUPTED;
   const at = args.indexOf('--out');
   if (at < 0 || !args[at + 1]) throw new Error('usage: record-older-dashboard-attempts.js --out <file> <release>=<checkout> ...');
   const out = path.resolve(args[at + 1]);

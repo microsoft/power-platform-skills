@@ -4089,8 +4089,10 @@ languages both answer** (`agreeWhereBothAnswer`; `captionsUnseen` beside `state`
 control an account is answered its own language alone, saved, and now that one, now the base one, published, whatever is stored; any
 other caption is answered whole by the saved read and in fewer languages by the published one. With no language in common the captions say nothing, and the rest of the layout decides. Both layers then get the
 SAME hash (`formLayerHashes`, `dashboardLayerHashes`), and verify compares a dashboard so too (`sameDashboardLayers`). What an account
-was not shown is no proof either: with `captionsUnseen` no debt is taken for paid without a send, and no publish whose answer was
-lost is taken for done. A caption that is not answered is never written for, and nobody is told to change the account's language for it. A declared DASHBOARD whose proof names its
+was not shown is no proof either: with `captionsUnseen` no debt is taken for paid without a send, no publish whose answer was
+lost is taken for done, and no other group of the scope for live. That one is published along only as the saved row its recorded
+publication, or a dashboard's proof, was made of; a form that owes nothing records that row once it is shown live (`liveSavedSha256`).
+Else the published layer is read again a few times, for a read in a common language, and then the stop names the group. A caption that is not answered is never written for, and nobody is told to change the account's language for it. A declared DASHBOARD whose proof names its
 language (`dashboard-v1;<lcid>`) is compared in that one in both layers first (`dashboardXmlIn`, `dashboardLayerHashes`): live, one
 reader's published read of an unchanged dashboard carried the table's name in the base language alone, then the sent caption
 alone, so the rule above gave the same saved row another hash from read to read. That hash says whether a publish is live in that
@@ -4152,7 +4154,9 @@ solution, and the stop names its id. Only when this build's own create was ackno
 one the pending attempt durably recorded) does it say to delete the row and run again, which creates it anew
 under an id of its own: while the workspace still holds the copy of the deleted row, the attempt is retired once both layers
 answer that it is gone (`gone-create.js`), since the SDK sends no create under that id again, and Dataverse keeps captions by the ids
-of a layout's parts, the deleted ones' included. Without that copy the same create is sent again. Adopting the row as stored does not
+of a layout's parts, the deleted ones' included. Its create must be over (`dashboardCreateEnded`): answered, or claimed again by an
+earlier release's next run, which sent nothing. What else the attempt's window counted is no create of it: live, the table publish
+that follows a stop. Without that copy the same create is sent again. Adopting the row as stored does not
 help: the next run proves the same create and stops the same way. A create that was planned but not acknowledged is no receipt — someone else may have created a row under
 that id — so the stop only asks for the row to be inspected.
 The committed preservation stays that of the saved row as

@@ -11,7 +11,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { ORIGIN, createManagedWire, sdkOver } = require('../helpers/managed-wire.js');
-const { KEY, STOPPED, specOf, platformOf, languagesOf, contentWrites, replay, requestLine, LATER_MS } = require('../helpers/older-dashboard-attempts.js');
+const { KEY, STOPPED, DELETED, specOf, platformOf, languagesOf, contentWrites, replay, requestLine, LATER_MS } = require('../helpers/older-dashboard-attempts.js');
 const { appFolder } = require('../helpers/build-command-harness.js');
 const { inProcess } = require('../helpers/ordinary-view-processes.js');
 const org = require('../helpers/route-oracle-org.js');
@@ -20,21 +20,22 @@ const { readSystemFormRootLayers } = require('../../../../../../plugins/model-ap
 const { dashboardProofIssues } = require('../../../../../../plugins/model-apps/engine/features/dashboards/declared-dashboard-io.js');
 const { runSdkBuild } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
-const { createAttemptSendObserver } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { createAttemptSendObserver, publishManagedScope } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 
 mock.timers.enable({ apis: ['Date'], now: Date.now() + LATER_MS });
 const RECORDED = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'stopped-dashboards.json.gz'))));
 const [NAME] = Object.keys(STOPPED);
+const [GONE] = Object.keys(DELETED);
 const ID = '02d0f4a2-36c7-597f-bdb5-1a84d239915f';
 const PATCHED = `PATCH systemforms(${ID})`;
 const PUBLISHED = 'POST PublishXml';
 
 // The folder that release stopped in, and its dashboard. `reads`: the languages the two reads answer; a German account reads both in the base one.
-async function stoppedFolder(release) {
-  const left = RECORDED[release][NAME];
+async function stoppedFolder(release, { name: which = NAME, files = 'files' } = {}) {
+  const left = RECORDED[release][which];
   const dir = makeTempDir('answered-captions-');
-  for (const [name, text] of Object.entries(left.files)) {
+  for (const [name, text] of Object.entries(left[files])) {
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     fs.writeFileSync(path.join(dir, name), text);
   }
@@ -55,6 +56,16 @@ async function stoppedFolder(release) {
     return [stop, contentWrites(wire.log.slice(at)).map(requestLine)];
   };
   const group = () => openManagedBindings({ workspaceDir: dir, environment: ORIGIN, appUniqueName: spec.app.uniqueName, solutionUniqueName: spec.solution.uniqueName }).readGroup('dashboard', KEY);
+  // The publish of the dashboard for something the build saved elsewhere, with nothing of it owed (`carry`).
+  const carried = async () => {
+    const barrier = createPublicationBarrier();
+    const { sdk } = await sdkOver(wire, { barrier, languageCode: 1031 });
+    const store = openManagedBindings({ workspaceDir: dir, environment: ORIGIN, appUniqueName: spec.app.uniqueName, solutionUniqueName: spec.solution.uniqueName });
+    try {
+      const r = await publishManagedScope({ store, barrier, scope: { type: 'dashboard', id: ID }, groups: [], client: sdk.dataverse, path: 'dashboard ops', carry: true, settle: { sleep: async () => {} }, publish: async (_facet, view = (x) => x) => { await view(sdk).fetchArtifact('dashboard', ID); await view(sdk).publishArtifact('dashboard', ID); } });
+      return r.sent;
+    } catch (e) { return e.message; }
+  };
   const judged = async () => {
     const { sdk } = await sdkOver(wire, { languageCode: 1031 });
     await sdk.fetchArtifact('dashboard', ID);
@@ -63,7 +74,7 @@ async function stoppedFolder(release) {
   // What Dataverse holds of the iframe tile's caption, whatever it answers.
   const held = (layer) => (/<cell\b[^>]*><labels>(.*?)<\/labels>/.exec(layer.get(ID).formxml)[1].match(/<label [^>]*>/g) || []).map((l) => `${/languagecode="(\d+)"/.exec(l)[1]} ${/description="([^"]*)"/.exec(l)[1]}`).join(', ');
   const change = (from, to) => { const row = wire.saved.get(ID); assert.ok(row.formxml.includes(from), from); row.formxml = row.formxml.replace(from, to); };
-  return { left, wire, reads, spec, build, group, judged, held, change };
+  return { left, dir, wire, reads, spec, build, group, judged, carried, held, change };
 }
 const QUIET = [null, []];
 const ENGLISH = '<label description="Crew map" languagecode="1033" />';
@@ -96,6 +107,33 @@ for (const release of Object.keys(RECORDED)) test(`a dashboard of ${release} tha
   assert.notEqual(id, ID);
   for (const layer of [d.wire.saved, d.wire.published]) assert.deepEqual(layer.get(id).formxml.match(/<label description="[^"]+" languagecode="\d+" \/>/g), ['<label description="Crew map" languagecode="1031" />', '<label description="Page" languagecode="1031" />']);
   assert.deepEqual([...await d.build(), d.wire.saved.size], [...QUIET, 1]);
+});
+
+// The run that stopped published a table after the stop, which its attempt counts beside the create; and that release's next run claimed the create again, sent nothing and
+// put its own draft over the copy. Either folder goes on to the end.
+for (const release of Object.keys(RECORDED)) for (const files of ['files', 'after']) test(`a dashboard of ${release} deleted after a run that went on to publish a table${files === 'after' ? ', built once more by that release,' : ''} is made anew, and the next build has nothing to do`, async () => {
+  const d = await stoppedFolder(release, { name: GONE, files });
+  assert.match(d.left.next.stop, /dashboard-write-unknown.*It may exist at/);
+  const { sendWindow, dashboardCreate } = d.group().pending;
+  assert.deepEqual([sendWindow.possible, sendWindow.epoch, dashboardCreate.acknowledged, dashboardCreate.dispatchToken === null], files === 'after' ? [3, 2, false, true] : [2, 1, true, false]);
+  assert.deepEqual(await d.build(), [null, ['POST systemforms']]);
+  assert.notEqual(d.group().committed.root.id, ID);
+  assert.deepEqual([...await d.build(), ...await d.build(), d.wire.saved.size], [...QUIET, ...QUIET, 1]);
+});
+
+test('a create claimed again over a row nobody read, or with an edit of the maker in its copy, is not taken for over', async () => {
+  const d = await stoppedFolder('2.32.0', { name: GONE, files: 'after' });
+  const copy = path.join(d.dir, 'dashboards', `${ID}.json`);
+  const kept = fs.readFileSync(copy, 'utf8');
+  fs.writeFileSync(copy, kept.replace('Crew map', 'Crew plan'));
+  const edited = await d.build();
+  assert.match(String(edited[0]), /the workspace copy of dashboard "ops" holds edits that were never sent/);
+  assert.deepEqual([edited[1], d.group().pending.root.id], [[], ID]);
+  fs.writeFileSync(copy, kept);
+  for (const name of fs.readdirSync(path.join(d.dir, '.metadata', 'dashboards'))) fs.rmSync(path.join(d.dir, '.metadata', 'dashboards', name));
+  const unread = await d.build();
+  assert.ok(unread[0]);
+  assert.deepEqual([unread[1], d.group().pending.root.id], [[], ID]);
 });
 
 test('a dashboard whose row cannot be read is not taken for deleted: nothing is sent', async () => {
@@ -156,6 +194,17 @@ test('a text somebody gave the tile in the language the account is shown stops t
   assert.deepEqual(await bound.judged(), ['dashboard-kept-content-changed']);
   bound.change('"Yard"', '"Depot"');
   assert.deepEqual(await bound.build(), QUIET);
+});
+
+test('a dashboard with a caption somebody saved in the language this account is answered is not published along, while the published read answers another; an untouched one is', async () => {
+  const d = await stoppedFolder('2.32.0');
+  await d.build();
+  d.reads.published = null;
+  assert.equal(await d.carried(), true);
+  assert.equal(await d.carried(), true, 'run after run');
+  d.change(ENGLISH, ENGLISH.replace('Crew map', 'Depot'));
+  for (let i = 0; i < 2; i += 1) assert.match(String(await d.carried()), /managed dashboard "ops" has a saved change this build did not make, and this account is not shown whether it is published/);
+  assert.equal(d.held(d.wire.published), '1031 Crew map, 1033 Crew map, 1041 Crew map');
 });
 
 test('a publish that did not put the layout live is not taken for done where the two reads have no language in common', async () => {

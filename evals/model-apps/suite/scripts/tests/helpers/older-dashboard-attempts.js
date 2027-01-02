@@ -15,6 +15,9 @@ const languagesOf = (languages) => (languages === 3 ? [1031, 1033, 1041] : langu
 // An organization whose base language is German, with English and Japanese installed: what an account that reads English left there, measured for both releases
 // (the build writes German; captionsFor in helpers/managed-wire.js). `next`: that release stops the same way again.
 const STOPPED = { 'an account that reads English, a German build': { languages: 3, own: 1031, interrupt: () => {} } };
+// The same, deleted as that release tells the maker to, and built once more by it. The stopped run published a table after the stop, as a build with another saved change
+// does (live: one PublishXml, which its attempt counts). `after`: the folder that next build leaves.
+const DELETED = { 'the same, a table published after the stop, and the dashboard deleted': { languages: 3, own: 1031, interrupt: () => {}, publishes: 'contoso_ticket', gone: true } };
 const isCreate = (e) => e.method === 'POST' && e.path === 'systemforms';
 const refused = (wire) => { for (let i = 0; i < 40; i += 1) wire.script(isCreate, { statusCode: 429, body: { error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }, unapplied: true }); };
 // The connection is gone from the create on, so the build can neither send it again nor look what came of it: the next build has to. `answer`: what the create
@@ -48,4 +51,4 @@ async function replay(wire, writes) {
 const LATER_MS = 24 * 60 * 60 * 1000;
 const requestLine = (c) => `${c.method} ${c.path}`;
 
-module.exports = { KEY, CASES, STOPPED, specOf, platformOf, languagesOf, contentWrites, replay, requestLine, LATER_MS };
+module.exports = { KEY, CASES, STOPPED, DELETED, specOf, platformOf, languagesOf, contentWrites, replay, requestLine, LATER_MS };

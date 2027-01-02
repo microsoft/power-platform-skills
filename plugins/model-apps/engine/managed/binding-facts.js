@@ -404,6 +404,18 @@ function dashboardCreateResumable(group, a, effects) {
   return ownedEffects(a, effects).every((x) => x.state === 'confirmed' || x.state === 'fulfilled');
 }
 
+/**
+ * Is a dashboard's own create over, so that once its row is absent in both layers nothing of the attempt can put it back? The one request that creates the row is the
+ * POST its receipt pins. Whatever else the window counted is no create of it: the window goes on counting after a stop, and a build that stops over a dashboard still
+ * publishes the tables of other saved changes (live: one PublishXml of a table, so `possible` 2). So either that POST was answered, or the create was claimed again since
+ * (the claim forgets the answer), no POST left under that claim (no dispatch token), and the row was there before: `synced`, the workspace copy was read from it.
+ */
+function dashboardCreateEnded(group, a, effects, synced = false) {
+  if (dashboardCreateResumable(group, a, effects)) return true;
+  const d = a && a.dashboardCreate;
+  return synced && !!d && d.dispatchToken === null && !!a.sendWindow && a.sendWindow.epoch > 1 && d.sendEpoch === a.sendWindow.epoch && resumableCreate(group, a, effects);
+}
+
 // The typed approval names the scope AND the one dispatch it was printed for, e.g.
 //   publication-risk:table:new_ticket/0f8fad5b-d9cb-469f-a165-70867728950e
 //   publication-risk:dashboard:00000000-0000-0000-0000-000000000000/0f8fad5b-d9cb-469f-a165-70867728950e
@@ -487,6 +499,7 @@ module.exports = {
   rootCreateAcknowledged,
   dashboardCreateAcknowledged,
   dashboardCreateResumable,
+  dashboardCreateEnded,
   publicationRiskApproval,
   publicationRemedy,
   blockedPublication,

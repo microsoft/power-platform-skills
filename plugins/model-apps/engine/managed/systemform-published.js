@@ -217,6 +217,19 @@ function formLayerHashes(r, recorded) {
 }
 
 /**
+ * What the publication of a form that owes nothing records of its saved row, where its captions are answered in several languages: the hash formLayerHashes gives
+ * that row as read, once it is shown to be live, so that a later read which says nothing of a caption (`captionsUnseen`) still tells this row from one somebody changed
+ * since. `known`: what it records so far. `asProved`: the saved row is the one the form's last proof was made of, or is proved for the first time; that proof is all there
+ * is to go by where nothing was recorded. A row that changed since and is not shown to be live records what was live before it, or a hash no row has. Undefined in
+ * one language: nothing is ever unseen there.
+ */
+function liveSavedSha256(r, known, asProved) {
+  if (new Set([...captionLanguages(r.saved.formxml), ...(r.published ? captionLanguages(r.published.formxml) : [])]).size < 2) return undefined;
+  const now = formLayerHashes(r, known).savedSha256;
+  return r.state === 'equal' || (r.captionsUnseen && asProved && (!known || known === now)) ? systemFormLayerSha256(r.saved) : known || NEVER_PUBLISHED_SHA256;
+}
+
+/**
  * The layer reader of a managed systemform group (engine/managed/layer-readers.js): both layers of the group's root row, as
  * { savedSha256, publishedSha256 } hashed by formLayerHashes; `captionsUnseen` when they agree only because captions answered in no common
  * language say nothing: then no publish is taken for done that was not seen to be answered. Throws `managed-publication-unverified` as
@@ -324,6 +337,6 @@ async function readSystemFormRootPresence(client, rawId) {
 const savedSystemFormSha256 = async (client, rawId) => systemFormRootLayerSha256(await readSystemFormSaved(client, rawId, { rootFields: true }));
 
 module.exports = {
-  readSystemFormPublication, readSystemFormSaved, savedSystemFormSha256, readSystemFormLayers, formLayerHashes, readSystemFormRootLayers, readSystemFormRootPresence,
+  readSystemFormPublication, readSystemFormSaved, savedSystemFormSha256, readSystemFormLayers, formLayerHashes, liveSavedSha256, readSystemFormRootLayers, readSystemFormRootPresence,
   dashboardProofLanguage, dashboardLayerHashes, dashboardInSeveralLanguages, dashboardUncomparedLanguages, systemFormLayerSha256, systemFormRootLayerSha256, NEVER_PUBLISHED_SHA256, UNVERIFIED,
 };

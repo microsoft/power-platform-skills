@@ -72,7 +72,7 @@ const {
 } = require('../../contract/form-timeline.js');
 const { rootCreateAcknowledged, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../../managed/binding-facts.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../managed/systemform-published.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256, liveSavedSha256 } = require('../../managed/systemform-published.js');
 const { tablesPublishXml } = require('../../managed/table-publish.js');
 const { postPublishXml } = require('../../codec/publish-xml.js');
 const { utf8ByteLength } = require('../../support/utf8.js');
@@ -1362,6 +1362,8 @@ function preservationOf(form, children, { update }) {
   };
 }
 
+// The states of a publication with nothing on its way.
+const SETTLED = new Set(['not-needed', 'confirmed']);
 const savedShaOf = (form) => intentSha256({ formType: form.formType, entityLogicalName: form.entityLogicalName, tabs: form.tabs, bag: form.bag || null });
 
 /**
@@ -1803,8 +1805,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     if (!live) throw codeError('form-unreadable', 'the form could not be read');
     // Both layers must be readable before anything is written: a publication this write will owe can be judged
     // only against a published layer that can be read (a failed read is managed-publication-unverified).
-    await readSystemFormPublication(requestClientOf(sdk), formId);
-    return { formId, create: false, live };
+    return { formId, create: false, live, layers: await readSystemFormPublication(requestClientOf(sdk), formId) };
   };
 
   const plan = async ({ resolution, committed }) => {
@@ -1863,7 +1864,9 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
       throw codeError('form-layout-obstacle-moved', 'the planned layout would change a control, row or container the spec does not own; nothing was written');
     }
     const savedSha256 = savedShaOf(live);
-    if (p.action === 'noChange' && committed && committed.proof && committed.proof.savedSha256 === savedSha256
+    // What its publication records is brought up to date where several languages are answered, which writes only the binding store (liveSavedSha256).
+    const recordedLive = (pub) => { const live = pub && SETTLED.has(pub.state) ? liveSavedSha256(resolution.layers, pub.desiredSha256, true) : undefined; return live === undefined || live === pub.desiredSha256; };
+    if (p.action === 'noChange' && committed && committed.proof && committed.proof.savedSha256 === savedSha256 && recordedLive(committed.publication)
       && stillProven(children, (committed.consumerState && committed.consumerState.children) || {}, live.tabs)
       && intentSha256(committed.consumerState ? committed.consumerState.declaration : null) === declarationSha256) {
       state.action = 'noop';
@@ -1962,7 +1965,8 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
       // the publish refuses it (the saved layer is not ours to put live).
       publication = { ...committed.publication, dispatchToken: null };
     } else {
-      publication = { scope, state: 'not-needed', desiredSha256: null, dispatchToken: null };
+      const known = committed && committed.publication && SETTLED.has(committed.publication.state) ? committed.publication.desiredSha256 : null;
+      publication = { scope, state: 'not-needed', desiredSha256: liveSavedSha256(layers, known, !committed || committed.proof?.savedSha256 === savedShaOf(back)) ?? null, dispatchToken: null };
     }
     // What a write's own answer acknowledged, from this run's answer or, in a recovery, from what this same attempt
     // durably recorded of its answer (noteSaved); never a later read, and never the id the row happens to have.

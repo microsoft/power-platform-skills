@@ -1051,8 +1051,8 @@ async function wireRun(w, ctx, spec, id, { afterPush } = {}) {
   }
   return { result, sdk };
 }
-async function publishTable(ctx, sdk, publishDeclaredFormTable = flr.publishDeclaredFormTable) {
-  try { return await publishDeclaredFormTable({ store: ctx.store, barrier: ctx.barrier, sdk, table: 'new_ticket' }); } catch (err) { return { code: err.code, hold: err.hold, error: err }; }
+async function publishTable(ctx, sdk, publishDeclaredFormTable = flr.publishDeclaredFormTable, more = {}) {
+  try { return await publishDeclaredFormTable({ store: ctx.store, barrier: ctx.barrier, sdk, table: 'new_ticket', ...more }); } catch (err) { return { code: err.code, hold: err.hold, error: err }; }
 }
 
 // publishDeclaredFormTable from form-layout-reconcile.js loaded once more, over a publishManagedScope that pushes to `sink`
@@ -1151,6 +1151,68 @@ test('a tab\'s caption somebody saved in the language the account is answered ho
     const held = await f.publish((await f.run()).sdk);
     assert.ok(held.code, JSON.stringify(held));
     assert.equal(f.wire.publishes().length, 0);
+  }
+});
+
+// Two managed forms of one table for that account: 'Main' owes a publish, 'Other' is settled and live. `runs` settles both, as a build does, and publishes the table.
+async function siblingsInEnglish() {
+  const reads = { base: 1031, saved: 1033, published: 1033 };
+  const wire = createManagedWire({ platform: { captionsFor: () => reads } });
+  const [main, other] = [guid(4100), guid(4200)];
+  await onWire(wire, main, 'Main', 0);
+  await onWire(wire, other, 'Other', 100);
+  for (const layer of [wire.saved, wire.published]) for (const id of [main, other]) layer.get(id).formxml = layer.get(id).formxml.replace(/(<label description=")([^"]*)(" languagecode=")1033(" \/>)/g, '$1$2 (de)$31031$4$&');
+  const w = etagged(wire);
+  const ctx = ports({ authorizedAdoption: true });
+  const fields = ['new_name', 'new_code'];
+  const specOfForm = (name, more = []) => formSpec([{ name: 'sec_main', columns: 1, fields: [...fields, ...more] }], { name });
+  let waits = 0;
+  const settle = { sleep: async () => { waits += 1; } };
+  const run = async ({ more = [], settleOther = true } = {}) => {
+    const at = wire.publishes().length;
+    let last;
+    for (const [id, spec] of [[main, specOfForm('Main', more)], ...(settleOther ? [[other, specOfForm('Other')]] : [])]) {
+      last = await wireRun(w, ctx, spec, id);
+      assert.deepEqual(codes(last.result), [], JSON.stringify(last.result));
+    }
+    waits = 0;
+    const ended = await publishTable(ctx, last.sdk, flr.publishDeclaredFormTable, { settle });
+    return { ended, sent: wire.publishes().length - at, waits };
+  };
+  const colleague = (from, to) => { const row = wire.saved.get(other); assert.ok(row.formxml.includes(`"${from}" languagecode="1033"`), from); row.formxml = row.formxml.replace(`"${from}" languagecode="1033"`, `"${to}" languagecode="1033"`); };
+  const liveText = () => /"([^"]*)" languagecode="1033"/.exec(wire.published.get(other).formxml)[1];
+  assert.equal((await run()).sent, 1);
+  return { reads, run, colleague, liveText, publishInMaker: () => wire.published.set(other, { ...wire.saved.get(other) }) };
+}
+
+for (const settleOther of [true, false]) test(`a caption a colleague saved on a sibling form, in the language this account is answered, is not published with the table while the published read answers another (${settleOther ? 'the sibling settled in the same run' : 'the sibling not settled'})`, async () => {
+  const f = await siblingsInEnglish();
+  f.colleague('Overview', 'Start here');
+  f.reads.published = null;
+  for (const which of ['the run that has something to publish', 'the next one', 'and the next']) {
+    const { ended, sent, waits } = await f.run({ more: ['new_extra'], settleOther });
+    assert.match(String(ended.error && ended.error.message), /managed form "new_ticket\/main\/other" has a saved change this build did not make, and this account is not shown whether it is published .*In the maker, publish that change if it should be kept, or undo it there and save, then run the build again/, which);
+    assert.deepEqual([sent, f.liveText(), waits > 0], [0, 'Overview', true], which);
+  }
+  // Undone, it is the row that was live; published, one read that answers the same language shows it.
+  f.colleague('Start here', 'Overview');
+  const undone = await f.run({ more: ['new_extra'], settleOther });
+  assert.deepEqual([undone.ended.code, undone.sent, undone.waits], [undefined, 1, 0]);
+  f.colleague('Overview', 'Start here');
+  f.publishInMaker();
+  f.reads.published = 1033;
+  const kept = await f.run({ more: ['new_extra', 'new_area'], settleOther });
+  assert.deepEqual([kept.ended.code, kept.sent, f.liveText()], [undefined, 1, 'Start here']);
+});
+
+test('a sibling form nobody changed never stops the publish of its table, whichever language the published read answers, run after run', async () => {
+  const f = await siblingsInEnglish();
+  for (const [published, more] of [[null, ['new_extra']], [1033, ['new_extra', 'new_area']], [null, ['new_extra', 'new_area', 'new_notes']]]) {
+    f.reads.published = published;
+    const changed = await f.run({ more });
+    assert.deepEqual([changed.ended.code, changed.sent, changed.waits], [undefined, 1, 0], String(published));
+    const same = await f.run({ more });
+    assert.deepEqual([same.ended.code, same.sent], [undefined, 0], String(published));
   }
 });
 
