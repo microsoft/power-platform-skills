@@ -3,7 +3,7 @@
 // page reached the app's navigation, left a page the navigation does not show. Run again, the same command made a SECOND page under the
 // same title: the navigation check (genpage-upload-name-taken.test.js) reads only what is placed. So the create keeps a record on this
 // machine, made before its page is sent and kept until the page is placed, and a rerun that finds one reads that page by its id, drafts
-// included: still named so, the rerun is refused and names it; gone, renamed or unreadable, it stops and says where the record is. Both
+// included: still named so, or renamed alone, the rerun is refused and names it; gone, unreadable or renamed with other code, it stops and says where the record is. Both
 // ways in run here, through the REAL vendored SDK over the fake page tables: genpage-upload.js's main and the one-process dispatcher's
 // page.upload. What a create that is not one of these still does — the throttled resend under the id the create minted, the navigation
 // refusal first, a create that places nothing — is held too.
@@ -148,6 +148,8 @@ function assertRefusedNaming(result, pageId, what) {
 
 // The options of a run as each way in takes them, from { flag: value }.
 const asked = (options) => ({ extra: Object.entries(options).flatMap(([flag, value]) => (value === true ? [`--${flag}`] : [`--${flag}`, value])), input: Object.fromEntries(Object.entries(options).map(([flag, value]) => [flag.replace(/-(.)/g, (_, c) => c.toUpperCase()), value])) });
+const THEIR_NAME = 'Their name';
+const rename = (env, id, name = THEIR_NAME) => { env.server.state.projects.get(id).name = name; };
 const isLive = (env, id) => env.server.publishedPages.has(id);
 const placedIn = (xml, id) => xml.toLowerCase().includes(id);
 // The commands a message prints, each as the arguments a shell hands on: words apart, and what is in single quotes one word as it is.
@@ -446,10 +448,10 @@ for (const ingress of Object.keys(INGRESSES)) {
     }
   });
 
-  test(`${ingress}: a rerun that cannot confirm the recorded page — gone, renamed, or unreadable — stops, names the record, and sends nothing`, async () => {
+  test(`${ingress}: a rerun that cannot confirm the recorded page — gone, renamed with other code, or unreadable — stops, names the record, and sends nothing`, async () => {
     const variants = [
       ['gone', (env) => { env.server.state.projects.delete(env.made()[0]); }],
-      ['renamed', (env) => { env.server.state.projects.get(env.made()[0]).name = 'Something else'; }],
+      ['renamed with other code', (env) => { rename(env, env.made()[0]); env.server.otherWorkspaceDraft(env.made()[0], 'src/pages/page.tsx', EDITED); }],
       ['unreadable', (env) => { env.unavailable = /^GET \/uxagentprojects/; }],
     ];
     for (const [what, change] of variants) {
@@ -467,6 +469,52 @@ for (const ingress of Object.keys(INGRESSES)) {
       assert.match(second.error, /Check the environment before clearing this record\. To create a different page, give it another name/, what);
       assert.deepStrictEqual(env.writes(), [], `${what}: nothing was sent`);
     }
+  });
+
+  // Off (the name alone decides whose page it is): the rerun stops and names the record only; once that is cleared, the same command makes a second page.
+  for (const [left, fault, marked] of [['lost its answer, and no base marker,', { at: 1, kind: 'lost' }, false], ['did not publish it, and a base marker,', { at: 2, kind: 'fail' }, true]]) {
+    test(`${ingress}: a page someone renamed after a create that ${left} is named by the rerun, and keeping the name and putting it back both finish it`, async () => {
+      for (const way of ['keep', 'replace']) {
+        clearRecords();
+        const env = environment();
+        const result = await firstThenRerun(ingress, env, fault, { between: () => rename(env, env.made()[0]) });
+        const { second, file, appDir, made: [page] } = result;
+        assert.strictEqual(Boolean(result.marker), marked);
+        assertRefusedNaming({ ...result, trace: env.trace, env }, page, `${left} ${way}`);
+        assert.ok(second.error.includes(`already made page ${page} ("${THEIR_NAME}", renamed since; it was sent as "Overview")`), second.error);
+        assert.match(second.error, /it stops over the name first, and says how to keep the one the page has now and how to put "Overview" back\. /);
+        assert.strictEqual(env.trace.filter((line) => line === 'GET /uxagentprojects(#)').length, 1, 'the page is read once, as before');
+        env.trace.length = 0;
+        const stop = await follow(ingress, env, file, {}, second.error, appDir);
+        assert.deepStrictEqual([stop.ok, stop.code, env.writes()], [false, 'deployed-changed', []], JSON.stringify(stop));
+        assert.match(stop.error, /it does not hold the name that run sent/);
+        if (way === 'keep') {
+          assert.ok(stop.error.includes(`To keep that change, review it and publish page ${page} in Maker, then run node scripts/genpage.js add-to-app `), stop.error);
+          env.server.otherWorkspacePublishes(page);
+          const [place, ...more] = commandsIn(stop.error);
+          assert.deepStrictEqual(more, []);
+          assert.strictEqual((await runPrinted(env, place)).ok, true);
+        } else {
+          assert.match(stop.error, / run this same command again with --overwrite-deployed added \(/);
+          const done = await INGRESSES[ingress](env, file, { appDir, ...asked({ 'page-id': page, 'overwrite-deployed': true }) });
+          assert.strictEqual(done.ok, true, JSON.stringify(done));
+        }
+        assert.deepStrictEqual(env.made(), [page], 'one page');
+        assert.strictEqual(env.server.state.projects.get(page).name, way === 'keep' ? THEIR_NAME : 'Overview');
+        assert.ok(isLive(env, page) && placedIn(env.app.state.publishedXml, page), `${way}: the page is live, and in the app that runs`);
+        assert.deepStrictEqual(records(), [], 'and its record is gone');
+      }
+    });
+  }
+
+  test(`${ingress}: a draft someone renamed is placed as a draft, under the name it has now`, async () => {
+    clearRecords();
+    const env = environment();
+    const result = await firstThenRerun(ingress, env, { at: 1, kind: 'lost' }, { first: OPTION[ingress], rerun: OPTION[ingress], between: () => rename(env, env.made()[0]) });
+    const { second, file, made: [page] } = result;
+    assertRefusedNaming({ ...result, trace: env.trace, env }, page, 'draft');
+    assert.strictEqual((await follow(ingress, env, file, { draft: true }, second.error)).ok, true);
+    assert.deepStrictEqual([env.server.state.projects.get(page).name, placedIn(env.app.state.xml, page), placedIn(env.app.state.publishedXml, page), isLive(env, page), records()], [THEIR_NAME, true, false, false, []]);
   });
 
   test(`${ingress}: a rerun whose recorded page is read back as another page under the same title stops, names the record, and sends nothing`, async () => {

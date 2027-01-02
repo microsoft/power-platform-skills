@@ -571,10 +571,10 @@ async function deploy(context) {
     if (known.pageId && e && e.outcome === 'unknown') try {
       base.writeMarker(flags['code-file'], { ...known, recordedAt: undefined, ...(sending ? { later: withOne(known.later, sending) } : {}), settingsSent: withOne(known.settingsSent, { source: base.pageHash(checkedText), settings }) });
     } catch (w) { unrecorded = notOnRecord(w, flags, id); }
-    const changed = e && e.code === 'deployed-changed' && Array.isArray(e.differing);
+    const changed = e && (e.code === 'deployed-changed' || e.renamed) && Array.isArray(e.differing);
     const said = { flags, pageId: id, solution: joins, placing, draft, owed: Boolean(owedMarker) };
     return done(false, {
-      error: changed && e.ordinary ? changedSettings(e, { flags, pageId: id, draft }) : changed ? changedPageWays(e, { ...said, replaceable: updating || leaveUnfinished(base, flags, id, checkedText, { unfinished: placing ? 'place' : 'publish', sent: e.sent }) })
+      error: changed && e.ordinary ? changedSettings(e, { flags, pageId: id, draft }) : changed ? changedPageWays(e, { ...said, replaceable: updating || !(draft && e.renamed) && leaveUnfinished(base, flags, id, checkedText, { unfinished: placing ? 'place' : 'publish', sent: e.sent }) })
         : e && e.code === 'publish-owed' && e.outcome === 'nothing' ? publishedUnread(e, said) : (e && e.message ? e.message : String(e)) + unrecorded,
       ...(id ? { pageId: id, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}) } : {}),
       ...(e && e.outcome ? { outcome: e.outcome } : {}), ...RecoveryRefusal.factsOf(e),

@@ -148,6 +148,8 @@ function changedSettings(error, { flags, pageId, draft }) {
     + ` To take the page as it is now as the one your uploads start from, run ${keepCommand(flags, pageId)}; an upload after that, with ${leftOut(error.conflicts, flags)}, keeps ${its}, and one that gives a value writes it.`
     + ` To replace ${its}, run this same command again with --overwrite-deployed added.`;
 }
+// `error.renamed`: a create found its page under another name alone. A run that names the page cannot always write over it (a draft's publishes nothing, and another page's base marker is not
+// replaced), but with the name put back the create itself goes on. A draft is kept by placing it as one.
 function changedPageWays(error, { flags, pageId, solution, placing, replaceable, owed, draft }) {
   const views = flags['app-id'] && error.readsTables ? `, then run ${placePage(flags, pageId, ' --views-only')} for the default views of the tables it reads` : '';
   const added = [flags['page-id'] ? '' : `--page-id ${pageId}`, '--overwrite-deployed'].filter(Boolean).join(' and ');
@@ -162,8 +164,11 @@ function changedPageWays(error, { flags, pageId, solution, placing, replaceable,
   const without = [...leaveOut, ...(flags['turn-id'] ? ['turn-id'] : [])].map((flag) => `--${flag}`).join(' and ');
   const settable = (error.putBack || error.first) && error.differing.every((name) => name === 'name');
   const settle = settleTurn(settable && `in Maker, set the name to what ${error.putBack ? 'this command' : 'your last answered upload of the page'} gives, and save it`);
-  return `${error.message} To keep ${error.differing.length ? 'that change' : 'what it holds'}, review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}${keep}.${turn}`
-    + (error.turnOpen ? ` To replace it, ${settle}` : replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).` : '')
+  const drafted = draft && error.renamed;
+  const live = drafted ? `review it${placing ? `, then run ${placePage(flags, pageId, ' --draft')}` : `: page ${pageId} stays saved as a draft`}` : `review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}`;
+  return `${error.message} To keep ${error.differing.length ? 'that change' : 'what it holds'}, ${live}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}${keep}.${turn}`
+    + (error.turnOpen ? ` To replace it, ${settle}` : replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).`
+      : error.renamed ? ` To put the name back, set it in Maker to the one this command gives, save it, and run this same command again, unchanged.` : '')
     + (leaveOut.length && !error.turnOpen ? ` To keep it and still save the rest of this command's edit, review it and run this same command again without ${without}: the page is then ${draft ? 'saved' : 'published'} with the ${error.differing.join(', ')} it has now${draft ? ', and the upload that publishes it stops over that once more, for you to keep or to replace' : ''}.` : '');
 }
 

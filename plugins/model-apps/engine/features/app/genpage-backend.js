@@ -1008,8 +1008,8 @@ function createGenpageBackend(host) {
           // A send landed - this create's, or one an earlier build made under the same id - and only its answer was lost. Whose page this is, and whether it holds all of
           // what this create asks for, are decided here, never assumed: an atomic create cannot be partial, so a page that holds neither a name nor a source anyone sent under
           // the id was changed after it was made, or is somebody else's page that came to hold an id nobody else knew.
-          if (!holdsWhatWasSent(sent, page)) {
-            throw genpageError(`generative page ${who} (${id}) exists, but it is not a page any create under this id sent: ${describeDivergence(sent, page)}. It was not adopted, not sent again and not published; read the page before going on.`, { code: 'GENPAGE_CREATE_DIVERGED', outcome: 'unknown', pageId: id });
+          if (!holdsWhatWasSent(sent, page)) { // below, `renamed`: the source is this create's and the name alone is not, so the upload says how to keep it or put it back (page-upload-ways.js changedPageWays)
+            throw genpageError(`generative page ${who} (${id}) exists, but it is not a page any create under this id sent: ${describeDivergence(sent, page)}. It was not adopted, not sent again and not published; read the page before going on.`, { code: 'GENPAGE_CREATE_DIVERGED', outcome: 'unknown', pageId: id, ...(page.source === source ? { renamed: true, differing: ['name'], conflicts: ['name'], sent: { ...finishingPage().contentMarks(fields, sha256Of), runtime: compiledSent || null } } : {}) });
           }
           // A turn binds whether the binding lists are merged into the page's entries or replace them, and that holds here too: an App Spec's lists (spec-merge) are read
           // against the page's entries, so an entry keeps what the spec could not state. Without a turn id, a create plans as it always did.

@@ -16,11 +16,11 @@
 //      Every field is checked when the record is read back: a record missing one, or holding one of another type, is not acted on.
 //      The id is never handed to the create as `pageId`: a create given an id is a RESUMED one, which changes how it is sent. The record is
 //      removed once the page is placed (the navigation check then speaks for it), or when the create proved it wrote nothing.
-//   3. A record: the rerun reads the page under the recorded id, drafts included, and sends nothing. Still under this title, it is refused
-//      (`page-create-pending`) and named, with what finishes it: the same command with --page-id added, which publishes the page, places it and
+//   3. A record: the rerun reads the page under the recorded id, drafts included, and sends nothing. Still under this title, or renamed since and with
+//      the source that was sent, it is refused (`page-create-pending`) and named, with what finishes it: the same command with --page-id added, which publishes the page, places it and
 //      adds it to the solution, as asked, or for a draft the placement that publishes nothing. The base marker beside the code file is what lets that
 //      run through, and holds what it compares the page with before it writes; a first run stopped too early to write one has it written here
-//      (markUnfinished). Gone, renamed or unreadable, it stops (`page-create-unresolved`) and names the record. A rerun never sends that page itself.
+//      (markUnfinished). Gone, unreadable, or with neither its name nor its source, it stops (`page-create-unresolved`) and names the record. A rerun never sends that page itself.
 //   4. The run that places the recorded page - that one, or `genpage.js add-to-app` - removes the record (watchedBackend).
 // The navigation check runs before all of this, as it always did, so a page already placed is refused for its title first.
 const { createHash } = require('node:crypto');
@@ -103,7 +103,7 @@ function markUnfinished(codeFile, record, page, source) {
 }
 
 // What finishes the recorded page, for the refusal: every part of what this run asked for.
-function wayToFinish(flags, record, page, args) {
+function wayToFinish(flags, record, page, args, renamed) {
   const { pageId } = record;
   const solution = typeof flags.solution === 'string' && flags.solution.trim() ? flags.solution.trim() : null;
   // A draft when either run asked for one: a publish the maker did not ask for is never suggested. The same command with --page-id would publish (or, as a
@@ -116,7 +116,8 @@ function wayToFinish(flags, record, page, args) {
   if (held) {
     return `To finish that page, copy ${flags['code-file']} to a file of its own first (the base marker beside it, which has to say that this page is unfinished, ${held}) and run the same command with that file: it then says how to finish the page. `;
   }
-  return `To finish that page, run the same command again with --page-id ${pageId} added and nothing else changed: it ${does}, and stops instead of writing over a change someone made to the page since. `;
+  const next = renamed ? `it stops over the name first, and says how to keep the one the page has now and how to put ${JSON.stringify(record.name)} back` : `it ${does}, and stops instead of writing over a change someone made to the page since`;
+  return `To finish that page, run the same command again with --page-id ${pageId} added and nothing else changed: ${next}. `;
 }
 
 /**
@@ -148,14 +149,16 @@ async function recordedPageCreate(genpage, flags, args = {}, warn) {
     } catch (e) {
       throw unresolved(file, `an earlier run of this create sent page ${pageId} and did not place it, and that page could not be read (${(e && e.message) || e}).`, 'present');
     }
-    // The read must answer the page it was asked for, under the recorded title; anything else is not that page.
+    // The read must answer the page it was asked for, under the recorded title or, renamed since, with the source that was sent; anything else is not that page.
     const readId = page && typeof page.id === 'string' ? page.id.toLowerCase() : '';
-    if (!page || readId !== pageId || titleKey(page.name === undefined || page.name === null ? '' : page.name) !== title) {
+    const nameNow = page && page.name !== undefined && page.name !== null ? titleKey(page.name) : '';
+    const renamed = nameNow !== title;
+    if (!page || readId !== pageId || (renamed && !(nameNow && typeof page.source === 'string' && sha256(page.source) === record.sourceSha256))) {
       throw unresolved(file, `an earlier run of this create sent page ${pageId} and did not place it, and that page is no longer named ${JSON.stringify(record.name)}.`, 'present');
     }
-    const way = wayToFinish(flags, record, page, args);
+    const way = wayToFinish(flags, record, page, args, renamed);
     throw recoveryRefusal(
-      `nothing was sent: an earlier run of this create already made page ${pageId} (${JSON.stringify(page.name)}) and did not place it in app ${appId}'s navigation, `
+      `nothing was sent: an earlier run of this create already made page ${pageId} (${JSON.stringify(page.name)}${renamed ? `, renamed since; it was sent as ${JSON.stringify(record.name)}` : ''}) and did not place it in app ${appId}'s navigation, `
         + `so creating it again would make a second page. ${way}${checkBeforeClearing(file, 'present')}`,
       'page-create-pending',
       { existingPageId: pageId },

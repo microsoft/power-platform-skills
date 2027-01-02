@@ -1866,3 +1866,81 @@ for (const [what, more] of Object.entries({ 'a next link': { '@odata.nextLink': 
     assert.deepStrictEqual([asked, out.code, env.sent, sourceOf(env)], [1, 'deployed-changed', [], SOURCE], JSON.stringify(out));
   });
 }
+
+// A create under its turn whose page someone renamed. Off (`renamed` left out of the stop): it says to read the page and names no way on, and the --page-id the run before it printed stops the same way.
+const RENAMED = {
+  'whose answer was lost': { fault: { at: '/$batch', applied: true, then: (e) => { e.unread = (route, plain) => !plain && /^\/uxagentprojects\(/.test(route); } }, marker: false, back: 'command' },
+  'whose page was not published': { fault: { at: 'page', applied: false }, marker: true, back: 'command' },
+  'whose app was not published': { fault: { at: 'app', applied: false }, marker: true, back: 'command' },
+  'that finished': { fault: null, marker: true, back: 'maker' },
+  'whose code file is another page\'s by now': { fault: { at: 'page', applied: false }, marker: true, damage: (e) => writeMarker(e.file, { ...readMarker(e.file), pageId: DRAFT }), back: 'maker' },
+};
+for (const [what, { fault, marker, damage, back }] of Object.entries(RENAMED)) {
+  test(`a create under its turn ${what}, run again after its page was renamed: nothing is sent, and keeping the name and putting it back both end`, async () => {
+    for (const named of back === 'command' ? [false, true] : [false]) for (const way of ['keep', 'replace']) {
+      const env = world();
+      env.fault = fault && { ...fault };
+      (fault ? failed : ok)(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
+      env.unread = null;
+      const page = env.page();
+      assert.strictEqual(Boolean(readMarker(env.file)), marker);
+      if (damage) damage(env);
+      const rename = (name) => { env.server.state.projects.get(page).name = name; };
+      rename('Their name');
+      env.sent = [];
+      const run = (...more) => env.upload(...PLACED, ...TABLE, '--turn-id', TURN, ...more);
+      const out = failed(await run(...(named ? ['--page-id', page] : [])));
+      assert.deepStrictEqual([out.code, out.outcome, out.pageId, env.sent], ['GENPAGE_CREATE_DIVERGED', 'unknown', page, []], JSON.stringify(out));
+      assert.match(out.error, /it is named "Their name", and the create sent "Overview"\./);
+      if (way === 'keep') {
+        assert.ok(out.error.includes(`To keep that change, review it and publish page ${page} in Maker, then run node scripts/genpage.js add-to-app `), out.error);
+        assert.match(out.error, /That finishes the page, not the turn: this command, run again under its turn id, still stops here\./);
+        env.server.otherWorkspacePublishes(page);
+        ok(await commandMain(['add-to-app', ...commandIn(out.error, 'add-to-app')], env.deps));
+        env.sent = [];
+        assert.strictEqual(failed(await run()).code, 'GENPAGE_CREATE_DIVERGED', 'as it says');
+        assert.deepStrictEqual(env.sent, []);
+      } else if (back === 'command') {
+        assert.match(out.error, new RegExp(` run this same command again with ${named ? '' : `--page-id ${page} and `}--overwrite-deployed added and --turn-id left out \\(`));
+        assert.doesNotMatch(out.error, /To put the name back/);
+        ok(await env.upload(...PLACED, ...TABLE, '--page-id', page, '--overwrite-deployed'));
+      } else {
+        assert.doesNotMatch(out.error, /--overwrite-deployed/);
+        assert.match(out.error, / To put the name back, set it in Maker to the one this command gives, save it, and run this same command again, unchanged\.$/);
+        rename('Overview');
+        ok(await run());
+      }
+      assert.strictEqual(env.page(), page);
+      assert.strictEqual(env.server.state.projects.size, 2, 'the app\'s own page and this one');
+      assert.strictEqual(env.server.state.projects.get(page).name, way === 'keep' ? 'Their name' : 'Overview');
+      assert.ok(env.app.state.publishedXml.includes(page) && env.server.publishedPages.has(page), 'the page is live, and in the app that runs');
+    }
+  });
+}
+test('a draft created under its turn and renamed since is kept by placing it as a draft, or goes on with its name put back; nothing is published', async () => {
+  for (const way of ['keep', 'replace']) {
+    const env = world();
+    env.fault = { at: '/$batch', applied: true, then: (e) => { e.unread = (route, plain) => !plain && /^\/uxagentprojects\(/.test(route); } };
+    const run = () => env.upload(...PLACED, '--draft', '--turn-id', TURN);
+    failed(await run());
+    env.unread = null;
+    const page = env.page();
+    env.server.state.projects.get(page).name = 'Their name';
+    env.sent = [];
+    const out = failed(await run());
+    assert.deepStrictEqual([out.code, env.sent, readMarker(env.file)], ['GENPAGE_CREATE_DIVERGED', [], null], JSON.stringify(out));
+    assert.doesNotMatch(out.error, /publish page|--overwrite-deployed/);
+    if (way === 'keep') ok(await commandMain(['add-to-app', ...commandIn(out.error, 'add-to-app')], env.deps));
+    else { env.server.state.projects.get(page).name = 'Overview'; ok(await run()); }
+    assert.ok(env.app.state.xml.includes(page) && !env.app.state.publishedXml.includes(page) && !env.server.publishedPages.has(page), `${way}: ${env.sent}`);
+  }
+});
+test('a create under its turn whose page has another name and other code names no way to write over it', async () => {
+  const env = world();
+  env.fault = { at: 'page', applied: false };
+  failed(await env.upload(...PLACED, '--turn-id', TURN));
+  env.server.state.projects.get(env.page()).name = 'Their name';
+  env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
+  const out = failed(await env.upload(...PLACED, '--turn-id', TURN));
+  assert.match(out.error, /its source is not the one that was sent\..*; read the page before going on\.$/);
+});

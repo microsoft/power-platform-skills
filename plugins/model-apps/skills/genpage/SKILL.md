@@ -1181,7 +1181,8 @@ again; never drop `--add-to-sitemap` to get past it.
 or lost its answer, before its page reached the app's navigation is refused, nothing written, with
 `"code": "page-create-pending"`; `existingPageId` is the page that run made. Do what the message says — the same command
 with `--page-id` added, which publishes and places the page and adds it to the solution, or for a draft the command it
-gives — never create it again. `"code": "page-create-unresolved"` means that page could not be
+gives — never create it again. When someone renamed that page, that run stops once more and names two ways: keep the name
+it has now, or put this one back. Ask the user which. `"code": "page-create-unresolved"` means that page could not be
 confirmed: nothing was written; show the user the message, which names the record this machine keeps of that run (or
 the path where it is expected, when the record could not be confirmed), and let them check the environment before
 clearing it. A different page needs another name.

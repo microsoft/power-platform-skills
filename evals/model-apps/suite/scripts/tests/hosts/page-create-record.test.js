@@ -170,7 +170,8 @@ test('a rerun that cannot confirm the page stops and names the record it read; o
     const { outcome } = await failedCreate(refusal);
     assert.deepEqual([outcome.code, outcome.outcome, outcome.record, 'existingPageId' in outcome], ['page-create-unresolved', 'nothing', file, false], 'the upload names the record');
   };
-  g.pages.get(MINTED[0]).name = 'Something else';
+  // Renamed alone, it is still the page that was sent (genpage-upload-rerun.test.js follows it to its end); with other code too, it is not known to be.
+  Object.assign(g.pages.get(MINTED[0]), { name: 'Something else', source: 'other code' });
   await stopsWith('present', /is no longer named "Account Metrics"/);
   g.pages.delete(MINTED[0]);
   await stopsWith('present', /could not be read \(page \S+ was not found\)/);
