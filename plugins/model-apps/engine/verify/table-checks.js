@@ -31,10 +31,10 @@ async function readOrNull(read) {
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerEntities(ctx) {
-  const { spec, read, plan } = ctx;
+  const { spec, read, plan, opts } = ctx;
 
   // Entities + their declared columns.
-  plan.each(spec.entities || [], async ({ add, unverified }, entities) => {
+  plan.each(spec.entities || [], async ({ add, unverified, checks }, entities) => {
   for (const e of entities) {
     const logical = e.schemaName.toLowerCase();
     const tbl = await read.findTable(logical);
@@ -86,7 +86,13 @@ function registerEntities(ctx) {
       }
       if (Array.isArray(e.alternateKeys) && e.alternateKeys.length && typeof read.alternateKeys === 'function') {
         const answer = await answerOf(() => read.alternateKeys(logical));
-        for (const c of alternateKeyChecks(e, answer)) add('alternate-key', c.name, c.present, c.detail);
+        for (const c of alternateKeyChecks(e, answer)) {
+          if (c.undecided) unverified.push(`alternate-key:${c.name} (${c.undecided})`);
+          // The verify a build ends with does not fail on it: the index may have failed long ago, and the build neither caused that nor repairs it,
+          // so every build of the app would end red and drop its changed-only record. The build says it as a warning; the verify command fails.
+          else if (c.indexFailed && opts.insideBuild) checks.push({ kind: 'alternate-key', name: c.name, present: true, detail: '', warning: c.detail });
+          else add('alternate-key', c.name, c.present, c.detail);
+        }
       }
       // Date behaviours and table flags, each declared one held to a fresh read of what is deployed. Reader-gated, and read once for the
       // table only when it declares one - a spec that declares neither sends no request for them. What the read cannot state is

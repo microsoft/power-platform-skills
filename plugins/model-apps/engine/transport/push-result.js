@@ -247,10 +247,12 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   // scope was handed off, and `unknown` otherwise (an unmarked one included) - so it claims nothing the SDK's `unknown` did not.
   // The engine's CLIENT_VERB_MISSING is not among them (see REFUSED_BEFORE_SEND): it is the cause of the PUSH_OUTCOME_UNKNOWN, and a
   // write the push made before it stays named by the push facts (`knownEffects`), as on every result.
-  // Of an app, what to do next is said by who pushed it: a build finishes or updates it when it is run again (build/build-halts.js nameWhatRerunNeeds).
+  // Of an app, what to do next is said by who pushed it: a build finishes or updates it when it is run again (build/build-halts.js nameWhatRerunNeeds). A form or a
+  // view the next build reads back itself (build/writer/run-save-conflicts.js).
+  const READ_BACK = { __proto__: null, app: '', form: '. Run the same command again: it reads the form first', view: '. Run the same command again: it reads the view first' };
   function outcomeUnknown(result) {
     if (typeof core.SdkError === 'function' && result.error instanceof core.SdkError && REFUSED_BEFORE_SEND.has(codeOf(result.error))) return withFacts(result.error, result, { final: true });
-    const error = sdkError('PUSH_OUTCOME_UNKNOWN', `push ${result.type} ${result.id}: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again${result.type === 'app' ? '' : `: fetch the ${result.type} and reconcile it before the next push`}.`);
+    const error = sdkError('PUSH_OUTCOME_UNKNOWN', `push ${result.type} ${result.id}: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again${READ_BACK[result.type] ?? `: fetch the ${result.type} and reconcile it before the next push`}.`);
     hidden(error, 'cause', result.error);
     hidden(error, 'transient', false);
     attach(error, 'pushFacts', factsOf(result));

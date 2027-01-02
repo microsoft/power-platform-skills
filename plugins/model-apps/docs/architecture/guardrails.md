@@ -11,16 +11,16 @@ command below is relative to that folder, and the paths it measures (`engine/`, 
 
 ```bash
 cd evals/model-apps/suite
-node --test scripts/tests/architecture-ratchets.test.js     # the ratchets on the real tree
-node --test scripts/tests/architecture-checker.test.js      # fixtures proving each ratchet bites
-node --test scripts/tests/architecture-engine-layers.test.js
-node --test scripts/tests/architecture-engine-graph.test.js  # the engine folder graph
-node --test scripts/tests/architecture-leaf-aliases.test.js # fixtures for the leaf-alias ratchet
-node --test scripts/tests/architecture-docs.test.js         # current-structure.md matches the code
-node --test scripts/tests/bare-context.test.js
-node --test scripts/tests/read-closure.test.js              # what app.read still runs outside engine/
-node --test scripts/tests/op-closure.test.js                # the same, for each other engine operation
-node --test scripts/tests/test-stamps.test.js               # every test file is stamped; test-map.md matches
+node --test scripts/tests/architecture/architecture-ratchets.test.js     # the ratchets on the real tree
+node --test scripts/tests/architecture/architecture-checker.test.js      # fixtures proving each ratchet bites
+node --test scripts/tests/architecture/architecture-engine-layers.test.js
+node --test scripts/tests/architecture/architecture-engine-graph.test.js  # the engine folder graph
+node --test scripts/tests/architecture/architecture-leaf-aliases.test.js # fixtures for the leaf-alias ratchet
+node --test scripts/tests/architecture/architecture-docs.test.js         # current-structure.md matches the code
+node --test scripts/tests/hosts/bare-context.test.js
+node --test scripts/tests/architecture/read-closure.test.js              # what app.read still runs outside engine/
+node --test scripts/tests/architecture/op-closure.test.js                # the same, for each other engine operation
+node --test scripts/tests/architecture/test-stamps.test.js               # every test file is stamped; test-map.md matches
 ```
 
 ## How a ratchet works
@@ -144,7 +144,7 @@ they need is declared too: the engine services (`services`, `conditionalServices
 running plugin's version), refused by name as `SERVICE_UNAVAILABLE` at admission when the host did not give one, and
 the views run() is handed (`uses`, `tokens`), so a run gets a frozen context of exactly those, and only a run whose
 tokens go to a port its input needs reads the token source, the identity or the redactor.
-A native operation (`native: true`, today `app.read` and `app.teardown.plan`) is handed no port at all: it declares the views it may call
+A native operation (`native: true`, today `app.read`, `app.teardown.plan` and a hosted engine's `data.plan`) is handed no port at all: it declares the views it may call
 (`views: [...]`, each one of the catalogue in `engine/contract/native-views.js`, checked by the registry when it loads the operation's descriptor: at the first ask for the operation, and for every operation by `operations-catalog.js --check`), and
 the engine hands it frozen groups holding only those members. Its crossings are its declared views, in the baseline's
 own `declared` group (`<operation file> <view>`, counted once however often it is called), and not counted again among
@@ -353,11 +353,11 @@ before any operation that judges URLs is routed to it. Neither module has a
 path under `scripts/lib/`: both were made here, so there is no older path to keep working. A composition module that does move
 here from `scripts/lib/` may leave a leaf alias at its old path (recorded like the engine's aliases above). Such an alias is part of the ring, so a caller outside it that requires the
 old path is reported there, and an alias that gains code of its own is reported at its own require.
-`scripts/tests/host-node-conformance.test.js` holds the adapters to the engine's port conformance cases.
+`scripts/tests/hosts/host-node-conformance.test.js` holds the adapters to the engine's port conformance cases.
 Two more adapters there each serve the command line in one place, and no build: `storage` (made by `scripts/host/node-command-run.js` for the download's read and the teardown preview; the SDK's workspace storage in temporary folders that
 are made strictly and recorded, a session ended through the SDK's own drain, and a text budget that is never below
-what is on the disk; `scripts/tests/host-node-storage.test.js`) and `sources` (the download reads the earlier `app-spec.json` of its output folder through it; an immutable capture of an app's source folder, read with
-each entry's identity checked from the granted folder down; `scripts/tests/host-node-sources.test.js` runs the
+what is on the disk; `scripts/tests/hosts/host-node-storage.test.js`) and `sources` (the download reads the earlier `app-spec.json` of its output folder through it; an immutable capture of an app's source folder, read with
+each entry's identity checked from the granted folder down; `scripts/tests/hosts/host-node-sources.test.js` runs the
 sources conformance cases on a real folder and the cases they cannot reach: links, junctions, hard links, short and
 wrongly cased names, entries swapped between their listing and their read, and a process swapping a folder in a loop).
 Its header states what it does not show: confinement beneath the granted folder on any platform (Linux opens through
@@ -370,19 +370,19 @@ no handle on the folder, so a folder deleted and made again under a reused inode
 writers write without a lock of their own (`scripts/host/node/records-unguarded.js`): the distrust markers, the
 page-ownership records, the published-pages record and `last-applied.json`. A page record is written only under the live
 app or pages lease its row names, lent by the same records instance, as today's callers write it inside those leases; the
-baseline under none, as a download writes it. It does not give compare-and-swap or hosting. `scripts/tests/host-node-records.test.js` runs the records conformance cases on a real
-folder and the name map, case, long-path and read-only cases. `scripts/tests/host-node-records-parity.test.js` compares each
+baseline under none, as a download writes it. It does not give compare-and-swap or hosting. `scripts/tests/hosts/host-node-records.test.js` runs the records conformance cases on a real
+folder and the name map, case, long-path and read-only cases. `scripts/tests/hosts/host-node-records-parity.test.js` compares each
 write with today's module in two folders, step by step, the locks held and the folder after. It also runs the two modules
 on one folder at once, in this process and from another, and kills a write after each of its steps.
-`scripts/tests/host-node-records-families.test.js` does the same, without the kills or a second process, for the record
+`scripts/tests/hosts/host-node-records-families.test.js` does the same, without the kills or a second process, for the record
 kinds written whole under their own lease;
-`scripts/tests/host-node-records-teardown.test.js` for a teardown's release when another teardown is live or the
+`scripts/tests/hosts/host-node-records-teardown.test.js` for a teardown's release when another teardown is live or the
 teardown failed (its id dropped, the snapshot tombstoned again, its generation rotated);
-`scripts/tests/host-node-records-quarantine.test.js` for the configuration quarantine (`scripts/host/node/records-install.js`
-installs an exclusively created record under its name); and `scripts/tests/host-node-records-pages.test.js` for the page
+`scripts/tests/hosts/host-node-records-quarantine.test.js` for the configuration quarantine (`scripts/host/node/records-install.js`
+installs an exclusively created record under its name); and `scripts/tests/hosts/host-node-records-pages.test.js` for the page
 records under today's build and pages leases, and for those leases alone, whose lock files the adapter takes as today does.
 The in-memory host and this adapter run one records conformance suite, the page kinds included.
-`scripts/tests/host-node-compose.test.js` composes every adapter here as the engine composes a host: each passes its
+`scripts/tests/hosts/host-node-compose.test.js` composes every adapter here as the engine composes a host: each passes its
 checker, the ports with no Node adapter yet (the SDK, the compiler, the authority, staging, the grant and the sinks) and
 each operation's unmet needs are named and may only shrink, the default unguarded grant (every page action the namespace
 names) is pinned — the needs name record families, not grant actions, so a switched writer shows the grant it uses — and
@@ -401,7 +401,7 @@ second name of a quarantine file is refused as unsafe where today removes it.
 `scripts/host/node-transport.js` is the one composition of the `http` adapter for the command line's Dataverse
 requests: `nodeTransport(envUrl)` returns `{ request }`, the adapter under `engine/transport/legacy-request.js`,
 which an entry script hands to `createAzHttpClient` or `dataverseRequest` in one line. That is how the host's
-modules get the socket without requiring the adapter. `scripts/tests/transport-wire-parity.test.js` holds what it puts on
+modules get the socket without requiring the adapter. `scripts/tests/hosts/transport-wire-parity.test.js` holds what it puts on
 the wire against the older helper (`makeRequest` in `scripts/host/dataverse-auth.js`), byte for byte, with the two
 listed differences in a body's framing (a body is always length-framed; a caller's `Content-Length` is written after its
 other headers), and what it reads from an answer, which is what the older helper read: an answer's first 1000 header
@@ -418,12 +418,12 @@ outlasts the idle limit times out and a final answer that arrives before the bod
 idle limit is handed to Node as given; and a protocol switch (a `101` with `Upgrade`), or an end Node reports by `close`
 alone, leaves the request waiting as it did. The port settles such a request and gives back its bytes and its cancel
 subscription first, and the composition keeps the caller waiting outside the port, so the next request on the same
-transport goes out. `scripts/tests/transport-retry-matrix.test.js` holds each write's sends and ending against the older
+transport goes out. `scripts/tests/hosts/transport-retry-matrix.test.js` holds each write's sends and ending against the older
 helper in all three retry loops, idle failures included. Every request sent through one composition shares one deadline,
 one no clock reaches (it arms no timer, so it ends nothing the older helper did not), and one cancellation.
 
 The run's own transport (`engine/transport/run-transport.js`), as `app.read` composes it, is held against this composition
-in `scripts/tests/run-transport-node-parity.test.js`: the same answers from a loopback socket, sent through both, give the
+in `scripts/tests/hosts/run-transport-node-parity.test.js`: the same answers from a loopback socket, sent through both, give the
 same answers, waits, sends and token failure, except for a named list of differences, each pinned on both sides — the run's
 one throttle budget, its HTTP date reader, a repeated singleton header and more header lines than the hosted answer limits
 allow (each read as an answer it cannot read), the invocation's `maxResponseBytes`, a reset read not sent again (the port is
@@ -438,7 +438,7 @@ silently) is not the reading's: it is the download session's gated setting, `thr
 profile (`SESSION_SETTINGS` in `engine/transport/read-policy.js`, the one table of how each operation's sessions retry and
 wait; a hosted `app.read` keeps the run's budget). With them the command line has
 none of these differences: the parity test holds the local composition to the older helper with no exception, and
-`scripts/tests/download-retry-parity.test.js` holds the download itself to the older read for a reset once and every time, a
+`scripts/tests/download/download-retry-parity.test.js` holds the download itself to the older read for a reset once and every time, a
 429 with `Retry-After` in seconds and as a date, a 503 once, and a timeout once and every time. Every resend still passes the
 session's hand-off check (`engine/tests/run-transport-reading.test.js`). A reading is the local profile's only: a hosted
 invocation that brings one is refused (`engine/native-views.js`).
@@ -447,7 +447,7 @@ The places that still send on the older helper are the **builtin-socket** ratche
 (`architecture-baselines/builtin-socket.json`): each `<file> -> <name>` site in `scripts/` or `hooks/` that calls
 `makeRequest`, or calls `dataverseRequest` (or a reader that defaults to it) without handing it a socket, with a
 `why` for each. No tolerance, and `--lower` records nothing new; a site without a `why`, or a `why` with no site,
-fails. `scripts/tests/transport-entry-socket.test.js` holds that every entry script a recorded run drives (the
+fails. `scripts/tests/hosts/transport-entry-socket.test.js` holds that every entry script a recorded run drives (the
 script-output recordings and the lifecycle trails) composes the Node socket itself, and runs each one's recorded cases
 under a dispatch spy (`scripts/tests/helpers/socket-spy-preload.js`) that names the socket every request leaves on,
 so a run's own Dataverse requests go out on one socket. `dataverse-request.js` sends its one request on the older
@@ -486,7 +486,7 @@ it is read and keeps it for that set. To add a key:
    what it needs goes in `GIVEN` instead (made in the `nodePorts` call, so an unusable option is refused there). A key
    whose adapter would grow the factory's closure (`scratch` reaches `child_process`) is not composed: its bindings
    require the key module.
-3. Run `scripts/tests/architecture-ratchets.test.js`: a key module is a file of the import graph like any other, so a
+3. Run `scripts/tests/architecture/architecture-ratchets.test.js`: a key module is a file of the import graph like any other, so a
    Node built-in it requires shows in the `import-graph` baseline, which is raised by hand (see "How a ratchet works").
 
 Nothing else of `scripts/host/node/` goes into `ports.js`: `architecture-engine-layers.test.js` fails when the factory
@@ -574,7 +574,7 @@ tolerates but JavaScript does not (a type annotation) is refused with its file a
     event that arrives late fails the check, and so does a change to the global object or its prototype that is
     still present when the drain compares them with their state after setup (one made and undone in between is not
     seen).
-- **The read in check (a)'s realm** (`scripts/tests/strict-read-model-app.test.js`): `readModelApp`'s bundle runs over
+- **The read in check (a)'s realm** (`scripts/tests/download/strict-read-model-app.test.js`): `readModelApp`'s bundle runs over
   the recorded downloads — the lifecycle's and the theme family's, each first replayed from its stored schedule and
   required to give its recorded trace. Its SDK, page client, earlier-spec readers and theme port are fakes that answer
   only with what the command line's read was answered (`scripts/tests/helpers/read-recording.js`); a request with no
@@ -621,7 +621,7 @@ tolerates but JavaScript does not (a type annotation) is refused with its file a
   release, and no sleep is taken. A theme family captures through its theme reads port; a write family is refused before anything opens. A planted
   read the test did not expect fails the judge.
 
-  The registered app.read runs there end to end (`scripts/tests/strict-app-read.test.js`). The engine bundle's
+  The registered app.read runs there end to end (`scripts/tests/download/strict-app-read.test.js`). The engine bundle's
   `createEngine(…).run({ op: 'app.read' })` runs over the real core, the real gate and the real page parser. It is
   answered from a recording of the command line's own download, through one global order:
   - every request the command line sent is sent, in the same order, and no other;
@@ -748,7 +748,7 @@ A read session is read-only by construction:
   TARGET such a read sends is refused by the session's admission below, which is the guarantee: it judges the requests
   a session sends, not the source syntax that built them, so the form itself is not refused. An unlisted target (an unbound function such as `WhoAmI`), `$batch`, a method-override
   header, another API version and a body are refused before the send (`READ_ONLY_SESSION_WRITE_REFUSED`);
-  `scripts/tests/read-policy-download-wire.test.js` admits every request of the recorded download exactly as it leaves
+  `scripts/tests/download/read-policy-download-wire.test.js` admits every request of the recorded download exactly as it leaves
   the client.
 - The list is a boundary on WHAT KIND of request leaves a read session — a read, of a target a read of a model-driven
   app needs — not on WHICH DATA it may return. A listed entity set can be read whole, and an `$expand` reaches whatever
@@ -759,7 +759,7 @@ A read session is read-only by construction:
   the data itself; the read policy is not a data-access list and does not do that for it.
 - The SDK is made over a checked transport (`engine/transport/read-only-session.js`) that applies the same policy
   to the caller's request, and the operation holds a frozen facade with exactly `READ_MODEL_APP_SURFACE`.
-  `scripts/tests/read-only-surface.test.js` holds that surface to what `readModelApp` uses. A read answers an
+  `scripts/tests/gates/read-only-surface.test.js` holds that surface to what `readModelApp` uses. A read answers an
   owned copy of plain data and a failure an error made by the facade (a synchronous failure, `apiUrl`'s included,
   too), so the SDK, its client and its transport are never reachable from the facade. Nothing the SDK answers is
   assimilated as a promise: only a native promise is waited on, and the copy is made before the facade's promise
@@ -783,23 +783,23 @@ A read session is read-only by construction:
   wins — over a later cancel, and over leaks and release failures found as the sessions close (they stay reported in
   their lists); a refusal raised once the run was cancelled is the cancel's own consequence (the cancel revoked every
   session and scope), so a cancelled run with no earlier fault stays cancelled
-  (`scripts/tests/app-read-first-fault.test.js`). A faulted session fails the run with that fault, named as `details.faultCode` from a closed list under safe
+  (`scripts/tests/download/app-read-first-fault.test.js`). A faulted session fails the run with that fault, named as `details.faultCode` from a closed list under safe
   diagnostics too (`SESSION_FAULT_CODES` in `engine/errors.js`). The fault is asked where effects happen: in the turn of
   the staging commit itself, after every write and read settled and immediately before the port is asked to commit
   (`engine/read/staging-publish.js`), so a refusal latched while publish waits leaves nothing visible; and again at the
   run's final settlement once the operation returned (`engine/create-with-profile.js`), so a refusal after an
   acknowledged commit fails the run with the publication's facts (`outcome: 'unknown'`, `error.publication`) — never a
-  success, never "changed nothing" (`scripts/tests/app-read-fault-commit.test.js`). A link a call was handed and never followed, or a follow claimed and
+  success, never "changed nothing" (`scripts/tests/download/app-read-fault-commit.test.js`). A link a call was handed and never followed, or a follow claimed and
   never answered, is a fault at settlement too (`READ_CONTINUATION_UNFINISHED`, raised by the session root as the
   root's fault, so a producer that goes on past the failed session still cannot publish). A claim is settled once its
   request was ANSWERED, whatever the answer says. A server or transport failure (an HTTP 4xx or 5xx, a reset) is not an engine fault: the operation
-  does what the command line does with it (`scripts/tests/app-read-server-failure.test.js`), and so is what an answer
+  does what the command line does with it (`scripts/tests/download/app-read-server-failure.test.js`), and so is what an answer
   SAYS (a theme answer naming another app, a settings link out of its collection, a page with no `value`, a page
   linking to itself): a judgment of content is the reader's, as on the command line, which records the theme as lossy
-  with the same answer (`scripts/tests/app-read-fault-sink.test.js`, which also refuses a stale theme transport the SDK
+  with the same answer (`scripts/tests/download/app-read-fault-sink.test.js`, which also refuses a stale theme transport the SDK
   swallowed). A repeated link a pager detects itself, before it sends, and a link to another origin the SDK refuses
   before it sends, are the pager's own failures, not refusals; each anomaly sends, warns and publishes what the command
-  line does with the same answers (`scripts/tests/app-read-chain-settlement.test.js`).
+  line does with the same answers (`scripts/tests/download/app-read-chain-settlement.test.js`).
 - The strict proof (`engine/tests/strict-sessions.test.js`) sends a real PATCH at each of the two fences with the
   other removed; each refuses it on its own.
 
@@ -819,7 +819,7 @@ with it: the published lookup's, or — for a draft, whose published lookup has 
 binds nothing and refuses nothing (the draft contract); any later reply naming another unique name for the same id refuses
 the read as `APP_IDENTITY_CHANGED` before the app's inventory, manifest or pages are read, so the page manifest, the spec and
 the baseline all name the bound app. Pinned by `engine/tests/app-read-op.test.js` and, on the composed path,
-`scripts/tests/app-read-identity.test.js`.
+`scripts/tests/download/app-read-identity.test.js`.
 
 The second is `app.teardown.plan` (`engine/operations/app-teardown-plan.js`), the preview of what a teardown would remove.
 Each native operation is handed its own row of `NATIVE_RUNS` (`engine/native-views.js`): the views it may be offered, its
@@ -848,7 +848,7 @@ command line every one of these refusals — too many names, too many enumerated
 workspace folder (`recordFolder`, its base name only) and says what to do. Its reads have a read policy of their own (`engine/transport/teardown-read-shapes.js`, never
 app.read's): a bodyless GET on the pinned origin under `/api/data/v9.0/` to a target in a closed list of entity sets and named
 functions, with the command line's headers; query options are named from a closed list but their values are not pinned, and
-`$batch`, navigation, `$value` and method tunnelling are refused. The list is derived — `scripts/tests/teardown-plan-read-inventory.test.js`
+`$batch`, navigation, `$value` and method tunnelling are refused. The list is derived — `scripts/tests/teardown/teardown-plan-read-inventory.test.js`
 walks the code the preview reaches and places every send it meets: a target, a computed one listed by hand with what it can
 request, or a failure (an absolute URL, a write, a value the walk cannot trace to a path, a forward it does not know); it fails
 when the list lacks a target or holds one nothing requests. The SDK members the preview's facade offers are held to what that
@@ -861,27 +861,27 @@ Retry-After capped at a minute a wait, no run budget, nothing announced (`thrott
 every profile, `SESSION_SETTINGS` in `engine/transport/read-policy.js`) — and a read the client stopped retrying is handed back with its status, the client's two
 marks on its body left out of the copy (`answerMarks`), so the preview fails as the command line's does rather than the run.
 Pinned against the command line's attempts and waits by
-`scripts/tests/teardown-plan-retry.test.js`, with one declared difference for a run with no host reading: a Retry-After date
+`scripts/tests/teardown/teardown-plan-retry.test.js`, with one declared difference for a run with no host reading: a Retry-After date
 without its weekday, which the command line's `Date.parse` reads and such a run's transport reads as no date (it waits its own
 backoff). The command line's own run hands in its socket's reading (`scripts/host/node-command-run.js` `SOCKET_READING`) and reads
 every date form as `Date.parse` does — a two-digit year pivoted, an asctime date in the host's local time, a date without its
 weekday read — pinned on the spawned command line, each date with a clock frozen 20 s before it (both sides of the two-digit-year
 pivot: 49 read as 2049 and 50 as 1950, each waiting its 20 s, with a 2050 clock showing 50 is still read as the past) in a time
 zone that is not UTC, so the exact wait is compared rather than the minute's cap, by
-`scripts/tests/teardown-plan-command-pairs.test.js`. `hosting` does not offer it yet (its profile cell is off), and it is refused
-there before any port is called. Pinned by `scripts/tests/teardown-plan-native-differential.test.js` (the command line's recorded
-plan, case by case, through the registered operation), `scripts/tests/teardown-plan-engine.test.js` (the workspace evidence the
+`scripts/tests/teardown/teardown-plan-command-pairs.test.js`. `hosting` does not offer it yet (its profile cell is off), and it is refused
+there before any port is called. Pinned by `scripts/tests/teardown/teardown-plan-native-differential.test.js` (the command line's recorded
+plan, case by case, through the registered operation), `scripts/tests/teardown/teardown-plan-engine.test.js` (the workspace evidence the
 plan reads: a workspace never made, retired, denied and released records, name spellings),
-`scripts/tests/teardown-plan-command-records.test.js` (where it answers otherwise than the command line on the same folder: bytes
-that are not UTF-8, the folder's enumeration order, a record rewritten between its listing and its read), `scripts/tests/teardown-plan-admission.test.js` (the views, the scratch and the
-records view's lifetime), `scripts/tests/teardown-plan-bounds.test.js` (each side of each bound of the evidence) and
-`scripts/tests/teardown-plan-effects.test.js` (no write request, no staging or storage call, and no file-system mutation, TEMP
+`scripts/tests/teardown/teardown-plan-command-records.test.js` (where it answers otherwise than the command line on the same folder: bytes
+that are not UTF-8, the folder's enumeration order, a record rewritten between its listing and its read), `scripts/tests/teardown/teardown-plan-admission.test.js` (the views, the scratch and the
+records view's lifetime), `scripts/tests/teardown/teardown-plan-bounds.test.js` (each side of each bound of the evidence) and
+`scripts/tests/teardown/teardown-plan-effects.test.js` (no write request, no staging or storage call, and no file-system mutation, TEMP
 included, attempted through the `node:fs` entries its preload wraps — on the plan and on the failure paths it runs — in a process
 whose file-system trap is armed before its first module loads and logs until the preload's own exit listener, the first; a public
 `node:fs` mutator the preload does not wrap, such as `mkdtempDisposable`, is not trapped. Each guard has a planted control; the
 records port's is structural — the port the engine is handed offers only `list` and `read` — and its control hands one more
 method. The host's own log sees a forbidden send made past the engine's port, not how many times an allowed GET was sent);
-`scripts/tests/strict-teardown-plan.test.js` runs it in the strict realm over the real SDK, in the command line's global order.
+`scripts/tests/teardown/strict-teardown-plan.test.js` runs it in the strict realm over the real SDK, in the command line's global order.
 
 The teardown command line's PLAN mode (`scripts/teardown-model-app.js` without `--apply`) runs this operation through
 `scripts/host/app-teardown-plan.js`, composed of the download's Node pieces (`scripts/host/node-command-run.js`: one token memo per
@@ -897,8 +897,8 @@ digits (`9oops` as 9, `not-a-version` as 0) is handed to the engine as those dig
 The download validates its spec the same way as it did before it moved onto the engine (the engine is handed the version as the
 contract compares it, an unknown one as one that meets no floor the download writes, and a refusal is worded with the version as it
 stands, `enginePluginVersion` and `ownVersionWords`): its old/new records are the download oracle's `version-*` cases, recorded from
-the last release before that move. The spawned old/new pairs (`scripts/tests/teardown-plan-command-pairs.test.js`, and
-`scripts/tests/teardown-plan-command-records.test.js` where the page-ownership records differ) pin every declared difference from
+the last release before that move. The spawned old/new pairs (`scripts/tests/teardown/teardown-plan-command-pairs.test.js`, and
+`scripts/tests/teardown/teardown-plan-command-records.test.js` where the page-ownership records differ) pin every declared difference from
 the older plan:
 - the signed-in account changing mid-run — also after or between tokens that name no principal, and with a blank app unique
   name — stops the preview (the older plan went on as the other account);
@@ -930,7 +930,7 @@ the older plan:
 - a receipt, correctly named, whose environment fingerprint is a list holding the fingerprint is refused as malformed (the older
   plan passed over it as another environment's);
 - a continuation link into another table of the same environment is refused before it is sent (the older plan followed it).
-`scripts/tests/teardown-plan-oracle.test.js` holds the older plan to the immutable recorded cases and the command
+`scripts/tests/teardown/teardown-plan-oracle.test.js` holds the older plan to the immutable recorded cases and the command
 line to each case's approved record (`<case>.approved.json`).
 
 A cancellation owns every effect of the run. The views ask the cancel signal before each effect they start and again after
@@ -943,7 +943,7 @@ commit leaves the publication `none`. The publication tracks every write and rea
 only once all of them have settled, on an abort and on a write past the bounds alike, so a host is never told to discard a
 session while a call of it is in flight. That wait has no clock of its own: a call the host never settles is bounded by the
 run's deadline. Pinned at the real boundaries by `engine/tests/app-read-op.test.js` (snapshot, staging open),
-`scripts/tests/app-read-cancel.test.js` (a page file staged, a staged file read back, the parser loaded, and a cancel
+`scripts/tests/download/app-read-cancel.test.js` (a page file staged, a staged file read back, the parser loaded, and a cancel
 landing between each staging view's check and its write, read or commit — a whole recorded read on the composed path) and
 `engine/tests/staging-publish.test.js` (a held write and read before an abort).
 
@@ -951,14 +951,14 @@ The last read of a staged page is as confined as the first. The Node staging por
 bytes it wrote for each page, and both its read-back and the read the commit publishes from re-check the file: a plain,
 single-name file under the session's folder, with one link, of exactly that size and that hash. A staged file replaced by a
 hard link, or rewritten in place, before the commit is refused (`UNSAFE_OUTPUT`) and the page tree is not touched. Pinned by
-`scripts/tests/host-node-staging.test.js`. A token a SUCCESSFUL service reply echoes inside data the read publishes (the
+`scripts/tests/hosts/host-node-staging.test.js`. A token a SUCCESSFUL service reply echoes inside data the read publishes (the
 app's description, a page's source) is that reply's data — the transport scrubs only an answer that is not a success — so the
 published files are masked exactly as today's writers mask them: `writeFileSafe` and `writeFileAtomic` take every token the
 process noted out of what they write (`host/output-redaction.js`), the Node host's tokens port notes the token it obtains
 (`host/node/engine-node-tokens.js`), and the Node staging port holds a page's last read to the masked bytes it put on disk. The
 command line and the registered read over the Node host's token source and staging leave the same spec, `page.tsx` and
 baseline bytes (the echo as `Bearer <token>`), and the safe answer, the warning hook and the host's events stay free of the
-token: `scripts/tests/app-read-masking.test.js`. The masking is the HOST's: a host that publishes without the same masking
+token: `scripts/tests/download/app-read-masking.test.js`. The masking is the HOST's: a host that publishes without the same masking
 must refuse such output instead.
 
 What a publication did survives the settlement. The run's staging publication is evidence the invocation owns
@@ -967,7 +967,7 @@ answer of the run is settled with it (`withPublication`): the operation's own fa
 result refused as not plain data, an identity change, and the fixed fallback envelope. None of them says the run changed
 nothing, and each carries the facts as `error.publication` (`{ state, confirmed?, unknown?, baseline? }`). A commit that
 stopped part-way keeps the outcome `unknown`, because the failed step's effect is not known, and names its confirmed prefix and
-that step. Pinned by `scripts/tests/app-read-settlement.test.js`, a whole recorded read on the composed path with one fault
+that step. Pinned by `scripts/tests/download/app-read-settlement.test.js`, a whole recorded read on the composed path with one fault
 injected after the publish, under safe and full diagnostics. A success is held to the same evidence and is read once: the
 operation's answer is copied into an owned plain value (own data properties only; an accessor, a Proxy that is not plain data, a
 class instance or a cycle is refused), that copy is checked and that copy is delivered, so no getter or trap can answer the
@@ -975,7 +975,7 @@ delivery differently from the check (`ownedSuccess` in `engine/native-views.js`)
 what the commit did: `none` after an acknowledged commit, `published` for a commit never made, or `none` beside any other member
 (a `baseline`, `dispatched`) is settled as `OPERATION_FAILED` with the facts (outcome `unknown` after a commit, `nothing`
 without one). The delivered publication is rebuilt from the evidence, exactly `{ state: 'none' }` without a commit:
-`scripts/tests/app-read-publication.test.js`.
+`scripts/tests/download/app-read-publication.test.js`.
 
 The command line's download runs through it (`scripts/host/app-read-download.js` composes the Node host's ports for one
 invocation; `scripts/host/request-http.js` is the port over a caller's own transport). `--include-managed
@@ -983,19 +983,19 @@ invocation; `scripts/host/request-http.js` is the port over a caller's own trans
 the restore is made inside the run's own read session, between the read and the one publication, and only a local `app.read`
 may ask for it (`engine/transport/read-policy.js` `MANAGED_READ_TARGETS` lists each read it adds, with the recording that needs
 it; a plain download sends and is refused exactly as before, and a hosting run gains nothing). Either flag alone is refused
-before sign-in. The managed recordings of `scripts/tests/download-oracle.test.js` were recorded on the older read and replay
-identical on this route (`scripts/tests/download-oracle-managed.test.js`). There is no other read to fall back to: the
+before sign-in. The managed recordings of `scripts/tests/download/download-oracle.test.js` were recorded on the older read and replay
+identical on this route (`scripts/tests/download/download-oracle-managed.test.js`). There is no other read to fall back to: the
 older read's seam in main is gone, the handed-SDK read (`makeDownloadSdk`, `runDownload`, `downloadApp`) lives only in the
 test seam `scripts/tests/helpers/handed-sdk-download.js`, which no product module may import, and the command line makes no
 SDK or client of its own. A test double of an SDK or client the command line does not take is refused by name
-(`REFUSED_DOUBLES`). Pinned by `scripts/tests/download-engine-route.test.js` and `scripts/tests/architecture-one-route.test.js`.
+(`REFUSED_DOUBLES`). Pinned by `scripts/tests/download/download-engine-route.test.js` and `scripts/tests/architecture/architecture-one-route.test.js`.
 
 Besides the differences named here and under the run's transport above, the switched download differs from the older read
 in three ways, each pinned:
 
 - An id or a display name is refused by the run naming the app it found, and the run is opened once more for that app,
   so the reads before the app was known (the language, the resolution) are sent again
-  (`scripts/tests/download-engine-route.test.js`).
+  (`scripts/tests/download/download-engine-route.test.js`).
 - A failure answer's body is returned without the session's client marks (`engine/tests/read-only-session.test.js`).
 - Inside the hidden staging folder only, the pages are written straight to `<staging>/pages/` rather than into a swap
   folder renamed into place, so one fewer temporary name is drawn. The schedule replays were recorded again on this route
@@ -1004,7 +1004,7 @@ in three ways, each pinned:
   behind are byte-identical (the replays are `scripts/tests/schedule-replay-{in-order,seeded,theme}.test.js`). The staging folder is removed at the run's commit rather
   than as soon as the read ends, so when it cannot be removed, the warning naming it comes after the run's own warnings (a
   lossy download's dropped subareas, validation warnings) rather than before them: the same lines, that one moved
-  (`scripts/tests/download-engine-route.test.js`).
+  (`scripts/tests/download/download-engine-route.test.js`).
 
 The command line's download captures a theme
 through the gate run's explicit `themeRead` scope (`engine/gates/theme-read-session.js`); the root composes the same
@@ -1014,7 +1014,7 @@ The explicit capture matches the ambient one it replaced, sends and outcome, exc
 capture stricter, on histories a real service does not produce, and each has a negative control:
 
 - A continuation link to another collection is refused before it is fetched. The ambient route fetched it and took its
-  rows. Pinned by `scripts/tests/download-theme-route.test.js`; control in `gate-pairs-theme.test.js` (the same-path
+  rows. Pinned by `scripts/tests/download/download-theme-route.test.js`; control in `gate-pairs-theme.test.js` (the same-path
   check planted away).
 - A read the capture started that is still in flight when the SDK answers is waited for, and the verdict is taken on the
   sealed scope. A required read (the app, the setting definitions, the publisher, a setting's value) is judged per
@@ -1037,7 +1037,7 @@ capture stricter, on histories a real service does not produce, and each has a n
   SDK's own web resource reads (the logo and the theme content) stay optional, exactly as before: their failure is the
   SDK's warning and never sets the latch. The operation's strict logo lookup is another read: its failure refuses a
   strict download and is a warning in a lossy one, on both routes. The classification is explicit in
-  `engine/gates/theme-read.js`. Pinned by `scripts/tests/app-theme.test.js` and `engine/tests/gate-theme-read.test.js`;
+  `engine/gates/theme-read.js`. Pinned by `scripts/tests/features/app-theme.test.js` and `engine/tests/gate-theme-read.test.js`;
   controls: the port's join and seal made no-ops, and a seal with no failed read.
 
 Any other difference between the two routes is a wiring error. The route pairs and the command-line pairs over the real
@@ -1055,10 +1055,10 @@ command line's readers, and it too has a negative control:
   `PRIOR_SPEC_UNSAFE_NOT_PRESERVED` with the closed list `notPreserved: ['languageCode', 'minimumPluginVersion']`, at
   the first point that consults the spec: right after the page-keys warning when the app has pages. The fact names no
   path; a command-line shim words it with the file's name. Whether the final write may replace a linked spec is still
-  decided by the write's own check, unchanged. Pinned by `scripts/tests/download-prior-snapshot.test.js`; control: an
+  decided by the write's own check, unchanged. Pinned by `scripts/tests/download/download-prior-snapshot.test.js`; control: an
   ordinary earlier spec preserves both values exactly as the command line's readers do, and reports no fact.
 
-The command line's download has a differential oracle (`scripts/tests/download-oracle.test.js`, cases and record in
+The command line's download has a differential oracle (`scripts/tests/download/download-oracle.test.js`, cases and record in
 `scripts/tests/helpers/download-oracle.js`). Each case runs `scripts/download-model-app.js` as a maker runs it: its own
 process, sign-in probe, Azure CLI token and socket, against a fake environment on loopback TLS with one socket, so the
 order of requests is the code's alone. It must answer exactly its golden (in the repository's
@@ -1090,31 +1090,31 @@ facets. The in-process barrier (`scripts/host/publication-barrier.js` and the at
 for what does not apply: a plan, a preview, and the scripts that make no write root. A build's apply has no other path:
 it runs on the engine host alone (`engine/build/host-select.js`).
 
-Because a caller sends through the facets, `scripts/tests/gate-dispatch.test.js` must list no known gap. A gap
+Because a caller sends through the facets, `scripts/tests/gates/gate-dispatch.test.js` must list no known gap. A gap
 there would be a test named `known gap: …`, asserting a wrong result, its comment stating the right one. The
 list is empty (its ceiling 0, never raised): an opening found later is closed, not listed.
 
 One difference from the in-process barrier is declared, for a build's apply and a teardown's alike: a `PublishXml` that
 names a held table beside an unheld one is refused unsent (`gate-scope-refused`), where the in-process barrier sends it
 without the held table. The session prepares its call before the barrier screens it, and a prepared call is not
-trimmed (`engine/gates/final-leave.js`; `scripts/tests/decided-dispatch.test.js`). It is a backstop, not a path: a
+trimmed (`engine/gates/final-leave.js`; `scripts/tests/gates/decided-dispatch.test.js`). It is a backstop, not a path: a
 build asks the barrier per table before it records a publish and again before it sends one, and its managed
-publisher publishes one table per request (`scripts/tests/managed-publish-once.test.js`, "under a hold the build
-composes no publish naming the held table beside another"; `scripts/tests/publish-scope-real-bundle.test.js`, "a held
+publisher publishes one table per request (`scripts/tests/build/managed-publish-once.test.js`, "under a hold the build
+composes no publish naming the held table beside another"; `scripts/tests/build/publish-scope-real-bundle.test.js`, "a held
 table is left out of the tables published before the app"); a teardown's reset publishes ask per table first
-(`scripts/tests/teardown-apply-routes.test.js`).
+(`scripts/tests/teardown/teardown-apply-routes.test.js`).
 
 Closed, each by the tests named (and only as far as they drive it):
 
 - what a screen answers is read once, closed, into the run's decision (pass, withhold, trim), and every local
   answer is generated by the gate from that decision — a thenable, an accessor or an unknown shape is refused
-  (`engine/gates/leave-loop.js`; `scripts/tests/gate-dispatch.test.js`);
+  (`engine/gates/leave-loop.js`; `scripts/tests/gates/gate-dispatch.test.js`);
 - holds and pins are read again at each exit, after the last outside code of a pass: a barrier whose count of
   changes moved meanwhile recomputes the pass, at most a fixed number of times, then refuses
   (`engine/gates/leave-loop.js`);
 - a write is decided again after its dispatch observers ran, each gated request is held to the credential issued
   for its own attempt and to the mode (text or bytes) it was admitted in (`engine/gates/final-leave.js`;
-  `scripts/tests/gate-claim-ownership.test.js`);
+  `scripts/tests/gates/gate-claim-ownership.test.js`);
 - a carrier is handed down one edge at a time: a layer below that hands it back into a view or a front it
   already passed through is refused there, and the call leaves once (`engine/context/scope-lineage.js`);
 - a dashboard create receipt's identity is computed by the gate on its own copy of the bytes that leave — a
@@ -1126,7 +1126,7 @@ Closed, each by the tests named (and only as far as they drive it):
 - a call's claim is minted at each controlled ingress (the view's method, the SDK's own entries, an entry-checked
   read) before its options, the URL port, the body's serializer or a composed policy run, reserves the publish
   permit then, and is let go once on every exit that does not leave, in the same turn; a ticket carried by options
-  other than its own call's is refused unsent (`engine/gates/claim.js`; `scripts/tests/gate-claim-ownership.test.js`);
+  other than its own call's is refused unsent (`engine/gates/claim.js`; `scripts/tests/gates/gate-claim-ownership.test.js`);
 - what leaves is built from the admission's own facts after the pin screen, which is shown a frozen copy: an owned
   header snapshot (no caller list or object is referenced), and later-derived headers only from a closed list
   (the client's Authorization and Content-Length, and its Accept and OData-version defaults at their own values), each
@@ -1140,7 +1140,7 @@ Closed, each by the tests named (and only as far as they drive it):
   compared with the expected one), the books, and the captured send. Nothing is encoded or normalised after the
   last callback. `engine/tests/hand-off-path.test.js` derives that path from source as far as the captured port
   method, with planted awaits, callbacks, second senders, a late normalisation and a late encoding as its negative
-  controls; `scripts/tests/hand-off-order.test.js` observes the same order on a real session. Both read this code
+  controls; `scripts/tests/gates/hand-off-order.test.js` observes the same order on a real session. Both read this code
   path; neither proves what a port does with the call.
 
 Not proven by these: a booked send shows the request was handed to the port, not that the port accepted it or wrote
@@ -1165,7 +1165,7 @@ point shared by every facet holds these:
 ## The SDK bundle's typed outcomes: no known gap
 
 The vendored SDK bundle (since 2.30.0) answers a push with typed outcomes, and `engine/transport/push-result.js` reads
-them. Every consumer opening that `scripts/tests/push-consumers-differential.test.js` once pinned as a known gap is
+them. Every consumer opening that `scripts/tests/build/push-consumers-differential.test.js` once pinned as a known gap is
 closed: its list of known gaps is empty and its ceiling is 0. A gap found later is closed in the change that finds it,
 never listed. Each closed gap's test runs on the vendored bundle and asserts what now happens.
 
@@ -1191,8 +1191,9 @@ again by the invocation, and the teardown's own reset of such a view stops the r
 delete (cause `write-unrecorded`). The hold outlives the invocation: an applied build also writes it to the workspace
 (`scripts/host/default-view-holds.js`, `default-view-holds.json`, keyed by the environment's origin fingerprint), every
 later build of that workspace loads it into its barrier before its first phase, and a later teardown stops, not ok, before
-its first step. It is released by hand, as a page verdict is: fetch the view with overwrite, review it, then remove its
-entry.
+its first step. What each view was sent is kept with the hold, and the next build reads the view before its first phase
+(`engine/features/views/default-view-release.js`): the hold goes when the saved row is exactly what was sent, or when the
+maker approves going on from the row that is there. A failed or partial read keeps it.
 
 These are not one consumer's gaps. A final outcome has to veto the whole attempt: the limiter's other workers, the
 outer retry, publish, clean-up and a restart. That is built once at the run level, on the write composition root.
@@ -1263,7 +1264,7 @@ The rule holds by construction, through one run guard (`engine/teardown/run-guar
 With no kind guarded (today) the guard is a pass-through. It keeps the same plan and adds no promise turn (`effect` is
 synchronous, which the scheduling-marker test proves). Unguarded duplicates are sent again, as before, and pending
 creations are consumed as before. The run-wide map and acknowledged-only consumption apply once any kind is guarded.
-Tests: `scripts/tests/teardown-delete-outcomes.test.js` and `scripts/tests/teardown-run-guard.test.js`.
+Tests: `scripts/tests/teardown/teardown-delete-outcomes.test.js` and `scripts/tests/teardown/teardown-run-guard.test.js`.
 
 ## The structure doc
 
@@ -1301,7 +1302,7 @@ For each flag and subcommand of a script, `passedBy` names a test that actually 
 passing it; a flag no test passes yet is listed under `untestedFlags`. The ledger reads flags and test text, not behaviour, so a flag
 that is still accepted but ignored is caught only by a test that asserts what the flag changes.
 
-`scripts/tests/capability-ledger.test.js` fails when something that exists has no row, when a row names a script, operation,
+`scripts/tests/architecture/capability-ledger.test.js` fails when something that exists has no row, when a row names a script, operation,
 profile entry or test that does not exist (or a test that never mentions the row), when a script or flag disappears without
 being marked retired with a reason, and when the `local` profile turns off anything a row uses. Each message says what to do.
 

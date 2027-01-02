@@ -25,7 +25,8 @@
 //     [--page-ids <uxagentprojectId1,uxagentprojectId2>]
 //     [--connection-refs <logicalName1,logicalName2>]
 //
-// Output: { "ok": true, "added": [...] }
+// Output: { "ok": true, "added": [...] }. A run that stops after some parts were added exits 1 and prints
+// { "ok": false, "error": "...", "added": [...] } with the parts the solution now holds; any other failure prints its message on stderr alone.
 //
 // The rules - which ids are refused, what is read before anything is written, the order of the writes - are the solution.addPage
 // operation's (engine/operations/solution-add-page.js), run through the engine. This is its command line: the arguments, the
@@ -97,13 +98,9 @@ async function main() {
     op: 'solution.addPage',
     input: { solutionUniqueName, appId, pageIds: listOf(flags['page-ids']), connectionRefs: addPage.connectionReferenceList(flags['connection-refs']) },
   });
-  if (answer.ok) {
-    emitResult(true, { ok: true, added: answer.result.added });
-    return;
-  }
-  // A refusal is the operation's words; a failed read or write is the error it threw (the local engine keeps it whole as the
-  // envelope's `cause`, and gives no token source, so no redaction scope rewrites it), printed as it always was.
-  emitResult(false, 'cause' in answer.error ? answer.error.cause : new Error(answer.error.message));
+  // What a failure prints is the operation's rule (failureShown): the local engine keeps an error the run threw whole as the envelope's
+  // `cause`, and gives no token source, so no redaction scope rewrites it.
+  emitResult(answer.ok, answer.ok ? { ok: true, added: answer.result.added } : addPage.failureShown(answer.error));
 }
 
 // Only run when invoked directly as a CLI; requiring the module (e.g. from tests)
