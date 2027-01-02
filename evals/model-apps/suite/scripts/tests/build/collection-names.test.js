@@ -26,11 +26,12 @@ function organization() {
   const org = createLifecycleOrg({});
   const request = org.request.bind(org);
   // `cut`: a run is killed right after the answer to this request, and nothing of it is sent any more.
-  const seen = { lists: [], writes: [], answer: null, cut: null, isCut: false };
+  const seen = { lists: [], writes: [], answer: null, cut: null, isCut: false, refused: null };
   org.request = async (sent) => {
     if (seen.isCut) throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
     if (seen.cut && sent.method !== 'GET' && seen.cut.test(decodeURIComponent(sent.url))) { const last = await request(sent); seen.isCut = true; return last; }
     const url = decodeURIComponent(sent.url);
+    if (seen.refused && seen.refused.test(url)) return { statusCode: 403, headers: {}, body: '' };
     if (sent.method !== 'GET') seen.writes.push(`${sent.method} ${url.split(API)[1]}`);
     if (sent.method === 'GET' && url.includes('/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&')) {
       seen.lists.push(url.split('$filter=')[1]);
@@ -39,6 +40,9 @@ function organization() {
     // The views of a table that is not there are an error, not an empty list (live-verified).
     const viewsOf = sent.method === 'GET' && url.includes('/savedqueries') && [...url.matchAll(/returnedtypecode eq '(\w+)'/g)].map((m) => m[1]).find((name) => !org.metadata.tables.has(name));
     if (viewsOf) return { status: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80041102', message: `The entity with a name = '${viewsOf}' was not found in the MetadataCache.` } }) };
+    // A site map keeps its unique name when its app is deleted (live-verified).
+    const mapName = sent.method === 'POST' && url.endsWith('/sitemaps') && JSON.parse(String(sent.body)).sitemapnameunique;
+    if (mapName && [...org.rowsOf('sitemaps').values()].some((row) => row.data.sitemapnameunique === mapName)) return { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: 'not recorded', message: `The name ${mapName} is already in use by an existing site map. Please delete the site map and try again.` } }) };
     if (sent.method === 'POST' && url.endsWith('/EntityDefinitions')) {
       const body = JSON.parse(String(sent.body));
       return request({ ...sent, body: JSON.stringify({ EntitySetName: collectionNameOf(body.SchemaName), ...body }) });
@@ -208,7 +212,7 @@ test('what the app holds is asked only where a name is shared, a table the spec 
 });
 
 test('an app an earlier run began: one that got its table goes on, and for one that did not the printed way ends green', async () => {
-  for (const [name, cut, holds] of [['after its tables were put in', /\/AddAppComponents$/, true], ['before that', /\/sitemaps(?:\?.*)?$/, false]]) {
+  for (const [name, cut, holds] of [['after its tables were put in', /\/AddAppComponents$/, true], ['before that', /\/sitemaps(?:\?.*)?$/, false], ['before its site map was made', /\/appmodules(?:\?.*)?$/, false]]) {
     const { org, build, setOf, killedAfter } = organization();
     const earlier = specOf(['contoso_Visit', 'contoso_Box']);
     earlier.app.name = 'Stock';
@@ -223,16 +227,43 @@ test('an app an earlier run began: one that got its table goes on, and for one t
     }
     assert.deepEqual([next.ok, next.writes], [false, []], name);
     const app = [...org.rowsOf('appmodules').values()].find((row) => row.data.name === 'Desk');
-    assert.match(next.error, new RegExp(`An earlier run began the app \\(app id ${app.id}\\) and did not finish it\\..*Delete that app first`));
+    const maps = [...org.rowsOf('sitemaps').values()].filter((row) => row.data.sitemapname === 'Desk');
+    assert.equal(maps.length, name === 'before that' ? 1 : 0);
+    assert.match(next.error, new RegExp(`An earlier run began the app \\(app id ${app.id}\\) and did not finish it\\..*Delete that app first \\(.*\\)${maps.length ? `, and its site map, .* 'Desk' \\(${maps[0].data.sitemapnameunique}\\) > Delete` : '\\. It was'}`));
     // Another name in the spec alone is no way: the build would finish that app with what it was begun with.
     const renamed = specOf(['contoso_Trip']);
     const still = await build(renamed);
     assert.deepEqual([still.ok, still.writes], [false, []]);
-    assert.match(still.error, /Delete that app first: it was never published\. Then build again/);
+    assert.match(still.error, /Delete that app first .* It was never published\. Then build again/);
     org.rowsOf('appmodules').delete(app.id);
+    for (const map of maps) org.rowsOf('sitemaps').delete(map.id);
     const fresh = await build(spec);
     assert.match(fresh.error, /Give 'contoso_Visit' another schemaName/);
     assert.deepEqual([(await build(renamed)).ok, tablesOfDesk(org)], [true, ['contoso_trip']]);
+  }
+});
+
+test('an unfinished app somebody has changed since is not said to be deleted, and the way that leaves it as it is ends green', async () => {
+  for (const change of [(row) => { row.data.description = 'the version of a colleague'; }, (row) => Object.assign(row.data, { _createdby_value: '11111111-0000-4000-8000-00000000000a', _modifiedby_value: '11111111-0000-4000-8000-00000000000b' }), (_, seen) => { seen.refused = /_modifiedby_value/; }]) {
+    const { org, seen, build, setOf, killedAfter } = organization();
+    const earlier = specOf(['contoso_Visit', 'contoso_Box']);
+    earlier.app.name = 'Stock';
+    await build(earlier);
+    await killedAfter(specOf(['contoso_Visit']), /\/sitemaps(?:\?.*)?$/);
+    setOf('contoso_box').EntitySetName = 'contoso_visits';
+    const app = [...org.rowsOf('appmodules').values()].find((row) => row.data.name === 'Desk');
+    change(app, seen);
+    const stopped = await build(specOf(['contoso_Visit']), { allowDestructive: true });
+    assert.deepEqual([stopped.ok, stopped.writes], [false, []]);
+    assert.match(stopped.error, /(?:It was changed since: (?:its description was changed|somebody else has saved it \(last saved by user 11111111-0000-4000-8000-00000000000b)|Whether somebody has changed it since could not be read \(.*HTTP 403).*ask whoever works on it.*give the app another name in the spec/);
+    assert.doesNotMatch(stopped.error, /[Dd]elete that app/);
+    const beside = specOf(['contoso_Visit']);
+    beside.app.name = 'Desk two';
+    assert.match((await build(beside)).error, /Give 'contoso_Visit' another schemaName/, 'the next message, as it says');
+    const renamed = specOf(['contoso_Trip']);
+    renamed.app.name = 'Desk two';
+    assert.equal((await build(renamed)).ok, true);
+    assert.ok(org.rowsOf('appmodules').has(app.id));
   }
 });
 
@@ -254,9 +285,14 @@ test('the other ways out end well too: another table in the place of one the spe
   const alone = { makesTables: false, alone: true };
   const rows = { contoso_Box: [{ contoso_name: 'Apollo' }], contoso_Visit: [{ contoso_name: 'First' }, { contoso_name: 'Second', $parent: { entity: 'contoso_Box', match: { contoso_name: 'Apollo' } } }, { contoso_name: 'Third', 'contoso_BoxId@odata.bind': '/contoso_boxes(11111111-0000-4000-8000-000000000001)' }] };
   const all = (sampleData) => checked(tables, { spec: specOf(['contoso_Box', 'contoso_Visit'], sampleData), ...alone });
+  rows.contoso_Visit.push({ contoso_name: 'Fourth', 'contoso_BoxId@odata.bind': "/contoso_boxes(contoso_code='A(B)/C')", 'contoso_Other@odata.bind': '/contoso_boxes(contoso_code=\'D\')' });
   const { error } = await all(rows);
   assert.match(error, /Take the rows of 'contoso_Box' out of sampleData, and those that name one of them as their \$parent/);
-  assert.match(error, /sample row 3 of 'contoso_Visit' .* Take that row out of sampleData, and those that name it as their \$parent/);
+  assert.match(error, /2 sample rows, 3 of 'contoso_Visit', 4 of 'contoso_Visit', name a row by .* Take all 2 of them out of sampleData, and those that name one of them as their \$parent/);
+  const bound = { contoso_Visit: rows.contoso_Visit.filter((row) => !row.$parent) };
+  assert.match((await all({ contoso_Visit: bound.contoso_Visit.slice(0, 2) })).error, /sample row 2 of 'contoso_Visit' names .* Take that row out of sampleData, and those that name it as their \$parent/);
+  const many = { contoso_Visit: Array.from({ length: 13 }, (_, n) => ({ ...rows.contoso_Visit[2], contoso_name: `N${n}` })) };
+  assert.match((await all(many)).error, /13 sample rows, 1 of 'contoso_Visit', .*10 of 'contoso_Visit' and 3 more, name .*Take all 13 of them out/);
   assert.deepEqual(await all({ contoso_Visit: rows.contoso_Visit.slice(0, 1) }), { error: null, warnings: [] });
 });
 
@@ -284,7 +320,7 @@ test('a sample row of another table that names a row by a shared address stops t
   const names = ['contoso_Visit', 'contoso_Box', 'contoso_Crate'];
   assert.equal((await build(specOf(names))).ok, true);
   setOf('contoso_crate').EntitySetName = 'contoso_boxes';
-  for (const address of ['/contoso_boxes(11111111-0000-4000-8000-000000000001)', 'contoso_boxes(11111111-0000-4000-8000-000000000001)', 'https://contoso.crm.dynamics.com/api/data/v9.0/contoso_boxes(11111111-0000-4000-8000-000000000001)']) {
+  for (const address of ['/contoso_boxes(11111111-0000-4000-8000-000000000001)', 'contoso_boxes(11111111-0000-4000-8000-000000000001)', 'https://contoso.crm.dynamics.com/api/data/v9.0/contoso_boxes(11111111-0000-4000-8000-000000000001)', "/contoso_boxes(contoso_code='A(B)')", "https://contoso.crm.dynamics.com/api/data/v9.0/contoso_boxes(contoso_code='a/b_c(d)')"]) {
     const spec = specOf(['contoso_Visit'], { contoso_Visit: [{ contoso_name: 'Apollo' }, { contoso_name: 'Gemini', 'contoso_BoxId@odata.bind': address }] });
     const error = await checkCollectionNames({ spec, makesTables: false, addsRows: true, provision: { dataverse: { get: async () => ({ status: 200, body: { value: [{ LogicalName: 'contoso_visit', EntitySetName: 'contoso_visits' }, { LogicalName: 'contoso_box', EntitySetName: 'contoso_boxes' }, { LogicalName: 'contoso_crate', EntitySetName: 'contoso_boxes' }] } }) } } }).then(() => null, (thrown) => thrown.message);
     assert.match(error, /sample row 2 of 'contoso_Visit' names a row by '\/contoso_boxes\(\.\.\.\)', and the tables 'contoso_box' and 'contoso_crate' all have .*Build without sample rows/);

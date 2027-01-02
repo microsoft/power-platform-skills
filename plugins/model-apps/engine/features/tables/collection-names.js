@@ -55,8 +55,13 @@ const cannotTakeRows = (names, { alone }) => `${shares(names)} The sample rows o
   ? `Take the rows of '${names.table}' out of sampleData, and those that name one of them as their $parent, and add the others again.`
   : WITHOUT_ROWS}`;
 // A row of another table that names one of a shared name by its address: { "contoso_boxid@odata.bind": "/contoso_boxes(<row id>)" }
-const cannotBeBound = ({ row, of, name, holders }, { alone }) => `sample row ${row} of '${of}' names a row by '/${name}(...)', and the tables ${holders.map((table) => `'${table}'`).join(' and ')} all have the collection name '${name}'. ${EITHER} So it could be linked to a row of another table. ${alone
-  ? 'Take that row out of sampleData, and those that name it as their $parent, and add the others again.' : WITHOUT_ROWS}`;
+const ROWS_NAMED = 10;
+const cannotBeBound = ({ rows, name, holders }, { alone }) => {
+  const one = rows.length === 1;
+  const which = rows.slice(0, ROWS_NAMED).map(({ row, of }) => `${row} of '${of}'`).join(', ') + (rows.length > ROWS_NAMED ? ` and ${rows.length - ROWS_NAMED} more` : '');
+  return `${one ? 'sample row ' : `${rows.length} sample rows, `}${which}${one ? ' names' : ', name'} a row by '/${name}(...)', and the tables ${holders.map((table) => `'${table}'`).join(' and ')} all have the collection name '${name}'. ${EITHER} So ${one ? 'it' : 'they'} could be linked to a row of another table. ${alone
+    ? `Take ${one ? 'that row' : `all ${rows.length} of them`} out of sampleData, and those that name ${one ? 'it' : 'one of them'} as their $parent, and add the others again.` : WITHOUT_ROWS}`;
+};
 // The ways out, each of which ends well when it is followed: a table the spec makes is made again under another name; and a table can be left out of the app where
 // something is left in its navigation, for an app without an entry can not be made.
 const cannotJoinApp = (names) => {
@@ -64,9 +69,12 @@ const cannotJoinApp = (names) => {
   return `${shares(names)} The app does not hold '${names.table}' yet, and the other table could be put into it. ${names.isMade
     ? `${renamed(names.table)}: a new table is made, and '${names.table}' stays as it is, with its rows.${names.isNeeded ? '' : ` Or ${out}.`}` : `${out[0].toUpperCase()}${out.slice(1)}, and build again.`}`;
 };
-// The app of an earlier run that did not get to its end. The build finishes it by what that run was to send, whatever the spec says by now, so no change of the spec is a way out.
-const cannotFinishApp = (names, { appId, isInSpec }) => `${shares(names)} An earlier run began the app (app id ${appId}) and did not finish it. To finish it the build would put '${names.table}' into it, and the other table could come in instead. Delete that app first: it was never published. ${isInSpec
-  ? `Then follow the next message of the build for '${names.table}'.` : 'Then build again: the app is made anew, as the spec has it now.'}`;
+// The app of an earlier run that did not get to its end. The build finishes it by what that run was to send, whatever the spec says by now, so no change of what the app
+// holds is a way out. Its site map stays when it is deleted, and keeps the name the next one needs (live-verified: the create of that one is then answered 400), so that has to go too. Nobody is told to delete what somebody has worked on since (`changed`, in words; '' where nobody has).
+const cannotFinishApp = (names, { appId, mapOf, isInSpec, changed }) => `${shares(names)} An earlier run began the app (app id ${appId}) and did not finish it. To finish it the build would put '${names.table}' into it, and the other table could come in instead. ${changed
+  ? `${changed} So look at it in Power Apps, and ask whoever works on it, before you decide what becomes of it. To leave it as it is, give the app another name in the spec (app.name) and build again: a new app is made beside it.`
+  : `Delete that app first (in Power Apps: Apps > More actions > Delete)${mapOf ? `, and its site map, which stays behind (Solutions > Default Solution > Site maps > ${mapOf} > Delete from this environment)` : ''}. It was never published.`} ${isInSpec
+  ? `Then follow the next message of the build for '${names.table}'.` : `Then ${changed ? 'the new app is made' : 'build again: the app is made anew,'} as the spec has it now.`}`;
 const isShared = (names) => `${shares(names)} The build goes on. But rows that people add or change in an app can be written to the other table. To end that, one of the two has to be made again under another schemaName.`;
 
 // A table of an app goes by its collection name: of `contoso_boxes(<id>)` Dataverse reads the name alone, whatever the id says, and answers 204 (live-verified). The SDK
@@ -113,8 +121,33 @@ async function tablesOfDraft(provision, id) {
   return sitemapEntityTables({ appShell: draft && draft.siteMap });
 }
 
+// What somebody has changed of the app an earlier run began, in words, or '' where it is as that run left it: what the preflight found (`changes`), and who saved the app last. Asked only
+// for a stop that would say to delete it.
+//   GET /appmodules/...RetrieveUnpublishedMultiple()?$select=modifiedon,_createdby_value,_modifiedby_value  ->  { "value": [ { "modifiedon": "2027-01-01T10:24:50Z", "_modifiedby_value": "<id>", ... } ] }
+//   GET /systemusers(<id>)?$select=fullname  ->  { "fullname": "..." }
+async function changedSince(client, { id, changes: found }) {
+  const { odataGuid } = require('../../contract/odata-guid.js');
+  const { collectionRows } = require('../../managed/app-components.js');
+  const changes = [...found];
+  let by = '';
+  try {
+    const [row = {}] = await collectionRows(client, `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,modifiedon,_createdby_value,_modifiedby_value&$filter=appmoduleid eq ${odataGuid(id)}`, 'the saved app');
+    const last = row._modifiedby_value;
+    if (last && row._createdby_value && lower(last) !== lower(row._createdby_value)) {
+      const user = await client.get(`/systemusers(${odataGuid(last)})?$select=fullname`).catch((thrown) => { if (runEnded(thrown)) throw thrown; return null; });
+      by = `${(ok(user) && user.body.fullname) || `user ${last}`}${row.modifiedon ? ` on ${String(row.modifiedon).slice(0, 10)}` : ''}`;
+      if (!changes.length) changes.push('somebody else has saved it');
+    }
+  } catch (thrown) {
+    if (runEnded(thrown)) throw thrown;
+    if (!changes.length) return `Whether somebody has changed it since could not be read (${(thrown && thrown.message) || thrown}).`;
+  }
+  return changes.length ? `It was changed since: ${changes.join(', ')}${by ? ` (last saved by ${by})` : ''}.` : '';
+}
+
 // The collections the sample rows name by themselves: each bind of a row, as { row, of, name }, `row` counted from 1. A value is an address, with or without a slash or a host before it.
-const BOUND = /(?:^|\/)([A-Za-z]\w*)\([^()]*\)$/;
+// The name stands before the first bracket; what follows is a key, whose text can hold brackets and slashes of its own: /contoso_boxes(contoso_code='A(B)/C')
+const BOUND = /^(?:[^(]*\/)?([A-Za-z]\w*)\(/;
 const bindsOf = (spec, loads) => loads.flatMap((e) => sampleRecordsFor(spec, e).flatMap((record, n) => Object.entries(record || {})
   .filter(([key, value]) => /@odata\.bind$/i.test(key) && typeof value === 'string' && BOUND.test(value)).map(([, value]) => ({ row: n + 1, of: e.schemaName, name: lower(BOUND.exec(value)[1]) })))).filter(({ name }) => name.includes('_'));
 
@@ -122,9 +155,9 @@ const bindsOf = (spec, loads) => loads.flatMap((e) => sampleRecordsFor(spec, e).
  * Stops the run (BuildHalt) before its first write where a table it would make gets a collection name that is taken, where one that shares its name is
  * to take sample rows, and where one is to be put into an app that does not hold it. Any other table that is there and shares its name is a warning where the run
  * goes on. What can not be read of the names is a warning too, and the run goes on.
- * @param {{ spec: object, makesTables: boolean, addsRows: boolean, provision: object, writesApp?: boolean, draftApp?: string, sessions?: object[], alone?: boolean, warn?: (text: string) => void }} run `makesTables` whether this run makes
+ * @param {{ spec: object, makesTables: boolean, addsRows: boolean, provision: object, writesApp?: boolean, draftApp?: { id: string, hasMap: boolean, changes: string[] }, sessions?: object[], alone?: boolean, warn?: (text: string) => void }} run `makesTables` whether this run makes
  *   the spec's tables that are missing, `addsRows` whether it adds the spec's sample rows. A run that does neither asks nothing; `writesApp` whether it puts tables
- *   into the app, `draftApp` the id of an app an earlier run began and did not finish, and `sessions` what it does that through, which is then told to leave such a table out; `alone` that it does
+ *   into the app, `draftApp` the app an earlier run began and did not finish (its id, whether its site map was made, and what is not as that run left it, in words), and `sessions` what it does that through, which is then told to leave such a table out; `alone` that it does
  *   nothing but add the rows (data.add), which its words then say
  */
 async function checkCollectionNames({ spec, makesTables, addsRows, provision, writesApp = false, draftApp = null, sessions = [], alone = false, warn = () => {} }) {
@@ -136,7 +169,7 @@ async function checkCollectionNames({ spec, makesTables, addsRows, provision, wr
   const called = (table) => written.get(table) ?? table;
   // A table of the app the spec does not declare: one without a publisher's prefix is the platform's, whose name no other can have.
   const inSpec = writesApp ? [...new Set([...sitemapEntityTables(spec), ...((spec.app && spec.app.tables) || [])].map(lower))] : [];
-  const inDraft = writesApp && draftApp ? await tablesOfDraft(provision, draftApp) : [];
+  const inDraft = writesApp && draftApp ? await tablesOfDraft(provision, draftApp.id) : [];
   const inApp = [...new Set([...inSpec, ...inDraft])];
   const binds = bindsOf(spec, loads);
   const asks = [...new Set([...own, ...inApp.filter((name) => name.includes('_'))])];
@@ -180,17 +213,20 @@ async function checkCollectionNames({ spec, makesTables, addsRows, provision, wr
     }
   }
   const warnings = new Map(); // by collection name
+  let changed = null; // of the app an earlier run began: read once, and only for a stop
   for (const names of shared) {
-    if (held !== null && inApp.includes(names.id) && !held.has(names.id)) stops.push(inDraft.includes(names.id) ? cannotFinishApp(names, { appId: draftApp, isInSpec: inSpec.includes(names.id) }) : cannotJoinApp(names));
+    if (held !== null && inApp.includes(names.id) && !held.has(names.id)) {
+      const isOfDraft = inDraft.includes(names.id);
+      if (isOfDraft) changed ??= await changedSince(client, draftApp);
+      stops.push(isOfDraft ? cannotFinishApp(names, { appId: draftApp.id, mapOf: draftApp.hasMap ? `'${spec.app.name}' (${require('../../contract/app-unique-name.js').appUniqueName(spec)})` : null, isInSpec: inSpec.includes(names.id), changed }) : cannotJoinApp(names));
+    }
     else if (filled.has(names.id)) stops.push(cannotTakeRows(names, { alone }));
     else if (own.includes(names.id) && !warnings.has(names.name)) warnings.set(names.name, isShared(names));
   }
-  const bound = new Set(); // one for each name
-  for (const { row, of, name } of binds) {
+  for (const name of new Set(binds.map((bind) => bind.name))) { // one stop for each name, with every row that uses it: following it is then enough
     const holders = [...tables].filter(([, { set }]) => set === name).map(([table]) => called(table));
-    if (holders.length < 2 || bound.has(name)) continue;
-    bound.add(name);
-    stops.push(cannotBeBound({ row, of, name, holders }, { alone }));
+    const rows = [...new Map(binds.filter((bind) => bind.name === name).map((bind) => [`${bind.of}/${bind.row}`, bind])).values()];
+    if (holders.length > 1) stops.push(cannotBeBound({ rows, name, holders }, { alone }));
   }
   if (notRead && stops.length) stops.push(`There may be more: the build ${notRead}`);
   // 'preflight': nothing is written yet, so there is nothing saved and unpublished to speak of (engine/build/apply-body.js).
