@@ -32,6 +32,7 @@ const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(v
 const { portsOnUse } = require('../../support/required-ports.js');
 const { USAGE, UsageError, argumentsOf } = require('./configuration-recovery-arguments.js');
 const { CONFIGURATION_RECOVER_PORTS } = require('../../contract/configuration-recover-ports.js');
+const { missingAppParts } = require('../../contract/app-unique-name.js');
 
 // The SDK's Dataverse API root (see scripts/host/app-component-scope.js: the SDK's client posts under /api/data/v9.0).
 const API_ROOT = '/api/data/v9.0';
@@ -352,6 +353,13 @@ function createConfigurationRecoveryRun(host) {
       return bound;
     }
 
+    // The app a receipt or a lease is kept for. A spec that cannot name it is the operator's to complete, so what it lacks is said as one.
+    function namedApp(spec) {
+      const missing = spec && spec.app && spec.app.uniqueName ? [] : missingAppParts(spec);
+      if (missing.length) throw new UsageError(`the App Spec does not say which app this is: ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} missing`);
+      return appUniqueName(spec);
+    }
+
     // The context a resolution is checked against: this environment, the App Spec's solution and app, and the language named now or,
     // when none is, the receipt's own (the build resolves the same language from the environment).
     function contextOf({ origin, spec, languageCode, saved }) {
@@ -359,7 +367,7 @@ function createConfigurationRecoveryRun(host) {
       return state().createStateContext({
         environmentUrl: origin,
         solutionUniqueName: spec && spec.solution && spec.solution.uniqueName,
-        appUniqueName: appUniqueName(spec),
+        appUniqueName: namedApp(spec),
         authoringLanguageCode: language === undefined ? null : language,
       });
     }
@@ -556,7 +564,7 @@ function createConfigurationRecoveryRun(host) {
     // file: the same path the build-locked refusal quotes. A lock whose owner is proved gone is taken over by withAppBuildLease (and
     // said through `warn`); one whose owner runs or cannot be judged is never taken, so it is this stop.
     async function withLease(args, spec, fn) {
-      const app = appUniqueName(spec);
+      const app = namedApp(spec);
       try {
         track.leased = true;
         return await withAppBuildLease({ workspaceDir: args.workspaceDir, appUniqueName: app, warn: d.warn, ...(d.owner ? { owner: d.owner } : {}) }, fn);

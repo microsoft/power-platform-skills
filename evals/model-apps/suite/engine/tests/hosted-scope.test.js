@@ -9,7 +9,7 @@
 //               whole family (generative pages, the data commands, teardown) waits on one piece of hosted state.
 //
 // A hosted Dataverse write is not offered at all: every write cell is off or later, and read, plan and verify stay later until their
-// hosted path is proved in a bare runtime. The table below is the review surface for any change to that: opening a cell changes its
+// hosted path is proved in a bare runtime. The one read on is data.plan, whose hosted form is (scripts/tests/build/data-plan-live.test.js). The table below is the review surface for any change to that: opening a cell changes its
 // row here, in the same change, on purpose. engine/tests/hosted-boundary.test.js proves the same boundary against the sends.
 //
 // The command line runs the `local` profile only, and its catalogue (`modelapps.js --describe`) prints nothing of hosting: the last
@@ -48,7 +48,7 @@ const OPERATION_ROWS = [
   ['app.read', 'later', 'later'],
   ['app.teardown.plan', 'off', 'later'],
   ['app.teardown', 'off', 'later'],
-  ['data.plan', 'off', 'later'],
+  ['data.plan', 'on', null],
   ['data.add', 'off', 'later'],
   ['data.fix', 'off', 'later'],
   ['solution.inspect', 'later', 'later'],
@@ -239,7 +239,7 @@ test('the two hosted-only rules refuse what a hosted build cannot do yet, and th
   }
 });
 
-test('a hosted engine with every capability offers only the authoring operations, and refuses a policy-only build by its own code', async () => {
+test('a hosted engine with every capability offers only the authoring operations and the sample-data plan, and refuses a policy-only build by its own code', async () => {
   const engine = createEngine({}, { profile: 'hosting', capabilities: [...CAPABILITIES], services: SERVICES });
   const described = engine.describe();
   assert.deepEqual(described.operations.map((o) => o.id), OPERATION_ROWS.filter(([id, c]) => c === 'on' && !OPERATION_VARIANTS.includes(id)).map(([id]) => id));
