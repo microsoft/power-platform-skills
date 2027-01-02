@@ -87,7 +87,7 @@ const {
   pushChecked, wroteNothingAnswer,
   pushIfChanged,
   normalizeGuid,
-  rulesOf, withWriteReceipt,
+  rulesOf, withWriteReceipt, localCopyFile, discardSteps,
 } = require('../../contract/declared-reconcile.js');
 const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 // Loaded lazily, by the one accessor below: reseedBag runs only for a declared dashboard's create, and a default build must not
@@ -1020,7 +1020,7 @@ async function preflightDashboard(s, { committed, pending, effects }) {
     if (!(await hasUnsyncedEdits(sdk, KIND, id))) continue;
     const draftSha256 = await retainedCreateDraft(s, id, { committed, pending, effects });
     if (!draftSha256) {
-      throw stop('create-completion-required', (await (0, s.env.recovery.unsentCopyMessage)(key, id, pending, sdk)) || `the workspace copy of dashboard "${key}" holds edits that were never sent; save them into the spec or discard the copy before the build reconciles it`, { category: 'workspace-copy-unsent-edits', id });
+      throw stop('create-completion-required', (await (0, s.env.recovery.unsentCopyMessage)(key, id, pending, sdk)) || `the workspace copy of dashboard "${key}" holds edits that were never sent${pending ? '; save them into the spec or discard the copy before the build reconciles it' : `. ${discardSteps(localCopyFile(s.workspaceDir, KIND, id))}`}`, { category: 'workspace-copy-unsent-edits', id });
     }
     isolate = { id, draftSha256 };
   }
@@ -1707,7 +1707,7 @@ function createDashboardReconcile(ports) {
    *                        `() => readProvisionedLanguages(env)`, dataverse-auth.js) or the list itself. Read only when the
    *                        write creates a tile; without a usable answer such a write stops before it is sent;
    *   ctx                  { appUniqueName, environmentFingerprint } the records are written for.
-   * Answers runManagedFeature's { result, committedGroup } plus { key, id }. Every failure throws the build's halt, and
+   * Answers runManagedFeature's { result, committedGroup } plus { key, id }, and `correctedSince: true` where what was recovered was sent for another declaration than today's, which is not planned yet: the caller calls again. Every failure throws the build's halt, and
    * every id this dashboard is known by stays quarantined for the run (no dashboard publish, no app publish of it).
    *
    * What an answer means, by how this build came to hold the dashboard:
@@ -1733,7 +1733,7 @@ function createDashboardReconcile(ports) {
       // workspace scope a retained create draft is isolated in (preflightDashboard); `s.sdk` becomes its isolated SDK then.
       barrier: args.barrier || null,
       sendObserver: args.sendObserver || null,
-      workspaceScope: args.workspaceScope || null,
+      workspaceScope: args.workspaceScope || null, workspaceDir: args.workspaceDir,
       resolveTile: args.resolveTile, toComponent: args.toComponent,
       retainedCreationIds: (args.retainedCreationIds || []).map(normalizeGuid).filter(Boolean),
       resolvedId: args.resolvedId || null,
@@ -1815,7 +1815,7 @@ function createDashboardReconcile(ports) {
       }
       throw err;
     }
-    return { ...run, key, id: id || (run.committedGroup && run.committedGroup.root.id) || null };
+    return { ...run, ...(run.result.recovered && sha(run.committedGroup.originalDeclaration) !== sha(canonicalDeclaration(dashboard)) ? { correctedSince: true } : {}), key, id: id || (run.committedGroup && run.committedGroup.root.id) || null };
   }
 
   // The SDK's publishArtifact answers by VALUE, never by a throw. Its PublishResult, as this path receives it:

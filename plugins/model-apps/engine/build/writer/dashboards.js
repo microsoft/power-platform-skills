@@ -189,11 +189,13 @@ async function dashboardsPhase(callInputs, attemptState) {
         // workspace copy is exactly this build's own acknowledged create draft, both work in an isolated workspace over the
         // same connection and the copy is left as it is. Otherwise `scope.currentSdk` is `provision` itself.
         await withDashboardWorkspaceScope({ sourceSdk: provision, coordinator: callInputs.bound ? boundCoordinator(callInputs.bound, declaredScope({ purpose: 'dashboard', operation: 'build', base: 'provision' }, { group: bound, pinned: dash.dashboardId, found: resolvedId, catalog: dashboardCatalog, key }), publication) : undefined }, async (workspaceScope) => {
-          const out = await settleDeclaredDashboard({
+          // Once more where the first time only finished what an earlier build had sent, as the entry was THEN: it is planned and written as it is now.
+          let out;
+          for (let again = true; again; again = out.correctedSince === true) out = await settleDeclaredDashboard({
             dashboard: dash,
             catalog: dashboardCatalog,
             sdk: provision,
-            workspaceScope,
+            workspaceScope, workspaceDir: opts.workspaceDir,
             store,
             barrier: owed.barrier,
             halt: declaredDashboardStop,

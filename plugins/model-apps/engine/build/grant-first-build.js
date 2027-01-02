@@ -21,13 +21,12 @@
 // there too, since the grant comes many steps after this: the rows seen here and those this run's sample-data step made or found are expected.
 const { declaredGrants } = require('../features/security/grant-approval.js');
 const { grantStanding, query } = require('./grant-standing.js');
-const { bareGuid } = require('../features/security/role-privileges.js');
+const { bareGuid, userPrivilegesPath, fullReadPrivileges } = require('../features/security/role-privileges.js');
 const { sampleRecordsFor } = require('../contract/app-spec.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { listIsWhole } = require('./privilege-map.js');
 
 const lower = (v) => String(v).trim().toLowerCase();
-const NO_ID = '00000000-0000-0000-0000-000000000000';
 // The most rows Dataverse answers in one page, so the most that can be shown to be all of them here.
 const PAGE = 5000;
 
@@ -104,15 +103,8 @@ async function firstBuildTables(spec, facts, { read, approved = new Set(), recor
   try {
     const reads = new Map(tables.map((t) => [t, facts.tables.get(t).privileges.find((p) => p.privilegeType === 'Read')]));
     if ([...reads.values()].some((p) => !p)) return none;
-    // GET systemusers(<id>)/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=["prvReadcontoso_Project"]
-    //   -> { "RolePrivileges": [ { "Depth": "Global", "PrivilegeId": "<guid>", "BusinessUnitId": "<guid>", "RecordFilterId": "<empty guid>", ... } ] }
-    // What the account holds through its roles and its teams' roles, one entry for each that gives the privilege (the answer's shape is
-    // live-verified for a new custom table: the depth by name, an empty GUID for no record filter).
-    // https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveusersetofprivilegesbynames
-    const names = encodeURIComponent(JSON.stringify([...reads.values()].map((p) => p.name)));
-    const account = await read(`systemusers(${facts.caller})/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=${names}`);
-    const rows = account && account.status === 200 && account.data && Array.isArray(account.data.RolePrivileges) ? account.data.RolePrivileges : [];
-    const seesAll = new Set(rows.filter((r) => r && r.Depth === 'Global' && [undefined, null, NO_ID].includes(r.RecordFilterId)).map((r) => bareGuid(String(r.PrivilegeId))));
+    const account = await read(userPrivilegesPath(facts.caller, [...reads.values()].map((p) => p.name)));
+    const seesAll = (account && account.status === 200 && fullReadPrivileges(account.data)) || new Set();
     const out = new Map();
     for (const table of tables) {
       if (!seesAll.has(lower(reads.get(table).privilegeId))) continue;

@@ -1710,7 +1710,7 @@ function stillProven(children, lastChildren, tabs) {
  *   `adopted` at any id, and the cells this build adds to it are `created`. The plan answers the authored declaration
  *   (declarationOf), which the attempt records before anything is sent; the commit keeps it as the group's originalDeclaration
  *   and as consumerState.declaration (what verify and download restore), a recovery's included. runFeature: the handed-in runManagedFeature, or the engine route's bound runner.
- * Answers { key, formId, action: 'noop'|'noChange'|'update'|'create'|'recovered', continued?, resumed?, group }. Every refusal, unknown
+ * Answers { key, formId, action: 'noop'|'noChange'|'update'|'create'|'recovered', continued?, resumed?, group, correctedSince? }. `correctedSince`: what was recovered was sent for another declaration than today's, which is not planned yet; the caller calls again. Every refusal, unknown
  * outcome or failed proof throws the error the halt factory makes (the build stops; the form's table is withheld).
  */
 async function reconcileDeclaredForm(input, ctx, runFeature) {
@@ -1950,8 +1950,12 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
       throw codeError('form-layout-identity-mismatch', 'the stored form is not of the type and table the spec declares');
     }
     proveFormComposite(back, expected);
-    const layers = await readSystemFormPublication(requestClientOf(sdk), formId);
     const { committed, pending } = store.readGroup(FAMILY, key);
+    // A create a look found exactly as it was sent, and a form taken over as it was shown, are compared again in this very read (managed/sent-creates.js exactRead).
+    const S = pending && (pending.foundRow || pending.replaced) ? require('../../managed/sent-creates.js') : null;
+    const exact = S && (S.exactCreate(requestClientOf(sdk), pending) || (ctx.takeOver && !(applied && applied.sent) ? S.exactRead(requestClientOf(sdk), pending, ctx.takeOver.names, ctx.takeOver.matches) : null));
+    const layers = await readSystemFormPublication(exact ? exact.client : requestClientOf(sdk), formId);
+    if (exact && !exact.same()) throw codeError('create-completion-required', `${label}: ${S.CHANGED_SINCE}`);
     const differs = layers.state !== 'equal';
     let publication;
     if (differs && ((applied && applied.sent) || recovering)) {
@@ -2035,7 +2039,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     // A form whose create this run never had acknowledged (a lost answer, or a row found by resolveExisting) is bound
     // only under the form family's own typed adoption approval, `form:<key>` (ctx.authorizedAdoption: true, or a Set
     // or array of typed keys); a fresh read that proves it is no approval, and neither is an approval of another family.
-    adoptionApproved: isApproved(ctx.authorizedAdoption, FAMILY, key) === true,
+    adoptionApproved: isApproved(ctx.authorizedAdoption, FAMILY, key) === true, ...(ctx.takeOver ? { takeOver: ctx.takeOver } : {}),
     // The catalog's incarnation token of this key: a plan made before its root was retired again is refused by the store
     // under the lease (prepareAttempt `incarnation`), never prepared under a retired root.
     incarnation: catalog && typeof catalog.incarnationOf === 'function' ? catalog.incarnationOf(FAMILY, key) : undefined,
@@ -2045,6 +2049,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
   return {
     key, formId, action, ...(result.continued ? { continued: true } : {}), ...(result.resumed ? { resumed: true } : {}),
     group: committedGroup || null,
+    ...(result.recovered && intentSha256(committedGroup.consumerState ? committedGroup.consumerState.declaration : null) !== declarationSha256 ? { correctedSince: true } : {}),
   };
 }
 

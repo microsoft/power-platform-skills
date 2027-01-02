@@ -35,7 +35,7 @@ test('a safe answer is assembled from the schema the run was admitted with, what
     validate.result = admitted;
   }
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
-  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'warnings']);
+  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'unsupported', 'warnings']);
 });
 
 // The schema checked IS the schema used: a descriptor's `result` is read once at each ask, that reference is the one checked, and it
@@ -53,7 +53,7 @@ test('a descriptor\'s result is read once for a run: the schema that was checked
     Object.defineProperty(validate, 'result', declared);
   }
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
-  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'warnings']);
+  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'unsupported', 'warnings']);
   assert.equal(reads, 1, 'the result schema was read again after it was checked');
 });
 
@@ -72,7 +72,7 @@ test('a descriptor whose later reads of its result schema throw still settles a 
     Object.defineProperty(validate, 'result', declared);
   }
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
-  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'warnings']);
+  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'unsupported', 'warnings']);
   assert.equal(reads, 1);
 });
 
@@ -90,7 +90,7 @@ test('a descriptor\'s result is not read after the run was admitted', async () =
     Object.defineProperty(validate, 'result', declared);
   }
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
-  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'warnings']);
+  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'unsupported', 'warnings']);
   assert.equal(reads, 0, 'the result schema was read after admission');
 });
 

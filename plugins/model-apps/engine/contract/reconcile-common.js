@@ -18,6 +18,17 @@ function approvalKey(family, id) {
 }
 
 /**
+ * The artifact `key` of `family` as its approval is printed, and read, in `spec`: a view with a `key` of its own by that key, every other one by table and name.
+ *   adopt:view:key:Account/Open    the view with key: "Account/Open"        adopt:view:account/Open    the view named Open on the table account
+ * Each is read only as it is printed, letter for letter. No table name holds a ':', so an approval of the one can never be read as one of the other, also not in a
+ * spec that has changed since it was printed.
+ */
+function approvalIdIn(spec, family, key) {
+  const views = family === 'view' && spec && Array.isArray(spec.views) ? spec.views : [];
+  return views.some((v) => v && v.reconcile === 'declared' && v.key === key) ? `key:${key}` : key;
+}
+
+/**
  * The `--authorize` grammar of the build's command line (scripts/build-model-app.js authorizationKeys), pure: every key form, how it is
  * classified against the spec, and every refusal's text. One grammar for every composition: engine/build/apply-authorize.js makes it over
  * the reconcile modules an apply holds.
@@ -40,6 +51,7 @@ const take = portsOnUse('createAuthorizationKeys', host, HOST);
 //   tableFlags:<table>                  turning duplicate detection off, which unpublishes the table's duplicate rules
 // and to ONE approval a declared view, chart or Quick Find view asks for, named by the artifact's family and id:
 //   adopt:view:<table>/<name>           taking over an existing view of that name the spec (reconcile: "declared") has not managed
+//   adopt:view:key:<key>                the same for a view that has a `key` of its own (approvalIdIn), as overwrite:view:key:<key> is
 //   adopt:chart:<table>/<name>          the same for a declared chart (engine/managed/view-reconcile.js, engine/managed/chart-reconcile.js)
 //   overwrite:view:<table>/<name>       replacing the changes made on the server since the build last wrote it, or a local copy
 //   overwrite:chart:<table>/<name>      that differs from the server's (sdk-build.js, refuseUnsentCopy)
@@ -225,9 +237,15 @@ function authorizationKeys(argv, spec) {
   // loop first, into Sets of their own).
   // <table>/<name>: the name may hold spaces, ':' and '/', so only the first '/' splits.
   const tableAndName = (text) => { const m = /^([A-Za-z0-9_]+)\/(.+)$/.exec(text); return m ? `${lower(m[1])}/${m[2]}` : null; };
+  // A view or chart is read only as its approval is printed (approvalIdIn). `asText`: what a refusal says it was asked for.
+  const printedId = (family, id) => approvalIdIn(spec, family, id);
+  const asPrinted = (family) => (text) => [...declared[family]].find((id) => printedId(family, id) === text) || null;
+  // Where a text that names nothing reads like a view or chart of the spec: what to do. Not the text that would count: that is for the stop, which shows what it is for.
+  const readsLike = (family, text) => ([...declared[family]].some((id) => [id, printedId(family, id)].some((x) => lower(x) === lower(text)))
+    ? '; one of the spec reads like it, but an approval counts only exactly as the build prints it: run the build without this one, and give the one it then asks for' : '');
   const families = {
-    view: { verbs: ['adopt', 'overwrite'], id: tableAndName, needs: 'a view with reconcile: "declared"' },
-    chart: { verbs: ['adopt', 'overwrite'], id: tableAndName, needs: 'a chart with reconcile: "declared"' },
+    view: { verbs: ['adopt', 'overwrite'], id: asPrinted('view'), asText: tableAndName, needs: 'a view with reconcile: "declared"' },
+    chart: { verbs: ['adopt', 'overwrite'], id: asPrinted('chart'), asText: tableAndName, needs: 'a chart with reconcile: "declared"' },
     quickfind: { verbs: ['overwrite'], id: (text) => (/^[A-Za-z0-9_]+$/.test(text) ? lower(text) : null), needs: 'a table that declares quickFind' },
     // <table>/<form type>/<name>, matched in any case: the form's key is lower case throughout (formLayoutKey), as the build matches forms.
     form: { verbs: ['adopt', 'overwrite'], id: (text) => (/^[A-Za-z0-9_]+\/[A-Za-z]+\/.+$/.test(text) ? lower(text) : null), needs: 'a form with reconcile: "declared"' },
@@ -299,14 +317,14 @@ function authorizationKeys(argv, spec) {
       const fam = families[family];
       const id = fam.id(idText);
       if (!fam.verbs.includes(verb)) problems.push(`'${key}' is not an approval a ${family} takes (it takes only ${fam.verbs.map((v) => `${v}:${family}:<id>`).join(' or ')})`);
-      else if (id === null || !declared[family].has(id)) problems.push(`'${key}' approves an artifact the spec does not declare (it would need ${fam.needs}${id === null ? '' : ` with the id ${id}`})`);
+      else if (id === null || !declared[family].has(id)) problems.push(`'${key}' approves an artifact the spec does not declare (it would need ${fam.needs}${id === null && !(fam.asText && fam.asText(idText)) ? '' : ` with the id ${id === null ? fam.asText(idText) : id}`})${fam.asText ? readsLike(family, idText) : ''}`);
       else approve(verb, family, id);
       continue;
     }
     // The untyped form, adopt:account/My Accounts | overwrite:new_ticket/Open Tickets: whichever single declared view, chart or form it
     // names. Candidates are found case-folded on both table and name, so two artifacts whose names differ only in case are both
-    // candidates and the key is refused as ambiguous; a single view or chart candidate is still approved only on an exact name match,
-    // as before (a form's key is lower case throughout, so it has no other spelling to match exactly).
+    // candidates and the key is refused as ambiguous; a single view or chart candidate is approved only where the text is exactly what
+    // is printed for it after its family (a form's key is lower case throughout, so it has no other spelling to match exactly).
     const untyped = /^(adopt|overwrite):([A-Za-z0-9_]+)\/(.+)$/.exec(text);
     if (untyped) {
       const verb = untyped[1];
@@ -332,14 +350,14 @@ function authorizationKeys(argv, spec) {
       const table = lower(untyped[2]);
       const quickFindToo = verb === 'overwrite' && lower(untyped[3]) === 'quickfind' && declared.quickfind.has(table);
       if (candidates.length + (quickFindToo ? 1 : 0) > 1) {
-        const typedKeys = candidates.map((c) => `${verb}:${approvalKey(c.family, c.id)}`);
+        const typedKeys = candidates.map((c) => `${verb}:${approvalKey(c.family, printedId(c.family, c.id))}`);
         if (quickFindToo) typedKeys.push(`overwrite:${approvalKey('quickfind', table)}`);
         problems.push(`'${key}' could approve more than one declared artifact; name the one you mean with its typed key: ${typedKeys.join(' or ')}`);
       } else if (candidates.length === 1 && candidates[0].family === 'dashboard' && !candidates[0].root && verb === 'adopt') {
         problems.push(`'${key}' names the tile ${candidates[0].id} of a declared dashboard, which takes only overwrite:dashboard:${candidates[0].id} (adopt:dashboard:<key> binds the whole dashboard)`);
       } else if (candidates.length === 1 && workflows[candidates[0].family] && workflowVerbProblem(key, verb, candidates[0].family, candidates[0].id)) {
         problems.push(workflowVerbProblem(key, verb, candidates[0].family, candidates[0].id));
-      } else if (candidates.length === 1 && (candidates[0].family === 'form' || candidates[0].family === 'dashboard' || workflows[candidates[0].family] || candidates[0].id === wanted)) {
+      } else if (candidates.length === 1 && (candidates[0].family === 'form' || candidates[0].family === 'dashboard' || workflows[candidates[0].family] || printedId(candidates[0].family, candidates[0].id) === `${untyped[2]}/${untyped[3]}`)) {
         approve(verb, candidates[0].family, candidates[0].id);
       } else if (quickFindToo && candidates.length === 0 && untyped[3] === 'quickFind') {
         approve(verb, 'quickfind', table);
@@ -347,7 +365,7 @@ function authorizationKeys(argv, spec) {
         problems.push(`'${key}' does not name a declared view or chart; to replace the local copy of ${table}'s Quick Find view use overwrite:${approvalKey('quickfind', table)}`);
       } else {
         const others = [declared.form.size ? 'a form' : '', dashboards.size ? 'a dashboard tile' : '', ...Object.keys(workflows).map((f) => (workflows[f].size ? `a ${workflowNoun[f]}` : ''))].filter(Boolean);
-        problems.push(`'${key}' approves an artifact the spec does not declare (it would need a view or chart${others.length ? `, or ${others.join(' or ')},` : ''} with reconcile: "declared" keyed ${wanted})`);
+        problems.push(`'${key}' approves an artifact the spec does not declare (it would need a view or chart${others.length ? `, or ${others.join(' or ')},` : ''} with reconcile: "declared" keyed ${wanted})${readsLike('view', `${untyped[2]}/${untyped[3]}`) || readsLike('chart', `${untyped[2]}/${untyped[3]}`)}`);
       }
       continue;
     }
@@ -430,6 +448,7 @@ const outcomeWords = Object.freeze({ haltDisplay });
 module.exports = {
   canonicalJson,
   approvalKey,
+  approvalIdIn,
   normalizeGuid,
   authorizationKeysOver,
   captionSharingNoteOf,

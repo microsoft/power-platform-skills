@@ -181,46 +181,32 @@
       "units": [
         "view/contoso_item/Active Items"
       ],
-      "words": {
-        "withheld": "table ACCOUNT was not published: previous publish verified (dispatch dispatch-1); no publish sent here; rerun for withheld work; also table ACCOUNT was not published: managed form \"account/main\" (an earlier change is not yet proved) ended refused or unknown after saving, and a publish of the table would put that saved state live — its saved changes stay saved and unpublished; repair and rerun",
-        "withheldOther": "table contact was not published: managed form \"contact/main\" (an earlier change is not yet proved) ended refused or unknown after saving, and a publish of the table would put that saved state live — its saved changes stay saved and unpublished; repair and rerun",
-        "app": "the app was not written or published: the app holds, or this write of it adds, a form of account, whose publish is withheld: table account: previous publish verified (dispatch dispatch-1); no publish sent here; rerun for withheld work",
-        "appHoldings": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld: table account: previous publish verified (dispatch dispatch-1); no publish sent here; rerun for withheld work. the app was not written or published: the forms the app holds could not be read, so it may hold a form of contact, whose publish is withheld because x ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun",
-        "says": [
-          "table account: previous publish verified (dispatch dispatch-1); no publish sent here; rerun for withheld work",
-          null
-        ],
-        "cause": {
-          "threw": "publication-withheld",
-          "message": "a previous publish was verified; no publish was sent by this attempt",
-          "findings": null,
-          "cause": null,
-          "dispatchToken": null,
-          "approval": null,
-          "remedy": null,
-          "sent": null
-        },
-        "causeText": "table account was not published: previous publish verified (dispatch dispatch-1); no publish sent here; rerun for withheld work"
-      },
+      "words": null,
       "flushed": {
         "value": {
-          "published": [],
-          "withheld": [
+          "published": [
             "account"
-          ]
+          ],
+          "withheld": []
         }
       },
       "reflushed": {
         "value": {
-          "published": [],
-          "withheld": [
+          "published": [
             "account"
-          ]
+          ],
+          "withheld": []
         }
       },
       "sent": [
         "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
-        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "POST /PublishXml <importexportxml><entities><entity>account</entity></entities></importexportxml>",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "POST /PublishXml <importexportxml><entities><entity>account</entity></entities></importexportxml>"
       ],
       "store": [
         "store.snapshot",
@@ -230,7 +216,28 @@
         "store.snapshot",
         "store.confirmPublished {\"groups\":[[\"contoso_item/Active Items\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\",1]],\"token\":\"dispatch-1\",\"answered\":false}",
         "store.snapshot",
-        "store.snapshot"
+        "store.snapshot",
+        "store.release {\"token\":\"publish:dispatch-1:view:contoso_item/Active Items\"}",
+        "store.snapshot",
+        "store.snapshot",
+        "store.snapshot",
+        "store.allowScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"path\":\"managed publication\"}",
+        "store.hold {\"token\":\"<uuid>\",\"ids\":[\"11111111-1111-1111-1111-111111111111\"],\"why\":\"the saved changes on table account (its publish is being sent)\"}",
+        "store.withSendPermit {\"token\":\"<uuid>\"}",
+        "store.markPublishDispatch {\"covered\":[],\"carried\":[[\"contoso_item/Active Items\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\"]],\"scope\":\"account\",\"token\":\"<uuid>\"}",
+        "store.confirmPublished {\"groups\":[[\"contoso_item/Active Items\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\",null]],\"token\":\"<uuid>\",\"answered\":true}",
+        "store.release {\"token\":\"<uuid>\"}",
+        "barrier.routePaid account",
+        "store.snapshot",
+        "store.snapshot",
+        "store.snapshot",
+        "store.allowScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"path\":\"managed publication\"}",
+        "store.hold {\"token\":\"<uuid>\",\"ids\":[\"11111111-1111-1111-1111-111111111111\"],\"why\":\"the saved changes on table account (its publish is being sent)\"}",
+        "store.withSendPermit {\"token\":\"<uuid>\"}",
+        "store.markPublishDispatch {\"covered\":[],\"carried\":[[\"contoso_item/Active Items\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\"]],\"scope\":\"account\",\"token\":\"<uuid>\"}",
+        "store.confirmPublished {\"groups\":[[\"contoso_item/Active Items\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\",null]],\"token\":\"<uuid>\",\"answered\":true}",
+        "store.release {\"token\":\"<uuid>\"}",
+        "barrier.routePaid account"
       ]
     },
     "recoveryUnproved": {

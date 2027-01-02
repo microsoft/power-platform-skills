@@ -831,8 +831,9 @@ approves replacing changes made elsewhere, and `--allow-destructive` approves re
 approves only the artifact of its family, so a view and a chart with the same name are approved
 separately. Within a family a key must name one artifact: two declared charts on one table need different
 names (a chart's name is compared with its outer spaces trimmed), and so do two declared views unless each
-has its own `key` (a view's key is its `key` when set, else `<table>/<name>`, and its approval keys name it:
-`adopt:view:<key>`). A
+has its own `key` (a view's key is its `key` when set, else `<table>/<name>`). The approval of a view with a
+`key` says so: `adopt:view:key:<key>`, `overwrite:view:key:<key>`. An approval of a view or chart counts only
+exactly as the build prints it, so the one of a view with a key never reaches a view of that table and name. A
 `viewId` pin chooses the row a view edits but is not part of its key, so it does not tell two
 same-named declared views apart. A build or a plan refuses such a pair before any work; teardown and
 verification only warn. The same name on another table, or on a view and a chart, is fine. The older `adopt:<table>/<name>` form still works when it names exactly one declared view or
@@ -1439,7 +1440,10 @@ restores (one the store proves this field's build created). The only value is `"
   (`create-completion-required`); the copy is kept byte for byte, and running again stops again. There is
   no `overwrite:` approval for this stop: put the change into the spec, then refresh the local copy. The
   build never removes a local draft, not even its own: a create that was refused or lost its answer keeps
-  the draft it made and stops with `create-local-draft-kept`, and the next build stops as above. Its
+  the draft it made and stops with `create-local-draft-kept`, and the next build stops as above. Only a view
+  whose create was never sent, such as when the connection was lost before it, is created by the same command
+  again, as long as neither the spec nor the draft was changed. Where Dataverse refused the create and a fresh read shows nothing
+  of it, the next build names the one file to delete, and the same command then goes on. In every other case its
   change is still pending, and it is proved only against the declaration it was prepared from, so settle
   it in this order (a changed declaration first stops with `create-completion-required` and keeps it
   pending):

@@ -130,6 +130,10 @@ function answeredRefusal(err) {
   }) || null;
 }
 
+// The stop of a create answered with a 4xx whose row is not there. `letGo`: the store counts it as the service's own refusal (createRefused), so the next build
+// lets go of it (build/writer/refused-creates.js). Any other 4xx, a proxy's page say, leaves it open whether the create ran.
+const refusedCreateWords = (label, id, failure, letGo) => `${label}: the create was refused (${failure.message}) and no row is there now. ${letGo ? `Correct the entry, or take it out of the spec, and run the build again: it reads ${id} once more, and goes on when nothing of it is there` : `That answer does not prove the create never started, so it is not sent again from this attempt; a later run reads ${id} again`}`;
+
 // The remedy for a local copy that holds an edit no build sent. Only this row's own copy is named: the workspace's
 // general reset also removes the managed binding store, which this attempt still needs. The newer SDK keeps the snapshot of what
 // the server last returned in a file of its own beside the meta file (.metadata/<type>/<id>.baseline.json, host/node/workspace-upgrade.js);
@@ -590,6 +594,6 @@ function createWorkflowDrive(host) {
 
 module.exports = {
   createWorkflowDrive, takeUnbound, urlPort, bindWorkflowPort, workflowPortBound, workflowLifecycleRunner, activationDraftAt,
-  completionBytesFor, completionWithin, COMPLETION_TOO_LARGE, HASH_BOUND, NAME_BOUND, createCopyGuard, answeredRefusal,
+  completionBytesFor, completionWithin, COMPLETION_TOO_LARGE, HASH_BOUND, NAME_BOUND, createCopyGuard, answeredRefusal, refusedCreateWords,
   causeChain, leavesOutcomeOpen, isTypedFinal, coded, STATE_BODY, ACTIVE, DRAFT,
 };

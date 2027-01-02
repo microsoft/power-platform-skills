@@ -295,7 +295,7 @@ function planFor(spec, opts) {
   }
   if (has('sample-data') && opts.sampleData) {
     if (!has('data-model') && seededSecuredTables(spec).size) items.push({ phase: 'sample-data', label: SEED_SECURITY_STEP });
-    for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}` }); }
+    for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}${require('../../features/tables/sample-row-ids.js').idTwiceNote(e, rows)}` }); }
   }
   if (has('web-resources')) for (const wr of spec.webResources || []) items.push({ phase: 'web-resources', label: `web resource ${wr.name} (${wr.type || 'js'})` });
   if (has('web-resources')) for (const e of spec.entities || []) if (e.icon || e.vectorIcon) items.push({ phase: 'web-resources', label: `table icon for ${e.schemaName.toLowerCase()}` });
@@ -396,7 +396,10 @@ function planFor(spec, opts) {
 
 return planFor;
 }
-module.exports = {
+/** The take-over the maker approved for the declared `family` under `key` (sent-creates.js), or null. */
+const takeOverOf = (featureCtx, family, key) => (featureCtx.takeOver && featureCtx.takeOver.get(`${family}:${key}`)) || null;
+
+module.exports = { takeOverOf,
   BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SDK_COLUMN_TYPE, SUBGRID_CLASS_ID, WEB_RESOURCE_KINDS, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn, storeIncarnations,
   SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityPrincipals, fieldSecurityProfileLabel, profilesWithAssignments, seededTablesOver,
   roleGrantLabel, navigationRulesOver, planForOver,

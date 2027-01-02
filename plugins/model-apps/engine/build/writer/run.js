@@ -113,6 +113,9 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   run.unkeyedSampleRows = await require('./sample-data.js').checkUnkeyedSampleRows(callInputs); // sample rows with no key: which tables take them, asked of the tables' own rows before anything is written
   runner.stopIfRefused('preflight');
   setupFeatureState(run);
+  // A declared create that Dataverse refused in an earlier build, and that a fresh read shows nothing of, is let go before anything is planned over it.
+  const refused = run.bindingGroups && run.bindingGroups.store && run.bindingGroups.store.refusedCreates ? run.bindingGroups.store.refusedCreates() : [];
+  if (refused.length) await require('./refused-creates.js').releaseRefusedCreates(run, refused);
   const { result, featureIncomplete, settledPublishes, settleFeatureResult, bindingGroups, managedStop, unconfirmedRetirements } = run;
   if (bindingGroups && bindingGroups.store) {
     const store = bindingGroups.store;
@@ -206,6 +209,9 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     }
   }
   setupFormRetirement(run);
+  // A create whose answer was lost, or said no, and whose row is there exactly as it was sent: it is this app's, and the phases go on from it.
+  const savedCreates = bindingGroups && bindingGroups.store && bindingGroups.store.savedCreates ? bindingGroups.store.savedCreates() : null;
+  if (savedCreates && savedCreates.waiting()) await require('./sent-creates.js').lookAtSentCreates(run, savedCreates);
   const { retireAbsentRemovedForms, managedTables, tablePublication } = run;
   if (managedTables) await retireAbsentRemovedForms();
   // haltOnUnconfirmedRetirements: a dashboard or form retirement the sweeps above could not confirm ends this invocation

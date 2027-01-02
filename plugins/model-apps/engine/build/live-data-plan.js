@@ -1,0 +1,349 @@
+'use strict';
+// What adding a spec's sample rows would do in the environment now, read and never changed: the hosted sample-data plan
+// (operations/data-plan-live.js). It is the plan of the sample-data step ALONE, as data.add runs it, not of a build: nothing makes a table, secures
+// a column or creates a status reason before the rows.
+//
+// It decides nothing of its own that the sample-data step (features/tables/entity-provision.js provisionSampleData) decides. The step's
+// own functions are called: the key each table's rows are found by, with the types of undeclared key columns (sampleKeyTypes,
+// withSampleKeyTypes); the rows as they are sent, their parents and their statuses (buildSeedGroup, selfReferenceWaves); the lookup of the
+// rows that are there (lookUpRows, under the key's fold); and the check of the secured columns (securedBeforeSeed). What is added here is
+// what a person approves by and the step does not look at: whose table it is, and whether the option values it would send mean on the live
+// table what the spec says they mean.
+//
+// NOT DECIDED is an answer of its own. The step stops at the first read it cannot use; a plan goes on to the next table and says so for this
+// one: a read that failed, was refused or answered only a part never makes a row 'missing' or 'present'. Every read goes through one
+// reader (readerOf), which knows a whole answer from a part, so no function above has to be trusted to notice.
+
+const { choiceValueMap, sampleRecordsFor, dashboardNameKey } = require('../contract/app-spec.js');
+const { statusReasonTargets } = require('../contract/sample-row-key.js');
+const { miscasedBinds } = require('../contract/sample-row-values.js');
+const { odataFilterLiteral } = require('../contract/odata.js');
+const { odataGuid } = require('../contract/odata-guid.js');
+const { MAX_SAMPLE_ROWS_PER_TABLE } = require('../contract/request-policy.js');
+const { mapLimit } = require('../support/map-limit.js');
+const { nextPageOf, rowsAt } = require('../transport/data-plan-reads.js');
+const { idText } = require('../transport/insert-outcome.js');
+const { buildSeedGroup } = require('../features/tables/entity-provision.js');
+const { keyFoldOf, selfReferenceWaves, SAMPLE_DATA_MATCH_AMBIGUOUS } = require('../features/tables/sample-key-answers.js');
+const { goesOn, idStatedTwice, lookUpRows, runEnded, sampleKeyTables, sampleKeyTypes, tableOf, withSampleKeyTypes } = require('../features/tables/unkeyed-sample-rows.js');
+const { judgeLabel, readChoiceAttributes } = require('../features/tables/filter-labels.js');
+const { securedBeforeSeed } = require('../features/tables/field-security.js');
+const { seededSecuredTables } = require('./writer/field-security-steps.js');
+
+// The words of the answer (operations/data-plan-live.js lists them, and refuses another). Why a part of a table is not decided:
+//   forbidden  the account may not read it (401, 403)        failed     another failure of the read
+//   partial    the answer was not the whole one              limit      it would take more reads or rows than a plan makes
+//   ambiguous  two rows there could be the one sample row    no-key     nothing says how a row there is found
+//   value      an option value the live table does not have, or has under another option's label; or a bind in another case than the spec writes
+//              its lookup, whose name the plan does not read
+//   refused    the step refuses this table's rows (below), so none of them was looked up
+// What the step would stop at, known for certain:
+//   table-missing       no such table                       column-not-secured  a column the spec secures is not secured
+//   rows-refused        rows it refuses: two that are one under a text key, two that need one id, parents in a circle, a parent in a table it seeds later
+//   status-reason       a row with a custom status reason: its value is known only to a run that has just made the reason (buildSeedGroup), so
+//                       the step alone stops at the table, even when every row is there
+
+// The reads a plan makes, so that a spec of many tables, or a key thousands of rows share, ends: a table takes about a dozen, and each page
+// after the first of a lookup is one more. A table over either bound is not decided.
+const MAX_READS = Object.freeze({ table: 20, plan: 1000 });
+const TABLES_AT_ONCE = 4;
+
+const lower = (name) => String(name).toLowerCase();
+// The step's own check of an id (insert-outcome.js), which stops at the empty GUID, all zeros: it names no row. Here the id has no braces either, as an approval holds it.
+const isGuid = (value) => typeof value === 'string' && idText(value) === value;
+// How many rows an answer says its whole list has, or -1 when it does not say:
+//   { "@odata.count": 1, "@Microsoft.Dynamics.CRM.totalrecordcount": 1, "value": [] }        Dataverse writes -1 for a count it did not take
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/count-rows
+const rowsSaid = (body) => Math.max(-1, ...['@odata.count', '@Microsoft.Dynamics.CRM.totalrecordcount'].map((name) => Number(body[name])).filter((n) => n > -1));
+
+// Whether a list of a table's columns says what each entry is. The readers of it (filter-labels.js, field-security.js) pass over an entry they cannot
+// read, which a build can afford: it asks for the columns it names. Here a column that is not in the list is taken for none, so an entry that names
+// no column may be the very one a row sends a value for. The same goes for a column listed twice, and for an option without its number:
+//   { "value": [ { "LogicalName": "contoso_tier", "OptionSet": { "Options": [ { "Value": 100000000, "Label": { "LocalizedLabels": [...] } } ] } } ] }
+// An option without a label is a whole entry: whether its label matters depends on the rows (optionsUsed).
+// `kinds`: the columns an option cast listed before, each with that cast's address, since a column is of one kind.
+const COLUMN_LIST = /\/Attributes(?:\/([^?]*))?\?/;
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const saysOption = (option) => isObject(option) && Number.isInteger(option.Value);
+function namesItsColumns(url, rows, kinds) {
+  const [, cast] = COLUMN_LIST.exec(url);
+  const seen = new Set();
+  return rows.every((row) => {
+    if (!isObject(row) || typeof row.LogicalName !== 'string' || row.LogicalName.trim() === '') return false;
+    const column = lower(row.LogicalName);
+    if (seen.has(column)) return false;
+    seen.add(column);
+    if (cast === undefined) return true;
+    if (kinds.has(column) && kinds.get(column) !== cast) return false;
+    kinds.set(column, cast);
+    return !isObject(row.OptionSet) || !Array.isArray(row.OptionSet.Options) || row.OptionSet.Options.every(saysOption);
+  });
+}
+
+/**
+ * One table's reads over the session's Dataverse client: `get`, each answer whole or no answer; `pages(fits)`, the client a paged
+ * lookup follows links through, each row held to `fits`; and `why()`, the first reason a read since the last asking could not be used
+ * ('partial' when each was answered whole, and still did not say what was asked).
+ * An answer that is not whole is thrown, because the functions that read through it take a 2xx for the answer.
+ */
+function readerOf(dataverse, budget) {
+  let left = MAX_READS.table;
+  let first = null;
+  let absent = false;
+  let ended = null;
+  const kinds = new Map();
+  const note = (why) => { if (first === null) first = why; };
+  const stop = (why) => { note(why); throw new Error(`a read of the sample-data plan was not used: ${why}`); };
+  const byStatus = (status) => (status === 401 || status === 403 ? 'forbidden' : 'failed');
+  async function asked(send, whole) {
+    if (left === 0 || budget.left === 0) stop('limit');
+    left -= 1;
+    budget.left -= 1;
+    let answer;
+    try {
+      answer = await send();
+    } catch (thrown) {
+      // The run's own end (a cancellation) is no answer about the table: kept, since a reader above may take it for a failed read.
+      if (runEnded(thrown)) ended = thrown;
+      else note(byStatus(thrown && thrown.statusCode));
+      throw thrown;
+    }
+    const status = answer && answer.status;
+    if (status === 200 && answer.body && typeof answer.body === 'object') {
+      if (!whole(answer.body)) stop('partial');
+    } else if (status >= 200 && status < 300) stop('partial');
+    else if (status === 404) absent = true; // an answer of its own to who asked: a failure only when they could not use it
+    else note(byStatus(status));
+    return answer;
+  }
+  return {
+    get: (url, options) => asked(() => dataverse.get(url, options), (body) => !goesOn(body)
+      && !(Array.isArray(body.value) && (rowsSaid(body) > body.value.length || (COLUMN_LIST.test(url) && !namesItsColumns(url, body.value, kinds))))),
+    pages(fits) {
+      const chain = dataverse.chain();
+      let first;
+      let followed;
+      let read; // of the lookup, all its pages: how many rows were answered, and how many a page said there are
+      const whole = (body) => {
+        const link = body['@odata.nextLink'];
+        if (!Array.isArray(body.value) || !body.value.every(fits)) return false;
+        read = { rows: read.rows + body.value.length, said: Math.max(read.said, rowsSaid(body)) };
+        if (link === undefined) return !goesOn(body) && read.said <= read.rows;
+        // A link that does not go on with this lookup, goes round, or is one the session would refuse (read-policy.js linkRefusal) ends the
+        // lookup here: followed, it would end the run.
+        const page = nextPageOf(first, link);
+        if (page === null || followed.has(page) || (typeof chain.refusalOf === 'function' && chain.refusalOf(link) !== null)) return false;
+        followed.add(page);
+        return true;
+      };
+      const start = (url) => { first = chain.apiUrl(url); followed = new Set(); read = { rows: 0, said: -1 }; return asked(() => chain.get(url), whole); };
+      return { get: start, getAbsolute: (url) => asked(() => chain.getAbsolute(url), whole), release: () => chain.release() };
+    },
+    why() {
+      if (ended !== null) throw ended;
+      const why = first || (absent ? 'failed' : 'partial');
+      first = null;
+      absent = false;
+      return why;
+    },
+  };
+}
+
+// Whose table it is: the app's when the spec makes it and the app's solution holds it, unmanaged; else another's. A table the spec calls
+// existing is another's by its own word. null when that could not be read. The component type of a table is 1:
+// https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/solutioncomponent
+async function ownerOf({ e, definition, solution, reader }) {
+  if (e.existing === true || definition.IsManaged) return { owner: 'other' };
+  const { id, why } = await solution();
+  if (why) return { why };
+  if (id === null) return { owner: 'other' };
+  try {
+    const answer = await reader.get(`/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ${odataGuid(id)} and componenttype eq 1 and objectid eq ${odataGuid(definition.MetadataId)}`);
+    const rows = answer.status === 200 ? answer.body.value : null;
+    if (Array.isArray(rows) && rows.every((r) => r && isGuid(r.objectid) && lower(r.objectid) === lower(definition.MetadataId))) return { owner: rows.length ? 'app' : 'other' };
+  } catch { /* the reader keeps why */ }
+  return { why: reader.why() };
+}
+// The app's solution, read once for the plan: its id, null when there is none, or why that is not known.
+async function solutionOf(spec, reader) {
+  const name = spec.solution.uniqueName;
+  try {
+    const answer = await reader.get(`/solutions?$select=solutionid,uniquename&$filter=uniquename eq ${odataFilterLiteral(name)}`);
+    const rows = answer.status === 200 ? answer.body.value : null;
+    if (Array.isArray(rows) && rows.length === 0) return { id: null };
+    if (Array.isArray(rows) && rows.length === 1 && rows[0] && isGuid(rows[0].solutionid) && lower(rows[0].uniquename) === lower(name)) return { id: rows[0].solutionid };
+  } catch { /* the reader keeps why */ }
+  return { why: reader.why() };
+}
+
+// A row's body as it leaves: the SDK sends an array of numbers (a multi-select's values) as their comma-separated text, which is the form the
+// Web API takes (vendor/cds-maker-sdk.core.cjs, the bulk create's rows).
+const asInserted = (body) => Object.fromEntries(Object.entries(body).map(([name, value]) => [name, Array.isArray(value) && value.every((v) => typeof v === 'number') ? value.join(',') : value]));
+
+// Each option value one row would send, held to the live table's options: it has the form its column takes (a number, or a multi-select's
+// comma-separated text), every number is an option there, and a label the author wrote means that number by the build's own judgement of a label
+// against an environment (filter-labels.js judgeLabel). `labels` are the spec's, by column: only one of them is a label, so '100' is one where the
+// spec has an option of that name. Answers the options used, as [{ column, value, label }] with the live label, or why one does not stand: 'value', or
+// 'partial' when the answer does not say enough. It does not where the option used has no label (parseOptions keeps only text a person can read), nor
+// where the row's label is not on that option while another option has none: that may be the one called so now.
+function optionsUsed({ spec, e, labels, authored, body, attributes }) {
+  const used = [];
+  for (const [name, value] of Object.entries(body)) {
+    const column = lower(name);
+    // A custom status reason stops the step (planTable), so what its columns would hold is not judged.
+    if (value === null || value === undefined || (authored.statusReason && ['statuscode', 'statecode'].includes(column))) continue;
+    const live = attributes.get(column);
+    const declared = (e.columns || []).find((c) => c && typeof c.schemaName === 'string' && lower(c.schemaName) === column);
+    if (!live) {
+      if (declared && (declared.type === 'Choice' || declared.type === 'MultiChoice')) return 'value';
+      continue;
+    }
+    const multi = live.kind === 'MultiSelectPicklist';
+    if (typeof value !== (multi ? 'string' : 'number')) return 'value';
+    if (value === '') continue; // no option
+    const parts = (text) => text.split(',').map((part) => part.trim());
+    const sent = multi ? parts(value).map((part) => (/^-?\d+$/.test(part) ? Number(part) : NaN)) : [value];
+    const written = multi && typeof authored[name] === 'string' ? parts(authored[name]) : [authored[name]];
+    for (let i = 0; i < sent.length; i += 1) {
+      const option = live.options.find((o) => o.value === sent[i]);
+      if (!option) return 'value';
+      if (option.labels.length === 0) return 'partial';
+      const isLabel = typeof written[i] === 'string' && labels[column] !== undefined && labels[column][written[i]] !== undefined;
+      if (isLabel && judgeLabel(spec, e, { column: declared }, { attr: column, label: written[i] }, live.options).value !== sent[i]) return 'value';
+      if (isLabel && !option.labels.includes(written[i]) && live.options.some((o) => o.labels.length === 0)) return 'partial';
+      used.push({ column, value: sent[i], label: option.shown });
+    }
+  }
+  return used;
+}
+
+/**
+ * One table of the plan: { facts, bound }. `facts` is what a person is shown (its rows by state, what is not decided and what would
+ * stop the step); `bound` the same table as an approval has to hold it, null unless every part of it is decided and nothing stops it.
+ * `seededBefore`: the tables whose rows have ids by the time the step comes to this one.
+ */
+async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
+  const { logical, table, records } = tableRows;
+  const facts = { table, stops: [], undecided: [] };
+  const rows = records.map((_, row) => ({ row, state: 'undecided' }));
+  const notDecided = (what, why) => { facts.undecided.push({ what, why }); return why; };
+  // Every row not decided otherwise is not decided for the reason given.
+  const answered = (why, bound = null) => ({ facts: { ...facts, rows: rows.map((r) => (r.state === 'undecided' ? { row: r.row, state: r.state, why: r.why || why } : { row: r.row, state: r.state })) }, bound: facts.undecided.length || facts.stops.length ? null : bound });
+
+  if (records.length > MAX_SAMPLE_ROWS_PER_TABLE) return answered(notDecided('rows', 'limit')); // the hosting profile refuses it before the run
+  let found;
+  try {
+    found = await tableOf(reader, logical, 'MetadataId,IsManaged');
+  } catch { found = { unread: {} }; }
+  if (found === null) {
+    facts.exists = false;
+    facts.stops.push('table-missing');
+    for (const row of rows) row.state = 'missing';
+    return answered();
+  }
+  const { definition } = found;
+  if (found.unread) return answered(notDecided('table', reader.why()));
+  if (definition.LogicalName !== logical || !isGuid(definition.MetadataId) || typeof definition.IsManaged !== 'boolean' || rowsAt(definition) === null) return answered(notDecided('table', 'partial'));
+  facts.exists = true;
+
+  const whose = await ownerOf({ e: tableRows.e, definition, solution, reader });
+  if (whose.owner) facts.owner = whose.owner;
+  else notDecided('owner', whose.why);
+
+  // The key, then the rows as the step would send them.
+  const provision = { dataverse: reader };
+  const keyTypes = await sampleKeyTypes({ spec, provision, tables: [tableRows] });
+  if (keyTypes.unread.size) return answered(notDecided('key', reader.why()));
+  let typed;
+  let e;
+  let group;
+  try {
+    typed = withSampleKeyTypes(spec, keyTypes, { tables: [tableRows] });
+    e = typed.entities.find((x) => lower(x.schemaName) === logical);
+    // The values the data-model phase gives the declared reasons (entity-provision.js applyStatusReasons), only so that the rows can be built and
+    // looked up: the step alone has none, and stops.
+    if (tableRows.records.some((record) => record.statusReason)) facts.stops.push('status-reason');
+    const reasons = Object.assign(Object.create(null), Object.fromEntries(statusReasonTargets(e).map(({ statusReason, value, stateCode }) => [statusReason.label, { value, stateCode }])));
+    group = buildSeedGroup({ spec: typed, e, records: sampleRecordsFor(typed, e), statusReasonValues: { [logical]: reasons } });
+    selfReferenceWaves(logical, group.records, String);
+    // The SDK makes the binds of the whole group before it looks a row up, so one to a table that comes later stops the step even when both rows are there:
+    // "Cannot resolve bind '...': parent '...'[0] has no created id" (vendor/cds-maker-sdk.core.cjs, seedRecordGraph). Two tables that refer to each other are taken as the spec lists them.
+    if (group.records.some(({ binds }) => binds.some((b) => b.parentEntity !== logical && !seededBefore.has(b.parentEntity)))) throw new Error('a parent row is of a table that is seeded later');
+    group.records = group.records.map((record) => ({ ...record, body: asInserted(record.body) }));
+  } catch {
+    facts.stops.push('rows-refused');
+    return answered('refused');
+  }
+  if (!group.matchOn) return answered(notDecided('key', 'no-key'));
+  facts.key = lower(group.matchOn);
+
+  if (seededSecuredTables(typed).has(logical)) {
+    const secured = await securedBeforeSeed(typed, provision, { tables: new Set([logical]) });
+    if (secured.unsecured.length) facts.stops.push('column-not-secured');
+    if (secured.unknown.length) notDecided('columns', reader.why());
+  }
+
+  const keyFold = keyFoldOf(group, table);
+  // A row that names no sample row under the key's fold is the service comparing by another rule than the step: what it means is not known.
+  const lookup = reader.pages((row) => row && isGuid(row[found.id]) && ['string', 'number'].includes(typeof row[facts.key]) && keyFold.byFold.has(dashboardNameKey(String(row[facts.key]))));
+  let read;
+  try {
+    read = await lookUpRows(lookup, found, keyFold);
+  } catch (thrown) {
+    read = { unread: { why: thrown && thrown.code === SAMPLE_DATA_MATCH_AMBIGUOUS ? 'ambiguous' : reader.why() } };
+  } finally {
+    lookup.release();
+  }
+  if (read.unread) return answered(notDecided('rows', read.unread.why || reader.why()));
+  read.ids.forEach((id, i) => { if (id !== undefined) rows[i].state = 'present'; });
+  if (idStatedTwice(e, records, table, read.ids)) { facts.stops.push('rows-refused'); return answered('refused'); }
+
+  // The option values matter for the rows that would be sent; one that is there is left as it is.
+  const used = new Map();
+  if (rows.some((r) => r.state === 'undecided')) {
+    const choices = await readChoiceAttributes(reader, logical, { languageCode: spec.languageCode });
+    if (choices.state !== 'ok' || !choices.complete) return answered(notDecided('values', reader.why()));
+    const labels = choiceValueMap(e, typed);
+    const doubts = new Set();
+    for (const { row } of rows.filter((r) => r.state === 'undecided')) {
+      const options = optionsUsed({ spec: typed, e, labels, authored: records[row], body: group.records[row].body, attributes: choices.attributes });
+      const doubt = typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length ? 'value' : null;
+      if (doubt) { rows[row].why = doubt; doubts.add(doubt); continue; }
+      rows[row].state = 'missing';
+      for (const option of options) used.set(`${option.column}=${option.value}`, option);
+    }
+    for (const why of doubts) notDecided('values', why);
+  }
+  return answered(undefined, {
+    table: logical, tableId: definition.MetadataId, entitySet: found.set, owner: facts.owner, key: facts.key, options: [...used.values()],
+    rows: rows.map(({ row, state }) => {
+      const { body, binds } = group.records[row];
+      const key = String(body[facts.key]);
+      if (state === 'present') return { row, state, key, id: read.ids[row] };
+      return { row, state, key, send: body, parents: binds.map((b) => ({ lookup: b.navProperty, table: b.parentEntity, row: b.parentIndex })) };
+    }),
+  });
+}
+
+/**
+ * The plan of a valid spec's sample rows over a read session's Dataverse client: { status, tables, bound }.
+ *   'undecided'  something could not be decided: whatever else is known, there is nothing to approve;
+ *   'stops'      the step would stop, for a reason that is certain;
+ *   'nothing'    every row is there already;
+ *   'ready'      the rows in `bound` would be added - the only status with a `bound`, one entry a table, parents first.
+ */
+async function planSampleData(spec, dataverse) {
+  const budget = { left: MAX_READS.plan };
+  let asked = null;
+  const solution = () => (asked = asked || solutionOf(spec, readerOf(dataverse, budget)));
+  const inOrder = sampleKeyTables(spec); // the step's own order (contract/_graph.js topoOrderEntities)
+  const seededBefore = new Map(inOrder.map(({ logical }, i) => [logical, new Set(inOrder.slice(0, i).map((t) => t.logical))]));
+  const planned = await mapLimit(inOrder, TABLES_AT_ONCE, (tableRows) => planTable({ spec, tableRows, seededBefore: seededBefore.get(tableRows.logical), solution, reader: readerOf(dataverse, budget) }), { firstInOrder: true });
+  const tables = planned.map((p) => p.facts);
+  const status = tables.some((t) => t.undecided.length) ? 'undecided'
+    : tables.some((t) => t.stops.length) ? 'stops'
+      : tables.some((t) => t.rows.some((r) => r.state === 'missing')) ? 'ready' : 'nothing';
+  return { status, tables, bound: status === 'ready' ? planned.map((p) => p.bound) : null };
+}
+
+module.exports = { planSampleData, MAX_READS };

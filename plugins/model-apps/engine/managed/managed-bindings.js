@@ -41,7 +41,7 @@
 // leaves what it leaves.
 const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
 const { utf8ByteLength } = require('../support/utf8.js');
-const { takePorts } = require('../support/required-ports.js');
+const { takePorts } = require('../support/required-ports.js'); const sentCreates = () => require('./sent-creates.js'); // loaded by a run that sends such a create, or finds an attempt
 const { MANAGED_BINDINGS_STORE_METHODS } = require('../ports/managed-bindings-store.js');
 // What the store's records say - the classification of a group, the proofs of an attempt, the declaration rule, the codes - reads
 // nothing but what it is handed, so it is kept apart from the file it is read from (engine/managed/binding-facts.js). This file is the
@@ -49,8 +49,8 @@ const { MANAGED_BINDINGS_STORE_METHODS } = require('../ports/managed-bindings-st
 const {
   COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, DECLARATION_MAX_BYTES, CODES, ROW_FAMILIES, ROW_PROOF_SCHEMA, ROOT_KIND, UNCERTAIN, CONSUMER_KEYS, JWT,
   isObj, storeError, invalid, scopeKey, validateDeclaration, declarationChecker, checkCompletionBytes, classifyPersisted,
-  attemptProvenUnsent, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
-  publicationRiskApproval, publicationRemedy, blockedPublication,
+  attemptProvenUnsent, createRefused, refusedCreatesOf, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
+  publicationRiskApproval, publicationRemedy, blockedPublication, publishHoldOf,
 } = require('./binding-facts.js');
 
 /**
@@ -223,7 +223,7 @@ function createManagedBindings(port) {
   // holds a configuration unit to it BEFORE that unit's own validation can isolate it (see there).
   const RECORD_KEYS = ['formatVersion', 'appUniqueName', 'environmentFingerprint', 'kind', 'key', 'id', 'intentSha256', 'origin', 'parentKey', 'partsSha256', 'localCreateDraft'];
   const GROUP_KEYS = ['family', 'key', 'generation', 'previousGeneration', 'root', 'proofSchema', 'records', 'proof', 'consumerState', 'originalDeclaration', 'publication'];
-  const ATTEMPT_KEYS = ['family', 'key', 'token', 'baseGeneration', 'phase', 'root', 'knownScopes', 'declarationSha256', 'declaration', 'expected', 'acknowledgedRoot', 'acknowledgedChildCreates', 'savedObservation', 'publication', 'sendWindow', 'completionReserve', 'dashboardCreate', 'rowProtocol'];
+  const ATTEMPT_KEYS = ['family', 'key', 'token', 'baseGeneration', 'phase', 'root', 'knownScopes', 'declarationSha256', 'declaration', 'expected', 'acknowledgedRoot', 'acknowledgedChildCreates', 'savedObservation', 'publication', 'sendWindow', 'sentCreate', 'shownRow', 'foundRow', 'replaced', 'completionReserve', 'dashboardCreate', 'rowProtocol'];
   const EXPECTED_KEYS = ['proofVersion', 'proofSchema', 'rootId', 'baseProofSha256', 'sentProjectionSha256', 'preservationSha256', 'baseObservation', 'children'];
   const EXPECTED_CHILD_KEYS = ['kind', 'key', 'namespaceParentId', 'id', 'associationSha256'];
   const BASE_OBSERVATION_KEYS = ['rowVersion', 'savedSha256'];
@@ -480,7 +480,7 @@ function createManagedBindings(port) {
       if (!Number.isSafeInteger(a.sendWindow.epoch) || a.sendWindow.epoch < 1) throw invalid(`${where}.sendWindow.epoch`, 'is not an epoch');
       if (a.phase === 'prepared') throw invalid(where, 'has a send window but was never marked sending');
     }
-    if (a.dashboardCreate !== undefined) validateDashboardCreate(a, `${where}.dashboardCreate`);
+    if (a.dashboardCreate !== undefined) validateDashboardCreate(a, `${where}.dashboardCreate`); if (a.replaced !== undefined) validateAttempt(a.replaced, `${where}.replaced`); if (['sentCreate', 'shownRow', 'foundRow', 'replaced'].some((k) => a[k] !== undefined) && sentCreates().problemOf(a)) throw invalid(where, sentCreates().problemOf(a));
     // The row protocol: required on every attempt of a configuration family, refused on any other.
     if (isRowFamily(a.family)) {
       if (a.rowProtocol === undefined) throw invalid(where, 'has no row protocol');
@@ -1392,7 +1392,7 @@ function createManagedBindings(port) {
       if (owned.some((e) => e.state !== 'definitely-unsent' || e.dispatchToken !== null)) {
         throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt has a workflow effect that may have been sent, or a change a read found already made; it is never retired`);
       }
-      env.attempts = env.attempts.filter((x) => x !== a);
+      env.attempts = [...env.attempts.filter((x) => x !== a), ...(a.replaced ? [a.replaced] : [])]; // a take-over that was never sent gives the create it stood for back
       env.workflowEffects = env.workflowEffects.filter((e) => e.attemptToken !== a.token);
       return owned.length;
     };
@@ -1549,9 +1549,16 @@ function createManagedBindings(port) {
       return committed;
     }
 
+    // Whether the create of the rule or flow attempt `token` was answered, or lost its answer, and is not proved.
+    const createNoted = (env, token) => env.workflowEffects.some((e) => e.attemptToken === token && e.effect === 'create' && e.state === 'unconfirmed');
+    // A dashboard has no such effect: the attempts whose own create was the last request answered with a refusal. Each send of that create is noted first (noteDashboardCreateDispatch), and takes it out again.
+    const dashboardRefused = new Set();
+
     const handle = {
       get file() { return ctx.full; },
       snapshot() { return snapshotOf(state); },
+      /** Copies of the attempts whose create the service refused (refusedCreatesOf). A healthy store copies nothing. */
+      refusedCreates: () => clone(refusedCreatesOf(state.envelope)), savedCreates: () => (state.envelope.attempts.length ? sentCreates().storeOperations({ mutate, requireAttempt, attempts: () => clone(state.envelope.attempts), moved: (why) => storeError(CODES.pending, why), ended: (token) => barrier && barrier.release(token), held: (a) => barrier && barrier.hold(a.token, a.knownScopes, [a.root.id], `managed ${a.family} "${a.key}" (an earlier change is not yet proved)`) }) : null),
       /**
        * The create identity each retired lineage takes when it is declared again (see validateIncarnations), as the file
        * was last read or written by this handle: [{ family, key, identity, rootId, epoch }]. Hand it to the create catalog
@@ -1629,7 +1636,7 @@ function createManagedBindings(port) {
           if (replaces) {
             const old = requireAttempt(env, disk, replaces.token);
             if (old.family !== family || old.key !== key) throw storeError(CODES.conflict, 'the attempt to replace belongs to another group');
-            retireInto(env, old, replaces.baseGeneration);
+            if (replaces.takeOver !== true) retireInto(env, old, replaces.baseGeneration);
           } else if (unit.attempt) throw storeError(CODES.pending, `the managed ${family} "${key}" already has a pending attempt`);
           if ((unit.group ? unit.group.generation : null) !== baseGeneration) throw storeError(CODES.conflict, `the managed ${family} "${key}" changed since the plan was made`);
           // A root this key retired (retireAbsentGroup) is never taken again by it, whatever the plan read before: its
@@ -1656,10 +1663,11 @@ function createManagedBindings(port) {
           if (unit.group && unit.group.publication && UNCERTAIN.has(unit.group.publication.state)) {
             throw storeError(CODES.publicationUncertain, `the managed ${family} "${key}" has a publish that may have been sent and is not proved live; no change is prepared over it until a fresh read confirms it`, blockedPublication(unit.group.publication.scope, unit.group.publication.dispatchToken));
           }
+          const replaced = replaces && env.attempts.some((a) => a.family === family && a.key === key) ? sentCreates().takenOver(env, { family, key, root }, (why) => storeError(CODES.pending, why)) : undefined;
           env.attempts.push({
             family, key, token, baseGeneration, phase: expected ? 'sending' : 'prepared', root, knownScopes, declarationSha256,
             ...(kept !== undefined ? { declaration: kept } : {}), expected,
-            acknowledgedRoot: false, savedObservation: null, publication, completionReserve,
+            acknowledgedRoot: false, savedObservation: null, publication, completionReserve, ...(replaced ? { replaced } : {}),
           });
         }, { admit: true });
         // Durable and read back: only now may the replaced attempt's own hold end.
@@ -1757,12 +1765,14 @@ function createManagedBindings(port) {
        * unobserved) is left as it is: nothing it could say would make it provable. A window opened without an epoch (a
        * direct caller; runManagedFeature always passes the one markSending answered) is counted but not fenced; an explicit null epoch over a rule's or flow's window (a run that marked it while it had none, before another claimed it) is refused, as here below.
        */
-      noteAttemptDispatch(token, epoch, key) {
+      noteAttemptDispatch(token, epoch, key, sent) {
         mutate((env, disk, spend) => {
           const a = requireAttempt(env, disk, token); spend(token);
           if (!a.sendWindow) return;
           if (epoch !== undefined && (epoch === null ? WORKFLOW_FAMILIES.has(a.family) : a.sendWindow.epoch !== epoch)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt was claimed by another run since this send began; the request is not sent`);
-          a.sendWindow.possible += 1;
+          // The refused create of a rule, flow or dashboard is not sent again: the publish of the tables, which follows, is not counted, so the record says what was refused (createRefused).
+          if (a.sendWindow.possible === 0 && a.sendWindow.notStarted > 0 && (dashboardRefused.has(token) || createNoted(env, token))) return;
+          a.sendWindow.possible += 1; if (sent) sentCreates().noteOn(a, sent);
         }, { key });
       },
       /**
@@ -1776,8 +1786,10 @@ function createManagedBindings(port) {
           const a = requireAttempt(env, disk, token); spend(token);
           if (!a.sendWindow || a.sendWindow.possible < 1) throw storeError(CODES.notSettled, 'the managed attempt has no counted send to answer');
           if (epoch !== undefined && (epoch === null ? WORKFLOW_FAMILIES.has(a.family) : a.sendWindow.epoch !== epoch)) throw storeError(CODES.pending, 'the managed attempt was claimed by another run since this send was counted; it stays possibly applied');
+          // A rule's or flow's create is answered here before its effect is noted: after that, the refusal is a later request's, and a lost create never reads as a refused one.
+          if (createNoted(env, token)) return;
           a.sendWindow.possible -= 1;
-          a.sendWindow.notStarted += 1;
+          a.sendWindow.notStarted += 1; if (a.dashboardCreate) dashboardRefused.add(token);
         }, { key });
       },
       /**
@@ -1821,7 +1833,7 @@ function createManagedBindings(port) {
        * POST. Answers { dispatchToken }. Grants no acknowledgement and lowers no count. A refusal leaves the POST unsent.
        */
       noteDashboardCreateDispatch(token, { sendEpoch, bodySha256 } = {}, key) {
-        let dispatchToken = null;
+        let dispatchToken = null; dashboardRefused.delete(token);
         mutate((env, disk, spend) => {
           const a = requireAttempt(env, disk, token);
           spend(token);
@@ -2497,6 +2509,19 @@ function createManagedBindings(port) {
         return { retired: true, effects: removed };
       },
       /**
+       * Let go of the attempt `token`, a create the service refused (createRefused), after the caller's fresh read showed nothing of it (build/writer/refused-creates.js):
+       * the attempt and its effects, in one write under the lease. Its key keeps its create id, so the corrected entry is made there. Then its hold ends.
+       */
+      releaseRefusedCreate({ token } = {}) {
+        mutate((env, disk) => {
+          const a = requireAttempt(env, disk, token);
+          if (!createRefused(a, env.workflowEffects) || env.groups.some((x) => x.family === a.family && x.key === a.key)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt is no create the service refused; it is recovered, never released`);
+          env.attempts = env.attempts.filter((x) => x !== a);
+          env.workflowEffects = env.workflowEffects.filter((e) => e.attemptToken !== a.token);
+        });
+        if (barrier) barrier.release(token);
+      },
+      /**
        * Stop tracking the unfinished configuration attempt `token` of (`family`, `key`), under the maker's exact approval
        * (`--authorize retire:<family>:<key>@<token>`, host/configuration-protected.js pendingSweep) - for an item the App
        * Spec no longer declares, whose attempt may have been sent, so neither retire above applies (#847: a create whose
@@ -2841,9 +2866,9 @@ function createManagedBindings(port) {
    * Discovery is read-only: a missing file creates nothing and installs nothing. An existing file is classified unit by
    * unit with classifyPersisted, and the barrier gets: every target registered; a token-owned hold for a pending attempt
    * (released only by the recovery of that attempt); a block for the rest of this invocation for uncertain and corrupt
-   * groups. A settled group or eligible debt installs nothing. Answers { store, debt, absent }.
+   * groups. A settled group or eligible debt installs nothing. Answers { store, debt, absent }. `looksAtPublishes`: the build's, which reads an uncertain publish at its start and lets go of what is done (binding-facts.js publishHoldOf).
    */
-  function openManagedContext({ workspaceDir, environment, appUniqueName, solutionUniqueName, existing = null, barrier = null, deps } = {}) {
+  function openManagedContext({ workspaceDir, environment, appUniqueName, solutionUniqueName, existing = null, barrier = null, deps, looksAtPublishes = false } = {}) {
     if (existing) return existing;
     const found = discoverManagedStore({ workspaceDir, environment, appUniqueName, solutionUniqueName });
     const store = openManagedBindings({ workspaceDir, environment, appUniqueName, solutionUniqueName, barrier, deps });
@@ -2860,7 +2885,7 @@ function createManagedBindings(port) {
           const why = p && UNCERTAIN.has(p.state)
             ? `its publish may have been sent and is not yet confirmed; ${publicationRemedy(p.scope, p.dispatchToken)}`
             : 'a workflow change may have been sent and is not yet confirmed';
-          barrier.quarantine(scopes, ids, `${label} (${why})`);
+          if (looksAtPublishes && p && UNCERTAIN.has(p.state) && typeof p.dispatchToken === 'string' && p.dispatchToken) barrier.hold(publishHoldOf(p.dispatchToken, d.family, d.key), scopes, ids, `${label} (${why})`); else barrier.quarantine(scopes, ids, `${label} (${why})`);
         } else if (d.kind === 'corrupt') {
           // A group whose targets cannot be read cannot be fenced by scope: nothing it may cover can be shown safe.
           if (!scopes.length) throw storeError(CODES.unreadable, `${label} is not usable and names no scope the build could withhold`);

@@ -81,7 +81,7 @@ function createBindingGroupOpeners(host) {
     const storeWorkspace = storeWorkspaceOf({ workspaceDir, ports }, 'openBuildBindingGroups');
     const { openManagedContext } = rulesOf();
     try {
-      return openManagedContext({ workspaceDir: storeWorkspace(appDir), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName, barrier: barrier || null });
+      return openManagedContext({ looksAtPublishes: true, workspaceDir: storeWorkspace(appDir), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName, barrier: barrier || null });
     } catch (err) {
       throw new BuildHalt(`the managed binding store of this app could not be read (${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}); the build stopped before writing anything. Keep this file as it is: it is the record of changes not yet proved and of publishes sent and not confirmed, and a build without it could publish them unproved. Never put back an older copy of it \u2014 a backup or a version-control copy, the build's own included, can miss a change or a publish sent after it was made. Only a copy known to hold this file's latest content may take its place (a link, for one, is replaced by the file it points to); when that cannot be known, keep the file and the workspace as they are and do not build, edit or tear down this app from them.`, { phase: 'preflight', code: 'managed-binding-store-unreadable', recoverable: false, retry: RETRY.NEVER, cause: err });
     }

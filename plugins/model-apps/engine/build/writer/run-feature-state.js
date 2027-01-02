@@ -5,7 +5,7 @@
 const { authorizeFlag } = require('../../contract/cli-failure.js');
 const { RESET_WORKSPACE } = require('../../features/tables/entity-provision.js');
 const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../transport/retry-policy.js');
-const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../contract/declared-reconcile.js');
+const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey, approvalIdIn } = require('../../contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('../../managed/creates-passthrough.js');
 const workflowDrive = require('../../features/process-flows/workflow-drive.js');
 const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../managed/form-caption-sharing.js');
@@ -68,7 +68,7 @@ function setupFeatureState(run) {
     const at = verb ? label.indexOf(`: ${code} \u2014 `) : -1;
     const m = at > 0 ? /^(view|chart|web resource) (.+)$/.exec(label.slice(0, at)) : null;
     if (!m) return '';
-    return authorizeFlag(m[1] === 'web resource' ? `${verb}:webresource:${m[2]}` : `${verb}:${approvalKey(m[1], m[2])}`);
+    return authorizeFlag(m[1] === 'web resource' ? `${verb}:webresource:${m[2]}` : `${verb}:${approvalKey(m[1], approvalIdIn(spec, m[1], m[2]))}`);
   };
   const featureIncomplete = (phase, label, detail = {}) => {
     const flag = cliApproval(label, String(detail.code || ''));
@@ -167,7 +167,7 @@ function setupFeatureState(run) {
     const found = state === 'changed'
       ? `the local copy of the ${what} ${id} in the workspace differs from the server's (an edit an earlier run did not send, or one made by hand)`
       : `the local copy of the ${what} ${id} in the workspace could not be compared with the server's`;
-    plan.refused.unshift(featureRefusal(plan.key, 'workspace-copy-unsent-edits', `${found}, so it was not planned over and nothing was written; the local copy was kept. Put any change you want to keep into the spec, then refresh the local copy: ${RESET_WORKSPACE}. Or approve replacing the local copy with the server's (this also lets the spec replace any change made on the server): ${authorizeFlag(`overwrite:${approval}`)}`));
+    plan.refused.unshift(featureRefusal(plan.key, 'workspace-copy-unsent-edits', `${found}, so it was not planned over and nothing was written; the local copy was kept. Put any change you want to keep into the spec, then refresh the local copy: ${RESET_WORKSPACE}. Or approve replacing the local copy with the server's (this also lets the spec replace any change made on the server): ${authorizeFlag(`overwrite:${kind === 'view' && approval === approvalKey('view', plan.key) ? approvalKey('view', approvalIdIn(spec, 'view', plan.key)) : approval}`)}`));
     return plan;
   };
   run.refuseUnsentCopy = refuseUnsentCopy;
@@ -182,7 +182,7 @@ function setupFeatureState(run) {
   const warnUnadopted = (kind, id, plan, r) => {
     if (typeof opts.warn !== 'function' || !plan || plan.action !== 'noChange' || plan.bindUnchanged || !id) return;
     if ((r.refused || []).length || (r.unknown || []).length || (r.managedBindings || []).length) return;
-    opts.warn(`${kind} ${plan.key}: ${kind}-not-adopted \u2014 the ${kind} ${id} already holds what the spec declares, so nothing was written, but it is not managed by this spec: it was not bound, and a later change to its declaration stops until it is adopted. To manage it, run the build again with ${authorizeFlag(`adopt:${approvalKey(kind, plan.key)}`)}`);
+    opts.warn(`${kind} ${plan.key}: ${kind}-not-adopted \u2014 the ${kind} ${id} already holds what the spec declares, so nothing was written, but it is not managed by this spec: it was not bound, and a later change to its declaration stops until it is adopted. To manage it, run the build again with ${authorizeFlag(`adopt:${approvalKey(kind, approvalIdIn(spec, kind, plan.key))}`)}`);
   };
   run.warnUnadopted = warnUnadopted;
   const settleFeatureResult = createFeatureSettlement({ barrier: owed.barrier, markIncomplete: featureIncomplete, settled: settledPublishes, recordBinding: managedArtifacts ? (b) => managedArtifacts.recordApplied(b) : undefined });

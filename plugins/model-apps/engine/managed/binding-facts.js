@@ -367,6 +367,29 @@ function resumableCreate(group, a, effects) {
 }
 
 /**
+ * Did the service answer the create of a new root with its own refusal, every time it was sent? The send window says so (notStarted, noteAttemptNotStarted):
+ * a lost answer, a 5xx and a proxy's answer never lower its count of possibly applied requests. A refusal is no proof that no row is there (a create can be
+ * saved and then not finished): a caller lets go of the attempt only after a fresh read (build/writer/refused-creates.js).
+ * A rule or flow an older version left can have `possible` above 0, e.g. { possible: 5, notStarted: 1 }: it counted what its run sent after it stopped as well
+ * (the publishes of its tables), so its record says which of them was refused only where the create's own effect does (`definitely-unsent`). `exact` is that,
+ * or a count that leaves nothing open. A create made under the same id can not double a late first one; a caller that would let its name have another id
+ * keeps one that is not exact (refused-creates.js). A dashboard an older version left is the same, e.g. { possible: 1, notStarted: 1 }: its receipt says that the
+ * create left and was not acknowledged, and not which request was refused. Answers null, or { exact }.
+ */
+function createRefused(a, effects) {
+  if (!a || a.phase !== 'sending' || a.baseGeneration !== null || !a.expected || a.expected.baseObservation !== null) return null;
+  if (a.acknowledgedRoot || a.savedObservation !== null || !a.sendWindow || a.sendWindow.notStarted < 1) return null;
+  if (attemptProvenUnsent(a, effects)) return { exact: true };
+  const owned = ownedEffects(a, effects);
+  if (a.family === 'dashboard') return a.dashboardCreate && a.dashboardCreate.dispatchToken && !a.dashboardCreate.acknowledged && !owned.length ? { exact: false } : null;
+  const [create] = owned;
+  if (owned.length !== 1 || create.effect !== 'create' || (create.state !== 'definitely-unsent' && !UNCERTAIN.has(create.state))) return null;
+  return { exact: a.sendWindow.possible === 0 || create.state === 'definitely-unsent' };
+}
+/** The attempts of a store's envelope whose create the service refused: [{ attempt, exact }]. */
+const refusedCreatesOf = ({ attempts, workflowEffects }) => attempts.map((attempt) => ({ attempt, ...createRefused(attempt, workflowEffects) })).filter((x) => x.exact !== undefined);
+
+/**
  * Did an answer acknowledge that this attempt CREATED its root (noteSaved `acknowledgedRoot`, kept on the attempt and on
  * its saved observation)? Only a create can. An attempt whose expected proof, persisted before the send, records a base
  * observation (the live row it read before it changed it) edited an existing row, and no answer to that edit makes the
@@ -461,7 +484,12 @@ function classifyPersisted(unit) {
   return { kind: 'settled', targets };
 }
 
+// The hold of a publish that may have been sent and is not confirmed, while the store was opened over it: one for each artifact it covers, so that what a fresh read
+// at the start of the run proves live (view-publication-recovery.js) is let go, and nothing else with it.
+const publishHoldOf = (dispatchToken, family, key) => `publish:${dispatchToken}:${family}:${key}`;
+
 module.exports = {
+  publishHoldOf,
   COMPLETION_BASE_BYTES,
   COMPLETION_MAX_BYTES,
   DECLARATION_MAX_BYTES,
@@ -483,6 +511,8 @@ module.exports = {
   checkCompletionBytes,
   classifyPersisted,
   attemptProvenUnsent,
+  createRefused,
+  refusedCreatesOf,
   resumableCreate,
   rootCreateAcknowledged,
   dashboardCreateAcknowledged,

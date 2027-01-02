@@ -481,7 +481,7 @@ function lintAppSpec(spec) {
         // A declared view (reconcile: "declared") is not merged: it replaces the stock view's columns, filters and sort. But the
         // stock view exists on every table, new ones included, and this spec did not create it, so every edit is an adoption
         // the build refuses until the maker names it (engine/managed/view-reconcile.js, view-adoption-not-authorized).
-        if (v.reconcile === 'declared') W(`View '${v.name}' has the same name as ${ve.schemaName}'s stock default view, which exists on every table, new ones included \u2014 as a declared view, a build changes it only with ${authorizeFlag(`adopt:view:${lc(v.entity)}/${v.name}`)}. Use a distinct name to author a separate view.`);
+        if (v.reconcile === 'declared') W(`View '${v.name}' has the same name as ${ve.schemaName}'s stock default view, which exists on every table, new ones included \u2014 as a declared view, a build changes it only with ${authorizeFlag(`adopt:view:${v.key ? `key:${v.key}` : `${lc(v.entity)}/${v.name}`}`)}. Use a distinct name to author a separate view.`);
         else W(`View '${v.name}' has the same name as ${ve.schemaName}'s stock default view \u2014 it will MERGE onto that default (columns are unioned and the stock "Created On" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.`);
       }
     }
@@ -553,7 +553,7 @@ function lintAppSpec(spec) {
     if (Array.isArray(recs) && recs.length && e.primaryAttribute && e.primaryAttribute.autoNumberFormat) {
       const { problem } = sampleRowKeyResolved(e, recs, spec);
       if (problem && problem.kind === 'unkeyed' && !problem.apart) {
-        W(`sampleData['${ent}']: ${ent}'s primary column is auto-numbered, so its ${recs.length} sample row(s) carry no name a re-run could find them by, and no single-column text alternate key every row fills: a build adds them only while the table is empty, and leaves them out once it has rows. Declare a single-column alternate key on a text column (a natural key) and give every row a unique value in it.`);
+        W(`sampleData['${ent}']: ${ent}'s primary column is auto-numbered, so its ${recs.length} sample row(s) carry no name a re-run could find them by, and no single-column text alternate key every row fills: a build adds them only while the table is empty, and leaves them out once it has rows. Declare a single-column alternate key on a text column (a natural key) and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or all of them are added a second time.`);
       }
     }
     const declaredReasons = new Set((e.statusReasons || []).map((s) => lc(s.label)));

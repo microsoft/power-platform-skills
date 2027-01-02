@@ -19,6 +19,7 @@ const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { takeOverOf } = require('./common.js');
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -166,7 +167,7 @@ function setupArtifacts(run) {
           // the commit, and whose table publish is paid through the managed coverage protocol.
           const out = await run.stable.settle({
             kind: 'view', key: stableKey, phase: 'views', label: `view ${stableKey}`, halt: managedStop, client: requestClientOf(provision),
-            sendObserver: opts.sendObserver || null, authorizedAdoption: featureCtx.authorizedAdoption, pinned: !!(meta.specView && meta.specView.viewId),
+            sendObserver: opts.sendObserver || null, authorizedAdoption: featureCtx.authorizedAdoption, pinned: !!(meta.specView && meta.specView.viewId), takeOver: takeOverOf(featureCtx, 'view', stableKey),
             planOnce: async () => {
               const first = await planView();
               return refuseUnsentCopy('view', 'view', approvalKey('view', first.key), first.viewId, first, planView);
