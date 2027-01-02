@@ -309,7 +309,7 @@ test('a warning is printed beside its check and is in the result, and changes ne
   const lines = [];
   const { ok, result } = renderVerification({ report: { ok: true, checks, missing: [] }, warnings: ['of the spec'] }, (line) => lines.push(line()));
   assert.equal(ok, true);
-  assert.deepEqual(lines, ['  \u2713 form: Ticket\n', '  \u26a0 form-content: new_ticket.Ticket \u2014 saved, not published yet: x\n', '\n\u2713 verify PASS (2/2 present)\n']);
+  assert.deepEqual(lines, ['  \u2713 form: Ticket\n', '  \u26a0 form-content: new_ticket.Ticket \u2014 saved, not published yet: x\n', '\n\u2713 verify PASS (1/1 present, 1 warning)\n']);
   assert.deepEqual(result.warnings, ['of the spec', 'form-content:new_ticket.Ticket (saved, not published yet: x)']);
 });
 
