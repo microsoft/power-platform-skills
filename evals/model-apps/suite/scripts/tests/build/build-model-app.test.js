@@ -1953,16 +1953,16 @@ test('--authorize adopt:/overwrite: approve exactly the declared view or chart t
     charts: [{ entity: 'new_ticket', name: 'By Kind', chartType: 'Pie', groupBy: 'new_kind', reconcile: 'declared' }],
   };
   // The untyped form still names a single declared view or chart.
-  const ok = authorizationKeys(['--authorize', 'adopt:NEW_TICKET/Open / Mine', '--authorize=overwrite:new_ticket/By Kind'], spec);
+  const ok = authorizationKeys(['--authorize', 'adopt:new_ticket/Open / Mine', '--authorize=overwrite:new_ticket/By Kind'], spec);
   assert.strictEqual(ok.error, null);
   assert.deepStrictEqual([...ok.adopt], ['view:new_ticket/Open / Mine']);
   assert.deepStrictEqual([...ok.overwrite], ['chart:new_ticket/By Kind']);
   assert.deepStrictEqual([...ok.keys], [], 'an artifact approval is not a schema consent');
-  const typed = authorizationKeys(['--authorize', 'overwrite:view:NEW_TICKET/Open / Mine', '--authorize', 'adopt:chart:new_ticket/By Kind'], spec);
+  const typed = authorizationKeys(['--authorize', 'overwrite:view:new_ticket/Open / Mine', '--authorize', 'adopt:chart:new_ticket/By Kind'], spec);
   assert.strictEqual(typed.error, null);
   assert.deepStrictEqual([...typed.overwrite], ['view:new_ticket/Open / Mine']);
   assert.deepStrictEqual([...typed.adopt], ['chart:new_ticket/By Kind']);
-  for (const key of ['adopt:new_ticket/Legacy', 'overwrite:new_ticket/by kind', 'adopt:new_ticket/Missing', 'adopt:chart:new_ticket/Open / Mine', 'overwrite:view:new_ticket/By Kind', 'adopt:view:new_ticket/open / mine']) {
+  for (const key of ['adopt:new_ticket/Legacy', 'overwrite:new_ticket/by kind', 'adopt:new_ticket/Missing', 'adopt:chart:new_ticket/Open / Mine', 'overwrite:view:new_ticket/By Kind', 'adopt:view:new_ticket/open / mine', 'adopt:view:NEW_TICKET/Open / Mine', 'adopt:NEW_TICKET/Open / Mine', 'adopt:chart:New_Ticket/By Kind']) {
     const r = authorizationKeys(['--authorize', key], spec);
     assert.match(r.error, /approves an artifact the spec does not declare/, key);
     assert.strictEqual(r.adopt.size + r.overwrite.size, 0, key);
@@ -1976,19 +1976,43 @@ test('--authorize takes the key a stop prints for a view that has a key of its o
     views: [{ entity: 'new_ticket', name: 'Open', key: 'open-tickets', reconcile: 'declared', columns: ['new_name'] }, { entity: 'new_ticket', name: 'Mine', key: 'Team A/Mine', reconcile: 'declared', columns: ['new_name'] }],
     charts: [{ entity: 'new_ticket', name: 'By Kind', chartType: 'Pie', groupBy: 'new_kind', reconcile: 'declared' }],
   };
-  for (const [key, verb, id] of [['adopt:view:open-tickets', 'adopt', 'view:open-tickets'], ['overwrite:view:Team A/Mine', 'overwrite', 'view:Team A/Mine']]) {
+  for (const [key, verb, id] of [['adopt:view:key:open-tickets', 'adopt', 'view:open-tickets'], ['overwrite:view:key:Team A/Mine', 'overwrite', 'view:Team A/Mine']]) {
     const r = authorizationKeys(['--authorize', key], spec);
     assert.deepStrictEqual([r.error, [...r[verb]], r.adopt.size + r.overwrite.size], [null, [id], 1], key);
   }
-  for (const key of ['adopt:chart:open-tickets', 'adopt:view:Open-Tickets', 'adopt:view:new_ticket/Open']) {
+  // Not as it is printed: it names nothing, and the refusal sends the maker to the stop that prints the right one, which shows what it is for.
+  for (const key of ['adopt:view:open-tickets', 'adopt:view:key:Open-Tickets', 'overwrite:view:Team A/Mine']) {
+    const r = authorizationKeys(['--authorize', key], spec);
+    assert.match(r.error, /one of the spec reads like it, but an approval counts only exactly as the build prints it: run the build without this one, and give the one it then asks for/);
+    assert.doesNotMatch(r.error, /view:key:open-tickets|view:key:Team A/);
+    assert.strictEqual(r.adopt.size + r.overwrite.size, 0, key);
+  }
+  for (const key of ['adopt:chart:key:open-tickets', 'adopt:chart:open-tickets', 'adopt:view:new_ticket/Open']) {
     const r = authorizationKeys(['--authorize', key], spec);
     assert.match(r.error, /approves an artifact the spec does not declare/, key);
     assert.strictEqual(r.adopt.size + r.overwrite.size, 0, key);
   }
-  // Another view's own key that only reads like the table and name of the one that was approved is not that one.
-  const like = { ...spec, views: [{ ...spec.views[0], key: 'new_ticket/Open' }] };
-  for (const key of ['adopt:view:New_Ticket/Open', 'adopt:New_Ticket/Open']) assert.match(authorizationKeys(['--authorize', key], like).error, /approves an artifact the spec does not declare/, key);
-  for (const key of ['adopt:view:new_ticket/Open', 'adopt:new_ticket/Open']) assert.deepStrictEqual([...authorizationKeys(['--authorize', key], like).adopt], ['view:new_ticket/Open'], key);
+});
+
+test('an approval of a view by its key and one by table and name are never the same text: neither counts for the other', () => {
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
+  const { approvalIdIn } = require(path.join(PLUGIN_ROOT, 'engine', 'contract', 'declared-reconcile.js'));
+  const view = (more) => ({ entity: 'Account', name: 'Open', reconcile: 'declared', columns: ['name'], ...more });
+  const specOf = (...views) => ({ entities: [{ schemaName: 'account', existing: true, columns: [] }], views });
+  const given = (key, spec) => { const r = authorizationKeys(['--authorize', key], spec); return r.error === null ? [...r.adopt, ...r.overwrite] : []; };
+  const byName = specOf(view());
+  for (const own of ['Account/Open', 'account/Open', 'key:account/Open']) {
+    const byKey = specOf(view({ name: 'Another', key: own }));
+    for (const verb of ['adopt', 'overwrite']) {
+      const [printed, named] = [`${verb}:view:${approvalIdIn(byKey, 'view', own)}`, `${verb}:view:${approvalIdIn(byName, 'view', 'account/Open')}`];
+      assert.deepStrictEqual([given(printed, byKey), given(named, byName)], [[`view:${own}`], ['view:account/Open']]);
+      // The view it was printed for has left the spec, and the other one is there.
+      assert.deepStrictEqual([given(printed, byName), given(named, byKey)], [[], []], own);
+      // As older versions printed a key, and without the family.
+      if (own !== 'account/Open') assert.deepStrictEqual([given(`${verb}:view:${own}`, byName), given(`${verb}:${own}`, byName)], [[], []], own);
+      assert.deepStrictEqual([given(`${verb}:view:${own}`, byKey), given(`${verb}:${own}`, byKey)], [[], []], own);
+    }
+  }
 });
 
 test('--authorize: an untyped key that could name a view and a chart, or two names differing in case, is refused with the typed keys', () => {

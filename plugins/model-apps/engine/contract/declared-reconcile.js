@@ -16,7 +16,7 @@
 const { sha256Hex: sha256 } = require('../support/sha256.js');
 const { hasUnsyncedEdits } = require('../support/unsynced-edits.js');
 const { mayHaveWritten, pushFactsOf, wroteNothing, writeReceiptOf, writeReceiptWords } = require('../support/push-facts.js');
-const { canonicalJson, approvalKey, normalizeGuid } = require('./reconcile-common.js');
+const { canonicalJson, approvalKey, approvalIdIn, normalizeGuid } = require('./reconcile-common.js');
 const { diagnosticText } = require('./token-shapes.js');
 
 /** The sha256 of a value's canonical JSON - the `intentSha256` of a managed binding. */
@@ -501,6 +501,7 @@ module.exports = {
   readFailure,
   isAuthorized,
   approvalKey,
+  approvalIdIn,
   isApproved,
   lookupBinding,
   bindingRecord,

@@ -21,7 +21,7 @@
 // Loaded only for a build whose store holds such a create. See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublished
 const { FAMILIES, columnsOf, selectOf, differencesOf, shownOf, namedInstead } = require('../../contract/sent-create.js');
 const { canonicalJson, normalizeGuid } = require('../../contract/canonical.js');
-const { isApproved, localCopyFile } = require('../../contract/declared-reconcile.js');
+const { isApproved, approvalIdIn, localCopyFile } = require('../../contract/declared-reconcile.js');
 const { authorizeFlag } = require('../../contract/cli-failure.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { refusal } = require('../../transport/retry-policy.js');
@@ -136,7 +136,7 @@ async function lookAtSentCreates(run, saved) {
     saved.noteShownRow(attempt, shownRow);
     const now = differs ? `but not as it was sent. What differs: ${differs.map((name) => (name === 'name' ? `the name, now ${quoted(row.name)}` : WORDS[name] || name)).join('; ')}`
       : `under the name ${quoted(row.name)}, and the version that sent it did not write down what it sent`;
-    stop(`an earlier build sent its create and never saw it done. It is in Dataverse, ${now}. Somebody may have changed it since; Power Apps also rewrites some of it when it is saved there. Look at it in Power Apps, and publish there what was changed, or undo it. To go on with it as it is then, run the same command again with ${authorizeFlag(`adopt:${family}:${key}`)}: what the App Spec says otherwise is then compared with it as with any ${family} the build did not make. If it is changed again, the build shows it again`);
+    stop(`an earlier build sent its create and never saw it done. It is in Dataverse, ${now}. Somebody may have changed it since; Power Apps also rewrites some of it when it is saved there. Look at it in Power Apps, and publish there what was changed, or undo it. To go on with it as it is then, run the same command again with ${authorizeFlag(`adopt:${family}:${approvalIdIn(spec, family, key)}`)}: what the App Spec says otherwise is then compared with it as with any ${family} the build did not make. If it is changed again, the build shows it again`);
   }
   if (!stops.length) return;
   const message = `${stops.map((s) => s.message).join('. ')}. Nothing was written in the environment`;

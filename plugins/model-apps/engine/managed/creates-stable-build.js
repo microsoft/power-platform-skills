@@ -28,7 +28,7 @@
 //
 // WHY AN OBSERVATION IS NOT A BINDING. Nothing about a row at the derived id proves that this build made it or that the maker
 // agreed to manage it: an earlier run whose answer was lost, another workspace, or anyone who created a row with that id. So it is
-// bound only on a create this store saw acknowledged, or with the typed adoption approval (`--authorize adopt:view:<key>`,
+// bound only on a create this store saw acknowledged, or with the typed adoption approval (`--authorize adopt:view:key:<key>`,
 // `adopt:chart:<key>`), or a pinned id. An equal row with neither is left unbound and nothing is written (the build warns with the
 // approval that binds it: sdk-build.js warnUnadopted); a row that differs is
 // refused as unbound (`view-adoption-not-authorized` / `chart-adoption-not-authorized`).
@@ -70,7 +70,7 @@ const { assertCleanContinuation, readLocalCreateState } = require('./creates-loc
 const {
   SHIPPED_KINDS, PROOF_SCHEMA, FAMILY, completionBytesFor, stableIntents, viewIntentOf, isNotFound, notFoundCode, committedRecord, tableOf,
 } = require('./stable-create-facts.js');
-const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../contract/declared-reconcile.js');
+const { intentSha256, normalizeGuid, projectionBaseline, isApproved, approvalIdIn, canonicalJson } = require('../contract/declared-reconcile.js');
 const { proverFor } = require('./stable-create-prove.js'); const { familiesOf } = require('../support/sdk-families.js');
 const { portsOnUse } = require('../support/required-ports.js'); const { diagnosticText } = require('../contract/token-shapes.js');
 
@@ -210,7 +210,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
     const pending = store ? store.readGroup(kind, key).pending : null;
     const atPending = !!pending && normalizeGuid(pending.root.id) === normalizeGuid(id);
     try {
-      await assertCleanContinuation(sdk, kind, id, atPending ? { advice: refusedDraft(kind, key) || refusal().pendingAdvice(kind, key, refusedHeld) } : { draft: localCopy });
+      await assertCleanContinuation(sdk, kind, id, atPending ? { advice: refusedDraft(kind, key) || refusal().pendingAdvice(kind, key, refusedHeld, approvalIdIn(spec, kind, key)) } : { draft: localCopy });
     } catch (err) {
       // The advice is ordered steps whose last one names an approval only if a later build asks for it; the halt's footer reads this
       // flag (sdk-build.js managedStop) to send the maker through the steps instead of offering that approval as an alternative.
@@ -290,7 +290,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
   async function keptOwnDraft(kind, key, id, stop = null) {
     const local = await readLocalCreateState(sdk, kind, id).catch(() => null);
     if (local && local.state !== 'pending') return null;
-    return refusal().keptDraft(kind, key, id, local && !stop && neverSent(kind, key, id) ? { unsent: true } : stop);
+    return refusal().keptDraft(kind, key, id, local && !stop && neverSent(kind, key, id) ? { unsent: true } : stop, approvalIdIn(spec, kind, key));
   }
 
   // A stop the lookup makes is made while planning, before anything is written or sent: it is certified as such (creates-port.js
@@ -418,13 +418,13 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
       // change is planned and before it is prepared or sent (and before a pending attempt is recovered); a noop plan does not
       // run it. Without a client a feature run has no way to confirm it and only refuses.
       client,
-      adoptionApproved, ...(takeOver ? { takeOver } : {}),
+      adoptionApproved, approvalId: () => approvalIdIn(spec, kind, key), ...(takeOver ? { takeOver } : {}),
       halt: (ph, lb, code, { cause } = {}) => halt(ph, lb, code, { cause: refusedHeld.has(`${kind}\0${key}`) ? refusal().heldStop(cause, refusedHeld.get(`${kind}\0${key}`)) : cause,
         findings: (cause && cause.findings) || [] }),
       preflight: async ({ committed, pending, effects }) => {
         const rec = committedRecord(committed, kind, key);
         // An unchanged rerun after this view's create was proved refused by the service protection limits, or never sent (stable-view-refusal.js acceptRefusal).
-        if (!rec && pending && (runFeature || sendObserver)) await refusal().acceptRefusal({ committed, pending, effects, store, sdk, kind, key, label, fam, resume: resumeCreate, stop: (m) => coded(CODES.completion, m), into: refusedHeld });
+        if (!rec && pending && (runFeature || sendObserver)) await refusal().acceptRefusal({ committed, pending, effects, store, sdk, kind, key, label, fam, resume: resumeCreate, stop: (m) => coded(CODES.completion, m), into: refusedHeld, approvalId: approvalIdIn(spec, kind, key) });
         await assertContinuable(kind, key, rec ? normalizeGuid(rec.id) : pending ? pending.root.id : composite.identityFor(kind, key).id);
       },
       resolve: async () => ({ source: await planOnce() }),

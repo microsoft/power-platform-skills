@@ -258,6 +258,7 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *                               A throw is a required failure (quarantined, the attempt and its hold kept, nothing
  *                               committed). The dashboard feature checks here that the retained local copy it worked
  *                               around is still the one it read (host/dashboard-recovery-workspace.js);
+ *   approvalId?()               the id its adoption approval is printed with (contract/reconcile-common.js approvalIdIn); `key` when absent
  *   sendObserver?               the build's createAttemptSendObserver, already wrapped around its transport (refused
  *                               otherwise). markSending then arms the attempt's send window and `apply` runs inside it,
  *                               so an attempt whose window shows nothing carried out (a local failure before any
@@ -584,7 +585,7 @@ async function runManagedFeature(args, reclaim, env) {
     if (!a || a.token !== token) throw codedError(CODES.notSettled, `${label}: its attempt is no longer on disk`);
     // A child-create receipt is not this: it never acknowledges the root.
     if (rootCreateAcknowledged(a)) return;
-    throw codedError(CODES.adoptionRequired, `${label} was proved on the service, but its create was never acknowledged; binding it needs its adoption approval (${family === 'view' ? require('../contract/cli-failure.js').authorizeFlag(`adopt:view:${key}`) : `${family}:${key}`})`);
+    throw codedError(CODES.adoptionRequired, `${label} was proved on the service, but its create was never acknowledged; binding it needs its adoption approval (${family === 'view' ? require('../contract/cli-failure.js').authorizeFlag(`adopt:view:${args.approvalId ? args.approvalId() : key}`) : `${family}:${key}`})`);
   }
 }
 

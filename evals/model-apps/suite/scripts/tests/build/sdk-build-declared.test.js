@@ -145,6 +145,25 @@ test('a declared view rebuilt unchanged writes nothing; a changed one over an un
   assert.deepEqual(narrowed.writes, []);
 });
 
+test('a declared view that has a key of its own: each stop prints an approval that says so, and the command line takes exactly that', async () => {
+  const env = newOrg();
+  const spec = (columns) => makeSpec({ views: [declaredView({ key: 'Contoso_item/Declared Items', columns })] });
+  const first = await build(env, spec(['contoso_name']), { phases: ['views'] });
+  assert.equal(first.err, undefined, first.err && first.err.message);
+  const wide = spec(['contoso_name', 'contoso_code']);
+  const refused = await build(env, wide, { phases: ['views'] });
+  assert.match(refused.err.message, /--authorize "adopt:view:key:Contoso_item\/Declared Items"/);
+  const { adopt } = approvals(wide, 'adopt:view:key:Contoso_item/Declared Items');
+  const { sdk } = await resetSdk(env, false);
+  const id = first.out.created.views['contoso_item|Declared Items'];
+  await sdk.fetchArtifact('view', id);
+  await sdk.updateElement('view', id, '/description', 'A local edit');
+  const unsent = await build(env, wide, { phases: ['views'], sdk, authorizedAdoption: adopt });
+  assert.match(unsent.err.message, /--authorize "overwrite:view:key:Contoso_item\/Declared Items"/);
+  const done = await build(env, wide, { phases: ['views'], sdk, authorizedAdoption: adopt, authorizedOverwrite: approvals(wide, 'overwrite:view:key:Contoso_item/Declared Items').overwrite });
+  assert.equal(done.err, undefined, done.err && done.err.message);
+});
+
 test('a declared view whose name an existing view already holds is refused before any write, with no create and no solution add', async () => {
   const env = newOrg();
   await build(env, makeSpec({ views: [{ entity: 'contoso_item', name: 'Declared Items', columns: ['contoso_name'] }] }), { phases: ['views'] });

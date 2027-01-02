@@ -41,11 +41,11 @@ const FIELDS = Object.freeze(['bodySha256', 'declarationSha256', 'draftSha256', 
 // discard is the SDK's local one: it removes the workspace copy only, never the row on the service and never the binding store.
 // `held` (creates-stable-build.js refusedHeld) may name a record of this artifact's rate-limited create that the build could not read
 // (acceptRefusal): no proof and no obstacle, so the steps name the file, which the maker may remove.
-const pendingAdvice = (kind, key, held = null) => [
+const pendingAdvice = (kind, key, held = null, approvalId = key) => [
   `To go on, in this order: 1. keep the change you want (from the local copy or from the spec) somewhere apart;`,
   `2. keep the spec's declaration of this ${kind} (${key}) exactly as it was when its change was prepared, or put it back;`,
   `3. discard only the local copy of this ${kind} \u2014 the maker SDK's local discard (deleteArtifact) or a refresh of the local copy \u2014 which removes nothing on the service and leaves the managed binding store as it is;`,
-  `4. run the build again with that original declaration (add ${authorizeFlag(`adopt:${kind}:${key}`)} if the build asks for it), which proves the change or finishes its create;`,
+  `4. run the build again with that original declaration (add ${authorizeFlag(`adopt:${kind}:${approvalId}`)} if the build asks for it), which proves the change or finishes its create;`,
   `5. only then put your change into the spec and run the build again.`,
   `A changed declaration before step 4 stops at this ${kind} with create-completion-required and keeps the pending change`,
 ].join(' ') + unreadableNote(kind, held && held.get(`${kind}\0${key}\0unreadable`));
@@ -55,13 +55,13 @@ const unreadableNote = (kind, unreadable) => (unreadable
 
 // The kept draft of a create the store proved unsent but whose refusal could not be recorded (refusedStop's unrecorded stop) is no
 // create in doubt: it is said to have been refused before it ran, never to have maybe reached the server.
-const keptDraft = (kind, key, id, stop = null) => (stop && stop.unsent ? keptUnsent(kind, id) : {
+const keptDraft = (kind, key, id, stop = null, approvalId = key) => (stop && stop.unsent ? keptUnsent(kind, id) : {
   key: `${kind}:${id}`,
   code: 'create-local-draft-kept',
   orderedSteps: true,
   // A lost answer goes on by itself where the row is what was sent, and the next build gives the steps where it is not. A draft somebody changed while it was pushed never does, so its steps are said here.
   message: stop && (stop.changed || stop.code === 'view-create-rate-limited-unrecorded')
-    ? `the local draft of the ${kind} ${id} was kept exactly as it is: the build never removes a local draft (the SDK has no discard that holds only while the draft is unchanged, and a second local process may have edited it). ${keptLead(stop)}, so its attempt stays pending and nothing is sent for it again in this run; until the local copy is discarded every build stops at this ${kind} with create-completion-required. ${pendingAdvice(kind, key)}`
+    ? `the local draft of the ${kind} ${id} was kept exactly as it is: the build never removes a local draft (the SDK has no discard that holds only while the draft is unchanged, and a second local process may have edited it). ${keptLead(stop)}, so its attempt stays pending and nothing is sent for it again in this run; until the local copy is discarded every build stops at this ${kind} with create-completion-required. ${pendingAdvice(kind, key, null, approvalId)}`
     : `the local draft of the ${kind} ${id} was kept exactly as it is. ${keptLead(stop)}, so nothing is sent for it again in this run. Run the same command again: that build first reads whether the ${kind} is there. Where it is exactly what was sent, the build goes on from it by itself; otherwise it says what to do`,
 });
 
@@ -273,7 +273,7 @@ function createStableViewRefusal(host) {
    * absent (`resume`). With no companion, a create that was never sent is asked for (acceptUnsent), else null: the kept-draft path answers. Anything else stops (`stop(message)`), with
    * nothing sent: a draft or request that differs is said, and so is a row now at the id.
    */
-  async function acceptRefusal({ store, sdk, kind, key, label, fam, committed, pending, effects, resume, stop, into }) {
+  async function acceptRefusal({ store, sdk, kind, key, label, fam, committed, pending, effects, resume, stop, into, approvalId }) {
     // A record that cannot be read is no proof, and no reason to forget the attempt it may name: the kept-draft steps apply without it
     // (null: today's path), and they name the file (pendingAdvice), which no build reads as a proof, so the maker may remove it.
     const unreadable = (error) => {
@@ -304,7 +304,7 @@ function createStableViewRefusal(host) {
     } catch (error) {
       return unreadable(error);
     }
-    if (!held) return acceptUnsent({ sdk, kind, key, label, fam, pending, resume, stop, into });
+    if (!held) return acceptUnsent({ sdk, kind, key, label, fam, pending, resume, stop, into, approvalId });
     const { intentSha256 } = require('../contract/declared-reconcile.js');
     const local = await require('./creates-local.js').readLocalCreateState(sdk, kind, held.viewId);
     const draft = local.state === 'pending' && intentSha256(local.draft) === held.draftSha256;
@@ -336,7 +336,7 @@ function createStableViewRefusal(host) {
    * A create with no such companion that stopped before it was sent. It needs the store's proof that nothing was sent, a local draft at the reserved id, and both
    * layers to read that id absent. It is then held in `into` as `unsent`. Null where one of these does not hold: the stop at the local draft answers, as ever.
    */
-  async function acceptUnsent({ sdk, kind, key, label, fam, pending, resume, stop, into }) {
+  async function acceptUnsent({ sdk, kind, key, label, fam, pending, resume, stop, into, approvalId }) {
     // A create that was refused is sent again only by its own record (above), which is missing or of another build then.
     if (pending.sendWindow.notStarted > 0) return null;
     const viewId = normalizeGuid(pending.root.id);
@@ -348,14 +348,14 @@ function createStableViewRefusal(host) {
     }
     if (seen.root !== 'absent') return null;
     const held = { viewId, token: pending.token, draftSha256: require('../contract/declared-reconcile.js').intentSha256(local.draft), unsent: true };
-    held.same = (source) => sameDraft({ sdk, kind, key, label, fam, held, source, stop });
+    held.same = (source) => sameDraft({ sdk, kind, key, label, fam, held, source, stop, approvalId });
     into.set(`${kind}\0${key}`, held);
     return held;
   }
 
   // Whether the kept draft of `held` makes exactly the create request the plan `source` would: nobody changed the draft or the declaration since. Compared as the
   // two requests, which is all of a draft that is ever sent; the kept draft itself is then the one pushed (keptRefusedDraft). Different: the stop at it, with its steps.
-  async function sameDraft({ sdk, kind, key, label, fam, held, source, stop }) {
+  async function sameDraft({ sdk, kind, key, label, fam, held, source, stop, approvalId }) {
     const { intentSha256 } = require('../contract/declared-reconcile.js');
     const { readLocalCreateState, assertCleanContinuation } = require('./creates-local.js');
     const { expectedCreateBody } = take('expectedCreateBody');
@@ -368,7 +368,7 @@ function createStableViewRefusal(host) {
       throw stop(`${label}: whether the local draft an earlier build kept is still the declaration's could not be worked out (${diagnosticText((error && error.message) || error).replace(/\s+/g, ' ').slice(0, 300)}); nothing was sent. Run the same command again`);
     }
     if (bodies[0] === bodies[1] && intentSha256(local.draft) === held.draftSha256) { held.bodySha256 = bodies[0]; return; }
-    try { await assertCleanContinuation(sdk, kind, held.viewId, { advice: pendingAdvice(kind, key) }); } catch (error) { throw Object.assign(error, { orderedSteps: true }); }
+    try { await assertCleanContinuation(sdk, kind, held.viewId, { advice: pendingAdvice(kind, key, null, approvalId) }); } catch (error) { throw Object.assign(error, { orderedSteps: true }); }
   }
   // The accepted refusal of `kind` `key` sent again and committed: it leaves `heldByKey`, so the build checks the copy as any other from
   // here on, and its companion is removed. A stale one is inert anyway, so a removal that fails is left as it is.

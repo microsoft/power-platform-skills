@@ -99,9 +99,7 @@
      "$set": []
     },
     "adopt": {
-     "$set": [
-      "view:new_ticket/Open / Mine"
-     ]
+     "$set": []
     },
     "overwrite": {
      "$set": [
@@ -129,7 +127,7 @@
     "commandStateTables": {
      "$set": []
     },
-    "error": null
+    "error": "--authorize: 'adopt:NEW_TICKET/Open / Mine' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed new_ticket/Open / Mine); one of the spec reads like it, but an approval counts only exactly as the build prints it: run the build without this one, and give the one it then asks for"
    }
   },
   {
@@ -788,7 +786,7 @@
     "commandStateTables": {
      "$set": []
     },
-    "error": "--authorize: 'adopt:contoso_case/script' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed contoso_case/script) — use adopt:webresource:contoso_case/script for the declared web resource of that name"
+    "error": "--authorize: 'adopt:contoso_case/script' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed contoso_case/script); one of the spec reads like it, but an approval counts only exactly as the build prints it: run the build without this one, and give the one it then asks for — use adopt:webresource:contoso_case/script for the declared web resource of that name"
    }
   },
   {
@@ -3607,7 +3605,7 @@
     "commandStateTables": {
      "$set": []
     },
-    "error": "--authorize: 'adopt:view:new_ticket/open / mine' approves an artifact the spec does not declare (it would need a view with reconcile: \"declared\" with the id new_ticket/open / mine)"
+    "error": "--authorize: 'adopt:view:new_ticket/open / mine' approves an artifact the spec does not declare (it would need a view with reconcile: \"declared\" with the id new_ticket/open / mine); one of the spec reads like it, but an approval counts only exactly as the build prints it: run the build without this one, and give the one it then asks for"
    }
   },
   {
@@ -6006,7 +6004,7 @@
     "commandStateTables": {
      "$set": []
     },
-    "error": "--authorize: 'overwrite:new_ticket/by kind' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed new_ticket/by kind)"
+    "error": "--authorize: 'overwrite:new_ticket/by kind' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed new_ticket/by kind); one of the spec reads like it, but an approval counts only exactly as the build prints it: run the build without this one, and give the one it then asks for"
    }
   },
   {
@@ -6306,9 +6304,7 @@
      ]
     },
     "overwrite": {
-     "$set": [
-      "view:new_ticket/Open / Mine"
-     ]
+     "$set": []
     },
     "webResourceAdopt": {
      "$set": []
@@ -6331,7 +6327,7 @@
     "commandStateTables": {
      "$set": []
     },
-    "error": null
+    "error": "--authorize: 'overwrite:view:NEW_TICKET/Open / Mine' approves an artifact the spec does not declare (it would need a view with reconcile: \"declared\" with the id new_ticket/Open / Mine); one of the spec reads like it, but an approval counts only exactly as the build prints it: run the build without this one, and give the one it then asks for"
    }
   },
   {

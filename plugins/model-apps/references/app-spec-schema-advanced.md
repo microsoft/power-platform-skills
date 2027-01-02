@@ -831,8 +831,9 @@ approves replacing changes made elsewhere, and `--allow-destructive` approves re
 approves only the artifact of its family, so a view and a chart with the same name are approved
 separately. Within a family a key must name one artifact: two declared charts on one table need different
 names (a chart's name is compared with its outer spaces trimmed), and so do two declared views unless each
-has its own `key` (a view's key is its `key` when set, else `<table>/<name>`, and its approval keys name it:
-`adopt:view:<key>`). A
+has its own `key` (a view's key is its `key` when set, else `<table>/<name>`). The approval of a view with a
+`key` says so: `adopt:view:key:<key>`, `overwrite:view:key:<key>`. An approval of a view or chart counts only
+exactly as the build prints it, so the one of a view with a key never reaches a view of that table and name. A
 `viewId` pin chooses the row a view edits but is not part of its key, so it does not tell two
 same-named declared views apart. A build or a plan refuses such a pair before any work; teardown and
 verification only warn. The same name on another table, or on a view and a chart, is fine. The older `adopt:<table>/<name>` form still works when it names exactly one declared view or

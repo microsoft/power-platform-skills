@@ -162,10 +162,11 @@ for (const kind of ['view', 'chart', 'form']) {
 
   if (kind === 'view') {
     test(`a ${kind} with a key of its own that somebody changed is taken over with exactly the approval the stop prints`, async (t) => {
-      const w = await world(t, kind, 'refused', 'own-key');
+      const w = await world(t, kind, 'refused', 'Contoso_item/All');
       await w.edit({ name: 'Renamed' });
       await w.publish();
-      stopsBeforeWriting(await w.build(), [new RegExp(`--authorize "?adopt:${kind}:own-key`)]);
+      stopsBeforeWriting(await w.build(), [new RegExp(`--authorize "?adopt:${kind}:key:Contoso_item/All`)]);
+      w.K.key = 'key:Contoso_item/All';
       assert.deepEqual(ended(await w.build({ approve: true })), { ...DONE, made: 'adopted' });
     });
   }
