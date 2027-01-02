@@ -181,7 +181,7 @@ const NEXT_PAGE = '&$skiptoken=cli-differential-page2';
 // Fault schedules. A fault: { method?, path? (a RegExp on `/api/data/...?query`), token? (only a request carrying that token
 // generation, counted from the measured run's first fetch), nth (the nth matching request, from 1), times (how many matching requests
 // from the nth on it answers; default 1), min (how many of those must fire; default times), answer: { statusCode, headers, body } |
-// transform(request, org) => answer | undefined, resend? (after it fires, answer only its resend next: answerSequencer) }. Every fault must fire `min` times, or the recording has a problem: a schedule that no
+// { silent: true } (never answered: the client's own limit runs out) | transform(request, org) => answer | undefined, resend? (after it fires, answer only its resend next: answerSequencer) }. Every fault must fire `min` times, or the recording has a problem: a schedule that no
 // longer meets its request proves nothing.
 const fault = (method, pathPattern, answer, extra = {}) => ({ method, path: pathPattern, nth: 1, answer, ...extra });
 // A collection read answered as two pages: the first row on the first page with a link to the second, then the rest. `second`
@@ -1029,6 +1029,7 @@ function faultAnswerer(scenario, arrivals, tokenBase) {
       // The arrival this answers is the one whose headers object this is (startService hands both the same `req.headers`).
       const arrival = [...arrivals].reverse().find((a) => a.headers === request.headers);
       if (arrival) arrival.fault = i + 1;
+      if (given.silent) return { silent: true }; // never answered: the client's own limit runs out (cli-differential-preload.js, NO ANSWER)
       const body = given.body === undefined || given.body === null ? '' : given.body;
       return { statusCode: given.statusCode, headers: given.headers || {}, body };
     }

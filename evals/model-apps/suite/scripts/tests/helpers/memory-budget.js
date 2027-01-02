@@ -183,6 +183,8 @@ async function startService(org, certificate, hooks = {}) {
         const answer = (hooks.answer && await hooks.answer(request, org)) || await org.request(request);
         // `{ reset: true }`: the connection is closed without an answer, as where one was lost on its way.
         if (answer.reset) { seen.answered = null; req.socket.destroy(); return; }
+        // `{ silent: true }`: no answer ever comes, and the connection stays open. The recorder's preload is told, and runs the client's own limit out (cli-differential-preload.js, NO ANSWER).
+        if (answer.silent) { req.socket.write('HTTP/1.1 102 Processing\r\nx-recorder: silent\r\n\r\n'); return; }
         const out = answer.body === undefined || answer.body === null ? '' : typeof answer.body === 'string' || Buffer.isBuffer(answer.body) ? answer.body : JSON.stringify(answer.body);
         seen.answered = answer.statusCode;
         res.writeHead(answer.statusCode, answer.headers || {}).end(out);
