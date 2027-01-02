@@ -425,7 +425,9 @@ function losing() {
 // fault met), every publish the SDK was asked to make and its targets (`sdk`), every credential answer (`credential`), every wait, and
 // every warning and progress line. Nothing is sorted. Each event is stamped with how many requests had reached the socket when it
 // happened, so the two records are merged exactly by that count. Ids are renamed by what they are - a view, a form - and any other id by
-// its first appearance (`#1`, `#2`), so two different targets never read alike.
+// its first appearance (`#1`, `#2`), so two different targets never read alike. The rights whose names are asked for have a count of their own
+// (`right #1`): nothing else has those ids, and where that one read stands must not move the number of everything after it.
+const RIGHT_NAMES = /^(?:try|wire) GET \/privileges\?\$select=privilegeid,name&/;
 const watch = { events: null, env: null, rejections: false };
 const stamp = (event) => { if (watch.events) watch.events.push({ w: watch.env.wire.length, ...event }); };
 const resourceOf = (url) => decodeURIComponent(String(url).replace(/^https?:\/\/[^/]+/, '')).replace(/^\/api\/data\/v9\.\d/, '');
@@ -511,10 +513,11 @@ function namesOf(env, names = new Map()) {
 // The watched events after `mark`, merged with the socket's record in the exact order both happened, their ids renamed.
 function ordered(env, mark, events, before) {
   const names = namesOf(env, new Map(before));
-  let seen = 0;
+  const seen = { '#': 0, 'right #': 0 };
   const rename = (text) => String(text).replace(GUID, (id) => {
     const key = id.toLowerCase();
-    if (!names.has(key)) names.set(key, `#${++seen}`);
+    const count = RIGHT_NAMES.test(text) ? 'right #' : '#';
+    if (!names.has(key)) names.set(key, `${count}${++seen[count]}`);
     return `{${names.get(key)}}`;
   });
   const out = [];

@@ -240,6 +240,14 @@ const LAPSED_ORDER = {
 // The names of the rights a persona's role holds beside its own. The recorded build asked for them in the security step, right before the role would be written; they are asked for at the start now, to see whether a right would be
 // taken out of the role (engine/build/role-takeover.js). A rebuild that runs to its end sends what the recorded one did. One that stops before that step has asked already: that read, and no other, is what it sends more.
 const ROLE_NAMES = /^GET \/privileges\?\$select=privilegeid,name&/;
+// What the recorded build did after the refusal, where that read comes before it: without it, and with the one id that was first seen after it numbered as if the read had not been there. Every other line stays as it was recorded.
+const NAMED_LATE = 'GET /privileges?$select=privilegeid,name&$filter=privilegeid eq {#17} or privilegeid eq {#18} or privilegeid eq {#19} or privilegeid eq {#20}';
+function namedBefore(lines) {
+  for (const kind of ['try', 'wire']) assert.equal(lines.filter((l) => l === `${kind} ${NAMED_LATE}`).length, 1, `the recorded build asked for the names once (${kind})`);
+  const rest = lines.filter((l) => !l.endsWith(` ${NAMED_LATE}`));
+  assert.ok(!rest.some((l) => /\{#(?:1[789]|20|2[2-9])\}/.test(l)), 'the recorded build names those rights nowhere else, and sees one new id after them');
+  return rest.map((l) => l.replaceAll('{#21}', '{#17}')).sort();
+}
 // Whose the role is, which is asked only where a right would go (engine/build/role-owner.js).
 const ROLE_OWNER = /appmoduleroles_association\/any|\$select=objectid,_solutionid_value|\$select=solutionid,uniquename,friendlyname/;
 test('a refused refresh preserves the nonempty reconciled-table fallback before the app', async (t) => {
@@ -250,6 +258,8 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
       assert.deepEqual([run.requests.filter((r) => ROLE_NAMES.test(r)).length, run.requests.filter((r) => ROLE_OWNER.test(r)).length], [1, 0], `${label}: a rebuild that takes no right away asks for the names once, and not whose the role is`);
       if (mode === LAPSED) run.requests = run.requests.filter((r) => !ROLE_NAMES.test(r));
       const { trace } = run;
+      assert.ok(trace.findIndex((l) => l.startsWith('wire GET /privileges?')) < trace.findIndex((l) => l.startsWith('wire !')), `${label}: the names are asked for before the tables' publish`);
+      const recorded = mode === LAPSED ? RECONCILED[mode] : { ...RECONCILED[mode], afterRefusal: namedBefore(RECONCILED[mode].afterRefusal) };
       const first = (from, pred) => { for (let i = from; i < trace.length; i += 1) if (pred(trace[i])) return i; return -1; };
       // 1. The reconciled target exists before the publish: the edited view is saved, on the wire, before it.
       const refused = first(0, (l) => l.startsWith('wire !'));
@@ -305,7 +315,7 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
       const actual = view(runs.reconciledView(run));
       // A sibling can invalidate the saved-view copy before the refresh outcome is known, in either sign-in case.
       const reads = run.requests.length === RECONCILED[mode].requests.count + BOTH_VIEW_RECHECKS.length ? BOTH_VIEW_RECHECKS : VIEW_RECHECK;
-      const expected = withRecheck(view(RECONCILED[mode]), actual, run.requests, reads);
+      const expected = withRecheck(view(recorded), actual, run.requests, reads);
       assert.deepEqual(actual, expected, `${label}: as the build before the change`);
       if (body === BODY_NAMES[0]) {
         assertRecheckControl(run.requests, RECONCILED[mode].requests, reads);
