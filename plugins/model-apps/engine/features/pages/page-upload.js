@@ -13,7 +13,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
 const { dataSourcesOf, createdFieldsOf, contentFieldsOf } = require('./content.js');
 const { contentMarks, settingsMarks, SETTINGS, withOne, ownLostWrite } = require('../../state/page-content-marks.js');
-const { uploadWays, changedPageWays, changedSource, changedSettings, publishedUnread, notOnRecord } = require('./page-upload-ways.js');
+const { uploadWays, changedSource, failedWrite, notOnRecord } = require('./page-upload-ways.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
@@ -195,6 +195,7 @@ async function deploy(context) {
   // So is the run that publishes an update again whose publish failed or may have been applied (the marker's `publishOwed`): over every field while it has nothing new to write,
   // and over the fields it writes when it has.
   let finishingWrite = {}, sending = null; // sending: the marks of what that run is about to send, for the marker when nobody learns whether it was applied
+  const givenOtherwise = (now) => Object.entries(settingsMarks(contentFieldsOf({ source: checkedText, name: pageName.value || undefined, dataSources: clearDataSources ? [] : flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings }))).filter(([key, mark]) => mark !== now[key]).map(([key]) => key);
   // The stop over a deployed source that is not the one this file was made over: `page` as it was read, its source copied beside the file.
   const sourceChanged = (page) => {
     const lines = base.lineDelta(checkedText, page.source), same = base.pageHash(checkedText) === base.pageHash(page.source), now = settingsMarks(page, SETTINGS);
@@ -206,8 +207,8 @@ async function deploy(context) {
     } catch (e) { copyError = e.message; }
     return {
       ok: false, code: 'deployed-changed', pageId: flags['page-id'], appId: flags['app-id'], deployedCopy, lines,
-      error: changedSource({ flags, lines, same, deployedCopy, copyError, held: turnHeld, left: completing && { placing: addToSitemap, reads: (page.dataSources || []).length > 0, solution: solutionTarget && !solutionTarget.systemSolution ? solutionTarget.uniqueName : null },
-        differing: Object.entries(settingsMarks(contentFieldsOf({ source: checkedText, name: pageName.value || undefined, dataSources: clearDataSources ? [] : flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings }))).filter(([key, mark]) => mark !== now[key] && (same || (known.settings || {})[key] !== now[key])).map(([key]) => key) }),
+      error: changedSource({ flags, lines, same, deployedCopy, copyError, held: turnHeld, left: completing && { placing: addToSitemap, solution: solutionTarget && !solutionTarget.systemSolution ? solutionTarget.uniqueName : null },
+        differing: givenOtherwise(now).filter((key) => same || (known.settings || {})[key] !== now[key]) }),
     };
   };
   if (typeof flags.solution === 'string' && flags.solution.trim()) {
@@ -572,12 +573,11 @@ async function deploy(context) {
     if (known.pageId && e && e.outcome === 'unknown') try {
       base.writeMarker(flags['code-file'], { ...known, recordedAt: undefined, ...(sending ? { later: withOne(known.later, sending) } : {}), settingsSent: withOne(known.settingsSent, { source: base.pageHash(checkedText), settings, ...(e.runtimeSent ? { runtime: e.runtimeSent } : {}) }) });
     } catch (w) { unrecorded = notOnRecord(w, flags, id); }
-    const changed = e && (e.code === 'deployed-changed' || e.renamed) && Array.isArray(e.differing);
-    const said = { flags, pageId: id, solution: joins, placing, draft, owed: Boolean(owedMarker), placeless: !!completing || resumesCreate || !flags['page-id'] };
+    const theirs = e && e.codeChanged && sourceChanged(e.codeChanged); // a create under its turn whose page someone gave other code
     return done(false, {
-      error: changed && e.ordinary ? changedSettings(e, { flags, pageId: id, draft }) : changed ? changedPageWays(e, { ...said, replaceable: updating || !(draft && e.renamed) && leaveUnfinished(base, flags, id, checkedText, { unfinished: placing ? 'place' : 'publish', sent: e.sent }) })
-        : e && e.code === 'publish-owed' && e.outcome === 'nothing' ? publishedUnread(e, said) : (e && e.message ? e.message : String(e)) + unrecorded,
-      ...(id ? { pageId: id, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}) } : {}),
+      error: failedWrite(e, { flags, pageId: id, solution: joins, placing, draft, owed: Boolean(owedMarker), placeless: !!completing || resumesCreate || !flags['page-id'], updating, turnId, unrecorded, ...(theirs ? { deployedCopy: theirs.deployedCopy, given: givenOtherwise(settingsMarks(e.codeChanged, SETTINGS)) } : {}),
+        leaveUnfinished: () => leaveUnfinished(base, flags, id, checkedText, { unfinished: placing ? 'place' : 'publish', sent: e.sent }) }),
+      ...(theirs && theirs.deployedCopy ? { deployedCopy: theirs.deployedCopy } : {}), ...(id ? { pageId: id, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}) } : {}),
       ...(e && e.outcome ? { outcome: e.outcome } : {}), ...RecoveryRefusal.factsOf(e),
       ...(e && typeof e.code === 'string' && e.code ? { code: e.code } : {}),
       ...(written && written.turn ? { turn: written.turn } : turnId ? { turnId } : {}),

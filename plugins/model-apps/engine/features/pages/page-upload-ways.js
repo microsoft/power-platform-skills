@@ -123,22 +123,35 @@ const settleTurn = (inMaker, way = `put the page back - ${inMaker || 'run the co
 // The stop over a deployed source the base marker does not vouch for, which the upload finds before anything else (page-upload.js). `same`: it is the code file's own, which says neither who
 // saved it nor what else they changed. `held`: the turn has a record, so its command cannot change; whether it arrived is for the maker to see, not to be guessed from a prompt.
 // `differing`: the settings this command gives and the page has otherwise, which replacing writes over beside the source; with another source, only those that are not as this maker knows them either.
-// `left`: the page is one an earlier run created and did not finish; what is left of it once it is published in Maker - its placement, or the default views of its tables, and its solution - is said too.
+// `left`: the page is one an earlier run created and did not finish. What is left of it once it is published in Maker - its placement (`placing`) and its solution - is said too. One that is not to be
+// placed is kept by the upload itself: Maker publishes it only from an app's navigation, and no command but the upload would then finish it.
 function changedSource({ flags, lines, same, deployedCopy, copyError, held, left, differing = [] }) {
   const file = flags['code-file'];
   const names = namesOf(differing).join(' and the '), out = leftOut(differing, flags);
   const over = differing.length ? ` That also writes the ${names} this command gives over the ${names} the page has now; with ${out} it keeps ${oneThing(names) ? 'it' : 'them'}.` : '';
-  const placed = !left || !flags['app-id'] ? '' : left.placing ? `, then run ${placePage(flags, flags['page-id'])}` : left.reads ? `, then run ${placePage(flags, flags['page-id'], ' --views-only')} for the default views of the tables it reads` : '';
-  const finish = `${placed}${left && left.solution ? `, and then ${joinSolution(flags, flags['page-id'], left.solution)}` : ''}`;
-  return `the deployed page ${flags['page-id']} ${same
+  const start = `the deployed page ${flags['page-id']} ${same
     ? `is not as the base marker recorded it: it holds the very source of ${file}, saved by an earlier run of this command whose answer was lost or by someone else \u2014 refusing to update, because what else was changed with it is not known. `
     : `has changed since the base marker was recorded (${lines.added} lines added, ${lines.removed} removed versus ${file}) \u2014 refusing to update, because this upload would discard those edits. `}`
-    + (deployedCopy ? `A copy of the deployed page is at ${deployedCopy}. ` : '') + (copyError ? `The deployed copy could not be written (${copyError}). ` : '')
-    + `To keep it, review the page and publish it in Maker${finish}${same ? `, and then run ${keepCommand(flags, flags['page-id'])}, which lets your next upload start from the page as it is then${out ? `: make that one with ${out}, or it writes over what you kept` : ''}.${held ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.' : ''}` : '.'}${fromAnApp(flags, left)} To replace ${held
-      ? `it, look at the page's history first (in Maker, or in the prompt.txt that genpage.js download writes). If it holds this edit, run this command again with --overwrite-deployed added and --turn-id left out.${over} If it does not, ${settleTurn()}`
-      : `the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added.${over}`}`
+    + (deployedCopy ? `A copy of the deployed page is at ${deployedCopy}. ` : '') + (copyError ? `The deployed copy could not be written (${copyError}). ` : '');
+  if (left && !left.placing) return `${start}To go on, run this command again with --overwrite-deployed added: that publishes the page and finishes it.${same ? '' : ' Take the change into your code file first to keep it; with the file as it is, it is replaced.'}${over}`;
+  const finish = !left ? '' : `${flags['app-id'] ? `, then run ${placePage(flags, flags['page-id'])}` : ''}${left.solution ? `, and then ${joinSolution(flags, flags['page-id'], left.solution)}` : ''}`;
+  return `${start}To keep it, review the page and publish it in Maker${finish}${same ? `, and then run ${keepCommand(flags, flags['page-id'])}, which lets your next upload start from the page as it is then${out ? `: make that one with ${out}, or it writes over what you kept` : ''}.${held ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.' : ''}` : '.'}${fromAnApp(flags, left)} To replace ${held
+    ? `it, look at the page's history first (in Maker, or in the prompt.txt that genpage.js download writes). If it holds this edit, run this command again with --overwrite-deployed added and --turn-id left out.${over} If it does not, ${settleTurn()}`
+    : `the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added.${over}`}`
     + (same ? ' A compiled output that someone replaced under this same source can stay as it is: uploading this file as it is does not make it again, an upload with a change in it does.' : '');
 }
+// The stop of a create under its turn over a page whose history holds that turn and whose code is another now (`codeChanged`): it is this create's page, and someone changed it. Written over with what the
+// command gives, it is what the turn sent, and the turn goes on; with their code taken in, the command is another request, which has no turn yet. `open`: no base marker lets a run name the
+// page, or it is a draft, so only another turn goes on.
+function changedCreate(message, { flags, pageId, deployedCopy, differing, placing, draft, open }) {
+  const proved = `${message} Its history holds this turn, so this upload made it and someone changed its code since.${deployedCopy ? ` A copy of the page's code is at ${deployedCopy}.` : ''}`;
+  if (open) return proved + (draft ? ` To keep that code, review it${placing ? `, then run ${placePage(flags, pageId, ' --draft')}` : `: page ${pageId} stays saved as a draft`}.` : '') + anotherTurn;
+  const again = `run this same command again with ${flags['page-id'] ? '' : `--page-id ${pageId} and `}--overwrite-deployed added and --turn-id left out`;
+  const names = namesOf(differing).join(' and the ');
+  return `${proved} To go on, ${again}. With your code file as it is, that replaces their code, and this command, unchanged and under its turn id, then finishes the turn. With their code taken into your file first, it keeps that code and finishes the page; the turn, which is bound to the code you gave before, stays open: do not run it again.`
+    + (differing.length ? ` The page has another ${names} too: with ${leftOut(differing, flags)} as well, it keeps ${oneThing(names) ? 'it' : 'them'}.` : '');
+}
+const anotherTurn = ' This turn cannot go on while the page is so. A run with a new turn id makes a page of its own.';
 // The stop of an ordinary update over a setting that is not as this maker last gave or downloaded it (the base marker's `settings`); nothing was written, and the turn, if there is one, is
 // not bound. `error`: `differing`, the settings as a message names them, and `conflicts`, their keys; `leaveOut`, those keys when something else is left to write without them; `turnOpen`, an
 // earlier send of the turn may still arrive. genpage-base.js check alone is no way on: it compares the source, which did not change.
@@ -158,21 +171,27 @@ function changedSettings(error, { flags, pageId, draft }) {
 // `error.renamed`: a create found its page under another name alone. A run that names the page cannot always write over it (a draft's publishes nothing, and another page's base marker is not
 // replaced), but with the name put back the create itself goes on. A draft is kept by placing it as one.
 function changedPageWays(error, { flags, pageId, solution, placing, replaceable, owed, draft, placeless }) {
-  const views = flags['app-id'] && error.readsTables ? `, then run ${placePage(flags, pageId, ' --views-only')} for the default views of the tables it reads` : '';
   const added = [flags['page-id'] ? '' : `--page-id ${pageId}`, '--overwrite-deployed'].filter(Boolean).join(' and ');
   const newTurn = flags['turn-id'] ? ' and --turn-id left out' : '';
   const leaveOut = flagsGiving(error.leaveOut, flags);
   const out = leftOut(error.conflicts || [], flags);
   const keep = owed ? `, and then run ${keepCommand(flags, pageId)}, which lets your next upload start from the page as it is then${out ? `: make that one with ${out}, or it writes over what you kept` : ''}` : '';
   // Once the change is kept, the command finishes its turn only when it has nothing to write (`error.idle`, for a page that is then live as it is saved), or when add-to-app recorded the page as finished with that change: with an edit it writes over what was kept, and one the page's history holds stops again (`applied`).
-  const turn = !flags['turn-id'] ? '' : (error.idle || (error.nothingToWrite && placing)) && !error.turnOpen ? ' After that, this command, run again under its turn id, finishes the turn.' : !owed || error.applied ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.'
+  const turn = !flags['turn-id'] ? '' : (error.idle || (error.nothingToWrite && (placing || placeless))) && !error.turnOpen ? ' After that, this command, run again under its turn id, finishes the turn.' : !owed || error.applied ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.'
     : error.edits || error.turnOpen ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.'
       : ' After that, this command, run again under its turn id, finishes the turn.';
+  const views = flags['app-id'] && error.readsTables ? `, then run ${placePage(flags, pageId, ' --views-only')} for the default views of the tables it reads` : '';
+  // One that is not to be placed: the upload keeps the change itself and finishes the page, but for a compiled output, which it would make again. That one is published in Maker, and the app that has it finishes it.
+  if (placeless && !placing && !draft && replaceable && !error.turnOpen && error.conflicts.length && !error.conflicts.includes('source') && (!error.conflicts.includes('runtime') || error.conflicts.includes('dataSources'))) {
+    const given = flagsGiving(error.conflicts, flags).map((flag) => `--${flag}`);
+    const keeps = `run this same command again with ${added} added${given.length || newTurn ? ` and ${[...given, ...(newTurn ? ['--turn-id'] : [])].join(' and ')} left out` : ''}`;
+    return `${error.message} To keep that change, ${keeps}: that publishes the page with the ${error.differing.join(' and the ')} it has now, and finishes it.${!newTurn ? '' : error.nothingToWrite ? ' After that, this command, run again under its turn id, finishes the turn.' : ' It does not finish the turn: this command, run again under its turn id, still stops here.'}${given.length ? ` To replace it with what this command gives, leave ${given.join(' and ')} in.` : ''}`;
+  }
   const without = [...leaveOut, ...(flags['turn-id'] ? ['turn-id'] : [])].map((flag) => `--${flag}`).join(' and ');
   const settable = (error.putBack || error.first) && error.differing.every((name) => name === 'name');
   const settle = settleTurn(settable && `in Maker${placeless ? ', from an app that has the page,' : ','} set the name to what ${error.putBack ? 'this command' : 'your last answered upload of the page'} gives, and save it`);
   const drafted = draft && error.renamed;
-  const live = drafted ? `review it${placing ? `, then run ${placePage(flags, pageId, ' --draft')}` : `: page ${pageId} stays saved as a draft`}` : `review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}`;
+  const live = drafted ? `review it${placing ? `, then run ${placePage(flags, pageId, ' --draft')}` : `: page ${pageId} stays saved as a draft`}` : `review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : placeless ? `, then run ${placePage({ ...flags, 'app-id': flags['app-id'] || '<app-id>' }, pageId)}` : views}`;
   return `${error.message} To keep ${error.differing.length ? 'that change' : 'what it holds'}, ${live}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}${keep}.${drafted ? '' : fromAnApp(flags, placeless)}${turn}`
     + (error.turnOpen ? ` To replace it, ${settle}` : replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).`
       : error.renamed ? ` To put the name back, set it in Maker to the one this command gives, save it, and run this same command again, unchanged. Maker shows the name only in an app that has the page: if none has it, add it there first, and give its entry that title too.` : '')
@@ -185,4 +204,12 @@ const publishedUnread = (error, { flags, pageId, solution }) => `${error.message
 // The write got no answer, and the marker that tells the next run it was this maker's could not be written (`error`).
 const notOnRecord = (error, flags, pageId) => ` The base marker beside ${flags['code-file']} could not record this write either (${(error && error.message) || error}), so the next run cannot tell it from someone else's change. Before you run it again, open page ${pageId} in Maker and look at its code and its settings: if they are what this command gave, the write arrived, and a stop with deployed-changed is over your own change.`;
 
-module.exports = { uploadWays, changedPageWays, changedSource, changedSettings, publishedUnread, notOnRecord, placePage, joinSolution };
+// What the upload says of a write that failed (`e`), by what the backend knows of it. `leaveUnfinished()`: the base marker that lets a run name the page is there, or was made now.
+function failedWrite(e, { updating, turnId, unrecorded, given, leaveUnfinished, ...said }) {
+  if (e && e.codeChanged) return changedCreate(e.message, { ...said, differing: given, open: said.draft || !leaveUnfinished() });
+  if (e && (e.code === 'deployed-changed' || e.renamed) && Array.isArray(e.differing)) return e.ordinary ? changedSettings(e, said) : changedPageWays(e, { ...said, replaceable: updating || !(said.draft && e.renamed) && leaveUnfinished() });
+  if (e && e.code === 'publish-owed' && e.outcome === 'nothing') return publishedUnread(e, said);
+  return (e && e.message ? e.message : String(e)) + (turnId && e && e.code === 'GENPAGE_CREATE_DIVERGED' ? anotherTurn : '') + unrecorded;
+}
+
+module.exports = { uploadWays, changedSource, failedWrite, notOnRecord, placePage, joinSolution };

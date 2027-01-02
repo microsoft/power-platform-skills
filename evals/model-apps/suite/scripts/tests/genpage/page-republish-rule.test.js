@@ -1968,15 +1968,6 @@ test('a draft created under its turn and renamed since is kept by placing it as 
     assert.ok(env.app.state.xml.includes(page) && !env.app.state.publishedXml.includes(page) && !env.server.publishedPages.has(page), `${way}: ${env.sent}`);
   }
 });
-test('a create under its turn whose page has another name and other code names no way to write over it', async () => {
-  const env = world();
-  env.fault = { at: 'page', applied: false };
-  failed(await env.upload(...PLACED, '--turn-id', TURN));
-  env.server.state.projects.get(env.page()).name = 'Their name';
-  env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
-  const out = failed(await env.upload(...PLACED, '--turn-id', TURN));
-  assert.match(out.error, /its source is not the one that was sent\..*; read the page before going on\.$/);
-});
 
 // A page an upload created and did not finish, finished with the command its stop prints. Off (add-to-app says nothing in the base marker): each next edit stops until it is run with --add-to-sitemap and
 // --overwrite-deployed.
@@ -2268,17 +2259,142 @@ for (const [what, text] of Object.entries({ 'other code': SOURCE.replace('Stock'
     }
   });
 }
-test('the stop over changed code on an unfinished page names the solution, and the views of a page that is not to be placed', async () => {
+test('the stop over changed code on an unfinished page names the solution, and for a page that is not to be placed the upload that finishes it', async () => {
   const { changedSource } = require('../../../../../../plugins/model-apps/engine/features/pages/page-upload-ways.js');
   const words = (left) => changedSource({ flags: { env: INSTANCE, 'app-id': APP_ID, 'page-id': DRAFT, 'code-file': 'page.tsx' }, lines: { added: 1, removed: 1 }, left });
-  assert.match(words({ placing: true, solution: 'ContosoCore' }), / --code-file page\.tsx, and then node scripts\/add-page-to-solution\.js \S+ ContosoCore --page-ids \S+\. To replace/);
+  assert.match(words({ placing: true, solution: 'ContosoCore' }), / --code-file page\.tsx, and then node scripts\/add-page-to-solution\.js \S+ ContosoCore --page-ids \S+\. Maker publishes a page only from an app .* from there\. To replace/);
   assert.match(words(null), /publish it in Maker\. To replace/);
-  for (const [flags, said] of [[PLACED, /in Maker, then run node scripts\/genpage\.js add-to-app [^,]* --code-file \S+\. To replace/], [[], /in Maker, then run node scripts\/genpage\.js add-to-app [^,]* --views-only for the default views of the tables it reads\. To replace/]]) {
+  for (const [flags, said] of [[PLACED, /in Maker, then run node scripts\/genpage\.js add-to-app [^,]* --code-file \S+\. Maker publishes/], [[], / To go on, run this command again with --overwrite-deployed added: that publishes the page and finishes it\. Take the change into your code file first to keep it; with the file as it is, it is replaced\.$/]]) {
     const env = world();
     env.fault = { at: 'page', applied: false };
     failed(await env.upload(...flags, ...TABLE));
     env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
     assert.match(failed(await env.upload(...flags, ...TABLE, '--page-id', env.page())).error, said);
     ok(await env.upload(...flags, ...TABLE, '--page-id', env.page(), '--overwrite-deployed'));
+  }
+});
+
+// A page that is not to be placed, or was uploaded with no app at all, whose create did not finish and which someone changed: every way its stop prints, followed to its end. Off (add-to-app --views-only, or
+// Maker alone, for the page to keep): the command ends well and the page stays unfinished, so the next upload stops with the same words.
+const UNPLACED = { 'with an app': ['--app-id', APP_ID, ...TABLE], 'with no app': [] };
+const unplaced = (env, more) => ['--env', INSTANCE, '--app-dir', env.dir, '--code-file', env.file, '--name', 'Overview', '--prompt', 'p', '--agent-message', 'm', ...more];
+const THEIR_CODE = SOURCE.replace('Stock', 'Theirs');
+const UNPLACED_CHANGES = {
+  name: (env) => { env.server.state.projects.get(env.page()).name = 'Their name'; },
+  model: (env) => THEIR_MODEL.make(env, env.page()),
+  'compiled output': (env) => CHANGES['the compiled output alone'].make(env, env.page()),
+  code: (env) => env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', THEIR_CODE),
+  'code and model': (env) => { THEIR_MODEL.make(env, env.page()); env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', THEIR_CODE); },
+};
+// The flags the words add to the command and take out of it, in the sentence that starts with `way`: "... with --page-id <id> and --overwrite-deployed added and --name and --turn-id left out".
+const asSaid = (words, way) => {
+  const from = words.indexOf(way);
+  assert.ok(from >= 0, `${way}: ${words}`);
+  const [, added, out = ''] = /run this (?:same )?command again with (.*?) added(?: and ((?:--[a-z-]+(?: and )?)+) left out)?/.exec(words.slice(from));
+  return { added: added.split(' and ').flatMap((flag) => flag.split(' ')), out: out.split(' and ').filter(Boolean) };
+};
+const without = (args, out) => args.filter((arg, i) => !out.includes(arg) && !(out.includes(args[i - 1]) && !arg.startsWith('--')));
+for (const [where, more] of Object.entries(UNPLACED)) for (const turn of [[], ['--turn-id', TURN]]) for (const [what, change] of Object.entries(UNPLACED_CHANGES)) {
+  test(`a page uploaded ${where} and not to be placed${turn.length ? ', under a turn' : ''}, its ${what} changed by someone before it was finished: keeping it and replacing it both end, as the stop says`, async () => {
+    for (const way of ['keep', 'replace']) {
+      const env = world();
+      env.fault = { at: 'page', applied: false };
+      const first = unplaced(env, [...more, ...turn]);
+      failed(await uploadMain(first, env.deps));
+      const page = env.page();
+      change(env);
+      const theirs = layersOf(env, page)[0];
+      env.sent = [];
+      const run = [...first, ...(turn.length ? [] : ['--page-id', page])];
+      const stopped = failed(await uploadMain(run, env.deps));
+      assert.deepStrictEqual(env.sent, []);
+      const words = stopped.error;
+      assert.doesNotMatch(words, /--views-only/);
+      const code = /code/.test(what);
+      if (code && way === 'keep') fs.copyFileSync(stopped.deployedCopy, env.file);
+      const given = [...words.matchAll(/--(?:name|model|data-sources)\b/g)].map(([flag]) => flag);
+      if (what === 'compiled output' && way === 'keep') {
+        inTheDesigner(env, page);
+        const done = ok(await commandMain(['add-to-app', ...commandIn(words.replace("'<app-id>'", APP_ID), 'add-to-app')], env.deps));
+        assert.deepStrictEqual([done.finished, done.kept], [true, ['compiled output']]);
+      } else {
+        const said = asSaid(words, what === 'compiled output' ? 'To replace it' : 'To ');
+        const out = way === 'keep' ? [...said.out, ...(code ? given : [])] : said.out.filter((flag) => !given.includes(flag));
+        ok(await uploadMain([...without(run, out), ...said.added], env.deps));
+      }
+      const marker = readMarker(env.file);
+      assert.deepStrictEqual([marker.pageId, marker.unfinished], [page, undefined], words);
+      const [saved, live] = layersOf(env, page);
+      assert.deepStrictEqual(saved, live, 'what is saved is live');
+      const holds = { name: () => env.server.state.projects.get(page).name === 'Their name', model: () => configOf(env, page).model === 'their-model', 'compiled output': () => saved['src/pages/page.compiled'] === theirs['src/pages/page.compiled'] || JSON.stringify(saved) === JSON.stringify(theirs), code: () => /Theirs/.test(saved['src/pages/page.tsx']), 'code and model': () => /Theirs/.test(saved['src/pages/page.tsx']) && configOf(env, page).model === 'their-model' }[what];
+      const replaces = way === 'replace' && !(where === 'with no app' && /model/.test(what)); // that command gives no model
+      if (what === 'code and model' && way === 'replace') assert.doesNotMatch(saved['src/pages/page.tsx'], /Theirs/); else assert.strictEqual(holds(), !replaces, `${way}: ${words}`);
+      if (!turn.length) continue;
+      // The turn: what the stop says of it is so.
+      if (code && way === 'keep') continue; // the code file is another one, so the command is no more that turn's
+      env.sent = [];
+      const again = await uploadMain(first, env.deps);
+      const ends = way === 'replace' || / After that, this command, run again under its turn id, finishes the turn\./.test(words);
+      assert.deepStrictEqual([again.ok, env.sent], [ends, []], `${way}: ${words}\n${JSON.stringify(again)}`);
+      if (ends) assert.strictEqual(again.pageId, page);
+    }
+  });
+}
+
+// A create under its turn whose page someone gave other code. Its history holds the turn, so it is this create's page. Off: the stop says to read the page before going on, and names no way.
+for (const [left, fault] of Object.entries({ 'was not published': { at: 'page', applied: false }, 'whose answer was lost': RENAMED['whose answer was lost'].fault, 'whose app was not published': { at: 'app', applied: false } })) {
+  test(`a create under its turn ${left}, whose page has another name and other code now: with the code file as it is the turn ends, and with theirs taken in the page does`, async () => {
+    for (const named of [false, true]) for (const way of ['keep', 'replace']) {
+      const env = world();
+      const first = unplaced(env, ['--app-id', APP_ID, ...PLACED, ...TABLE, '--turn-id', TURN]);
+      env.fault = { ...fault };
+      failed(await uploadMain(first, env.deps));
+      env.unread = null;
+      const page = env.page();
+      env.server.state.projects.get(page).name = 'Their name';
+      env.server.otherWorkspaceDraft(page, 'src/pages/page.tsx', THEIR_CODE);
+      env.sent = [];
+      const out = failed(await uploadMain([...first, ...(named ? ['--page-id', page] : [])], env.deps));
+      assert.deepStrictEqual([out.code, out.outcome, env.sent], ['GENPAGE_CREATE_DIVERGED', 'unknown', []]);
+      assert.strictEqual(fs.readFileSync(out.deployedCopy, 'utf8'), THEIR_CODE);
+      assert.match(out.error, / Its history holds this turn, so this upload made it and someone changed its code since\./);
+      assert.match(out.error, / The page has another name too: with --name left out as well, it keeps it\.$/);
+      const said = asSaid(out.error, 'To go on');
+      assert.deepStrictEqual([said.added.includes('--page-id'), said.out], [!named, ['--turn-id']]);
+      if (way === 'keep') fs.copyFileSync(out.deployedCopy, env.file);
+      ok(await uploadMain([...without([...first, ...(named ? ['--page-id', page] : [])], [...said.out, ...(way === 'keep' ? ['--name'] : [])]), ...said.added], env.deps));
+      assert.strictEqual(readMarker(env.file).unfinished, undefined);
+      assert.deepStrictEqual(nameOf(env), way === 'keep' ? ['Their name', 'Their name'] : ['Overview', 'Overview']);
+      assert.strictEqual(/Theirs/.test(layersOf(env, page)[1]['src/pages/page.tsx']), way === 'keep');
+      assert.ok(env.app.state.publishedXml.includes(page));
+      env.sent = [];
+      const again = await uploadMain(first, env.deps);
+      if (way === 'replace') assert.deepStrictEqual([again.ok, again.pageId, env.sent], [true, page, []], JSON.stringify(again));
+      else assert.deepStrictEqual([again.ok, again.code, env.sent], [false, 'GENPAGE_TURN_ID_REUSED', []], 'bound to the code given before');
+      assert.strictEqual(env.server.state.projects.size, 2);
+    }
+  });
+}
+test('a create under its turn over a page with other code that no run can name: a draft is kept by placing it as one, a page whose history lacks the turn is left alone, and a new turn makes a page of its own', async () => {
+  for (const [what, how] of Object.entries({ 'a draft': ['--draft'], 'a history without the turn': [] })) {
+    const env = world();
+    const first = [...PLACED, ...TABLE, ...how];
+    env.fault = RENAMED['whose answer was lost'].fault;
+    env.fault = { ...env.fault };
+    failed(await env.upload(...first, '--turn-id', TURN));
+    env.unread = null;
+    const page = env.page();
+    env.server.otherWorkspaceDraft(page, 'src/pages/page.tsx', THEIR_CODE);
+    if (!how.length) env.server.state.messages.clear();
+    env.sent = [];
+    const out = failed(await env.upload(...first, '--turn-id', TURN));
+    assert.deepStrictEqual([out.code, env.sent, readMarker(env.file)], ['GENPAGE_CREATE_DIVERGED', [], null], what);
+    assert.match(out.error, / This turn cannot go on while the page is so\. A run with a new turn id makes a page of its own\.$/);
+    assert.doesNotMatch(out.error, /--overwrite-deployed/);
+    assert.strictEqual(/Its history holds this turn/.test(out.error), how.length > 0);
+    if (how.length) { ok(await place(env, out)); assert.ok(env.app.state.xml.includes(page) && !env.app.state.publishedXml.includes(page)); }
+    const other = ok(await uploadMain(unplaced(env, ['--app-id', APP_ID, ...TABLE, ...how, '--turn-id', '9b1de0f4-27c6-4b0e-8f55-6a3c1d7e2b90']), env.deps));
+    assert.notStrictEqual(other.pageId, page);
+    assert.match(env.server.rowText(page, 'src/pages/page.tsx'), /Theirs/);
   }
 });
