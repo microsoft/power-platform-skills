@@ -207,10 +207,11 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
   // While the store holds this artifact's change pending at that id, the stop tells the order that settles it (pendingAdvice).
   async function assertContinuable(kind, key, id) {
     if (refusedHeld.has(`${kind}\0${key}`)) return;
-    const pending = store ? store.readGroup(kind, key).pending : null;
+    const { pending, committed } = store ? store.readGroup(kind, key) : {};
+    const bound = !!committed && normalizeGuid(committed.root.id) === normalizeGuid(id);
     const atPending = !!pending && normalizeGuid(pending.root.id) === normalizeGuid(id);
     try {
-      await assertCleanContinuation(sdk, kind, id, atPending ? { advice: refusedDraft(kind, key) || refusal().pendingAdvice(kind, key, refusedHeld) } : { draft: localCopy });
+      await assertCleanContinuation(sdk, kind, id, atPending ? { advice: refusedDraft(kind, key) || refusal().pendingAdvice(kind, key, refusedHeld), bound } : { draft: localCopy, bound });
     } catch (err) {
       // The advice is ordered steps whose last one names an approval only if a later build asks for it; the halt's footer reads this
       // flag (sdk-build.js managedStop) to send the maker through the steps instead of offering that approval as an alternative.

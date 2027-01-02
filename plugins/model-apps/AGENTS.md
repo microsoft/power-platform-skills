@@ -3784,6 +3784,12 @@ should stay into the spec and refresh the local copy (reset the workspace), or a
 local copy with the server's with the item's own typed key: `--authorize overwrite:view:<table>/<name>`
 or `overwrite:chart:<table>/<name>` (which also approves replacing changes made on the server), or
 `overwrite:quickfind:<table>` for a Quick Find view.
+Where a view or chart is settled through the binding store, and for a declared dashboard, the stop names the copy's
+file instead: delete it and run the same command again. The SDK's record of what it last fetched
+(`.metadata/<kind>/<id>.meta.json` and `.baseline.json`) outlives that file, so a missing file with its record left is
+read as no copy (`unsynced-edits.js` `copyIsGone`): an edit is in the file alone, and the next read fetches the row
+again. Only for a row that is known (the committed root, or a dashboard found by its name). Without one a create over
+that record would be sent as an update, so the stop names the two files of the record as well.
 A clean copy is planned exactly as before. When an apply's write in this run was refused or its outcome
 is unknown, the build resets that copy to the server's (it held only this run's own edit, as the copy
 was proven clean or approved for replacement just before); a reset that fails leaves the next run to

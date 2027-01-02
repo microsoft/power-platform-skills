@@ -5,6 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const { mainRun, PUBLISH, bindingStore, workflowsOn, ruleSpec } = require('../helpers/engine-entry-route.js');
 const org = require('../helpers/route-oracle-org.js');
 const { createWorkflowWire } = require('../helpers/workflow-wire.js');
@@ -40,6 +41,7 @@ const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'ap
 const REFUSED = json(400, { error: { code: '0x80040203', message: 'The label is not set' } });
 const lost = () => Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
 const FIRST = {
+  made: async (carry) => carry(),
   refused: async () => REFUSED,
   'answered 400 by a proxy': async () => ({ statusCode: 400, headers: { 'content-type': 'text/html' }, body: '<html>Bad request</html>' }),
   'refused, and saved all the same': async (carry) => { await carry(); return REFUSED; },
@@ -79,7 +81,7 @@ async function afterFirst(t, kind, how) {
     return workflows(req, text);
   };
   const at = (folder) => {
-    const store = bindingStore(folder);
+    const store = bindingStore(folder) || { attempts: [], groups: [] };
     return { attempt: store.attempts.find((a) => a.family === kind) || null, groups: store.groups.filter((g) => g.family === kind).length, root: (store.groups.find((g) => g.family === kind) || { root: {} }).root.id };
   };
   const words = (r) => [r.settled.thrown && r.settled.thrown.message, JSON.stringify(r.run.printed.payload || {}), r.run.cli.stderrText()].join('\n').replaceAll('\\\\', '\\');
@@ -88,7 +90,8 @@ async function afterFirst(t, kind, how) {
   world.folder = started.folder;
   world.now = () => at(started.folder);
   world.first = { exitCode: started.settled.exitCode, sends: world.sends, words: words(started), ...world.now() };
-  world.file = () => require('node:path').join(started.folder.workspaceDir, K.drafts, `${world.first.attempt.root.id}.json`);
+  world.file = () => path.join(started.folder.workspaceDir, K.drafts, `${world.first.attempt ? world.first.attempt.root.id : world.first.root}.json`);
+  world.remove = (id) => orgOf.request({ url: `https://contoso.crm.dynamics.com/api/data/v9.0/${K.set}(${id})`, method: 'DELETE', headers: {} });
   // The same command, with the spec changed in this way.
   world.build = async (change) => {
     const spec = structuredClone(K.spec());
@@ -196,7 +199,7 @@ for (const [kind, K] of Object.entries(KINDS)) {
 // requests was refused (the same record is left by a create whose answer was lost, and a refused publish).
 // `said`: the create's own effect says that it was not carried out, as 2.32.0 leaves it where Dataverse answered that it could not host the rule.
 const older = (folder, said = false) => {
-  const file = fs.readdirSync(folder.workspaceDir).filter((name) => /^managed-bindings\..+\.json$/.test(name)).map((name) => require('node:path').join(folder.workspaceDir, name))[0];
+  const file = fs.readdirSync(folder.workspaceDir).filter((name) => /^managed-bindings\..+\.json$/.test(name)).map((name) => path.join(folder.workspaceDir, name))[0];
   const store = JSON.parse(fs.readFileSync(file, 'utf8'));
   store.attempts[0].sendWindow = { possible: store.attempts[0].family === 'dashboard' ? 1 : 5, notStarted: 1, epoch: 1 }; // as 2.32.0 was seen to leave it
   if (said) Object.assign(store.workflowEffects[0], { state: 'definitely-unsent', dispatchToken: null });
@@ -228,19 +231,53 @@ for (const [kind, K] of Object.entries(KINDS)) for (const back of ['left', 'corr
     assert.deepEqual(ended(await world.build(back)), { exitCode: 0, sends: 0, pending: false, groups: 1 });
   });
 }
-for (const kind of ['dashboard', 'view', 'chart']) {
-  test(`a ${kind} whose local copy somebody edited after it was made: ${kind === 'dashboard' ? 'the stop names that one file, and following it goes on' : 'the stop does not say that deleting its file is enough'}`, async (t) => {
-    const world = await afterFirst(t, kind, 'refused');
-    await followed(world, 'left');
-    const copy = JSON.parse(fs.readFileSync(world.file(), 'utf8'));
-    fs.writeFileSync(world.file(), JSON.stringify({ ...copy, description: 'somebody was here' }));
-    const held = await world.build('left');
-    assert.deepEqual([held.exitCode === 0, held.sends], [false, 0]);
-    if (kind !== 'dashboard') return assert.doesNotMatch(held.words, /delete the file/);
-    assert.ok(held.words.includes(`delete the file ${world.file()}, then run the same command again`), held.words.slice(0, 2500));
+// The SDK keeps a record of what it last fetched beside a copy (.metadata/<kind>/<id>.meta.json and .baseline.json), which outlives the copy's file.
+for (const kind of ['dashboard', 'view', 'chart']) for (const how of ['made', 'refused']) {
+  test(`a ${kind} (${how} at first) whose local copy somebody edited: the stop names its one file, and following it goes on with the environment's`, async (t) => {
+    const world = await afterFirst(t, kind, how);
+    if (how === 'refused') await followed(world, 'left');
+    else assert.deepEqual(ended(world.first), { exitCode: 0, sends: 1, pending: false, groups: 1 }, world.first.words.slice(0, 2500));
+    const before = fs.readFileSync(world.file(), 'utf8');
+    fs.writeFileSync(world.file(), JSON.stringify({ ...JSON.parse(before), description: 'somebody was here' }));
+    for (let again = 0; again < 2; again += 1) {
+      const held = await world.build('left');
+      assert.deepEqual([held.exitCode === 0, held.sends], [false, 0]);
+      assert.ok(held.words.includes(`delete the file ${world.file()}, then run the same command again`), held.words.slice(0, 2500));
+      assert.match(fs.readFileSync(world.file(), 'utf8'), /somebody was here/, 'the edit is kept');
+    }
     fs.unlinkSync(world.file());
     const next = await world.build('left');
     assert.deepEqual(ended(next), { exitCode: 0, sends: 0, pending: false, groups: 1 }, next.words.slice(0, 2500));
+    assert.doesNotMatch(fs.readFileSync(world.file(), 'utf8'), /somebody was here/);
+    assert.deepEqual(ended(await world.build('left')), { exitCode: 0, sends: 0, pending: false, groups: 1 });
+  });
+}
+for (const kind of ['dashboard', 'view', 'chart']) for (const row of ['there', 'deleted']) {
+  test(`a ${kind} (${row}) whose local copy somebody edited, where the record that it is this build's own is gone: what has to be deleted is named in one go, and then the copy is no longer in the way`, async (t) => {
+    const world = await afterFirst(t, kind, 'made');
+    const file = world.file();
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), description: 'somebody was here' }));
+    for (const name of fs.readdirSync(world.folder.workspaceDir).filter((n) => /^managed-bindings\./.test(n))) fs.rmSync(path.join(world.folder.workspaceDir, name));
+    if (row === 'deleted') await world.remove(world.first.root);
+    // A dashboard found by its name has a row, so its record in the SDK can stay. A create over that record would be sent as an update.
+    const whole = !(kind === 'dashboard' && row === 'there');
+    const files = [file, ...['meta', 'baseline'].map((part) => path.join(world.folder.workspaceDir, '.metadata', world.K.drafts, `${world.first.root}.${part}.json`))];
+    const words = `${whole ? `delete these files, as far as they are there: ${files.join(', ')}` : `delete the file ${file}`}, then run the same command again`;
+    let held = await world.build('left');
+    assert.ok(held.words.includes(words), held.words.slice(0, 2500));
+    assert.equal(held.sends, 0);
+    fs.unlinkSync(file);
+    if (whole) {
+      held = await world.build('left');
+      assert.ok(held.words.includes(words), `with the copy alone deleted it names them still: ${held.words.slice(0, 2500)}`);
+      assert.equal(held.sends, 0);
+      for (const name of files.slice(1)) fs.unlinkSync(name);
+    }
+    held = await world.build('left');
+    if (row === 'deleted') return assert.deepEqual(ended(held), { exitCode: 0, sends: 1, pending: false, groups: 1 }, held.words.slice(0, 2500));
+    assert.doesNotMatch(held.words, /local copy|workspace copy/);
+    assert.match(held.words, kind === 'dashboard' ? /adopt it/ : new RegExp(`adopt:${kind}:`), 'what is left is whose the row is');
+    assert.equal(held.sends, 0);
   });
 }
 for (const kind of ['rule', 'bpf', 'dashboard']) {

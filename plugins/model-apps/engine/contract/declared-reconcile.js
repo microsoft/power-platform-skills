@@ -488,7 +488,10 @@ function createFeatureSettlement({ barrier, markIncomplete, settled, recordBindi
 // The file of the local copy of `id` in the workspace, e.g. <workspace>\dashboards\<id>.json, and what a maker does about one that is in the way.
 const DRAFTS = { view: 'views', chart: 'charts', dashboard: 'dashboards' };
 const localCopyFile = (workspaceDir, type, id) => [workspaceDir || '.maker-workspace', DRAFTS[type], `${id}.json`].join(/\\/.test(workspaceDir || '') ? '\\' : '/');
-const discardSteps = (file) => `A build never removes it: put anything you want to keep of it into the spec, delete the file ${file}, then run the same command again`;
+// `noRow`: no row is known for it, so the SDK's record of what it last fetched has to go as well (unsynced-edits.js copyIsGone).
+const discardSteps = (file, noRow = false) => `A build never removes it: put anything you want to keep of it into the spec, ${noRow
+  ? `delete these files, as far as they are there: ${[file, ...['meta', 'baseline'].map((part) => file.replace(/([^\\/]+)([\\/])([^\\/]+)\.json$/, `.metadata$2$1$2$3.${part}.json`))].join(', ')}`
+  : `delete the file ${file}`}, then run the same command again`;
 
 module.exports = {
   withWriteReceipt, localCopyFile, discardSteps,

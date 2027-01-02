@@ -42,6 +42,17 @@ async function hasUnsyncedEdits(sdk, type, id, { rethrow } = {}) {
   }
 }
 
+// Whether the file of a copy was deleted and only the SDK's record of what it last fetched is left (.metadata/<kind>/<id>.meta.json and .baseline.json):
+//   { changes: [{ pointer: '', type: 'removed', oldValue: { ... } }] }
+// Nothing unsent can be lost with it: an edit is in the copy's file alone. A fetch of the row writes the copy again. An `id` without a row is another matter: a create made
+// over that record would be sent as an update, so only a caller that knows of a row may go on. Anything else, a read that throws included, is no such copy.
+async function copyIsGone(sdk, type, id) {
+  try {
+    const { changes } = await familiesOf(sdk).session.diffArtifact(type, id);
+    return changes.length === 1 && changes[0].pointer === '' && changes[0].type === 'removed';
+  } catch { return false; }
+}
+
 // What the workspace holds at `id` that the server never confirmed: { draft, edits }. `draft` is the whole artifact when its create was never
 // confirmed, or null; `edits` are the changes made since the last sync. The SDK's difference is one or the other -
 //   { changes: [{ pointer: '', type: 'added', newValue: { id: '<id>', name: 'Ticket', ... } }] }
@@ -68,4 +79,4 @@ async function unconfirmedApps(sdk, liveId) {
   return new Set(live && ids.length && !(await unconfirmedWork(sdk, 'app', liveId)).draft ? [] : ids);
 }
 
-module.exports = { hasUnsyncedEdits, unconfirmedWork, unconfirmedApps, prepareUnsyncedReads };
+module.exports = { hasUnsyncedEdits, copyIsGone, unconfirmedWork, unconfirmedApps, prepareUnsyncedReads };
