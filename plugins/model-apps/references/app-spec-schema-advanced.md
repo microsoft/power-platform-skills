@@ -308,7 +308,10 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   column, and `SetDefaultValue` on a decimal, floating point or date column, would stop records from
   being saved, so a build leaves such a rule out too. On a currency or choice column (and a yes/no
   default) the rule is created and sets nothing. Text, whole numbers and lookups work, and so does
-  every condition.
+  every condition. **Making the rule in Maker instead is no way around it for a date without a time:**
+  on forms of people west of UTC, such as in the Americas, Dataverse then saves the **day before** the one
+  the rule names. That is a fault of Dataverse, and a default value made in Maker has it too. For people at
+  or east of UTC the day is right, and a condition on a date works everywhere.
 - **A lookup's `value` names a record:** `{ "table": "account", "id": "<the id of the record>" }`,
   with an optional `label`, for `Equals`, `DoesNotEqual` and the actions that set a value.
   `ContainsData` and `DoesNotContainData` work on a lookup without a value.

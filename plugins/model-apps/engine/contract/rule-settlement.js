@@ -388,6 +388,7 @@ function literalFor(node, column, operator) {
   }
   // Live-measured: a date-only column cuts the time of the value a rule compares it with, so the day is what goes out, and `timed` what was written.
   if (values.code === '2' && !problem && operator !== null && column.dateOnly && text.length > 10) Object.assign(literal, { text: text.slice(0, 10), timed: text });
+  if (values.code === '2' && operator === null && (column.dateOnly !== false || (!problem && isMidnight(dateParts(authored.text.trim()))))) literal.dayBefore = true; // a day without a time (DAY_BEFORE): the value names none, or the column may keep none
   if (values.code === '2' && !problem && BY_DAY.includes(operator)) {
     const parts = dateParts(authored.text.trim());
     const unless = column.dateOnly === undefined ? ', unless the column holds a date without a time' : '';
@@ -509,6 +510,7 @@ function faultText({ effect, what, words, condition }, table) {
   if (effect === 'never') return `${what} sets nothing: it holds ${words}, written as text, which the platform ignores`;
   return `${condition ? `no record of ${table} could` : `records of ${table} it applies to could not`} be saved while this rule is on: ${what} holds ${words}, written as text`;
 }
+const DAY_BEFORE = 'Before you make it in Maker: a rule or a default value made there that sets a date without a time saves the DAY BEFORE on forms of people west of UTC, such as in the Americas. That is a fault of Dataverse, not of the rule. For people at or east of UTC it saves the right day, and a condition on a date works everywhere'; // live-measured on real forms: the script the platform makes sets midnight UTC, and the next save of an open form writes that day, also with a rule for the whole table
 /**
  * Why a build leaves a NEW rule out, as { why, advice }, or null when it creates it: a value no rule can be created with, a recommendation
  * without the words of its button (live-measured: the platform refuses the create, which leaves the build with one it can neither finish
@@ -529,11 +531,10 @@ function newRuleProblems(rule, literalOf) {
   const byHand = declared ? '' : ', or make the rule in Maker under this name, which a build then keeps';
   const advice = [
     ...(wrong.length ? [`Correct that in the spec and build again${byHand}`] : []),
-    // A rule without an action is none.
     ...(unread.length ? ['Run the build again: it creates the rule once that can be read'] : []),
-    ...(breaking.length ? [`${breaking.length < listOf(rule.actions).length ? 'Take the action out of it' : 'Take the rule out of the spec'}${byHand}; once a version of this plugin can write the value, a full build creates the rule`] : []),
+    ...(breaking.length ? [`${breaking.length < listOf(rule.actions).length ? 'Take the action out of it' : 'Take the rule out of the spec'}${byHand}; once a version of this plugin can write the value, a full build creates the rule`] : []), // a rule without an action is none
   ];
-  return { why: [...wrong, ...unread, ...breaking].join('; '), advice: advice.join('. ') };
+  return { why: [...wrong, ...unread, ...breaking].join('; '), advice: [...advice, ...(byHand && (wrong.length || breaking.length) && ruleLiterals(rule).some(({ node }) => literalOf(node).dayBefore) ? [DAY_BEFORE] : [])].join('. ') };
 }
 
 /** What to do about a rule that is there with such faults, and is `on` or not; each way is followed to its end in the tests. */

@@ -63,6 +63,22 @@ for (const [path, shape] of PATHS) {
     }
   });
 }
+test('where the way out is a rule made in Maker, a date without a time is said to be saved as the day before west of UTC; nowhere else', async () => {
+  const sentence = /Before you make it in Maker: a rule or a default value made there that sets a date without a time saves the DAY BEFORE on forms of people west of UTC, such as in the Americas\. That is a fault of Dataverse, not of the rule\. For people at or east of UTC it saves the right day, and a condition on a date works everywhere$/;
+  const kept = (behavior) => ({ columns: COLUMNS.map((c) => (c.schemaName === 'new_due' ? { ...c, dateTimeBehavior: behavior } : c)) });
+  for (const [what, rule, spec, says] of [
+    ['a day', setTo('new_due', '2026-03-15'), {}, true],
+    ['a day as the default', setTo('new_due', '2026-03-15', 'SetDefaultValue'), {}, true],
+    ['a time in a column that keeps none', setTo('new_due', '2026-03-15T10:00:00Z'), kept('DateOnly'), true],
+    ['a time', setTo('new_due', '2026-03-15T10:00:00Z'), kept('UserLocal'), false],
+    ['another number', setTo('new_rate', '12.5'), {}, false],
+    ['a declared rule, which nobody can make in Maker instead', declared(setTo('new_due', '2026-03-15')), {}, false],
+  ]) {
+    const { rulesLeftOut } = (await green(specWith([rule], spec))).out.skipped;
+    assert.deepEqual([rulesLeftOut.length, sentence.test(rulesLeftOut[0].why)], [1, says], `${what}: ${rulesLeftOut[0].why}`);
+  }
+  assert.match(notesOf(setTo('new_due', '2026-03-15'))[0], sentence, 'the spec check says it too');
+});
 test('a default value is left out for a decimal, a floating point number and a date, and created for yes or no, which then stays as it was', async () => {
   for (const [field, value, creates] of [['new_rate', 1, 0], ['new_ratio', 1, 0], ['new_due', '2026-03-15', 0], ['new_done', true, 1], ['new_Count', 1, 1], ['new_owner', 'x', 1]]) {
     assert.equal((await green(specWith([declared(setTo(field, value, 'SetDefaultValue'))]))).creates.length, creates, field);
