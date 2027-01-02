@@ -169,7 +169,7 @@ function changedPageWays(error, { flags, pageId, solution, placing, replaceable,
   return `${error.message} To keep ${error.differing.length ? 'that change' : 'what it holds'}, ${live}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}${keep}.${turn}`
     + (error.turnOpen ? ` To replace it, ${settle}` : replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).`
       : error.renamed ? ` To put the name back, set it in Maker to the one this command gives, save it, and run this same command again, unchanged.` : '')
-    + (leaveOut.length && !error.turnOpen ? ` To keep it and still save the rest of this command's edit, review it and run this same command again without ${without}: the page is then ${draft ? 'saved' : 'published'} with the ${error.differing.join(', ')} it has now${draft ? ', and the upload that publishes it stops over that once more, for you to keep or to replace' : ''}.` : '');
+    + (leaveOut.length && !error.turnOpen ? ` To keep it and still save the rest of this command's edit, review it and run this same command again without ${without}: the page is then ${draft ? 'saved' : 'published'} with the ${error.differing.join(' and the ')} it has now${draft ? ', and the upload that publishes it stops over that once more, for you to keep or to replace' : ''}.` : '');
 }
 
 // The page's published copy could not be read (cannotTell): the message says to run the same command again, which also joins the page to its solution.

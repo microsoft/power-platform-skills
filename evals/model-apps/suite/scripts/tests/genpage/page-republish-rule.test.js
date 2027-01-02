@@ -2176,3 +2176,12 @@ test('a setting this command changes on purpose is not named in the stop over co
   env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
   assert.doesNotMatch(failed(await edits(env.edit('Mine'), '--model', 'our-next-model')).error, /That also writes/);
 });
+test('two settings to leave out are named as two, and the command that leaves them out keeps both', async () => {
+  const env = await owedUpdate();
+  TABLES.make(env, env.page());
+  THEIR_MODEL.make(env, env.page());
+  const said = stopsOver(env, await env.edit('Stock, next').again(...TABLE), 'data sources, model');
+  assert.match(said, / again without --data-sources and --model: the page is then published with the data sources and the model it has now\./);
+  ok(await env.again());
+  assert.deepStrictEqual([liveConfig(env).dataSources, liveConfig(env).model, /Stock, next/.test(liveSource(env))], [[], 'their-model', true]);
+});
