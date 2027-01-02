@@ -194,8 +194,8 @@ function setupPublishAndApp(run) {
   // before it writes the app; a view description the reconcile writes is a label too and goes out with them. Every
   // reconcile has run by then, and nothing before that step publishes the app: the command and dashboard steps publish
   // nothing, and the app icon publishes only its web resource. Phase 8 still publishes these tables with everything
-  // else. The default views the enrichment (4b) saved stay owed to phase 8 alone as far as THIS publish goes: it re-saves
-  // their columns on every build, never a label, so their table waits for phase 8 (and is published earlier only if the app holds, or this build's
+  // else. The default views the enrichment (4b) saved stay owed to phase 8 alone as far as THIS publish goes: it saves
+  // their columns, never a label, so their table waits for phase 8 (and is published earlier only if the app holds, or this build's
   // write of it adds, a form or chart of it: publishTablesBeforeApp), not here.
   // This is the SDK's publish of the reconciled tables: publishTablesBeforeApp sends them by name, with the other tables it publishes before the
   // app, when it can, and comes here when that request is refused and when there is no raw client.

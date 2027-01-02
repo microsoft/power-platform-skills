@@ -1075,8 +1075,12 @@ why they need naming here at all.
   them with the primary column plus up to 6 meaningful declared columns (in declared order, skipping
   wide/opaque types like MultilineText). This runs by default for every table the build **owns** that
   has extra columns; opt a table out with **`"enrichDefaultViews": false`** on its `entities[]` entry.
-  A table marked **`"existing": true`** is skipped by default — enrichment *replaces* a view's column
-  set, and `existing` means the build cannot prove it owns the table, so rewriting another app's
+  Once the table exists, a build only **adds** columns to these views: those that are new in the spec since the
+  last build. A width, an order or a column somebody changed or took out in Power Apps stays. If the build cannot tell
+  whether a column was taken out or never added (for example, in a folder that never finished a build of the app), it
+  leaves the view and says so.
+  A table marked **`"existing": true`** is skipped by default — enrichment adds columns to
+  views another app may use, and `existing` means the build cannot prove it owns the table, so rewriting another app's
   default views is not a safe default. Set **`"enrichDefaultViews": true`** to override that when you
   know the reused table is yours. Author-declared `views[]` are separate and always win.
 - **A view is found by its name on its table, so a name the table already has is that view.** A view

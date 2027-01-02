@@ -280,12 +280,18 @@ test('a rebuild of the app folder an older release left finishes: it updates tha
   const app = await formatOneFolder({ own: true });
   const before = idsOf(app.org);
   assert.ok(ARTIFACT_SETS.every((set) => before[set].length && before[set].every(Boolean)), 'the organisation holds the app the older release built');
+  const views = () => app.org.find('savedqueries', () => true).map((v) => [v.name, v.layoutxml]).sort();
+  const held = views();
+  for (const name of ['Active Projects', 'Inactive Projects']) assert.deepStrictEqual([...held.find(([view]) => view === name)[1].matchAll(/<cell name="([^"]+)"/g)].map((m) => m[1]), ['contoso_name', 'contoso_email', 'contoso_priority', 'contoso_stage', 'contoso_labels', 'contoso_billable', 'contoso_parentprojectid'], `${name} shows what the spec has for it`);
   const first = await runBuild(t, app, REBUILD, { answers: true });
   assert.strictEqual(first.error && first.error.exitCode, 0, first.output);
   assert.match(first.output, NOTICE);
   assert.deepStrictEqual(idsOf(app.org), before, 'the same artifacts, none added and none lost');
   const sent = writesOf(first);
-  for (const set of ['savedqueries', 'systemforms', 'sitemaps']) assert.ok(sent.some((w) => w.startsWith(`PATCH /${set}(`)), `${set} are updated:\n${sent.join('\n')}`);
+  // The default views hold all the spec has for them, so nothing is added and they are not written (default-view-additions.js); nor is any other view.
+  assert.deepStrictEqual(views(), held);
+  assert.deepStrictEqual(sent.filter((w) => w.startsWith('PATCH /savedqueries(')), []);
+  for (const set of ['systemforms', 'sitemaps']) assert.ok(sent.some((w) => w.startsWith(`PATCH /${set}(`)), `${set} are updated:\n${sent.join('\n')}`);
   assert.deepStrictEqual(sent.filter((w) => new RegExp(`^POST /(?:${ARTIFACT_SETS.join('|')})(?:$|\\?)`).test(w)), [], 'no artifact is created');
   // The folder is now one this release wrote, so the second rebuild is the control: an artifact the first took for new, or for
   // changed, only because an older release had written its copy shows as a difference between the two.

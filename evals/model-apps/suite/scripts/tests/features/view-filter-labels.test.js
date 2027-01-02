@@ -600,6 +600,10 @@ function viewsEngine({ byTable, existingViews = [], failCast, status, globalSets
   sdk.pushArtifact = async (type, id) => { pushed.push([type, id]); return push(type, id); };
   sdk.findArtifact = async (kind, identity) => (kind === 'view' && existingViews.includes(identity.name) ? `existing-${identity.name}` : null);
   const client = byTable ? choiceClient(byTable, { failCast, globalSets, failGlobal, ...(status ? { status } : {}) }) : null;
+  // These builds hand no record of a last build, and the table is one they did not make: so the build asks once for its default views (engine/features/views/default-view-additions.js), here
+  // for every table that has columns to show. That read is no reading of labels, and is counted apart.
+  const lookedAt = [];
+  if (client) { const read = client.get; client.get = async (p) => { if (!/^\/savedqueries\/.*canbedeleted/.test(p)) return read(p); lookedAt.push(p); return { status: 200, headers: {}, body: { value: [] } }; }; }
   if (client) sdk.dataverse = client;
   const names = [];
   // The raw reads join the SDK calls in ONE ordered trace, so "this read came before that write" can be asserted.
@@ -614,7 +618,7 @@ function viewsEngine({ byTable, existingViews = [], failCast, status, globalSets
       (error) => ({ error, warnings }),
     );
   };
-  return { sdk, calls, defs, pushed, client, names, run };
+  return { sdk, calls, defs, pushed, client, lookedAt, names, run };
 }
 
 // What counts as writing: a create, an insert, an update, a push… — never a find, a query, a get or a fetch.
@@ -798,6 +802,7 @@ test('ADO 6691114 build: each table is read once for the whole phase, however ma
   const { error } = await e.run(spec);
   assert.ifError(error);
   assert.strictEqual(e.client.paths.length, 4);
+  assert.strictEqual(e.lookedAt.length, 1, 'and its default views once');
 });
 
 // ── 6b. the build's pre-flight: a label the environment already shows to be wrong stops the build first ──

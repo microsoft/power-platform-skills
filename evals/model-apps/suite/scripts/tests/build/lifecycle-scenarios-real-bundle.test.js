@@ -85,12 +85,12 @@ const TEARDOWN_PLAN = [
 
 // A rebuild of the unchanged spec WITHOUT --publish. The bulk publishes are what --publish gates (skills/app-builder/SKILL.md: the
 // tables published together once before the app, and the publish phase); without it each step publishes what it re-pushed, table by
-// table — measured, not derived: 11 publishes where the --publish rebuild of the matrix sends 4, each a PublishXml that takes seconds
+// table — measured, not derived: 9 publishes where the --publish rebuild of the matrix sends 4, each a PublishXml that takes seconds
 // on a real environment. The two tables' views and forms are pushed concurrently, so the publishes are counted, not ordered.
 const UNPUBLISHED_REBUILD_PUBLISHES = {
-  contoso_project: 5, // the table-icon assignment and the view "Open Projects" publish,
-  //                     as do default-view enrichment and the unchanged forms "Project" and "Project Card"
-  contoso_task: 5, // the views "Open Tasks" and "My Open Tasks"; the default-view enrichment; the forms "Task Quick Create" and "Task"
+  contoso_project: 4, // the table-icon assignment and the view "Open Projects" publish,
+  //                     as do the unchanged forms "Project" and "Project Card"; the default views, to which nothing is added, publish nothing
+  contoso_task: 4, // the views "Open Tasks" and "My Open Tasks"; the forms "Task Quick Create" and "Task"
   app: 1, // the app after the sitemap finalize, the last publish
 };
 // ...and what it leaves saved but not published, for the maker's own publish: the Main form whose default flag and security roles

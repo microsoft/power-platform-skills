@@ -29,7 +29,7 @@ function differs(views, flags) {
   const keys = views.map((one) => `--authorize "overwrite:${one.approval}"`).join(' ');
   const list = views.map(({ logical, row, sent }) => `\n  - "${row.name}" of ${logical}${sent ? `\n      sent: ${said(sent, row)}` : ': an earlier version of the plugin made that save, so it is not known what it sent'}\n      there now: ${said(row, sent || {})}`).join('');
   const many = views.length > 1;
-  return heldHalt(`Run the same command with ${flags}${keys} to go on from the default view${many ? 's' : ''} as ${many ? 'they stand' : 'it stands'} now; this build then saves the columns of the spec there. An earlier build sent a save of ${many ? 'them' : 'it'} and got no answer, and what is there is not what was sent: someone changed it since, or the save never arrived. Nothing was written.${list}`);
+  return heldHalt(`Run the same command with ${flags}${keys} to go on from the default view${many ? 's' : ''} as ${many ? 'they stand' : 'it stands'} now; this build then only adds what is new in the spec. An earlier build sent a save of ${many ? 'them' : 'it'} and got no answer, and what is there is not what was sent: someone changed it since, or the save never arrived. Nothing was written.${list}`);
 }
 
 /**
@@ -49,8 +49,10 @@ async function releaseHeldViews(sdk, views, { environment, approved = new Set(),
     view.approval = `held-view:${one.logical}/${one.id}@${sha256Hex(JSON.stringify([environment, one.logical, one.id, ...[one.sent, found.row].map((row) => COLUMNS.map((name) => (row && name in row ? row[name] : null)))])).slice(0, 12)}`;
     (approved.has(view.approval) ? settled : other).push(view);
   }
-  for (const { logical, id, gone, version, approval } of settled) {
-    if (!gone) await takeServerCopy(sdk, { logical, id, version, saves }, conflicts, approval ? 'this build goes on from the view as it stands, as approved. What the view does not have of that edit was dropped, but for what the spec asks for' : undefined);
+  for (const { logical, id, gone, version, approval, sent, row } of settled) {
+    const names = (one) => [...String((one && one.layoutxml) || '').matchAll(/<cell\b[^>]*?\bname="([^"]*)"/g)].map(([, name]) => name.toLowerCase());
+    const lacking = names(sent).filter((name) => !names(row).includes(name));
+    if (!gone) await takeServerCopy(sdk, { logical, id, version, saves, unsaved: lacking }, conflicts, approval ? 'this build goes on from the view as it stands, as approved. What the view does not have of that edit was dropped, but for what the spec asks for' : undefined);
     release(logical, id);
   }
   if (other.length) throw differs(other, flags);
@@ -58,7 +60,7 @@ async function releaseHeldViews(sdk, views, { environment, approved = new Set(),
 
 // The copy still holds the edit that was sent. It goes the way of a copy a refused save left: written down, moved away, and the server's taken; what the server does
 // not have of it is said before the record goes.
-async function takeServerCopy(sdk, { logical, id, version, saves }, conflicts, words) {
+async function takeServerCopy(sdk, { logical, id, version, saves, unsaved }, conflicts, words) {
   try { await familiesOf(sdk).session.fetchArtifact('view', id); } catch (error) { if (!(await conflicts.takeView(error, logical))) throw error; }
   await conflicts.takeViewCopy(id, logical);
   // The SDK reads a copy's version first and its content after that, so a save in between leaves new content under the old version. Only a saved row that still has the
@@ -70,7 +72,7 @@ async function takeServerCopy(sdk, { logical, id, version, saves }, conflicts, w
   const guard = conflicts.defaultView(id, logical);
   await guard.check();
   guard.settled(words);
-  if (saves(logical, id)) await conflicts.holdView(id, logical);
+  if (saves(logical, id)) await conflicts.holdView(id, logical, unsaved);
 }
 
 module.exports = { releaseHeldViews };

@@ -33,6 +33,8 @@ function pageBackend(double) {
 // plugin's own: every such build took its pages lock there and left `plugins/model-apps/.maker-workspace` behind, empty (scripts/run-tests.js fails a run that makes it). A call that names neither is given an
 // app folder of this file's own, one for all of those calls — as the plugin's folder was — removed after the file's last test. It is only a place for the lock: none of these tests reads a file from it.
 let defaultAppDir;
+// A build's read of a table's own default views (default-view-additions.js), which the tables of these doubles do not have.
+const readsDefaultViews = (url) => /^\/savedqueries\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\).*canbedeleted/.test(url);
 const appFolderOf = (opts) => (opts.appDir === undefined && opts.workspaceDir === undefined ? { appDir: defaultAppDir || (defaultAppDir = makeTempDir('sdkb-app-')) } : {});
 const runSdkBuild = (spec, opts = {}) => runSdkBuildWithRealWaits(spec, { proofDelayMs: 0, ...opts, ...appFolderOf(opts), ...(opts.genpageCli ? { genpage: pageBackend(opts.genpageCli) } : {}) });
 
@@ -508,6 +510,7 @@ function mockSdk(opts = {}) {
         (opts.draftApps || []).forEach((d, j) => value.push({ appmoduleid: d.appmoduleid || `draft-${j}`, appmoduleidunique: draftLayerKey(j), uniquename: d.uniquename, componentstate: 1 }));
         return { status: 200, body: { value } };
       }
+      if (readsDefaultViews(url)) return { status: 200, body: { value: [] } };
       if (!/^\/sitemaps\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)/.test(url)) return { status: 404, body: null };
       if (opts.savedNavigationError) return { status: 503, body: null };
       const value = [];
@@ -2229,6 +2232,7 @@ function withRawPublish(mock, { answer, holds } = {}) {
         mock.calls.push({ name: 'readComponentTables', args: [saved[1]] });
         return { status: 200, body: { value: held[type].filter(([id]) => saved[2].includes(id)).map(([id, table]) => ({ [idField]: id, [tableField]: table })) } };
       }
+      if (readsDefaultViews(url)) return { status: 200, body: { value: [] } };
       return { status: 404, body: null };
     },
     post: async (url, body) => {
@@ -5725,6 +5729,7 @@ function withTableMetadata(sdk, { fails = false } = {}) {
   const urls = [];
   sdk.dataverse = {
     get: async (url) => {
+      if (readsDefaultViews(url)) return { status: 200, body: { value: [] } };
       urls.push(url);
       if (fails) throw new Error('metadata service unavailable');
       const logical = /LogicalName='([^']+)'/.exec(url)[1];

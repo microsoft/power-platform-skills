@@ -129,46 +129,55 @@ test('the columns of a default view: at the first build already, with and withou
   }
 });
 
-test('another app of the folder that is at its default views when a conflict is written down stops as well, wherever it was', async () => {
-  const first = spec();
-  // The second app shows one more column of the table, so each of its builds has an edit to make.
-  const second = { ...spec({ group: 'Second' }), app: { name: 'Second Desk', uniqueName: 'cnf_second' } };
-  second.entities[0].columns.push({ schemaName: 'cnf_phone', displayName: 'Phone', type: 'Text' });
-  const at = world();
-  assert.equal(await at.build(first), null);
-  assert.equal(await at.build(second), null);
-  const view = [...at.org.rowsOf('savedqueries').values()].find((row) => row.data.name === 'Active Loans').id;
-  const layout = () => at.org.rowsOf('savedqueries').get(view).data.layoutxml;
-  // Everything the first app's build asks of the views while it writes their columns, and the second app's whole build before each of them: it reads the view,
+test('two apps of a folder at the same default view while somebody widens a column of it, wherever the one is when the other meets it: the width stays, and a new column comes or is named', async () => {
+  const text = (name) => ({ schemaName: `cnf_${name}`, displayName: name, type: 'Text' });
+  const app = (own, ...names) => { const one = { ...spec(own ? { group: 'Second' } : {}), ...(own ? { app: { name: 'Second Desk', uniqueName: 'cnf_second' } } : {}) }; one.entities[0].columns.push(...names.map(text)); return one; };
+  // Each app has a view to write only where its spec has a column the table does not have yet.
+  const [first, second] = [app(false, 'mail'), app(true, 'phone', 'fax')];
+  const both = async () => {
+    const at = world();
+    assert.equal(await at.build(app(false)), null);
+    assert.equal(await at.build(app(true, 'phone')), null);
+    const view = [...at.org.rowsOf('savedqueries').values()].find((row) => row.data.name === 'Active Loans').id;
+    return { at, view, layout: (layer = 'data') => at.org.rowsOf('savedqueries').get(view)[layer].layoutxml };
+  };
+  // Everything the first app's build asks of the views while it writes its column, and the second app's whole build before each of them: it reads the view,
   // somebody makes a column wider, its save is refused and written down.
   const whole = [];
-  at.watch((request) => { if (/savedqueries/.test(request)) whole.push(request); });
-  assert.equal(await at.build(first), null);
+  const { at: plain } = await both();
+  plain.watch((request) => { if (/savedqueries/.test(request)) whole.push(request); });
+  assert.equal(await plain.build(first), null);
   const last = whole.findLastIndex((request) => DEFAULT_VIEW.test(request));
   assert.ok(last > 2, whole.join('\n'));
+  let came = 0;
   for (let k = 0; k <= last; k++) {
+    const { at, view, layout } = await both();
     let [seen, inner] = [-1, null];
     at.watch(async (request) => {
       if (inner || !/savedqueries/.test(request) || ++seen !== k) return;
       inner = {};
-      at.meet(DEFAULT_VIEW, () => at.other(`/savedqueries(${view})`, { layoutxml: layout().replace(/width="\d+"/, `width="${400 + k}"`) }));
+      at.meet(DEFAULT_VIEW, () => at.other(`/savedqueries(${view})`, { layoutxml: layout().replace(/width="\d+"/, 'width="433"') }));
       inner.stop = await at.build(second);
     });
-    const stop = await at.build(first);
+    const stops = [await at.build(first)];
     at.watch(null);
     refused(inner.stop);
-    assert.ok(layout().includes(`width="${400 + k}"`), `their width is gone: the first app's build was at ${whole[k]}`);
-    // Only a build that had saved this view before goes on.
-    const saved = whole.slice(0, k).some((request) => DEFAULT_VIEW.test(request) && request.includes(view));
-    assert.ok(stop ? ['save-conflict', 'version-conflict'].includes(stop.code) : saved, `${whole[k]}: ${stop && stop.stack}`);
-    // Both builds say the same until it is settled, and then both go on.
-    if (!k) assert.equal((await at.build(first)).code, 'save-conflict');
-    const again = await at.build(second);
-    assert.equal(again && again.code, 'save-conflict', again && again.stack);
-    assert.equal(await at.build(second, { authorizedOverwrite: [keyOf(again)] }), null);
-    if (!k) assert.equal(await at.build(first), null);
-    assert.deepEqual(at.records(), []);
+    const where = `the first app's build was at ${whole[k]}`;
+    assert.ok(layout().includes('width="433"'), `their width is gone: ${where}`);
+    // The second app's build goes on, then the first's; one that would leave a column of the other's unsaved edit out asks.
+    for (const next of [second, first]) {
+      const stop = await at.build(next);
+      if (stop) { assert.equal(stop.code, 'save-conflict', stop.stack); assert.equal(await at.build(next, { authorizedOverwrite: [keyOf(stop)] }), null, where); }
+      stops.push(stop);
+    }
+    assert.ok(stops.every((stop) => !stop || ['save-conflict', 'version-conflict'].includes(stop.code)), `${where}: ${stops.map((stop) => stop && stop.stack)}`);
+    // The second app's build settles what the folder has written down, the first's column as well: where that one is not in the view, the first app's build says so and how to get it.
+    const named = at.warned().filter((line) => /"Active Loans"/.test(line) && /cnf_mail/.test(line) && /Power Apps/.test(line)).length > 0;
+    for (const layer of ['data', 'published']) assert.deepEqual(['width="433"', 'cnf_fax', ...(named ? [] : ['cnf_mail'])].filter((part) => !layout(layer).includes(part)), [], `${where}, ${layer}, ${at.warned().join(' | ')}`);
+    came += named ? 0 : 1;
+    assert.deepEqual(at.records(), [], where);
   }
+  assert.ok(came > 0, 'it comes wherever the first build was past its question');
 });
 
 test('a save of the app or its navigation that was made and whose answer was lost is taken as made', async () => {
@@ -182,55 +191,21 @@ test('a save of the app or its navigation that was made and whose answer was los
   }
 });
 
-test('a build that changes nothing is refused at a default view as well, and the next one is held to the other change', async () => {
-  const at = world();
-  assert.equal(await at.build(spec()), null);
-  let view = null;
-  const layout = () => at.org.rowsOf('savedqueries').get(view).data.layoutxml;
-  at.meet(DEFAULT_VIEW, (id) => { view = id; return at.other(`/savedqueries(${id})`, { layoutxml: layout().replace(/width="\d+"/, 'width="333"') }); });
-  const first = await at.build(spec());
-  refused(first);
-  // Nothing of this build's own is in the copy, so nothing there stops another build of the folder that is at this view too: no promise that it does.
-  assert.doesNotMatch(first.message, /stops before it saves/);
-  assert.match(first.message, /This build had no change of its own there, so another build in this folder that runs at the same time can still save its own columns over the other change/);
-  assert.equal(at.records().length, 1);
-  const stop = await at.build(spec());
-  assert.equal(stop && stop.code, 'save-conflict', stop && stop.stack);
-  assert.match(layout(), /width="333"/);
-});
-
-test('what the stop says to keep a default view as it is keeps it, and nothing waits after that', async () => {
-  const at = world();
-  let view = null;
-  const layout = () => at.org.rowsOf('savedqueries').get(view).data.layoutxml;
-  at.meet(DEFAULT_VIEW, (id) => { view = id; return at.other(`/savedqueries(${id})`, { layoutxml: layout().replace(/width="\d+"/, 'width="333"') }); });
-  refused(await at.build(spec()));
-  const stop = await at.build(spec());
-  assert.match(stop.message, /To keep the view as it is, put "enrichDefaultViews": false on the table cnf_loan in the spec and run the same command again/);
-  const left = spec();
-  left.entities[0].enrichDefaultViews = false;
-  assert.equal(await at.build(left), null);
-  assert.match(layout(), /width="333"/);
-  assert.match(at.dropped().join(), /^The default view "Active Loans" of cnf_loan: /);
-  assert.deepEqual([at.records(), waitingNote(at.folder)], [[], null]);
-});
-
-test('the columns somebody else changed in a default view stay until this very change is approved', async () => {
-  const at = world();
-  let view = null;
-  const layout = () => at.org.rowsOf('savedqueries').get(view).data.layoutxml;
-  at.meet(DEFAULT_VIEW, (id) => { view = id; return at.other(`/savedqueries(${id})`, { layoutxml: layout().replace(/width="\d+"/, 'width="333"') }); });
-  refused(await at.build(spec()));
-  const stop = await at.build(spec());
-  assert.equal(stop.code, 'save-conflict', stop.stack);
-  assert.match(stop.message, /\n {2}- the column cnf_name: width: changed there from \d+ to 333, this build would save \d+$/);
-  assert.match(layout(), /width="333"/);
-  // The stopped edit is taken back: only the recorded one waits, and the next run is held to nothing more.
-  assert.match(waitingNote(at.folder), /has an edit of the view "Active Loans" of cnf_loan that/);
-  assert.match(stop.message, /The default view "Active Loans" of cnf_loan was not saved/);
-  assert.equal(await at.build(spec(), { authorizedOverwrite: [keyOf(stop)] }), null);
-  assert.doesNotMatch(layout(), /width="333"/);
-  assert.deepEqual(at.records(), []);
+const more = () => { const one = spec(); one.entities[0].columns.push({ schemaName: 'cnf_phone', displayName: 'Phone', type: 'Text' }); return one; };
+test('the columns somebody else changed in a default view stay, and the next build only adds its own', async () => {
+  for (const before of [false, true]) {
+    const at = world();
+    if (before) assert.equal(await at.build(spec()), null);
+    let view = null;
+    const layout = () => at.org.rowsOf('savedqueries').get(view).data.layoutxml;
+    at.meet(DEFAULT_VIEW, (id) => { view = id; return at.other(`/savedqueries(${id})`, { layoutxml: layout().replace(/width="\d+"/, 'width="333"') }); });
+    refused(await at.build(more()));
+    assert.equal(at.records().length, 1);
+    assert.equal(await at.build(more()), null);
+    assert.match(layout(), /width="333"/);
+    assert.match(layout(), /name="cnf_phone" width="150"/);
+    assert.deepEqual([at.records(), at.org.unpublished()], [[], []]);
+  }
 });
 
 test('a third writer is one more stop, and both conflicts have to be passed', async () => {

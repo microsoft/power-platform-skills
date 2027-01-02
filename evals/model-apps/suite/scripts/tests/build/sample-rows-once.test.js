@@ -1540,7 +1540,7 @@ test('the build\'s own retry does not send rows again that the service refused f
       }
       if (unsure && isAnchorRead(req)) return refusal(403, '0x80040220');
       // The views phase's first read, unavailable until the build's own loop runs every phase again.
-      if (refusals && !attempts.length && req.method === 'GET' && /^\/savedqueries\?/.test(pathOf(req))) {
+      if (refusals && !attempts.length && req.method === 'GET' && /^\/savedqueries[?/]/.test(pathOf(req))) {
         for (const id of ids(org)) await org.request({ method: 'DELETE', url: `${org.origin}/api/data/v9.2/contoso_logs(${id})`, headers: {} });
         return refusal(500, '0x80044151');
       }

@@ -423,6 +423,8 @@ const enriched = (spec) => {
   for (const e of spec.entities) { delete e.existing; e.enrichDefaultViews = true; }
   return spec;
 };
+// A rebuild saves default views only when it has something to add to them, so a case about a rebuild's save starts from a build that left them alone.
+const unenriched = (spec) => { for (const e of spec.entities) e.enrichDefaultViews = false; return spec; };
 function enrichedScenario() {
   const s = scenario();
   s.fake.seedDefaultViews('new_ticket', 'Tickets');
@@ -434,7 +436,7 @@ test('rebuild writes: a failed phase-8 publish also names the default views the 
   const s = enrichedScenario();
   // The task table has no authored view, so its enrichment is what makes its record; the ticket table's authored view does.
   const spec = (viewColumns) => { const sp = enriched(specFor({ viewColumns })); sp.views = sp.views.filter((v) => v.entity === 'new_ticket'); return sp; };
-  await s.build(spec(['new_name', 'new_code']));
+  await s.build(unenriched(spec(['new_name', 'new_code'])));
   s.fake.failWritesWhen(PUBLISH_XML_DOWN);
   const warnings = [];
   await s.build(spec(['new_name', 'new_code', 'new_area']), { warnings });
@@ -452,7 +454,7 @@ test('rebuild writes: a failed phase-8 publish also names the default views the 
 
 test('rebuild writes: when settling the publish a halted build owes fails, the warning also names the default views the enrichment saved', async () => {
   const s = enrichedScenario();
-  await s.build(enriched(specFor()));
+  await s.build(unenriched(enriched(specFor())));
   s.fake.failWritesWhen(FORM_SAVE_REFUSED);
   const sdk = await s.sdkOver();
   const halted = await runSdkBuild(enriched(changedTicketSpec()), { sdk, apply: true, publish: true, phases: PHASES }).then(() => null, (e) => e);
@@ -593,10 +595,8 @@ test('rebuild writes: a reconciled form and a created form of the same name are 
   assert.equal(carried(ticket).filter((n) => n === 'form Ticket').length, 1, ticket);
 });
 
-// The SDK saves both generated views of every table it enriches on EVERY build, so the enrichment's name is in the record on an
-// unchanged rebuild too, not only when something changed. (Should the SDK ever skip an identical save, this and the comment at
-// the enrichment step go stale together.)
-test('rebuild writes: an unchanged rebuild still names the default views when its publish fails, because the SDK saves them on every build', async () => {
+// An unchanged rebuild saves no default view (features/views/default-view-additions.js), so its failed publish names none.
+test('rebuild writes: an unchanged rebuild saves no default view, and names none when its publish fails', async () => {
   const s = enrichedScenario();
   const first = await s.build(enriched(specFor()));
   // `since(mark)` runs to the end of the log, so the first build's saves are read before the second build starts.
@@ -607,12 +607,10 @@ test('rebuild writes: an unchanged rebuild still names the default views when it
   const warnings = [];
   const again = await s.build(enriched(specFor()), { warnings });
   s.fake.failWritesWhen(null);
-  assert.equal(again.writes['PATCH savedqueries'], 4, `both generated views of each table are saved again: ${JSON.stringify(again.writes)}`);
-  assert.deepEqual(savesSince(again.mark), savedFirst, 'with the content they already had');
+  assert.deepEqual(savesSince(again.mark), {}, 'neither pair is saved again');
   const failed = warnings.filter((w) => /FAILED/.test(w));
   assert.equal(failed.length, 2, `one line per table: ${warnings.join('\n')}`);
-  assert.ok(carried(failed.find((w) => /new_ticket/.test(w))).includes('default views of new_ticket'), failed.join('\n'));
-  assert.ok(carried(failed.find((w) => /new_task/.test(w))).includes('default views of new_task'), failed.join('\n'));
+  assert.ok(failed.every((w) => !/default views/.test(w)), failed.join('\n'));
 });
 
 // The names of what a build CREATED only label a failed publish; they are not a debt. What a halted build settles is what
@@ -1144,7 +1142,7 @@ test('rebuild writes: when a table\'s MetadataId cannot be read, nothing is vouc
 
 // --------------------------------------------------------------------------------- what is deliberately left
 
-test('rebuild writes: the default-view enrichment is the SDK\'s own write and is still sent for each table\'s generated pair', async () => {
+test('rebuild writes: an unchanged rebuild of tables whose default views it enriches writes no view and no form', async () => {
   const s = scenario();
   s.fake.seedDefaultViews('new_ticket', 'Tickets');
   s.fake.seedDefaultViews('new_task', 'Tasks');
@@ -1152,9 +1150,8 @@ test('rebuild writes: the default-view enrichment is the SDK\'s own write and is
   for (const e of spec.entities) { delete e.existing; e.enrichDefaultViews = true; }
   await s.build(spec);
   const again = await s.build(spec);
-  // The engine's own reconcile writes are gone; what remains is the SDK's enrichDefaultViews, which pushes both views
-  // of each pair, and the default-form promotion of the two owned tables (isdefault) — neither is a reconcile push.
-  assert.equal(again.writes['PATCH savedqueries'], 4, JSON.stringify(again.writes));
+  // What remains is the default-form promotion of the two owned tables (isdefault), which is no reconcile push.
+  assert.equal(again.writes['PATCH savedqueries'], undefined, JSON.stringify(again.writes));
   assert.equal(again.writes['POST AddSolutionComponent'], undefined);
   assert.equal(again.writes['POST PublishXml'], 1);
   assert.deepEqual(s.fake.saves(again.mark).filter((e) => e.body.formxml), [], 'no form document is written');

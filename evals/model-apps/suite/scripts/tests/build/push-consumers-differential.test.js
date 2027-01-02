@@ -355,9 +355,9 @@ const ENRICH_CASES = [
   { name: 'the whole record not recorded (the manifest update failed)', patchB: (arm) => ({ answer: S.NO_CONTENT, onSend: arm }),
     fault: (org, fault) => Object.assign(fault, { on: 'readText', only: new RegExp(`${S.B}\\.json$`) }),
     today: { halt: null }, trial: { halt: ['WORKSPACE_MANIFEST_NOT_RECORDED', RETRY.NEVER], held: [S.A, S.B] } },
-  // Identical on both: a refusal by value wrote nothing, so the first view's save is owed and published as today.
+  // Identical on both: a refusal by value leaves somebody else's edit saved on the view, so the table is withheld, the first view's save with it.
   { name: 'the second view refused after the first saved (412)', patchB: () => ({ answer: H.dataverseError(412, '0x80060882', 'Version mismatch.') }),
-    today: { halt: ['version-conflict', RETRY.NEVER] } },
+    today: { halt: ['version-conflict', RETRY.NEVER], refused: true } },
 ];
 async function enrichOver(bundle, c) {
   let fault;
@@ -379,6 +379,11 @@ for (const c of ENRICH_CASES) {
     const first = await buildAttempt(sdk, barrier);
     assert.deepEqual([S.patchesOf(org, S.A), S.patchesOf(org, S.B)], [1, 1], 'each view written once, never again');
     assert.deepEqual(first.halt ? [first.halt.code, first.halt.retry] : null, want.halt);
+    if (want.refused) {
+      assert.deepEqual(first.halt.owedPublishes.map((t) => t[1]), ['defview-cnt_project'], 'the halt owes no publish of the table');
+      assert.deepEqual(barrier.withheld().map((w) => [w.table, w.blockedBy]), [['cnt_task', [`default view ${S.B} of cnt_task, which was changed while this build was writing it`]]]);
+      return;
+    }
     if (!want.held) {
       assert.deepEqual(barrier.withheld(), []);
       if (first.halt) assert.deepEqual(first.halt.owedPublishes.map((t) => t[1]), ['defview-cnt_project', S.A], 'the first saved view stands for its table');

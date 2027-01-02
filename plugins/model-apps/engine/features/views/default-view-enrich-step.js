@@ -42,6 +42,12 @@ function holdViews(barrier, logical, ids, holds, conflicts) {
   if (holds) holds.record(logical, ids, conflicts ? conflicts.sentOf : () => null);
 }
 
+// Dataverse's answer to a save on a version the row no longer has (HTTP 412), which the SDK hands back by value. It leaves somebody else's change saved on the view: the table is
+// published no more in this run, as by a halt's clean-up.
+function holdRefused(barrier, logical, pushed, id) {
+  if (pushed && pushed.saved !== true && pushed.error && pushed.error.code === 'VERSION_CONFLICT') barrier.block(logical, `default view ${id} of ${logical}, which was changed while this build was writing it`);
+}
+
 const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.blockedBy || []).some((l) => l.startsWith(holdLabel(logical))));
 
 // A failed enrichment whose receipt leaves views in doubt stops naming them: the SDK's own stop (e.g. WORKSPACE_MANIFEST_NOT_RECORDED,
@@ -63,7 +69,8 @@ function namingUnsettled(err, ids) {
  * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (host/push-outcome.js, the build's
  * stop for a push refused by value - handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
  * record of held tables: { record(logical, ids, sentOf) }, typed SDK only), conflicts (engine/build/writer/run-save-conflicts.js, or none: the copy of a
- * refused save then stays, and the next build stops at it) }. Answers the ids of the views it updated.
+ * refused save then stays, and the next build stops at it), plan() (a table that was there before this run: what may be added to its views,
+ * default-view-additions.js; absent for one this run made, whose views get the whole set) }. Answers the ids of the views it updated.
  */
 async function enrichTableDefaultViews(sdk, logical, cols, run) {
   if (!run.conflicts) return enrichOnce(sdk, logical, cols, run);
@@ -84,7 +91,7 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
 
 // The server's copy of a default view a conflict is waiting for, with an edit an earlier run left in the workspace written down first: this run replaces the whole list of
 // columns. Also where there is no copy: a run that ended after it had moved one away left none. Answers false when the view is gone.
-async function readWaitingView(sdk, logical, id, guard, conflicts) {
+async function readWaitingView(sdk, logical, id, guard, conflicts, waits = true) {
   try {
     await familiesOf(sdk).session.fetchArtifact('view', id);
   } catch (error) {
@@ -95,34 +102,69 @@ async function readWaitingView(sdk, logical, id, guard, conflicts) {
     guard.gone();
     return false;
   }
-  // The fetch keeps a copy that was edited while the server has not moved.
-  await conflicts.takeViewCopy(id, logical);
+  // The fetch keeps a copy that was edited while the server has not moved. Where nothing waits, that edit is sent along, as ever.
+  if (waits) await conflicts.takeViewCopy(id, logical);
   return true;
 }
 
-// The save of ONE default view a conflict is waiting for. The SDK's own enrichment reads, edits and saves in one call, so nothing could look at what
-// it is about to save; this makes the same edit (the whole list of columns, as that call does) and asks first (engine/features/app/save-conflict.js).
-// Answers the record of it, as the SDK's enrichment answers one, or null when the view is gone or holds the columns already. A save whose outcome is not
+// A host without the port (run-save-conflicts.js) writes no edit down: a copy with one stops the read, or is sent along.
+const NO_CONFLICTS = Object.freeze({ defaultView: () => Object.freeze({ isRefused: () => false, check: async () => {}, settled: () => {}, gone: () => {} }), takeView: async () => false, takeViewCopy: async () => false, isUnpublished: () => false });
+const LEFT = 'a build only adds to this view what is new in the spec. What the view does not have of that edit was dropped';
+
+const tableOf = (copy) => String((copy || {}).entityLogicalName).toLowerCase();
+const isSet = (columns, cols) => (columns || []).length === cols.length && cols.every((c, at) => String(columns[at].name).toLowerCase() === c.name && Number(columns[at].width) === Number(c.width));
+
+// Two edits of a copy are nobody's, and the server's copy is taken over them before the fetch, which refuses an edited one once the view has changed:
+//   - nothing but the table's name: the service answered before it knew the table. Such a copy is never edited or sent, and with another edit in it the build stops, as the SDK's own
+//     enrichment does (build/writer/view-defs.js defaultViewStop);
+//   - just the columns of the spec at their own widths: what 2.32.0 and older wrote into every copy, whatever was in the view. Sent now, it would set back what people have changed.
+async function dropBuildsOwnEdit(sdk, logical, id, cols, warn) {
+  const copy = await familiesOf(sdk).session.getArtifact('view', id) || {};
+  const { changes } = await familiesOf(sdk).session.diffArtifact('view', id);
+  const named = tableOf(copy) === logical;
+  if (!named && changes.some((change) => change.pointer !== '/entityLogicalName')) throw Object.assign(new Error(`the local copy of the default view ${id} of '${logical}' names '${copy.entityLogicalName}' and holds a change`), { code: 'DEFAULT_VIEW_COPY_UNSENT_EDITS' });
+  if (named && !(changes.every((change) => String(change.pointer).startsWith('/columns')) && isSet(copy.columns, cols))) return;
+  await familiesOf(sdk).session.fetchArtifact('view', id, { overwrite: true });
+  if (named && warn) warn(`The default view "${copy.name}" of ${logical}: an earlier build had left the columns of the App Spec at their own widths in the local copy, and could not save them. They were dropped: a build only adds to this view what is new in the spec.`);
+}
+// The columns of the copy just read. One that still names another table, or none, is read once more, then stops.
+async function columnsOf(sdk, logical, id) {
+  let copy = await familiesOf(sdk).session.getArtifact('view', id) || {};
+  if (tableOf(copy) !== logical) {
+    await familiesOf(sdk).session.fetchArtifact('view', id, { overwrite: true });
+    copy = await familiesOf(sdk).session.getArtifact('view', id) || {};
+    if (tableOf(copy) !== logical) throw Object.assign(new Error(`the server answered the default view ${id} of '${logical}' with returnedtypecode '${copy.entityLogicalName}'`), { code: 'DEFAULT_VIEW_TABLE_UNRESOLVED' });
+  }
+  return copy.columns || [];
+}
+
+// The save of ONE default view: one a conflict is waiting for, and every one of a table that was there before this run. The SDK's own enrichment reads, edits and saves in one call, so nothing
+// could look at what it is about to save; this makes its edit - `listOf(id, columns)`, over the columns just read - and asks first (engine/features/app/save-conflict.js).
+// Answers the record of it, as the SDK's enrichment answers one, or null when the view is gone or holds the columns already (`unpublished`: saved by a build that stopped before its publish). A save whose outcome is not
 // known, or that the workspace did not record, holds the table exactly as the enrichment's own does, and leaves the conflict waiting.
-async function saveWaitingView(sdk, logical, id, cols, run) {
-  const guard = run.conflicts.defaultView(id, logical, cols);
-  if (!(await readWaitingView(sdk, logical, id, guard, run.conflicts))) return null;
-  const { columns } = await familiesOf(sdk).session.getArtifact('view', id);
-  await sdk.updateElement('view', id, '/columns', cols);
+async function saveView(sdk, logical, id, { listOf, unpublished, adds, waits, edited, cols }, run) {
+  const conflicts = run.conflicts || NO_CONFLICTS;
+  if (edited) await dropBuildsOwnEdit(sdk, logical, id, cols, run.warn);
+  const guard = conflicts.defaultView(id, logical, undefined, adds);
+  if (!(await readWaitingView(sdk, logical, id, guard, conflicts, waits))) return null;
+  const columns = waits ? (await familiesOf(sdk).session.getArtifact('view', id)).columns || [] : await columnsOf(sdk, logical, id);
+  const list = listOf(id, columns);
+  if (list !== columns) await sdk.updateElement('view', id, '/columns', list);
   try {
     await guard.check();
   } catch (stop) {
     // Nothing was sent, so this run's edit is no unsaved one: left in the copy, it would be one more the next run is held to.
-    await sdk.updateElement('view', id, '/columns', columns);
+    if (list !== columns) await sdk.updateElement('view', id, '/columns', columns);
     throw stop;
   }
   // Sent by an earlier build and there already: it may still have to be published.
-  let record = run.conflicts.isUnpublished(id) ? { updated: [id], results: [], pendingPublish: [{ artifacts: [{ type: 'view', id }] }] } : null;
+  let record = unpublished || conflicts.isUnpublished(id) ? { updated: [id], results: [], pendingPublish: [{ artifacts: [{ type: 'view', id }] }] } : null;
   if ((await familiesOf(sdk).session.diffArtifact('view', id)).changes.length) {
     let unsettled = [];
     const inDoubt = (answer) => { if (neverResend(answer) || (answer && answer.saved !== true && mayHaveWritten(answer))) unsettled = [id]; holdViews(run.barrier, logical, unsettled, run.holds, run.conflicts); };
     try {
       const pushed = await sdk.pushArtifact('view', id).catch((error) => { inDoubt({ error }); throw error; });
+      holdRefused(run.barrier, logical, pushed, id);
       if (guard.isRefused(pushed && pushed.error)) throw await guard.refused(pushed.error);
       inDoubt(pushed);
       run.requireSuccessfulPush(pushed, `default view ${id} of ${logical}`);
@@ -130,7 +172,7 @@ async function saveWaitingView(sdk, logical, id, cols, run) {
     } catch (error) { throw namingUnsettled(error, unsettled); }
     if (unsettled.length) return record;
   }
-  guard.settled();
+  guard.settled(adds ? LEFT : undefined);
   return record;
 }
 
@@ -153,17 +195,33 @@ async function enrichOnce(sdk, logical, cols, run) {
   // One the spec has is that one's own step to settle, and one it had once and that still waits is left alone.
   const waiting = conflicts ? conflicts.waitingViews(logical).filter((id) => !run.authorViewIds.includes(id)) : [];
   const authorViewIds = [...run.authorViewIds, ...waiting, ...(conflicts ? conflicts.heldViews(logical) : [])];
+  let plan = null;
+  try { plan = run.plan ? await run.plan() : null; } catch (err) { throw marked(err); }
+  const theirs = new Set(authorViewIds.map((id) => String(id).toLowerCase()));
+  const planned = plan ? [...plan.whole, ...plan.add.map((view) => view.id), ...plan.pending].filter((id) => !theirs.has(id)) : [];
+  // The whole set on a table this run made and on a view nobody has touched. Of any other, what is there comes back as it was read, and the new columns after it.
+  const listOf = (id, columns) => {
+    if (!plan || plan.whole.includes(id)) return cols;
+    const fresh = ((plan.add.find((view) => view.id === id) || {}).columns || []).filter((c) => !columns.some((have) => String(have.name).toLowerCase() === c.name));
+    return fresh.length ? [...columns, ...fresh.map((c, at) => ({ name: c.name, width: c.width, order: columns.length + at }))] : columns;
+  };
+  // The copies with an edit: only those are looked at.
+  const edited = planned.length ? new Set((await familiesOf(sdk).session.listArtifacts('view')).filter((copy) => copy.isDirty).map((copy) => String(copy.id).toLowerCase())) : new Set();
   const again = [];
-  for (const id of waiting) {
+  for (const id of [...waiting.map((one) => String(one).toLowerCase()), ...planned]) {
     let record;
-    try { record = await saveWaitingView(sdk, logical, id, cols, run); } catch (err) { throw marked(err); }
+    try { record = await saveView(sdk, logical, id, { listOf, unpublished: !!plan && plan.pending.includes(id), adds: !!plan && !plan.whole.includes(id), waits: !planned.includes(id), edited: planned.includes(id) && edited.has(id), cols }, run); } catch (err) { throw marked(err); }
     if (!record) continue;
     again.push(...record.updated);
     if (defer) recordOwed(logical, record);
     else if (!managed && barrier.allow(logical, label)) await publishOne('view', id, label);
   }
   // A view in doubt holds its table for the whole invocation: nothing more is sent for it.
-  if (waiting.length && heldUnsettled(barrier, logical)) return again;
+  if (again.length && heldUnsettled(barrier, logical)) return again;
+  if (plan) {
+    if (!defer && managed && again.length) await managed();
+    return again;
+  }
   if (!defer && !typed) {
     // A table the barrier holds (a routed one among them) is saved without the SDK's publish; the managed publisher publishes a routed one.
     const enrichOpts = barrier.allow(logical, label) ? { excludeViewIds: authorViewIds } : { excludeViewIds: authorViewIds, publish: false };
@@ -189,6 +247,7 @@ async function enrichOnce(sdk, logical, cols, run) {
     // treat a completed publish phase as paying an earlier attempt's debt (`owedPaid`): every attempt that gets past this step has
     // saved each table's default views again, so it owes, and publishes, the same tables.
     for (const pushed of record.results || []) {
+      holdRefused(barrier, logical, pushed, pushed && pushed.id);
       const guard = conflicts && pushed ? conflicts.defaultView(pushed.id, logical, cols) : null;
       if (guard && guard.isRefused(pushed.error)) throw await guard.refused(pushed.error);
       requireSuccessfulPush(pushed, `default view ${pushed && pushed.id} of ${logical}`);

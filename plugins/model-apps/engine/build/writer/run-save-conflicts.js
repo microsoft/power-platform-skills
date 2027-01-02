@@ -163,8 +163,8 @@ function setupSaveConflicts(run) {
     // conflict that waits is checked there as well.
     app: (id, name, finishing = false) => Object.freeze({ ...appGuard(id, name), ...(finishing ? { isRefused: () => false } : {}) }),
     /** `cols`: the columns this build saves. */
-    defaultView: (id, table, cols) => guardOf('view', id, { key: `default-view:${table}/${String(id).toLowerCase()}`, label: (name) => `The default view ${name ? `"${name}"` : id} of ${table}`, about: { table }, ...(cols ? { unchanged: (copy) => ({ ...copy, columns: cols }) } : {}),
-      keep: `To keep the view as it is, put "enrichDefaultViews": false on the table ${table} in the spec and run the same command again (a build then leaves the columns of both default views of this table alone, and new ones have to be added in Power Apps)` }),
+    defaultView: (id, table, cols, addsOnly = false) => guardOf('view', id, { addsOnly, key: `default-view:${table}/${String(id).toLowerCase()}`, label: (name) => `The default view ${name ? `"${name}"` : id} of ${table}`, about: { table }, ...(cols ? { unchanged: (copy) => ({ ...copy, columns: cols }) } : {}),
+      keep: 'To keep what is listed here, make it in Power Apps and run the same command again' }),
     takeApp: (id, name) => take('app', id, { name }),
     /** Whether `error` is the SDK's refusal to replace the app's edited copy, and the copy was put aside: the server's is there then. */
     takeKeptApp: async (error, id, name) => isKept(error, 'app') && (await take('app', id, { name })),
@@ -179,7 +179,8 @@ function setupSaveConflicts(run) {
     takeViewCopy: (id, table) => take('view', id, { table }),
     viewVersion: (id) => conflicts().versionOf('view', id),
     /** The save of a default view that follows is held to the copy the server just gave. */
-    async holdView(id, table) { there = true; await conflicts().hold(provision, 'view', id, { table }); },
+    async holdView(id, table, unsaved) { there = true; await conflicts().hold(provision, 'view', id, { table }, unsaved); },
+    unsavedColumns: (id) => (any() ? conflicts().unsavedColumns(id) : []),
     isUnpublished: (id) => any() && conflicts().unpublished('view', id),
   });
 }

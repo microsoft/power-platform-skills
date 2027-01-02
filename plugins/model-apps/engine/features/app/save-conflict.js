@@ -113,7 +113,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
    * What saving the workspace copy now would lose: { lost, dropped, approval, names }, or null when no conflict is waiting for the artifact. A save that
    * changes nothing in the environment touches nobody's work there, so what it lacks of the unsaved edit is no loss to stop at: it is `dropped`, and said.
    */
-  async function judge(sdk, type, id, key, definition, passed) {
+  async function judge(sdk, type, id, key, definition, passed, addsOnly) {
     const records = recordsOf(type, id).filter(({ name }) => !passed.has(name));
     if (!records.length) return null;
     const wanted = await familiesOf(sdk).session.getArtifact(type, id);
@@ -121,7 +121,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     const server = baseOf(wanted, changes);
     const header = store.header(type, id) || {};
     for (const { name, parser, language } of records) if (parser !== header.parser || language !== header.language) throw unusable(name, 'it was made by another version of the plugin or in another language, so the two cannot be compared');
-    const verdict = { wanted, names: records.map(({ name }) => name) };
+    const verdict = { wanted, server, names: records.map(({ name }) => name) };
     const seal = (...parts) => `${key}@${sha256Hex(canonical([environment, type, String(id).toLowerCase(), header.version, ...parts])).slice(0, 12)}`;
     const whole = [records.map(({ base, local }) => [base, local]), server, definition];
     if (type === 'form') {
@@ -132,7 +132,9 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
       return { ...verdict, lost: once([...there.map(({ line: one }) => one), ...rest(wanted)]), others: there.some(({ own }) => !own), changes: there.some(({ kept }) => !kept), approval: seal(...whole) };
     }
     const lost = [];
-    for (const { base, local } of records) for (const one of lostChanges(type, { base, local, server, wanted })) if (!lost.some((other) => canonical(other.full) === canonical(one.full) && other.side === one.side)) lost.push(one);
+    // A default view people have worked on is only added to now, so what a refused save of the whole set would have taken out (the platform's Created On) stays: no loss.
+    const meantNoMore = (record, { side, full: [kind, , , , now] }) => addsOnly && record.refused && side !== 'server' && kind === 'in' && !now;
+    for (const record of records) for (const one of lostChanges(type, { base: record.base, local: record.local, server, wanted })) if (!meantNoMore(record, one) && !lost.some((other) => canonical(other.full) === canonical(one.full) && other.side === one.side)) lost.push(one);
     // Of the complete values, never of the words: two long texts can read alike.
     const approval = definition === undefined ? seal(lost.map((one) => [one.side, one.full])) : seal(...whole);
     return { ...verdict, ...(sameState(type, server, wanted) ? { lost: [], dropped: lost } : { lost }), approval };
@@ -192,19 +194,20 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
    *   refused(error) after a save the service refused: writes the conflict down and answers the stop
    *   unanswered(sent) after a save of a form whose answer was lost: writes down what was sent, by which the next run knows that it arrived
    */
-  function guard(sdk, type, id, { key, label, about, keep, unchanged, definition }) {
+  function guard(sdk, type, id, { key, label, about, keep, unchanged, definition, addsOnly }) {
     const passed = new Set();
     let [checked, dropped, rests, name] = [[], [], [], undefined];
     return Object.freeze({
       async check() {
         refuseDisplaced(type, id);
-        const verdict = await judge(sdk, type, id, key, definition, passed);
+        const verdict = await judge(sdk, type, id, key, definition, passed, addsOnly);
         if (type !== 'form') [checked, dropped, name] = [[], ((verdict && verdict.dropped) || []).map(({ what, theirs }) => `${what}: ${theirs}`), undefined];
         if (!verdict) return;
         [checked, name] = [[...checked, ...verdict.names], verdict.wanted && verdict.wanted.name];
         if (verdict.rest && verdict.rest(verdict.wanted).length) rests.push(verdict.rest);
         if (verdict.lost.length && !approved.has(verdict.approval)) {
           if (definition !== undefined) await withdraw(sdk, type, id, verdict.wanted);
+          if (addsOnly) keepAdded(type, id, verdict);
           throw type === 'form' ? formHalt(label(name), verdict) : lossHalt(label(name), verdict, keep);
         }
         if (type === 'form') for (const one of verdict.names) passed.add(one);
@@ -227,7 +230,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
       async refused(error, written = '') {
         // Where it cannot be written down, the copy that stays says the same: the next run takes it as it takes one an older version left.
         let own = true;
-        const local = await writeDown(sdk, type, id, about, unchanged && ((copy) => { own = false; return unchanged(copy); })).catch(() => null);
+        const local = await writeDown(sdk, type, id, about, unchanged && ((copy) => { own = false; return unchanged(copy); }), { refused: true }).catch(() => null);
         // A copy with an edit in it also stops another build of the folder that is at the same artifact now. One without protects nothing, so nothing is promised.
         const next = own ? (type === 'form' ? 'it shows the other change, and asks before it saves or publishes the form' : 'it reads the other change, and stops before it saves if it would undo any of it') : 'it reads the view as it is then';
         const open = own ? '' : ' This build had no change of its own there, so another build in this folder that runs at the same time can still save its own columns over the other change.';
@@ -240,12 +243,12 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
   const versionOf = (type, id) => require('../../transport/saved-row.js').versionOf((((store.header(type, id) || {}).version) || {}).etag);
   /**
    * Writes the copy down, which the server just gave, as what the next save of it is held to: a change somebody makes before that save is met like any other (the
-   * SDK's own call for the default views reads them once more). `unpublished`: what the server has of it may not be live yet.
+   * SDK's own call for the default views reads them once more). `unpublished`: what the server has of it may not be live yet. `unsaved`: the columns of the lost save it lacks.
    */
-  async function hold(sdk, type, id, about) {
+  async function hold(sdk, type, id, about, unsaved = []) {
     const copy = await familiesOf(sdk).session.getArtifact(type, id);
     const header = store.header(type, id);
-    store.add(type, id, JSON.stringify({ version: VERSION, environment, type, id, about, baseVersion: header.version, parser: header.parser, language: header.language, base: copy, local: copy, unpublished: true }, null, 1));
+    store.add(type, id, JSON.stringify({ version: VERSION, environment, type, id, about, baseVersion: header.version, parser: header.parser, language: header.language, base: copy, local: copy, unpublished: true, unsaved }, null, 1));
   }
   const unpublished = (type, id) => recordsOf(type, id).some((one) => one.unpublished === true);
 
@@ -258,9 +261,27 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     return states.length ? fields.filter((field) => !known.has(field)) : [];
   }
 
+  /** The columns an earlier build meant to add to a view and that never were in it, by name: of a save the service refused, of one this build stopped before (keepAdded), and of a lost one the maker has judged (default-view-release.js). Not of a
+   *  copy an older version left: nothing tells whether what that added had been taken out before. */
+  const unsavedColumns = (id) => recordsOf('view', id).flatMap(({ base, local, refused, unsaved = [] }) => {
+    const names = (view) => (view.columns || []).map((c) => String(c.name).toLowerCase());
+    return [...unsaved, ...(refused ? names(local).filter((name) => !names(base).includes(name)) : [])];
+  });
+
+  // The columns a stopped save was to add to a view: the table has them by then, so the next build would take one that is missing in the view for one somebody took out.
+  function keepAdded(type, id, { wanted, server, names }) {
+    const there = new Set((server.columns || []).map((c) => String(c.name).toLowerCase()));
+    const added = (wanted.columns || []).map((c) => String(c.name).toLowerCase()).filter((name) => !there.has(name));
+    const { name, ...record } = recordsOf(type, id).find((one) => names.includes(one.name));
+    const unsaved = [...new Set([...(record.unsaved || []), ...added])];
+    if (unsaved.length === (record.unsaved || []).length) return;
+    store.add(type, id, JSON.stringify({ ...record, unsaved }, null, 1)); // the new one first: a run ended in between leaves both, which say the same
+    store.remove(name);
+  }
+
   /** Whether a conflict waits for the artifact; `refused`: one whose save did not arrive, so that the server has moved for certain. */
   const waits = (type, id, refused = false) => (refused ? recordsOf(type, id).some((one) => !one.sent) : read(() => store.list(type, id)).length > 0);
-  return Object.freeze({ guard, addedMeanwhile, takeCopy, refuseDisplaced, waits, versionOf, hold, unpublished, waiting(type) {
+  return Object.freeze({ guard, addedMeanwhile, takeCopy, refuseDisplaced, waits, versionOf, hold, unpublished, unsavedColumns, waiting(type) {
     const aboutOf = (text) => { try { return JSON.parse(text).about || {}; } catch { return {}; } };
     const found = read(() => store.list(type)).map(({ id, text }) => ({ id, about: aboutOf(text) }));
     // One each. A default view that the spec also had once has a record with its name and one without: it is the table's.

@@ -224,7 +224,7 @@ test('a deferred enrichment that fails part-way halts, and the halt carries ever
   assert.deepEqual(warnings, []);
 });
 
-test('a default-view push refused by value (a concurrent edit) fails the enrichment step; what was saved stays owed', async () => {
+test('a default-view push refused by value (a concurrent edit) fails the enrichment step, and its table is published no more: that would put the other edit live', async () => {
   const { sdk, calls } = batchSdk();
   const enrich = sdk.enrichDefaultViews;
   sdk.enrichDefaultViews = async (logical, cols, opts) => {
@@ -243,7 +243,7 @@ test('a default-view push refused by value (a concurrent edit) fails the enrichm
   const halt = await failure(runSdkBuild(spec(), { sdk, apply: true, publish: true }));
   assert.ok(halt instanceof BuildHalt && halt.phase === 'views' && halt.code === 'version-conflict', `${halt.code}: ${halt.message}`);
   assert.match(halt.message, /default view defview-cnt_task-inactive of cnt_task/);
-  assert.deepEqual(halt.owedPublishes, [savedDefaults('cnt_project'), savedDefaults('cnt_task', 'defview-cnt_task-active')], 'the saved view still owes its publish');
+  assert.deepEqual(halt.owedPublishes, [savedDefaults('cnt_project')], 'the other table alone is owed');
   assert.equal(halt.owedPaid, false);
   assert.equal(named(calls, 'publishArtifacts').length + named(calls, 'publishArtifact').length, 0);
 });

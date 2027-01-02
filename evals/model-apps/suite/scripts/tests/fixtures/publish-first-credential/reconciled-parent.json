@@ -9,12 +9,12 @@
   "clientWaits": [],
   "buildWaits": [],
   "requests": {
-   "count": 124,
-   "sha256": "0cfcb9573be8725b86824b245a1622ee533853f561b9fb20f4974cf544cd478b"
+   "count": 104,
+   "sha256": "882b1016183d55a0dab957af1d3746b33141c4cacab8e607cb9a29749760256a"
   },
   "warnings": [
-   "the build stopped before its publish phase; publish default views of contoso_project, form Project, form Project Card, view Open Projects FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
-   "the build stopped before its publish phase; publish default views of contoso_task, form Task, form Task Quick Create, view My Open Tasks, view Open Tasks FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+   "the build stopped before its publish phase; publish form Project, form Project Card, view Open Projects FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+   "the build stopped before its publish phase; publish form Task, form Task Quick Create, view My Open Tasks, view Open Tasks FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
    "the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the build again with --publish, or publish these tables in Power Apps: contoso_project, contoso_task, contoso_tag, contact.",
    "view 'My Open Tasks' already exists — its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.",
    "view 'Open Projects' already exists — its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker."
@@ -42,8 +42,8 @@
    "try GET /savedqueries({view contoso_task})?$select=savedqueryid",
    "try GET /savedqueries({view contoso_task})?$select=savedqueryid",
    "try GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name,returnedtypecode,componentstate&$filter=returnedtypecode eq 'contoso_project' or returnedtypecode eq 'contoso_task' or returnedtypecode eq 'contoso_tag' or returnedtypecode eq 'contact'",
-   "warn the build stopped before its publish phase; publish default views of contoso_project, form Project, form Project Card, view Open Projects FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries({view contoso_project})?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
-   "warn the build stopped before its publish phase; publish default views of contoso_task, form Task, form Task Quick Create, view My Open Tasks, view Open Tasks FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries({view contoso_task})?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+   "warn the build stopped before its publish phase; publish form Project, form Project Card, view Open Projects FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries({view contoso_project})?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+   "warn the build stopped before its publish phase; publish form Task, form Task Quick Create, view My Open Tasks, view Open Tasks FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries({view contoso_task})?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
    "warn the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the build again with --publish, or publish these tables in Power Apps: contoso_project, contoso_task, contoso_tag, contact.",
    "wire !POST /PublishXml <entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>"
   ],
@@ -73,8 +73,8 @@
   "clientWaits": [],
   "buildWaits": [],
   "requests": {
-   "count": 323,
-   "sha256": "e9edfd553d5eaf8a7252ac35eda0f34c4c1a3567606f594ea7688a23ed46f285"
+   "count": 303,
+   "sha256": "8a0fdd194db077cbef806d952a62e7651b9406919916e3c2a128ce3dd66f510f"
   },
   "warnings": [
    "could not publish table contoso_tag before the app (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: az: refresh unavailable), so the app's publish will come first and the protection the build gives what is saved on it did not apply. The app holds forms of contoso_tag: a label someone saved on a form there and did not publish may stay unpublished once the app is published (Dataverse leaves it out of the published form, and a later publish of the table does not release it, as measured for forms), so it may have to be saved again and then published with its table before the app. Publish that table in Power Apps before the app is next published, or run the build again once the cause is cleared: it sends this request first again.",

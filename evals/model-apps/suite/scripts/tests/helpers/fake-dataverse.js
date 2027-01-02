@@ -316,15 +316,15 @@ function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoS
     solutionId,
     solutionUniqueName: solution.uniqueName,
     // The platform's own "Active <Plural>" / "Inactive <Plural>" pair for a table, as it ships: not deletable, one
-    // `statecode` condition, created together. The SDK's default-view enrichment finds the pair by that shape.
-    seedDefaultViews(entity, plural) {
-      const grid = (primary) => `<grid name="resultset" object="10001" jump="${primary}" select="1" icon="1" preview="1"><row name="result" id="${entity}id"><cell name="${primary}" width="300"/></row></grid>`;
+    // `statecode` condition, created together, showing the primary column (300 wide) and Created On (125). The SDK's default-view enrichment finds the pair by that shape.
+    seedDefaultViews(entity, plural, primary = `${entity.split('_')[0]}_name`) {
+      const grid = `<grid name="resultset" object="10001" jump="${primary}" select="1" icon="1" preview="1"><row name="result" id="${entity}id"><cell name="${primary}" width="300"/><cell name="createdon" width="125"/></row></grid>`;
       for (const [name, state] of [[`Active ${plural}`, 0], [`Inactive ${plural}`, 1]]) {
         const id = randomUUID();
         tables.savedqueries.set(id, {
           data: { savedqueryid: id, name, description: '', returnedtypecode: entity, querytype: 0, isdefault: state === 0, canbedeleted: { Value: false }, createdon: new Date(0).toISOString(),
-            fetchxml: `<fetch version="1.0" mapping="logical"><entity name="${entity}"><attribute name="${entity}_name"/><filter type="and"><condition attribute="statecode" operator="eq" value="${state}"/></filter></entity></fetch>`,
-            layoutxml: grid(`${entity}_name`) },
+            fetchxml: `<fetch version="1.0" mapping="logical"><entity name="${entity}"><attribute name="${primary}"/><attribute name="createdon"/><filter type="and"><condition attribute="statecode" operator="eq" value="${state}"/></filter></entity></fetch>`,
+            layoutxml: grid },
           version: 1, publishedVersion: 1,
         });
         tables.savedqueries.get(id).publishedData = clone(tables.savedqueries.get(id).data);

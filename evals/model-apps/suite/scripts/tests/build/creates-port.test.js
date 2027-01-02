@@ -439,7 +439,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 817 with the saves that can meet a change made meanwhile: run-save-conflicts.js, which every build sets up; and by lazy edges, taken only when a folder of
 // such saves is looked for or there, engine/features/app/save-conflict.js, save-conflict-facts.js, save-conflict-note.js and scripts/host/save-conflicts.js - no
 // stable-identity module.
-const TODAYS_ROUTE = { modules: 822, sha256: 'f5caa31270c1024a2863cbc0a56ffb01de8d3c844455e96962d05daf57dd8443' };
+// 823 with engine/features/views/default-view-additions.js, what a rebuild may add to a table's own default views: a lazy edge, taken only for a table the run did not
+// make - no stable-identity module.
+const TODAYS_ROUTE = { modules: 823, sha256: '85278d1113bb091428d99fe7f3f66592774801fac466d678ae44d3aa6a5c1f78' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

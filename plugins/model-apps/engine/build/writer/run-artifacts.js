@@ -244,9 +244,9 @@ function setupArtifacts(run) {
   //
   // The saved default views are named in the table's owed record, whether the enrichment makes the record or
   // joins one an authored view's reconcile already made (oweTablePublish): the SDK reports a view as pending only
-  // when its push SAVED, so the name is there whenever the enrichment saved, which the SDK does on every build (an
-  // unchanged rebuild re-sends both generated views with identical content), and a failed publish then says that the
-  // generated Active/Inactive pair is not live either.
+  // when its push SAVED, so the name is there whenever the enrichment saved (a first build's pair, and a view a rebuild
+  // adds a column to; an unchanged rebuild saves neither), and a failed publish then says that the generated
+  // Active/Inactive pair is not live either.
   const deferDefaultViewPublish = publishInPhase8;
   const recordOwed = (logical, record) => {
     for (const pending of (record && record.pendingPublish) || []) {

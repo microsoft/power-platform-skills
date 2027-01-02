@@ -71,11 +71,11 @@ test('a default view somebody changed after the lost save: the build stops befor
   assert.notEqual(keyOf(second), keyOf(stop));
   assert.equal(await at.build(AFTER, { authorizedOverwrite: new Set([keyOf(second)]) }), null);
   assert.deepEqual([holdsOf(at), at.records()], [[], []]);
-  assert.deepEqual(widths(rowOf(at, id, 'published')), ['name 300', 'note 150', 'phone 150']);
+  assert.deepEqual(widths(rowOf(at, id, 'published')), ['name 300', 'note 480', 'phone 150']);
   assert.equal(await at.build(AFTER), null);
 });
 
-test('somebody saves the view while this build takes it up: after the read that was judged nothing is let go, and after the copy was taken the save asks', async () => {
+test('somebody saves the view while this build takes it up: after the read that was judged nothing is let go, and after the copy was taken the save keeps it', async () => {
   for (const approve of [false, true]) {
     for (const nth of [1, 2, 3, 4]) {
       const at = world();
@@ -88,14 +88,16 @@ test('somebody saves the view while this build takes it up: after the read that 
       const [stop, wrote] = await writes(at, () => at.build(AFTER, options));
       at.watch(null);
       assert.ok(reads > nth, `read ${reads} times`);
-      assert.equal(stop && stop.code, nth < 4 ? 'default-view-held' : 'save-conflict', stop && stop.stack);
-      assert.match(stop.message, nth < 4 ? /^(views failed: )?Run the same command again: someone saved the default view/ : /the column hed_note: width: changed there from (150|470) to 490, this build would save 150/);
+      if (nth < 4) {
+        assert.equal(stop && stop.code, 'default-view-held', stop && stop.stack);
+        assert.match(stop.message, /^(views failed: )?Run the same command again: someone saved the default view/);
+      } else assert.equal(stop, null, stop && stop.stack);
       // The one save is the other person's.
       assert.deepEqual([wrote.filter((one) => /^PATCH .*savedqueries/.test(one)).length, holdsOf(at), widths(rowOf(at, id))[1]], [1, nth < 4 ? [id] : [], 'note 490'], `${approve} ${nth}`);
       // And the way out works.
-      const again = await at.build(AFTER);
-      assert.equal(await at.build(AFTER, { authorizedOverwrite: new Set([keyOf(again)]) }), null);
-      assert.deepEqual([holdsOf(at), at.records(), widths(rowOf(at, id, 'published'))[1]], [[], [], 'note 150']);
+      const again = nth < 4 ? await at.build(AFTER) : null;
+      if (again) assert.equal(await at.build(AFTER, { authorizedOverwrite: new Set([keyOf(again)]) }), null);
+      assert.deepEqual([holdsOf(at), at.records(), widths(rowOf(at, id, 'published'))[1]], [[], [], 'note 490']);
     }
   }
 });
@@ -109,27 +111,36 @@ test('somebody\'s unpublished change of a default view is not live before the qu
     for (const killed of [false, true]) {
       const at = world();
       assert.equal(await at.build(before), null);
-      const less = (view) => at.other(`/savedqueries(${view})`, { layoutxml: rowOf(at, view).layoutxml.replace(/(name="hed_note" width=")\d+/, '$1470').replace(/<cell name="hed_phone"[^>]*\/>/, '') });
+      // Somebody else's width, and an edit of the folder's copy that was never sent: the build asks for the sake of the second, and the first must not be live before.
+      const edited = (view) => { const file = path.join(at.folder, 'views', `${view}.json`); fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), description: 'Written by hand' }, null, 2)); };
       const [id] = [...at.org.rowsOf('savedqueries')].find(([, row]) => row.data.name === 'Active Loans');
       const save = new RegExp(`^PATCH .*/savedqueries\\(${id}\\)`);
       if (killed) {
         // Ended before the answer: the folder has the edited copy, and nothing that says it was sent.
-        at.lose(save, () => less(id));
+        at.lose(save, () => wider(at, 470)(id));
         assert.match((await at.build(after, { publish })).message, /may hold a write the workspace did not record/);
         fs.unlinkSync(path.join(at.folder, 'default-view-holds.json'));
+        edited(id);
       } else {
-        at.meet(save, less);
+        at.meet(save, async (view) => { await wider(at, 470)(view); edited(view); });
         assert.equal((await at.build(after, { publish })).code, 'version-conflict');
       }
       const live = published(at, id);
       assert.ok(!live.includes('note 470'), 'the run that stopped published nothing of it');
       const stop = await at.build(after, { publish });
+      if (killed) {
+        // The save had arrived, so the build has nothing to save and nothing to ask: what the view does not have of the edit is said.
+        assert.equal(stop, null, stop && stop.stack);
+        assert.match(at.dropped().join('\n'), /"Active Loans" of hed_loan: .*dropped:\n {2}- the view: description: "Written by hand"/);
+        assert.deepEqual([published(at, id), at.records()], [['name 300', 'note 470', 'phone 150'], []]);
+        continue;
+      }
       assert.equal(stop && stop.code, 'save-conflict', stop && stop.stack);
-      assert.match(stop.message, /hed_note: width: changed there from 150 to 470, this build would save 150/);
+      assert.match(stop.message, /description: "Written by hand" in the edit that was not saved/);
       assert.deepEqual(published(at, id), live);
       assert.match(at.warned().join('\n'), /^table hed_loan was not published: a view of hed_loan waits to be settled \(see the stop\)/m);
       assert.equal(await at.build(after, { publish, authorizedOverwrite: new Set([keyOf(stop)]) }), null, `${publish} ${killed}`);
-      assert.deepEqual([published(at, id), at.records(), at.org.unpublished()], [['name 300', 'note 150', 'phone 150'], [], []]);
+      assert.deepEqual([published(at, id), at.records(), at.org.unpublished()], [['name 300', 'note 470', 'phone 150'], [], []]);
     }
   }
 });
@@ -153,6 +164,31 @@ test('a save of a default view that never arrived: the stop shows both, and the 
   assert.equal(await at.build(AFTER, { authorizedOverwrite: new Set([keyOf(stop)]) }), null);
   assert.deepEqual(widths(rowOf(at, id, 'published')), ['name 300', 'note 150', 'phone 150']);
   assert.deepEqual([holdsOf(at), at.records()], [[], []]);
+});
+
+// Both at once: the save was refused, for somebody had changed the view, so it waits; and the save of the next run got no answer, so it is held as well.
+test('a default view that waits for a refused save, and whose next save got no answer: what somebody changed stays, the new column comes, and nothing is live before it is settled', async () => {
+  for (const arrives of [true, false]) {
+    const at = world();
+    assert.equal(await at.build(BEFORE), null);
+    const [active] = [...at.org.rowsOf('savedqueries')].find(([, row]) => row.data.name === 'Active Loans');
+    at.meet(new RegExp(`^PATCH .*/savedqueries\\(${active}\\)`), wider(at, 470));
+    assert.equal((await at.build(AFTER)).code, 'version-conflict');
+    assert.equal(at.records().length, 1);
+    assert.equal(await lost(at, { arrives }), active);
+    assert.ok(!widths(rowOf(at, active, 'published')).includes('note 470'), 'not live while nothing is settled');
+    let [stop, wrote] = await writes(at, () => at.build(AFTER));
+    if (!arrives) {
+      held(at, stop, wrote, active);
+      assert.match(stop.message, /sent: .*hed_phone 150.*\n.*there now: [^\n]*hed_note 470(?!.*hed_phone)/);
+      [stop, wrote] = await writes(at, () => at.build(AFTER, { authorizedOverwrite: new Set([keyOf(stop)]) }));
+    }
+    assert.equal(stop, null, stop && stop.stack);
+    assert.equal(wrote.filter((one) => one.startsWith('PATCH') && one.includes(active)).length, arrives ? 0 : 1);
+    for (const layer of ['data', 'published']) assert.deepEqual(widths(rowOf(at, active, layer)), ['name 300', 'note 470', 'phone 150'], `${arrives} ${layer}`);
+    assert.deepEqual([holdsOf(at), at.records()], [[], []]);
+    assert.equal(await at.build(AFTER), null);
+  }
 });
 
 test('a held default view that cannot be read stays held, and the run after that finishes', async () => {

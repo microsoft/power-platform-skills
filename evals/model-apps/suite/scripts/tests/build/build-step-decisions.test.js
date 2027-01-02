@@ -177,7 +177,7 @@ test('the Quick Find step and the default-view enrichment each ask whether the v
     const { sdk } = loggedMockSdk(log);
     const query = sdk.queryRecords;
     sdk.queryRecords = async (set, ...rest) => { if (set === 'solution') arm(); return query(set, ...rest); };
-    await runSdkBuild(spec, { sdk, apply: true, phases }).catch(() => null);
+    await runSdkBuild(spec, { sdk, apply: true, phases, createdTables: new Set(spec.entities.map((e) => e.schemaName.toLowerCase())) }).catch(() => null); // as in the run that made them: the SDK gives their views the whole set
     assert.equal(enriched(log), wantEnrichment, `enrichment, ${remove ? `the phase removed after question ${after}` : 'the phase listed'}`);
     assert.equal(quickFind(log), wantQuickFind, `the Quick Find view list, ${remove ? `the phase removed after question ${after}` : 'the phase listed'}`);
   }

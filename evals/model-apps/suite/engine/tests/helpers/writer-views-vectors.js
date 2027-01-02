@@ -156,7 +156,7 @@ async function enrichmentRun({ views, makeRunner, createDefaultViewHolds, markGu
   const result = { created: { views: { 'contoso_customer|Customers by city': GUID(21), 'contoso_ticket|Open tickets': GUID(23) }, sameNamedViews: [{ entity: 'contoso_ticket', name: 'Open tickets', key: 'open-a', id: GUID(22) }] } };
   const callInputs = { spec: viewsSpec(), provision: client.provision, opts, apply: true, ports: { stores: { defaultViewHolds: stores }, leases } };
   const attemptState = {
-    createdTables: new Set(['contoso_ticket']), owed: { barrier, heldBack: new Map() }, runner, result,
+    createdTables: new Set(['contoso_customer', 'contoso_ticket']), owed: { barrier, heldBack: new Map() }, runner, result,
       // No save met a change (engine/build/writer/run-save-conflicts.js).
       saveConflicts: { waitingViews: () => [], heldViews: () => [], defaultView: () => ({ isRefused: () => false }), sentOf: () => null, areDone() {} },
     tablePublication: {
