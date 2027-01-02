@@ -370,18 +370,22 @@ function resumableCreate(group, a, effects) {
  * Did the service answer the create of a new root with its own refusal, every time it was sent? The send window says so (notStarted, noteAttemptNotStarted):
  * a lost answer, a 5xx and a proxy's answer never lower its count of possibly applied requests. A refusal is no proof that no row is there (a create can be
  * saved and then not finished): a caller lets go of the attempt only after a fresh read (build/writer/refused-creates.js).
- * For a workflow `possible` is not 0, because what the run sent after it stopped (its table's publish) is counted as well. Its create is journaled and sent
- * once, in the attempt's first epoch, and only that create's own answer lowers the count (noteAttemptNotStarted): one not-started answer is the create's.
- * An attempt claimed again (a later epoch) may have sent it a second time, so it stays on its recovery path. One that an older version left without a window
- * is given its first epoch only while its create is definitely unsent (resumableCreate), so no lost answer hides there either.
+ * A rule or flow an older version left can have `possible` above 0, e.g. { possible: 5, notStarted: 1 }: it counted what its run sent after it stopped as well
+ * (the publishes of its tables), so its record says which of them was refused only where the create's own effect does (`definitely-unsent`). `exact` is that,
+ * or a count that leaves nothing open. A create made under the same id can not double a late first one; a caller that would let its name have another id
+ * keeps one that is not exact (refused-creates.js). Answers null, or { exact }.
  */
 function createRefused(a, effects) {
-  if (!a || a.phase !== 'sending' || a.baseGeneration !== null || !a.expected || a.expected.baseObservation !== null) return false;
-  if (a.acknowledgedRoot || a.savedObservation !== null || !a.sendWindow || a.sendWindow.notStarted < 1) return false;
-  if (attemptProvenUnsent(a, effects)) return true;
+  if (!a || a.phase !== 'sending' || a.baseGeneration !== null || !a.expected || a.expected.baseObservation !== null) return null;
+  if (a.acknowledgedRoot || a.savedObservation !== null || !a.sendWindow || a.sendWindow.notStarted < 1) return null;
+  if (attemptProvenUnsent(a, effects)) return { exact: true };
   const owned = ownedEffects(a, effects);
-  return owned.length === 1 && owned[0].effect === 'create' && (owned[0].state === 'unconfirmed' || owned[0].state === 'dispatching') && a.sendWindow.epoch === 1 && (a.sendWindow.notStarted === 1 || a.sendWindow.possible === 0);
+  const [create] = owned;
+  if (owned.length !== 1 || create.effect !== 'create' || (create.state !== 'definitely-unsent' && !UNCERTAIN.has(create.state))) return null;
+  return { exact: a.sendWindow.possible === 0 || create.state === 'definitely-unsent' };
 }
+/** The attempts of a store's envelope whose create the service refused: [{ attempt, exact }]. */
+const refusedCreatesOf = ({ attempts, workflowEffects }) => attempts.map((attempt) => ({ attempt, ...createRefused(attempt, workflowEffects) })).filter((x) => x.exact !== undefined);
 
 /**
  * Did an answer acknowledge that this attempt CREATED its root (noteSaved `acknowledgedRoot`, kept on the attempt and on
@@ -501,6 +505,7 @@ module.exports = {
   classifyPersisted,
   attemptProvenUnsent,
   createRefused,
+  refusedCreatesOf,
   resumableCreate,
   rootCreateAcknowledged,
   dashboardCreateAcknowledged,

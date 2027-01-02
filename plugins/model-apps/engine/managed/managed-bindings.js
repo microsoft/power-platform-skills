@@ -49,7 +49,7 @@ const { MANAGED_BINDINGS_STORE_METHODS } = require('../ports/managed-bindings-st
 const {
   COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, DECLARATION_MAX_BYTES, CODES, ROW_FAMILIES, ROW_PROOF_SCHEMA, ROOT_KIND, UNCERTAIN, CONSUMER_KEYS, JWT,
   isObj, storeError, invalid, scopeKey, validateDeclaration, declarationChecker, checkCompletionBytes, classifyPersisted,
-  attemptProvenUnsent, createRefused, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
+  attemptProvenUnsent, createRefused, refusedCreatesOf, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
   publicationRiskApproval, publicationRemedy, blockedPublication,
 } = require('./binding-facts.js');
 
@@ -1549,9 +1549,14 @@ function createManagedBindings(port) {
       return committed;
     }
 
+    // Whether the create of the rule or flow attempt `token` was answered, or lost its answer, and is not proved.
+    const createNoted = (env, token) => env.workflowEffects.some((e) => e.attemptToken === token && e.effect === 'create' && e.state === 'unconfirmed');
+
     const handle = {
       get file() { return ctx.full; },
       snapshot() { return snapshotOf(state); },
+      /** Copies of the attempts whose create the service refused (refusedCreatesOf). A healthy store copies nothing. */
+      refusedCreates: () => clone(refusedCreatesOf(state.envelope)),
       /**
        * The create identity each retired lineage takes when it is declared again (see validateIncarnations), as the file
        * was last read or written by this handle: [{ family, key, identity, rootId, epoch }]. Hand it to the create catalog
@@ -1762,6 +1767,8 @@ function createManagedBindings(port) {
           const a = requireAttempt(env, disk, token); spend(token);
           if (!a.sendWindow) return;
           if (epoch !== undefined && (epoch === null ? WORKFLOW_FAMILIES.has(a.family) : a.sendWindow.epoch !== epoch)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt was claimed by another run since this send began; the request is not sent`);
+          // The refused create of a rule or flow is never sent again: its table's publish, which follows, is not counted, so the record says what was refused (createRefused).
+          if (a.sendWindow.possible === 0 && a.sendWindow.notStarted > 0 && createNoted(env, token)) return;
           a.sendWindow.possible += 1;
         }, { key });
       },
@@ -1776,9 +1783,8 @@ function createManagedBindings(port) {
           const a = requireAttempt(env, disk, token); spend(token);
           if (!a.sendWindow || a.sendWindow.possible < 1) throw storeError(CODES.notSettled, 'the managed attempt has no counted send to answer');
           if (epoch !== undefined && (epoch === null ? WORKFLOW_FAMILIES.has(a.family) : a.sendWindow.epoch !== epoch)) throw storeError(CODES.pending, 'the managed attempt was claimed by another run since this send was counted; it stays possibly applied');
-          // The answer to a rule's or flow's create is counted here before its effect is noted. Once that is `unconfirmed`, this answer is a later request's (its
-          // table's publish): it stays possibly applied, so that a create whose answer was lost never reads as one the service refused (createRefused).
-          if (env.workflowEffects.some((e) => e.attemptToken === token && e.effect === 'create' && e.state === 'unconfirmed')) return;
+          // A rule's or flow's create is answered here before its effect is noted: after that, the refusal is a later request's, and a lost create never reads as a refused one.
+          if (createNoted(env, token)) return;
           a.sendWindow.possible -= 1;
           a.sendWindow.notStarted += 1;
         }, { key });
@@ -2500,9 +2506,8 @@ function createManagedBindings(port) {
         return { retired: true, effects: removed };
       },
       /**
-       * Let go of the attempt `token`, a create of a new root that the service refused (createRefused), after the caller's own fresh read showed nothing of
-       * it (build/writer/refused-creates.js). Checked under the lease against the record reread there. One write removes the attempt and the effects it
-       * owns; its key keeps its create id, so the corrected entry is created where the refused one would have been. Then its own hold ends.
+       * Let go of the attempt `token`, a create the service refused (createRefused), after the caller's fresh read showed nothing of it (build/writer/refused-creates.js):
+       * the attempt and its effects, in one write under the lease. Its key keeps its create id, so the corrected entry is made there. Then its hold ends.
        */
       releaseRefusedCreate({ token } = {}) {
         mutate((env, disk) => {

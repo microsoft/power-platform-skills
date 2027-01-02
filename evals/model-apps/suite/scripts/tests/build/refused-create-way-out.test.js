@@ -41,10 +41,17 @@ const REFUSED = json(400, { error: { code: '0x80040203', message: 'The label is 
 const lost = () => Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
 const FIRST = {
   refused: async () => REFUSED,
+  'answered 400 by a proxy': async () => ({ statusCode: 400, headers: { 'content-type': 'text/html' }, body: '<html>Bad request</html>' }),
   'refused, and saved all the same': async (carry) => { await carry(); return REFUSED; },
   'lost, and never carried out': async () => { throw lost(); },
   'lost, never carried out, and the publish after it refused': async () => { throw lost(); },
   'lost, and carried out': async (carry) => { await carry(); throw lost(); },
+};
+// What is done with the entry besides: a plain one in its place, one under a key of its own, and the declared one back.
+const OTHER = {
+  plain: (spec, K) => { const x = spec[K.list][0]; delete x.reconcile; for (const stage of x.stages || []) { delete stage.key; for (const step of stage.steps) delete step.key; } },
+  'declared under another key': (spec, K) => { spec[K.list][0].key = 'another-key'; },
+  'declared again': () => {},
 };
 const NEXT = { left: () => {}, corrected: (spec, K) => K.fix(spec[K.list][0]), 'taken out': (spec, K) => { delete spec[K.list]; } };
 
@@ -73,19 +80,19 @@ async function afterFirst(t, kind, how) {
   };
   const at = (folder) => {
     const store = bindingStore(folder);
-    return { attempt: store.attempts.find((a) => a.family === kind) || null, groups: store.groups.filter((g) => g.family === kind).length };
+    return { attempt: store.attempts.find((a) => a.family === kind) || null, groups: store.groups.filter((g) => g.family === kind).length, root: (store.groups.find((g) => g.family === kind) || { root: {} }).root.id };
   };
   const words = (r) => [r.settled.thrown && r.settled.thrown.message, JSON.stringify(r.run.printed.payload || {}), r.run.cli.stderrText()].join('\n').replaceAll('\\\\', '\\');
   const started = await mainRun(t, K.spec(), { orgOf, answer });
   first = false;
   world.folder = started.folder;
   world.now = () => at(started.folder);
-  world.first = { exitCode: started.settled.exitCode, sends: world.sends, ...world.now() };
+  world.first = { exitCode: started.settled.exitCode, sends: world.sends, words: words(started), ...world.now() };
   world.file = () => require('node:path').join(started.folder.workspaceDir, K.drafts, `${world.first.attempt.root.id}.json`);
   // The same command, with the spec changed in this way.
   world.build = async (change) => {
-    const spec = K.spec();
-    NEXT[change](spec, K);
+    const spec = structuredClone(K.spec());
+    (NEXT[change] || OTHER[change])(spec, K);
     fs.writeFileSync(started.folder.specPath, JSON.stringify(spec));
     world.sends = 0;
     world.strong = [];
@@ -162,6 +169,10 @@ for (const [kind, K] of Object.entries(KINDS)) {
       'by name, a row': [byName, json(200, { value: [{}] })],
       'by name, an empty page that says there is more': [byName, json(200, { value: [], '@Microsoft.Dynamics.CRM.morerecords': true })],
       'by name, an error beside an empty list': [byName, json(200, { value: [], error: absent })],
+      'by name, an empty page with an empty link to a next one': [byName, json(200, { value: [], '@odata.nextLink': '' })],
+      'by name, an empty page that counts rows': [byName, json(200, { value: [], '@odata.count': 1 })],
+      'by name, an error in capitals beside an empty list': [byName, json(200, { value: [], Error: absent })],
+      'by id, a code that is no text': [byId, json(404, { error: { code: 2147746327, message: 'It does not exist' } })],
       'by name, no right to read': [byName, json(403, { error: { code: '0x80040220', message: 'No access' } })],
       // The published layer alone: what was published is there, though the saved layer has nothing.
       ...(K.set === 'workflows' ? {} : { 'by id, a row in the published layer alone': [(url) => byId(url) && !url.includes('RetrieveUnpublished'), json(200, {})] }),
@@ -177,5 +188,61 @@ for (const [kind, K] of Object.entries(KINDS)) {
     assert.deepEqual(ended(await world.build('taken out')), { exitCode: 0, sends: 0, pending: false, groups: 0 }, 'and with plain answers it goes on');
     const layers = world.strong.filter((url) => byId(url) || byName(url)).map((url) => url.includes('RetrieveUnpublished'));
     assert.deepEqual(layers.slice(0, 4), K.set === 'workflows' ? layers.slice(0, 4).map(() => false) : [true, false, true, false]);
+  });
+}
+
+// The store of a rule or flow whose create an older version had refused: it counted the publish after it as well, so its record does not say which of the two
+// requests was refused (the same record is left by a create whose answer was lost, and a refused publish).
+// `said`: the create's own effect says that it was not carried out, as 2.32.0 leaves it where Dataverse answered that it could not host the rule.
+const older = (folder, said = false) => {
+  const file = fs.readdirSync(folder.workspaceDir).filter((name) => /^managed-bindings\..+\.json$/.test(name)).map((name) => require('node:path').join(folder.workspaceDir, name))[0];
+  const store = JSON.parse(fs.readFileSync(file, 'utf8'));
+  store.attempts[0].sendWindow = { possible: 5, notStarted: 1, epoch: 1 }; // as 2.32.0 was seen to leave it for a rule
+  if (said) Object.assign(store.workflowEffects[0], { state: 'definitely-unsent', dispatchToken: null });
+  fs.writeFileSync(file, JSON.stringify(store, null, 2));
+};
+for (const kind of ['rule', 'bpf']) {
+  for (const change of ['plain', 'declared under another key']) {
+    if (kind === 'bpf' && change !== 'plain') continue; // a flow takes no key
+    test(`a refused ${kind} that an older version left, whose entry is now ${change}: it is not made under another id, and putting it back goes on`, async (t) => {
+      const world = await afterFirst(t, kind, 'refused');
+      older(world.folder);
+      const { token, root } = world.first.attempt;
+      const held = await world.build(change);
+      assert.deepEqual([held.attempt && held.attempt.token, held.sends, held.exitCode === 0], [token, 0, false], held.words.slice(0, 1500));
+      assert.match(held.words, change === 'plain' ? /Put its business(Rules|ProcessFlows)\[\] entry back with reconcile "declared" and run the build again/ : /Put its entry back under the key it had and run the build again/);
+      const back = await world.build('declared again');
+      assert.deepEqual(ended(back), { exitCode: 0, sends: 1, pending: false, groups: 1 }, back.words.slice(0, 1500));
+      assert.equal(back.root, root.id, 'under the id of the refused create');
+    });
+  }
+  for (const said of [false, true]) for (const change of ['left', 'corrected', 'taken out', ...(said ? ['plain'] : [])]) {
+    test(`a refused ${kind} that an older version left${said ? ', whose effect says so' : ''}, whose entry is ${change}: one command goes on`, async (t) => {
+      const world = await afterFirst(t, kind, 'refused');
+      older(world.folder, said);
+      const made = change === 'taken out' ? 0 : 1;
+      const next = await world.build(change);
+      assert.deepEqual(ended(next), { exitCode: 0, sends: made, pending: false, groups: change === 'plain' ? 0 : made }, next.words.slice(0, 1500));
+      if (next.groups) assert.equal(next.root, world.first.attempt.root.id, 'under the same id');
+    });
+  }
+  test(`a refused ${kind} whose entry is now plain is made once, by the record of this version`, async (t) => {
+    const world = await afterFirst(t, kind, 'refused');
+    assert.deepEqual(world.first.attempt.sendWindow, { possible: 0, notStarted: 1, epoch: 1 }, 'the publish after it is not counted');
+    const next = await world.build('plain');
+    assert.deepEqual(ended(next), { exitCode: 0, sends: 1, pending: false, groups: 0 }, next.words.slice(0, 1500));
+  });
+  test(`a ${kind} whose create a proxy answered: nothing says that a correction is enough, and the next build keeps it`, async (t) => {
+    const world = await afterFirst(t, kind, 'answered 400 by a proxy');
+    assert.match(world.first.words, /That answer does not prove the create never started, so it is not sent again from this attempt/);
+    assert.doesNotMatch(world.first.words, /Correct the entry/);
+    const next = await world.build('corrected');
+    assert.deepEqual([next.attempt && next.attempt.token, next.sends, next.exitCode === 0], [world.first.attempt.token, 0, false]);
+    assert.doesNotMatch(next.words, /Correct the entry/);
+  });
+  test(`a refused ${kind}: the stop says what to do, and doing it goes on`, async (t) => {
+    const world = await afterFirst(t, kind, 'refused');
+    assert.match(world.first.words, /Correct the entry, or take it out of the spec, and run the build again/);
+    assert.equal((await world.build('corrected')).exitCode, 0);
   });
 }
