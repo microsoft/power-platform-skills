@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1352 stamped files.
+1354 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 56 | 4 | 0 | 62 |
-| build | 316 | 63 | 10 | 39 | 1 | 429 |
+| build | 317 | 63 | 10 | 39 | 1 | 430 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 120 | 11 | 8 | 5 | 0 | 144 |
@@ -25,7 +25,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
 | hosts | 135 | 4 | 16 | 8 | 0 | 163 |
 | support | 51 | 4 | 8 | 1 | 0 | 64 |
-| teardown | 36 | 7 | 5 | 2 | 0 | 50 |
+| teardown | 37 | 7 | 5 | 2 | 0 | 51 |
 
 ## By area
 
@@ -347,6 +347,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/build-root-withheld.test.js`
     - `scripts/tests/build/build-root-workflow-port.test.js`
     - `scripts/tests/build/busy-publish-rerun.test.js`
+    - `scripts/tests/build/busy-rule-switch-real-bundle.test.js`
     - `scripts/tests/build/configuration-create-build-integration.test.js`
     - `scripts/tests/build/configuration-create-guard.test.js`
     - `scripts/tests/build/configuration-protected.test.js`
@@ -1523,6 +1524,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/teardown/app-delete-real-bundle.test.js`
     - `scripts/tests/teardown/strict-teardown-plan-shapes.test.js`
+    - `scripts/tests/teardown/teardown-answer-in-between.test.js`
     - `scripts/tests/teardown/teardown-apply-page-readers.test.js`
     - `scripts/tests/teardown/teardown-apply-routes.test.js`
     - `scripts/tests/teardown/teardown-chunked-refusal-real-bundle.test.js`

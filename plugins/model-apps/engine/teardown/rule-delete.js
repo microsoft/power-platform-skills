@@ -31,14 +31,14 @@ async function readAgain(sdk, id) {
   return row.statecode === 0 ? { version } : { why: CHANGED }; // a running rule is switched off before its delete, and its copy with it
 }
 
-// The re-send. 204 is done, and so is 404: the row is gone. 412 { "error": { "code": "0x80060882", ... } }: it is no longer at `version`.
+// The re-send. 204 is done, and so is a 404 of Dataverse's own (one with a code): the row is gone. 412 { "error": { "code": "0x80060882", ... } }: it is no longer at `version`.
 async function deleteAtVersion(sdk, id, version, stop) {
   const client = requestClientOf(sdk);
   const path = `/workflows(${odataGuid(id)})`;
   const { status, body } = await client.delete(path, { headers: { 'If-Match': version } });
-  if (status === 204 || status === 404) return undefined;
-  if (status === 412) throw stop(CHANGED);
   const answered = body && body.error;
+  if (status === 204 || (status === 404 && answered && answered.code)) return undefined;
+  if (status === 412) throw stop(CHANGED);
   throw serviceFailure(`HTTP ${status} from ${client.apiUrl(path)}${answered && answered.message ? `: ${answered.message}` : ''}`, { status, answered });
 }
 

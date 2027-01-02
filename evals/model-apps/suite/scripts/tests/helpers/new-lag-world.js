@@ -12,8 +12,8 @@ const NOT_CACHED = (id) => answer(400, '0x80041102', `The entity with EntityId =
 // One environment and one app folder. `run(fault)`: a build whose request `fault.when` meets is answered by `fault.how`, `fault.times` times, before the fake sees it.
 // `posts`: the writes of the run by path and body; `waits`: the waits the build took, which take no time here: the clock is moved on by them (and by `fault.takes`, for each answer). `fault.hold`: real milliseconds each lasts, for what is
 // sent side by side to be refused within one.
-function world(change = () => {}) {
-  const org = createLifecycleOrg();
+function world(change = () => {}, kind = {}) {
+  const org = createLifecycleOrg(kind);
   const forward = org.request;
   let state = null;
   org.request = async (req) => {

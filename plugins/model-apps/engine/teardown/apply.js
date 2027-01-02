@@ -71,7 +71,7 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // answer in, as engine/native-views.js does with its `sdkFacts.guardedDeletes`.
 
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { serviceCodeOf, answeredErrorOf } = require('../transport/retry-policy.js');
+const { serviceCodeOf, answeredErrorOf, isAnsweredInBetween } = require('../transport/retry-policy.js');
 const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
 const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, readRoleInventory, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('./delete-outcomes.js');
 const runGuard = require('./run-guard.js');
@@ -114,7 +114,7 @@ function httpStatus(err) {
 // Detect if an SDK error is a "not found" (404-like) - used to treat already-gone artifacts
 // as skips rather than failures. The SDK throws typed errors with status codes.
 function isNotFound(err) {
-  if (!err) return false;
+  if (!err || isAnsweredInBetween(err)) return false; // a proxy's page is no word of Dataverse: what it is said of can still be there
   if (httpStatus(err) === 404) return true;
   const msg = String((err && err.message) || '').toLowerCase();
   // "...but 0 were found" is Dataverse's signal that the record targeted for delete (e.g. a
@@ -134,13 +134,13 @@ function isNotFound(err) {
 // the correct, expected answer - the page belongs to whoever still points at it - so only handlers
 // that opt in via `tolerateDependencyBlock` treat it as a skip.
 function isDependencyBlocked(err) {
-  if (!err) return false;
+  if (!err || isAnsweredInBetween(err)) return false;
   const msg = String((err && err.message) || '').toLowerCase();
   return /cannot be deleted because it is referenced by/.test(msg) || /referenced by \d+ other component/.test(msg);
 }
 
 function isUndeletable(err) {
-  if (!err) return false;
+  if (!err || isAnsweredInBetween(err)) return false;
   const msg = String((err && err.message) || '').toLowerCase();
   if (/referenced by/.test(msg)) return false; // dependency block - a real failure, not a system artifact
   return /system-defined|system managed|system-managed/.test(msg);

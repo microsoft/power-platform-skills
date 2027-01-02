@@ -234,6 +234,7 @@ function serviceCodeOf(error) {
   const answered = answeredErrorOf(error);
   return answered && typeof answered.code === 'string' && answered.code ? answered.code.toLowerCase() : null;
 }
+/* Whether a 4xx is not Dataverse's own: that has a code, in `error` or on some surfaces `Error`, and a page of a proxy (`<html>Not Found</html>`) has none and proves nothing. */ const isAnsweredInBetween = (error) => isConnectionError(error) && error.statusCode >= 400 && error.statusCode < 500 && serviceCodeOf(error) === null && !(isObject(error.cause) && isObject(error.cause.Error) && error.cause.Error.code);
 
 // The conditions the service names by the code of its answer, and that a run again can ride out whatever status carries them: another customization or solution operation holds the lock, SQL gave up waiting, a
 // concurrent request holds the record. These are the conditions the build's retry was always written for, which it used to find by their words anywhere in an answer (`CustomizationLockException`, "another solution
@@ -590,7 +591,7 @@ module.exports = {
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for host/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
-  serviceCodeOf,
+  serviceCodeOf, isAnsweredInBetween,
   // The readers of an SDK ConnectionError that transport/unanswered-create.js judges a create sent once by.
   isObject, isConnectionError, isTransportBlip, typedCode, answerOf,
   // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (host/sdk-teardown.js).

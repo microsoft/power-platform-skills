@@ -145,8 +145,10 @@ function freshTableReadsStep(callInputs, attemptState) {
     const later = (answer, verb, args, send, copyOf) => require('../../features/tables/new-metadata-lag.js').writeLater(answer, verb, args, send, { createdTables, refusedEdits, copyOf, warn: opts.warn, rules: LAG_RULES, takeLag: () => takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag });
     const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
     const retry = { later, hasNewMetadata: () => createdTables.size > 0 || columnsMade(createdTables).size > 0 };
-    for (const slot of slots) slot.retry = retry;
-    attemptState.endRefusals = () => { for (const slot of slots) if (slot.retry === retry) slot.retry = null; };
+    // A rule or a flow that could not be switched on because Dataverse was busy: waited out within the budget of the run.
+    const busy = opts.throttle ? (answer, args, send) => require('../../features/process-flows/busy-switch.js').switchLater(answer, args, send, { session: callInputs.provision, throttle: opts.throttle, lag: takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag }) : null;
+    for (const slot of slots) Object.assign(slot, { retry, busy });
+    attemptState.endRefusals = () => { for (const slot of slots) if (slot.retry === retry) Object.assign(slot, { retry: null, busy: null }); };
   }
   return undefined;
 }

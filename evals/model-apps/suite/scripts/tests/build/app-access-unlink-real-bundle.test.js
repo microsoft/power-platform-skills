@@ -3,7 +3,7 @@
 // build's ensureAppNotAvailableToRole (host/sdk-build.js) sends the SDK's disassociateRecords, a DELETE of the
 // `appmoduleroles_association/$ref` link. Pinned: the link really goes; a link already gone (404) is the state asked for
 // and the build succeeds; a refusal (403) or an answer that says nothing (a dropped connection) is never read as removed —
-// not even a refusal worded like a missing row: only a 404, or a 400 / status-less failure that says the link is missing,
+// not even a refusal worded like a missing row, or a page of a proxy: only a 404 of Dataverse's own, or a 400 / status-less failure that says the link is missing,
 // is "already gone". Otherwise the build fails and says so, so a persona never silently keeps an app it was meant to lose.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -35,6 +35,7 @@ function setUp() {
       if (mode === 'refuse') return { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvWriteAppModule privilege.' } }) };
       if (mode === 'gone') return { statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040217', message: 'The association does not exist.' } }) };
       if (mode === 'refuse-worded') return { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'The role does not exist in the business unit of the caller.' } }) };
+      if (mode === 'proxy') return { statusCode: 404, headers: { 'content-type': 'text/html' }, body: '<html><body>Not Found</body></html>' };
       if (mode === 'drop') { const e = new Error('socket hang up'); e.code = 'ECONNRESET'; throw e; }
       if (mode && typeof mode === 'object') {
         // A failure with no HTTP answer: the request itself throws, carrying only its words.
@@ -83,7 +84,7 @@ test('appAccess false removes the link; a link already gone is success', { timeo
   assert.equal(h.sent.length, 2, 'the re-run sent the DELETE and read its 404 as done');
 });
 
-for (const [mode, what] of [['refuse', 'a 403'], ['refuse-worded', 'a 403 worded like a missing row'], ['drop', 'a dropped connection']]) {
+for (const [mode, what] of [['refuse', 'a 403'], ['refuse-worded', 'a 403 worded like a missing row'], ['drop', 'a dropped connection'], ['proxy', 'a 404 page of a proxy in between']]) {
   test(`${what} on the unlink fails the build and the link stays`, { timeout: 300000 }, async () => {
     const h = setUp();
     const first = await buildOk(h, true);

@@ -364,6 +364,7 @@
       "engine/features/process-flows/bpf-def.js": 0,
       "engine/features/process-flows/bpf-settlement.js": 0,
       "engine/features/process-flows/business-rule-filter.js": 0,
+      "engine/features/process-flows/busy-switch.js": 0,
       "engine/features/process-flows/declared-bpf-io.js": 0,
       "engine/features/process-flows/declared-rule-io.js": 0,
       "engine/features/process-flows/rule-settlement.js": 0,

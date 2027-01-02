@@ -12,7 +12,7 @@ const {
   BPF_ROLE_ACCESS,
 } = require('../../contract/app-spec.js');
 const { exactOne, distinctRows } = require('../../support/query-completeness.js');
-const { RETRY, retryPolicyFor, refusal } = require('../../transport/retry-policy.js');
+const { RETRY, retryPolicyFor, refusal, isAnsweredInBetween } = require('../../transport/retry-policy.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
@@ -33,7 +33,8 @@ const WITHHELD_STEP = Object.freeze({ withheldIf: (out) => out === 'withheld' })
 // unless the body/message specifically says duplicate/exists (associate) or not-found (dissociate) - so a
 // genuine failure still surfaces. `mode` is 'associate' or 'dissociate'.
 function isBenignAssociationError(err, mode) {
-  if (!err) return false;
+  // A proxy's page says nothing of the link: one that was to be taken away can still be there.
+  if (!err || isAnsweredInBetween(err)) return false;
   const status = err.statusCode != null ? err.statusCode : err.status;
   const code = String(err.code || ''); // SdkError code, e.g. 'VERSION_CONFLICT'
   const body = err.cause; // raw Dataverse body on a ConnectionError

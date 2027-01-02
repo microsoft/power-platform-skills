@@ -234,8 +234,11 @@ const ONE_WRITE = /\/v9\.\d\/(?:(?:savedqueries|savedqueryvisualizations|systemf
 // `sent`, the answer to a session's write (`args`: its url, body and options), handed when it is a 400 to what the build gave the session for one (`refusals.retry`, sdk-session.js
 // REFUSED_WRITES). A request that carries a scope is one a gate made of its caller's and lets through once: it is looked at where the caller sent it, above that gate, so that what is sent
 // again (`send`) passes every gate anew. One looked at below, and refused for good, is not asked again.
+// What switches a business rule or a process flow on or off, answered that the service is busy: `refusals.busy` (features/process-flows/busy-switch.js) says what becomes of it.
+const SWITCH = /\/v9\.\d\/workflows\([^)]+\)$/;
 function refusedWrite(refusals, sent, verb, args, send) {
-  const retry = refusals.retry;
+  const { retry, busy } = refusals;
+  if (busy && verb === 'patch' && SWITCH.test(String(args[0])) && !scopeOf(args[2])) return Promise.resolve(sent).then((answer) => (refusals.busy === busy && answer && (answer.status === 429 || answer.status === 503) ? busy(answer, args, send) : answer));
   if (!retry || (verb !== 'post' && verb !== 'patch') || scopeOf(args[2])) return sent;
   if (!ONE_WRITE.test(String(args[0])) || (/\/systemforms(?:\?|$)/.test(args[0]) && String(args[1]?.type) === '0') || !retry.hasNewMetadata()) return sent;
   return Promise.resolve(sent).then((answer) => (refusals.retry === retry && answer && answer.status === 400 && !(NOT_READY in Object(answer.body)) ? retry.later(answer, verb, args, send, refusals.copyOf) : answer));
