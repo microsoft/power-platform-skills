@@ -159,7 +159,7 @@ test('every rule of the data and stream forms needs one of the words mayHoldShap
     const [grammar, ...long] = INTERNALS.FORMS[form];
     for (const shapes of [grammar, ...long]) assert.doesNotMatch(shapes.flags, /[iu]/);
     const rules = alternatives(grammar.source);
-    assert.equal(rules.length, 10, `${form}: the ten rules`);
+    assert.equal(rules.length, 9, `${form}: the nine rules`);
     for (const rule of [...rules, ...long.map((shapes) => shapes.source), ...alternatives(INTERNALS.FORMATS), INTERNALS.ISSUED.oauth.source, ...[INTERNALS.ESCAPED[form].header, ...INTERNALS.ESCAPED[form].fields].flatMap((shapes) => alternatives(shapes.source))]) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
   }
   // A look finds each of the words, wherever it stands and however often its beginning stands before it; a URL's password has a look of its own.

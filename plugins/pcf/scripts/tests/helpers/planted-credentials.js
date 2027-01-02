@@ -233,7 +233,12 @@ const NAMED_VALUES = [
   ['api_key: q7Rt2LmZ9w_x', 'api_key: <redacted>'],
   ['Endpoint=sb://contoso.servicebus.windows.net/;ApiKey=q7Rt2LmZ9wKd;Version=1.0', 'Endpoint=sb://contoso.servicebus.windows.net/;ApiKey=<redacted>;Version=1.0'],
   ['GET /api/controls?subscription-key=q7Rt2LmZ9wKd&user=maker', 'GET /api/controls?subscription-key=<redacted>&user=maker'],
-  // A header's list of parameters, and what is left of a value a service masked in part: a row can be a maker's own text.
+  // A header of a scheme the grammar does not list or of none, its list of parameters, and what is left of a value a service masked in part: a row can be a maker's own text.
+  ['Authorization: q7Rt2LmZ9w', 'Authorization: <redacted>'],
+  ['Authorization: token q7Rt2LmZ9w was refused', 'Authorization: token <redacted> was refused'],
+  ['Authorization: DPoP q7Rt2LmZ9w', 'Authorization: DPoP <redacted>'],
+  ['Authorization: Kerberos q7Rt2LmZ9w', 'Authorization: Kerberos <redacted>'],
+  ['Authorization: SharedKeyLite contoso:q7Rt2LmZ9w', 'Authorization: SharedKeyLite <redacted>'],
   ['Authorization: Digest username="maker", response="q7Rt2LmZ9w"', 'Authorization: Digest <redacted>'],
   ['Authorization: Digest username = "maker", response = "q7Rt2LmZ9w"', 'Authorization: Digest <redacted>'],
   ['Authorization: Bearer <token>q7Rt2LmZ9w', 'Authorization: Bearer <redacted>'],
@@ -353,7 +358,6 @@ const LIMITS_AND_SHARED_KEY = [
   limit(31, (s) => `The Shared Access Key = ${s}`, NEEDS.label),
   limit(32, (s) => `private_key_base64: ${s}`, NEEDS.label),
   limit(33, (s) => `shared_key: '${s}'`, NEEDS.label),
-  form('an Authorization header with no scheme', 34, 'B1', (s) => `Authorization: ${s}`, 'Authorization: <redacted>'),
   limit(35, (s) => `(decryptionKey\t=\t${s})`, NEEDS.label),
   limit(26, (s) => `The feed refused AccountKey: ${s}.`, NEEDS.label),
   // A quoted member inside a text.
@@ -387,10 +391,6 @@ const LIMITS_AND_SHARED_KEY = [
   { line: 'Bearer FirstPart9<token>RemainingPart9', needs: NEEDS.marker },
   // An Authorization header the grammar does not read, or reads a part of.
   { line: 'Authorization: Custom letmein', needs: NEEDS.scheme },
-  form('a header of a scheme no list names', 1, 'B1', (s) => `Authorization: token ${s} was refused`, 'Authorization: token <redacted> was refused'),
-  form('a DPoP header', 12, 'B1', (s) => `Authorization: DPoP ${s}`, 'Authorization: DPoP <redacted>'),
-  form('a Kerberos header', 13, 'B1', (s) => `Authorization: Kerberos ${s}`, 'Authorization: Kerberos <redacted>'),
-  form('a SharedKeyLite header', 14, 'B1', (s) => `Authorization: SharedKeyLite contoso:${s}`, 'Authorization: SharedKeyLite <redacted>'),
   sharedKeyForm('a quoted SharedKey header', 17, 'Authorization: "SharedKey ', '"'),
   limit(18, (s) => `Authorization="SharedKey contoso:\\"${s}"`, NEEDS.sharedKey, (s) => `Authorization="SharedKey <redacted>:\\"${s}"`),
   sharedKeyForm('a SharedKey header in parentheses', 19, '(the proxy sent Authorization: SharedKey ', ')'),

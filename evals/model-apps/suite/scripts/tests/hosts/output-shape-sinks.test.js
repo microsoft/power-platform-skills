@@ -37,6 +37,7 @@ for (const plugin of ['model-apps', 'pcf']) {
   test(`${plugin} preserves SharedKey lookalikes and account-only forms`, () => {
     const cases = [
       ['SharedKey authorization is required.', 'SharedKey authorization is required.'],
+      [`Authorization: SharedKeyLite ${STORAGE_VALUE}`, `Authorization: SharedKeyLite ${STORAGE_VALUE}`],
       [`account and signature: ${STORAGE_VALUE}`, `account and signature: ${STORAGE_VALUE}`],
       ['Authorization: SharedKey <account>:+/8=', 'Authorization: SharedKey <account>:+/8='],
       ['Authorization: SharedKey ${storageValue}', 'Authorization: SharedKey ${storageValue}'],

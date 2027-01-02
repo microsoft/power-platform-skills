@@ -332,8 +332,8 @@ test('a word with a number at its end in angle brackets is a password, a word of
 
 // Both plugins hold the same rule (scripts/validate-plugin-copies.js); what a caller parses is checked through each one's own host module.
 const HOSTS = ['model-apps', 'pcf'].map((plugin) => [plugin, require(path.join(REPO_ROOT, 'plugins', plugin, 'scripts', 'host', 'output-redaction.js')), require(path.join(REPO_ROOT, 'plugins', plugin, 'engine', 'contract', 'token-shapes.js'))]);
-const QUOTES = ['text', 'words', 'log'];
-const PARSED = ['data', 'stream'];
+const QUOTES = ['words', 'named', 'log'];
+const OWN = ['text', 'data', 'stream'];
 const DRAWN = 'q7Rt2LmZ9w';
 
 test('an Authorization header that a service repeats is masked whatever its scheme, its parameters, or the mark a service put over a part of it, and words after the header\'s name stay', () => {
@@ -344,8 +344,6 @@ test('an Authorization header that a service repeats is masked whatever its sche
     [`Authorization: SharedKeyLite contoso:${DRAWN}`, 'Authorization: SharedKeyLite <token>'],
     // Longer than the pattern looks: whole.
     [`Authorization: Kerberos ${DRAWN.repeat(300)}`, 'Authorization: Kerberos <token>'],
-  ];
-  const quoted = [
     [`Authorization: SharedKey contoso:${DRAWN}`, 'Authorization: SharedKey <token>'],
     ['Authorization: Digest username="maker", realm="contoso", response="6629fae49393a05397450978507c4ef1"', 'Authorization: Digest <token>'],
     [`Authorization: Digest username = "maker", response = "${DRAWN}"`, 'Authorization: Digest <token>'],
@@ -353,12 +351,10 @@ test('an Authorization header that a service repeats is masked whatever its sche
     [`Authorization: SharedKey <token>:${DRAWN}`, 'Authorization: SharedKey <token>'],
     [`Authorization: Basic ***${DRAWN}`, 'Authorization: Basic <token>'],
   ];
-  for (const [cases, forms] of [[masked, [...QUOTES, ...PARSED]], [quoted, QUOTES]]) {
-    for (const [text, shown] of cases) {
-      for (const form of forms) {
-        assert.equal(rule.redactShapes(`refused ${text} here`, form), `refused ${shown} here`, form);
-        assert.equal(rule.redactShapes(`refused ${shown} here`, form), `refused ${shown} here`, 'read twice, changed once');
-      }
+  for (const [text, shown] of masked) {
+    for (const form of QUOTES) {
+      assert.equal(rule.redactShapes(`refused ${text} here`, form), `refused ${shown} here`, form);
+      assert.equal(rule.redactShapes(`refused ${shown} here`, form), `refused ${shown} here`, 'read twice, changed once');
     }
   }
   for (const split of [['Authorization: Digest a=', ', b=', ' c'], ['Authorization: Digest a=b, c=', 'd']]) assert.equal(JSON.parse(rule.redactShapes(JSON.stringify(split), 'log')).length, split.length, 'the quote that ends a string is the JSON\'s');
@@ -366,7 +362,7 @@ test('an Authorization header that a service repeats is masked whatever its sche
     'Authorization: none', 'Authorization: required', 'Authorization: Pending review', 'Authorization: Kerberos required', 'Authorization: Kerberos User', 'Authorization: DPoP Level3Tier2Admin',
     'Authorization: Read, Write on contoso_item2', 'Authorization: HTTP 403', 'Authorization: Error 0x80040220', 'Authorization: Contoso.Controls.StarRating_1.0.0 failed', 'Authorization: Phase2Review',
     "column 'Authorization': value 'Needs review' is not an option", 'Digest algorithm SHA-256 is not supported', 'Authorization: SharedKey <token>:hello', 'Authorization: Bearer <token>', 'Proxy-Authorization: Basic User',
-  ]) for (const form of [...QUOTES, ...PARSED]) assert.equal(rule.redactShapes(text, form), text, form);
+  ]) for (const form of [...QUOTES, ...OWN]) assert.equal(rule.redactShapes(text, form), text, form);
   for (const text of ['Authorization: Basic is not supported', 'Authorization: Bearer token is missing']) for (const form of QUOTES) assert.equal(rule.redactShapes(text, form), text, form);
 });
 
@@ -390,14 +386,17 @@ test('JSON a caller parses stays JSON: a number, a word or a structure after a q
     }
     // A value between quotes is masked there, and the JSON around it stays the JSON it was.
     for (const scheme of ['DPoP ', 'ApiKey ', '']) {
-      for (const form of ['text', 'data', 'stream', 'words', 'log']) assert.deepEqual(JSON.parse(shapes.redactShapes(JSON.stringify({ Authorization: `${scheme}${DRAWN}`, after: 1 }), form)), { Authorization: `${scheme}<token>`, after: 1 }, form);
+      for (const form of QUOTES) assert.deepEqual(JSON.parse(shapes.redactShapes(JSON.stringify({ Authorization: `${scheme}${DRAWN}`, after: 1 }), form)), { Authorization: `${scheme}<token>`, after: 1 }, form);
     }
   }
 });
 
-test('a maker\'s own name that holds the header\'s name and a scheme stays in what is copied and parsed: the key of --authorize, a row, the spec, a name written in two writes', () => {
+// The four names a generated value cannot be told from, by what they are made of: they stay by the place they stand in.
+const LIKE_DRAWN = ['EUWest1ToUSEast2', 'Win11ProX64Build2', 'OAuth2WebApiV2App', 'DataV1ToDataV2Job'];
+
+test('a maker\'s own name that holds the header\'s name stays in what is copied and parsed, whatever it looks like: the key of --authorize, a row, the spec, a name written in two writes', () => {
   for (const [plugin, host] of HOSTS) {
-    for (const name of ['Authorization: Kerberos User', 'Authorization: DPoP required fields', 'Authorization: SharedKeyLite accounts', 'Proxy-Authorization: Basic User', 'Authorization: Digest a=b, c=d']) {
+    for (const name of [...LIKE_DRAWN.flatMap((like) => [`Authorization: ${like}`, `Authorization: Kerberos ${like}`, `Proxy-Authorization: ${like}`, `password: ${like}`]), 'Authorization: Kerberos User', 'Authorization: DPoP required fields', 'Authorization: SharedKeyLite accounts', 'Proxy-Authorization: Basic User', 'Authorization: Digest a=b, c=d']) {
       const key = `--authorize "adopt:rule:demo_task/${name}"`;
       const result = { ok: true, rows: [{ name }], appSpec: { rules: [{ name }] }, notes: [key] };
       assert.deepEqual(JSON.parse(host.composedJson(result)), result, `${plugin} ${name}`);
@@ -407,6 +406,34 @@ test('a maker\'s own name that holds the header\'s name and a scheme stays in wh
       stream.write(key);
       for (const part of ['Authorization: Kerberos re', 'quired']) stream.write(part);
       assert.deepEqual(written, [key, 'Authorization: Kerberos re', 'quired'], plugin);
+    }
+  }
+});
+
+test('the argument of a printed --authorize is changed by no rule that reads a header or a name, in a diagnostic and on stderr too, only for a credential in its issuer\'s format; the words around it are read as ever', () => {
+  const said = `password: ${DRAWN}`;
+  for (const [plugin, , shapes] of HOSTS) {
+    for (const name of [...LIKE_DRAWN.map((like) => `Authorization: ${like}`), 'Authorization: Basic User', 'Bearer OfTheKeys2026Plan', 'client_secret=Rotation2', `password: ${DRAWN}`, 'AccountKey=Overview;Next=1']) {
+      for (const flag of [`--authorize "adopt:rule:demo_task/${name}"`, `--authorize 'adopt:rule:demo_task/${name}'`, `--authorize="adopt:rule:demo_task/${name}"`, `--authorize adopt:rule:demo_task/${name.replace(/ /g, '%20')}`]) {
+        for (const form of ['text', ...QUOTES]) {
+          assert.equal(shapes.redactShapes(`run it again with ${flag} once`, form), `run it again with ${flag} once`, `${plugin} ${form}`);
+          const json = JSON.stringify({ reason: `run it again with ${flag} once` });
+          assert.equal(shapes.redactShapes(json, form), json, `${plugin} ${form}`);
+        }
+        for (const form of QUOTES) assert.equal(shapes.redactShapes(`${said}, then ${flag}, ${said}`, form), `password: <token>, then ${flag}, password: <token>`, `${plugin} ${form}`);
+      }
+    }
+    for (const form of ['text', ...QUOTES]) assert.equal(shapes.redactShapes(`--authorize "adopt:rule:demo_task/${SHAPED_JWT}"`, form), '--authorize "adopt:rule:demo_task/<token>"', plugin);
+    // A quote that is never closed is no argument.
+    assert.equal(shapes.redactShapes(`--authorize "open ${said}`, 'words'), '--authorize "open password: <token>', plugin);
+  }
+});
+
+test('data and a stream read a header as they always did: after one of seven schemes, and nothing else', () => {
+  for (const [plugin, , shapes] of HOSTS) {
+    for (const form of ['data', 'stream', 'text']) {
+      assert.equal(shapes.redactShapes(`Authorization: Basic ${DRAWN}`, form), 'Authorization: Basic <token>', `${plugin} ${form}`);
+      for (const text of [`Authorization: ${DRAWN}`, `Authorization: DPoP ${DRAWN}`, `Proxy-Authorization: Basic ${DRAWN}`, `Authorization: SharedKeyLite contoso:${DRAWN}`, `Authorization: Bearer <token>${DRAWN}`, 'Authorization: Digest a=b, c=d']) assert.equal(shapes.redactShapes(text, form), text, `${plugin} ${form}`);
     }
   }
 });
@@ -716,7 +743,7 @@ test('a text read twice is changed once, in every form: values inside values, un
 // take minutes on 1 MB. Four times the text may take no more than a few times the time.
 test('a text made of the names of passwords and API keys is read in time that grows with the text, in both plugins', () => {
   for (const [plugin, , shapes] of HOSTS) {
-    for (const unit of ['password:', 'passwd:', 'pwd:', 'api-key:', 'api_key:', 'apikey:', 'subscription-key:', 'password=<', 'password="', 'pwd=\'a', 'api_key=(', 'api_key=|||', 'authorization:']) {
+    for (const unit of ['password:', 'passwd:', 'pwd:', 'api-key:', 'api_key:', 'apikey:', 'subscription-key:', 'password=<', 'password="', 'pwd=\'a', 'api_key=(', 'api_key=|||', 'authorization:', '--authorize "', '--authorize a']) {
       const timed = (size) => { const text = unit.repeat(Math.ceil(size / unit.length)); return () => measureMs(() => shapes.diagnosticText(text)); };
       timed(1 << 14)();
       const { tSmall, tLarge, ratio } = scalingTimes(timed(1 << 18), timed(1 << 20), { maxRatio: 12, minSmall: 5, maxLarge: 8000 });

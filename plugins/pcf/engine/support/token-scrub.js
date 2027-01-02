@@ -82,4 +82,19 @@ function drawn(value) {
     && pieces.length * average >= value.replace(/[+/=]/g, '').length && pieces.every((piece) => piece.length <= longest || /[0-9]/.test(piece));
 }
 
-module.exports = { drawn, scrub, scrubAnswer, scrubOwnKeys, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, needlesOf, TOKEN_MARKER, MIN_TOKEN_PART_LENGTH };
+// A value with no white space whose inside, less the signs at both ends, is no expression or list (none of their signs, but those of Base64) and is one a generator or a person makes a key or a password of:
+//   - a run of 8 letters and digits or more with an upper-case letter, a lower-case one and a digit (`+Abc123def==`, and the name `+userPwd2x+`);
+//   - or Base64 of 16 characters or more, whole and padded: `+totVLgQs...==`;
+//   - or what no operand is: a `/`, a doubled quote after a letter or a digit, a run that begins with a digit and goes on with letters, a sign between two letters or digits (`+ab/cd=`, `+3kdbWq=`, `,S3cret!x=`); or, after `+`, a single `=` at the end.
+function keyShaped(value) {
+  if (value.length % 4 === 0 && value.length >= 16 && /^[+/][A-Za-z0-9+/]*={1,2}$/.test(value)) return true;
+  // (Counted from the end, not by a pattern: one would look at a long run of signs again from each of them.)
+  let end = value.length;
+  while (end > 1 && '+.,([{:=?&|<>;\\'.includes(value[end - 1])) end -= 1;
+  const inside = value.slice(1, end);
+  if (/[\s.,;:?&|<>()[\]{}]/.test(inside) || /\s/.test(value) || !/[A-Za-z0-9]/.test(inside)) return false;
+  if (/\/|[A-Za-z0-9][!@#~$%^*][A-Za-z0-9]|[A-Za-z0-9](\\+(?:["']|u002[27]))\1/.test(inside) || (value[0] === '+' && /[^=!<>]=$/.test(value))) return true;
+  return inside.split(/[^A-Za-z0-9]+/).some((run) => /^[0-9]+[A-Za-z]/.test(run) || (run.length >= 8 && /[A-Z]/.test(run) && /[a-z]/.test(run) && /[0-9]/.test(run)));
+}
+
+module.exports = { drawn, keyShaped, scrub, scrubAnswer, scrubOwnKeys, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, needlesOf, TOKEN_MARKER, MIN_TOKEN_PART_LENGTH };

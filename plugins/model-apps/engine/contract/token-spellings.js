@@ -10,6 +10,7 @@ const { MIN_TOKEN_PART_LENGTH, needlesOf, drawn } = require('../support/token-sc
 // implementation, which engine/support/utf8.js is (scripts/tests/engine-lazy-operations.test.js). The require stays a literal.
 const encodeUtf8 = (text) => require('../support/utf8.js').encodeUtf8(text);
 const { encodeBase64 } = require('../support/base64.js');
+const { quoteAt, quotedEnd } = require('../support/url-query.js');
 
 // What is kept as a token: the floor of the Dataverse client's own scrubbing. A shorter value is a test's, and would be taken out of ordinary words.
 const MIN_TOKEN_LENGTH = 16;
@@ -216,7 +217,7 @@ function readOver(open, unitAt, length) {
 // ---- How an Authorization header is spelled: the parts of the pattern contract/token-shapes.js reads one by. Plain strings; nothing is read here. ----
 // A case-insensitive spelling of `word` without the `i` flag, which would also make `eyJ` match `eyj` (Node 20 has no inline `(?i:...)`).
 const ci = (word) => word.replace(/[A-Za-z]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
-// After one of these any value is masked. After every other scheme, and in `Proxy-Authorization`, only a drawn one: `Authorization: Kerberos User` is a name too.
+// After one of these any value is masked. After every other scheme, and in `Proxy-Authorization`, only a drawn one.
 const SCHEMES = ['Bearer', 'Basic', 'Negotiate', 'NTLM', 'PoP', 'SharedAccessSignature', 'SharedKey'].map(ci).join('|');
 const AUTH_GAP = String.raw`[ \t]+["']?(?!\$\{)`;
 const AUTH_VALUE = '[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*';
@@ -225,7 +226,7 @@ const AUTH_VALUE = '[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*';
 // Canonical Base64 uses 43 characters plus one `=` here, with the low two bits of the final character zero (https://www.rfc-editor.org/rfc/rfc4648#section-3.5).
 // Do not take just the first part of a longer or otherwise differently spelled run.
 const SHARED_KEY_SIGNATURE = String.raw`[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![A-Za-z0-9+/=_~%-]|\.+[A-Za-z0-9])`;
-// What else the header says, beside a scheme of SCHEMES and its value, in text that quotes a service (`quotes`). What a caller parses or copies - data, a stream - is read for the drawn value alone:
+// What else the header says, beside a scheme of SCHEMES and its value. Read in a service's words only (`quotes`): in what a caller parses or copies it can be a name (`Authorization: EUWest1ToUSEast2`).
 //   - a mark a service put over a part of it, and the rest: `Bearer <token>q7Rt2...`, `SharedKey <token>:q7Rt2...`, `Basic ***q7Rt2...` (AUTH_MARK);
 //   - a list of parameters, whatever the scheme (https://www.rfc-editor.org/rfc/rfc9110#section-11.4): `Digest username="maker", response="6629fae4..."` - two or more, whole;
 //   - after any other scheme, or none, a drawn value (support/url-query.js drawn): `Contoso q7Rt2LmZ9w`. `Authorization: Pending review` and `Authorization: Read, Write on contoso_item2` are words.
@@ -251,16 +252,37 @@ function drawnEnd(text, from, to) {
   return to;
 }
 
-// The patterns of the header, from `start`: after a scheme of SCHEMES, and after any other. A quoted name takes a drawn value only between quotes: `{"Authorization":12345678901234567890123456789012}` is a number of JSON, and a marker in its
+// The patterns of the header, from `start`: after a scheme of SCHEMES, and with `quotes` after any other. A quoted name takes a drawn value only between quotes: `{"Authorization":12345678901234567890123456789012}` is a number of JSON, and a marker in its
 // place would be none. `quotes`: the text quotes a service; `stream`: it may be serialised JSON.
 function headerPattern(start, quotes, stream) {
   const name = ci('Authorization');
   const signature = quotes ? `(?:${SHARED_KEY_SIGNATURE}|${SHORT_SIGNATURE})` : SHARED_KEY_SIGNATURE;
   const known = String.raw`${name}["']?[ \t]*[:=][ \t]*["']?(?:${ci('SharedKey')}${AUTH_GAP}(?<sharedKey>${AUTH_VALUE}:${signature})|(?:${SCHEMES})${AUTH_GAP}${quotes ? AUTH_PROSE : ''}(?<auth>${quotes ? AUTH_MARK + '?' : ''}${AUTH_VALUE}))`;
-  const params = quotes ? `|${AUTH_WORD}(?<params>${AUTH_PARAMS(stream)})` : '';
-  const other = String.raw`${AUTH_HEADER}(?:[ \t]*[:=][ \t]*["']?|["'][ \t]*[:=][ \t]*["'])(?:${ci('SharedKey')}(?:${ci('Lite')})?${AUTH_GAP}(?<lite>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})${params}|(?:${AUTH_WORD})?["']?(?<drawn>${quotes ? AUTH_MARK + '?' : ''}${AUTH_DRAWN}))`;
+  if (!quotes) return [start + known];
+  const other = String.raw`${AUTH_HEADER}(?:[ \t]*[:=][ \t]*["']?|["'][ \t]*[:=][ \t]*["'])(?:${ci('SharedKey')}(?:${ci('Lite')})?${AUTH_GAP}(?<lite>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|${AUTH_WORD}(?<params>${AUTH_PARAMS(stream)})|(?:${AUTH_WORD})?["']?(?<drawn>${AUTH_MARK}?${AUTH_DRAWN}))`;
   return [start + known, start + other];
 }
 
+// ---- A key we print for a maker to copy ----
+// The argument of each `--authorize` in a text, as contract/cli-failure.js authorizeFlag spells it: `--authorize "adopt:rule:contoso_item/Authorization: Kerberos User"`, `'...'` or bare. It is made of a name
+// the maker gave, and one character changed makes it another key, so no rule that reads a header or a name reads it (token-shapes.js shapeSpans).
+const AUTHORIZE = /--authorize(?:[ \t]+|=)/g;
+const KEY_REACH = 2048;
+function printedKeys(text) {
+  const keys = [];
+  if (!text.includes('--authorize')) return keys;
+  AUTHORIZE.lastIndex = 0;
+  for (let match = AUTHORIZE.exec(text); match !== null; match = AUTHORIZE.exec(text)) {
+    const quote = quoteAt(text, AUTHORIZE.lastIndex);
+    const from = quote === null ? AUTHORIZE.lastIndex : quote[0];
+    const to = quote === null ? from + text.slice(from, from + KEY_REACH).search(/[\s"'\x60\\<>]|$/) : quotedEnd(text, quote, KEY_REACH);
+    if (to <= from) continue;
+    keys.push([from, to]);
+    AUTHORIZE.lastIndex = to;
+  }
+  return keys;
+}
+
 module.exports = {
+  printedKeys,
   ci, AUTH_VALUE, headerPattern, drawnEnd, SCHEMES, SHARED_KEY_SIGNATURE, AUTH_HEADER, AUTH_MARK, AUTH_WORD, AUTH_DRAWN, MIN_TOKEN_LENGTH, spellingsOf, isSpace, DUAL, WIDTH, PRIMARY, LITERAL_FROM, register, readEscape, unfinishedEscape, readOver };

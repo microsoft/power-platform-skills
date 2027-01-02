@@ -152,9 +152,9 @@ function assertStorageResponse(note, expectedNote) {
   })}\n`);
 }
 
-test('raw request output masks a SharedKeyLite value and keeps an existing marker beside data members', () => {
+test('raw request output preserves SharedKey lookalikes and existing markers beside data members', () => {
   const note = `(Authorization: SharedKeyLite samplestore:${STORAGE_SIGNATURE}) and Authorization: SharedKey <token>`;
-  assertStorageResponse(note, '(Authorization: SharedKeyLite <token>) and Authorization: SharedKey <token>');
+  assertStorageResponse(note, note);
 });
 
 test('raw request output masks the complete storage Authorization value beside data members', () => {

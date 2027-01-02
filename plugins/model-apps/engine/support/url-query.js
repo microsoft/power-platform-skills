@@ -597,4 +597,4 @@ function namedValueSpans(text) {
   return spans;
 }
 
-module.exports = { OAUTH_NAMES, PLAIN_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { OAUTH_NAMES, PLAIN_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, quoteAt, quotedEnd, urlWithoutQuery, withoutQueryStrings, requestErrorText };

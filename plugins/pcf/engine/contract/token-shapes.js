@@ -2,8 +2,8 @@
 // A token known only by its SHAPE, and (re-exported from engine/support/url-query.js) the query string of a URL in the text of an error. Pure: no Buffer and no
 // Node built-in, so it runs wherever the rest of engine/contract runs. Read by the output rule (output-redaction.js re-exports it) and by the sinks of host/output-redaction.js that print text the tool
 // composes (its streams, its result, the error that ends a process) - never by a sink that writes a maker's artifact (a page's source, a downloaded file).
-const { TOKEN_MARKER } = require('../support/token-scrub.js');
-const { MIN_TOKEN_LENGTH, ci, AUTH_VALUE, headerPattern, drawnEnd, SCHEMES, SHARED_KEY_SIGNATURE, AUTH_HEADER, AUTH_MARK, AUTH_WORD, AUTH_DRAWN } = require('./token-spellings.js');
+const { TOKEN_MARKER, keyShaped } = require('../support/token-scrub.js');
+const { MIN_TOKEN_LENGTH, printedKeys, ci, AUTH_VALUE, headerPattern, drawnEnd, SCHEMES, SHARED_KEY_SIGNATURE, AUTH_HEADER, AUTH_MARK, AUTH_WORD, AUTH_DRAWN } = require('./token-spellings.js');
 // In support, the engine's leaf, so that engine/support/err-msg.js reads an error's text the same way without a require across one tier.
 const { OAUTH_NAMES, PLAIN_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
 
@@ -69,10 +69,12 @@ const longValues = (braced) => [String.raw`${LONG_KEY}\{(?<longBraced>(?![\s<])$
 const FORM_KEYS = 'sig|client_secret|client_assertion|access_token|refresh_token|id_token|password';
 const FORM_VALUE = String.raw`(?!\$\{)[^&#\s"'<>\\\x00-\x1f]+`;
 
+// A JWE (five parts, the second may be empty), then a JWS (three).
+const JWT = String.raw`${START}(?<jwt>eyJ${B64U}{8,}\.(?:${B64U}*\.${B64U}{2,}\.${B64U}{2,}\.${B64U}{2,}|${B64U}{2,}\.${B64U}*))`;
+
 // The rules, with a connection string's value read by `value`, and the JSON member that NAMES a secret read only with `member`.
 const rules = (value, member, quotes = false, stream = false) => [
-  // A JWE (five parts, the second may be empty), then a JWS (three).
-  String.raw`${START}(?<jwt>eyJ${B64U}{8,}\.(?:${B64U}*\.${B64U}{2,}\.${B64U}{2,}\.${B64U}{2,}|${B64U}{2,}\.${B64U}*))`,
+  JWT,
   // The Authorization header, in a header line, a JSON member or a quoted pair. An account with no contiguous signature still takes the usual value rule.
   ...headerPattern(START, quotes, stream),
   // `Bearer` in prose.
@@ -147,20 +149,6 @@ function betweenStrings(value, text, end) {
   if (!BEGINS_AS_CODE.test(value) || !(ENDS_AS_CODE.test(value) || (value[0] === '.' && value.endsWith('.')))) return false;
   return !keyShaped(value);
 }
-// A value with no white space whose inside, less the signs at both ends, is no expression or list (none of their signs, but those of Base64) and is one a generator or a person makes a key or a password of:
-//   - a run of 8 letters and digits or more with an upper-case letter, a lower-case one and a digit (`+Abc123def==`, and the name `+userPwd2x+`);
-//   - or Base64 of 16 characters or more, whole and padded: `+totVLgQs...==`;
-//   - or what no operand is: a `/`, a doubled quote after a letter or a digit, a run that begins with a digit and goes on with letters, a sign between two letters or digits (`+ab/cd=`, `+3kdbWq=`, `,S3cret!x=`); or, after `+`, a single `=` at the end.
-function keyShaped(value) {
-  if (value.length % 4 === 0 && value.length >= 16 && /^[+/][A-Za-z0-9+/]*={1,2}$/.test(value)) return true;
-  // (Counted from the end, not by a pattern: one would look at a long run of signs again from each of them.)
-  let end = value.length;
-  while (end > 1 && '+.,([{:=?&|<>;\\'.includes(value[end - 1])) end -= 1;
-  const inside = value.slice(1, end);
-  if (/[\s.,;:?&|<>()[\]{}]/.test(inside) || /\s/.test(value) || !/[A-Za-z0-9]/.test(inside)) return false;
-  if (/\/|[A-Za-z0-9][!@#~$%^*][A-Za-z0-9]|[A-Za-z0-9](\\+(?:["']|u002[27]))\1/.test(inside) || (value[0] === '+' && /[^=!<>]=$/.test(value))) return true;
-  return inside.split(/[^A-Za-z0-9]+/).some((run) => /^[0-9]+[A-Za-z]/.test(run) || (run.length >= 8 && /[A-Z]/.test(run) && /[a-z]/.test(run) && /[0-9]/.test(run)));
-}
 const A_QUOTE = `(?:["']|${ESCAPED_QUOTE})`;
 const ANY_QUOTE = `${A_QUOTE}?`;
 const AUTH_END = String.raw`(?:[\s\\"'\x60,;)}\]]|$)`;
@@ -176,7 +164,7 @@ const escapedRules = (stream, member, quotes = false) => {
   const of = (source) => new RegExp(source, 'gd');
   return {
     // The Authorization header. No word stands after the credential in its string - `\"Basic auth is required\"` is a sentence - and it is no plain word itself (`\"Bearer token\"`).
-    header: of(String.raw`${START}${ci('Authorization')}${ANY_QUOTE}[ \t]*[:=][ \t]*${ANY_QUOTE}(?:${ci('SharedKey')}[ \t]+${ANY_QUOTE}(?<sharedKeyEsc>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})[ \t]+${ANY_QUOTE}(?!\$\{|(?:[A-Z]?[a-z]+|[A-Z]+)(?:[_-](?:[A-Z]?[a-z]+|[A-Z]+))*(?:${AUTH_END}|[^\sA-Za-z0-9._~+/%&=\\"'\x60-]+${AUTH_END}))(?<authEsc>${AUTH_VALUE})(?![A-Za-z0-9._~+/%&=-]|[ \t]+[^\s\\"'\x60,;)}\]]))|${START}${AUTH_HEADER}(?:[ \t]*[:=][ \t]*${ANY_QUOTE}|${A_QUOTE}[ \t]*[:=][ \t]*${A_QUOTE})(?:${AUTH_WORD})?${ANY_QUOTE}(?<drawnEsc>${quotes ? AUTH_MARK + '?' : ''}${AUTH_DRAWN})`),
+    header: of(String.raw`${START}${ci('Authorization')}${ANY_QUOTE}[ \t]*[:=][ \t]*${ANY_QUOTE}(?:${ci('SharedKey')}[ \t]+${ANY_QUOTE}(?<sharedKeyEsc>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})[ \t]+${ANY_QUOTE}(?!\$\{|(?:[A-Z]?[a-z]+|[A-Z]+)(?:[_-](?:[A-Z]?[a-z]+|[A-Z]+))*(?:${AUTH_END}|[^\sA-Za-z0-9._~+/%&=\\"'\x60-]+${AUTH_END}))(?<authEsc>${AUTH_VALUE})(?![A-Za-z0-9._~+/%&=-]|[ \t]+[^\s\\"'\x60,;)}\]]))` + (quotes ? String.raw`|${START}${AUTH_HEADER}(?:[ \t]*[:=][ \t]*${ANY_QUOTE}|${A_QUOTE}[ \t]*[:=][ \t]*${A_QUOTE})(?:${AUTH_WORD})?${ANY_QUOTE}(?<drawnEsc>${AUTH_MARK}?${AUTH_DRAWN})` : '')),
     fields: [ESCAPED_CS, (n) => ESCAPED_CS(n, 'escaped'), (n) => ESCAPED_CS(n, 'doubled'), ...(stream ? [inString] : [])].map((value) => of(field(value))),
     // A JSON member that names a secret: the name's quotes are the value's.
     member: member ? of(String.raw`(?<!\\)(?=(?<name>\\{1,1023}(?:"|u0022)))\k<name>(?:${FORM_KEYS})\k<name>[ \t]*:[ \t]*(?=\k<name>)${escapedValue('j', '"|u0022')}`) : null,
@@ -227,17 +215,17 @@ const OPAQUE_ONLY = new RegExp(`^(?:${OPAQUE})$`);
 //   log     a write to stderr, where nothing is printed but such words and the tool's own: `stream`, and the same named values (one ends at a quote or a backslash, so JSON stays JSON).
 const IN_STREAM = String.raw`[^}"\\\x00-\x1f]`;
 const FORMS = {
-  text: [rules(CS_VALUE, true, true), ...longValues(BRACED)],
+  text: [rules(CS_VALUE, true), ...longValues(BRACED)],
   data: [rules(CS_VALUE, false), ...longValues(BRACED)],
   stream: [rules(CS_STREAM_VALUE, false), ...longValues(IN_STREAM)],
-  // `data` and `stream` for a service's words: the whole header rule.
-  told: [rules(CS_VALUE, false, true), ...longValues(BRACED)],
-  stderr: [rules(CS_STREAM_VALUE, false, true, true), ...longValues(IN_STREAM)],
+  // Another program's words, with the names and the whole header rule. `named` is pcf's (lib/pcf-report.js): `data`, whose own rule says which other members it reads.
+  words: [rules(CS_VALUE, true, true), ...longValues(BRACED)],
+  named: [rules(CS_VALUE, false, true), ...longValues(BRACED)],
+  log: [rules(CS_STREAM_VALUE, false, true, true), ...longValues(IN_STREAM)],
 };
-const ESCAPED = { text: escapedRules(false, true, true), data: escapedRules(false, false), stream: escapedRules(true, false), told: escapedRules(false, false, true), stderr: escapedRules(true, false, true) };
+const QUOTES = new Set(['words', 'named', 'log']);
+const ESCAPED = Object.fromEntries(Object.keys(FORMS).map((form) => [form, escapedRules(form === 'stream' || form === 'log', form === 'text' || form === 'words', QUOTES.has(form))]));
 for (const form of Object.keys(FORMS)) FORMS[form] = FORMS[form].map((source) => new RegExp(source, 'gd'));
-// The form each of these reads first, before the names: what that one masks stays as it always was. `named` is pcf's (lib/pcf-report.js), whose own rule says which other members it reads.
-const NAMED_FORMS = { words: 'text', named: 'told', log: 'stderr' };
 
 // The words a `data` or `stream` rule cannot match without, one per rule, spelled from the same lists and in the same case as the rules above (no `i` flag:
 // `eyj`, `SIG=` and `bEaReR` match no rule, so they are no word here either): a JWT's `eyJ`; the header's name, in any ASCII case; `Bearer` in prose, in its three
@@ -320,13 +308,22 @@ const isSpace = (unit) => unit === 0x20 || unit === 0x09;
  * @returns {Array<[number, number]>}
  */
 function shapeSpans(text, form = 'text', from = 0) {
-  let spans = [];
-  if (typeof text !== 'string' || text === '') return spans;
+  if (typeof text !== 'string' || text === '') return [];
   if (from > 0) return merged([...shapeSpans(text, form), ...shapeSpans(text.slice(from), form).map(([begin, end]) => [begin + from, end + from])]);
+  const keys = form === 'data' || form === 'stream' ? [] : printedKeys(text);
+  if (keys.length === 0) return readSpans(text, form);
+  // A key to copy is read for the formats of an issuer alone, and the text around it as if the key were not there.
+  const around = keys.map(([begin, end], i) => text.slice(i === 0 ? 0 : keys[i - 1][1], begin) + ' '.repeat(end - begin)).join('') + text.slice(keys[keys.length - 1][1]);
+  return merged([...readSpans(around, form), ...keys.flatMap(([begin, end]) => formatSpans(text.slice(begin, end)).map((span) => span.map((at) => at + begin)))]);
+}
+const JWT_ALONE = new RegExp(JWT, 'gd');
+const formatSpans = (text) => [...grammarSpans(text, JWT_ALONE), ...issuedIn(text, '').flatMap((shapes) => issuedSpans(text, shapes))];
+function readSpans(text, form) {
+  let spans = [];
   // A value taken out can complete a shape around it (`Pwd={x Password="a}";S=1};T=2`), so the text is read again with `<...>` of the same length where each value stood,
   // until nothing more is found: a text read twice is changed once. (A text made to need more than MOST_READINGS is left as it then is.)
-  const byName = Object.hasOwn(NAMED_FORMS, form);
-  const read = byName ? NAMED_FORMS[form] : Object.hasOwn(FORMS, form) ? form : 'text';
+  const byName = QUOTES.has(form);
+  const read = Object.hasOwn(FORMS, form) ? form : 'text';
   const shapesOf = FORMS[read];
   let left = text;
   for (let i = 0; i < MOST_READINGS; i += 1) {
