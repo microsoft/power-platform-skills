@@ -23,7 +23,7 @@ const TABLE_NOT_KNOWN = /^The entity with EntityId = '([0-9a-f]{8}(?:-[0-9a-f]{4
 const LOOKUP_NOT_KNOWN = /^Error identified in Payload provided by the user for Entity :'([^']+)',[^']*InnerException : Microsoft\.OData\.ODataException: An undeclared property '([^']+)' which only has property annotations in the payload but no property value was found in the payload\./;
 
 // `window`: what the waits for one table have used. The answers of all of its relationships, or of all the parts of its rows, share its time and its count of resends.
-const notCaughtUp = (what, { budget, lag }, code) => `Dataverse has not caught up with ${what}, which this build made a moment ago: it refused ${budget.refused} request(s) in ${Math.round((lag.now() - budget.since) / 1000)} seconds (HTTP 400 ${code}), and nothing of them was written`;
+const notCaughtUp = (what, { budget, lag }, code, left = 'and nothing of them was written') => `Dataverse has not caught up with ${what}, which this build made a moment ago: it refused ${budget.refused} request(s) in ${Math.round((lag.now() - budget.since) / 1000)} seconds (HTTP 400 ${code}), ${left}`;
 const newBudget = () => ({ spentMs: 0, probes: 0, warned: false });
 
 const budgetOf = (budgets, name) => (budgets.has(name) ? budgets : budgets.set(name, newBudget())).get(name);
@@ -141,9 +141,11 @@ const SEALED = new Set(['create-local-draft-changed', 'dashboard-create-receipt-
 
 // What a refused write names that this invocation made: `{ table, what }`, or null. The table must be one the request itself is about: its name stands in it as a value - a type, a target, a fetch's
 // entity (`"returnedtypecode":"contoso_task"`, `<entity name=\"contoso_task\">`, `Keys` of LogicalName='contoso_task') - or its MetadataId does. A name inside a label is no such value.
-function newlyMade({ code, message }, [url, body], createdTables) {
+// A publish (no `args`) ships whatever is saved on its table, other tables' columns in a fetch included, so there it is enough that this invocation made what is named.
+function newlyMade({ code, message }, args, createdTables) {
+  const [url, body] = args || ['', null];
   const text = `${decodeURIComponent(url)} ${JSON.stringify(body)}`.toLowerCase();
-  const about = (name) => new RegExp(`(?:["'>]|crm\\.)${name}(?:["'<]|\\\\")`).test(text) || text.includes(taken(invocationClaims(createdTables), `table:${name}`) || '\n');
+  const about = (name) => !args || new RegExp(`(?:["'>]|crm\\.)${name}(?:["'<]|\\\\")`).test(text) || text.includes(taken(invocationClaims(createdTables), `table:${name}`) || '\n');
   const table = (name, what = `table ${name}`) => (createdTables.has(name) && about(name) ? { table: name, what } : null);
   if (code === '0x80041102') {
     const id = TABLE_NOT_KNOWN.exec(message)?.[1].toLowerCase();
@@ -185,6 +187,37 @@ async function writeLater(answer, verb, args, send, { createdTables, refusedEdit
   return outcome;
 }
 
+// What Dataverse answered to a publish it refused, `{ status, body }`, or null: to the SDK's (`{ publish: { kind: 'failed', error } }`, the answer's body kept as the error's cause), or to one of tables by
+// name (managed/table-publish.js publishTablesXml: `{ ok: false }`, the answer under PUBLISH_RESPONSE).
+function publishRefusal(outcome) {
+  if (outcome && outcome.publish && outcome.publish.kind === 'failed') return { status: Object(outcome.publish.error).statusCode, body: Object(outcome.publish.error).cause };
+  return (outcome && outcome.ok === false && outcome[require('../../transport/governed-answer.js').PUBLISH_RESPONSE]) || null;
+}
+// What such a refusal names that this invocation made, `{ table, what, code, body }`, or null.
+function publishNotKnownYet(outcome, createdTables) {
+  const { status, body } = publishRefusal(outcome) || {}, error = Object(body).error;
+  if (status !== 400 || !error || typeof error.code !== 'string' || typeof error.message !== 'string') return null;
+  const code = error.code.toLowerCase(), made = newlyMade({ code, message: error.message }, null, createdTables);
+  return made && { ...made, code, body };
+}
+/**
+ * A publish refused with `first` because Dataverse does not know a column or a table yet that this invocation made: sent again (`send`, which answers as the first one was answered, and throws the build's own stop for
+ * one whose answer leaves it open) after a wait, within a budget of the table's publishes, as large as the one of its writes above and apart from it: a publish takes seconds itself, and a save that follows it would find nothing left. Measured live: the same publish is taken 0.3 to 5.4 seconds later. Any other refusal is answered as it came.
+ */
+async function publishLater(first, send, { createdTables, warn, rules, takeLag }) {
+  let lag = null;
+  const refused = (outcome) => {
+    const made = publishNotKnownYet(outcome, createdTables);
+    return made && { ...made, window: { lag: lag ||= takeLag(), budget: budgetOf(waitsFor(createdTables), `publish of ${made.table}`) } };
+  };
+  const { outcome, late } = await whileNotKnown({
+    first, send, refused, rules,
+    say: ({ what }) => { if (typeof warn === 'function') warn(`Dataverse does not know ${what} yet, which this build made a moment ago \u2014 waiting, then publishing again`); },
+  });
+  if (late && Object.isExtensible(late.body)) Object.defineProperty(late.body, NOT_READY, { value: `${notCaughtUp(late.what, late.window, late.code, 'so the changes are saved and not published')}.`, configurable: true });
+  return outcome;
+}
+
 const COPIES = { savedqueries: [['view', 'views']], savedqueryvisualizations: [['chart', 'charts']], systemforms: [['form', 'forms'], ['dashboard', 'dashboards']] };
 // The edits so refused, `{ type, id, text, read }`, stay in the workspace's copies. What was saved before them is published as the build stops, which moves the rows, and the next run would then stop at an
 // edit nobody sent. Each is the spec's, which every run makes again, so the copy is read anew - only while it still is the
@@ -196,4 +229,4 @@ async function dropRefusedEdits(sdk, edits) {
   }
 }
 
-module.exports = { createRelationshipLater, rowsLater, writeLater, dropRefusedEdits };
+module.exports = { createRelationshipLater, rowsLater, writeLater, publishNotKnownYet, publishLater, dropRefusedEdits };

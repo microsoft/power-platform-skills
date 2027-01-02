@@ -590,7 +590,7 @@ module.exports = {
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for host/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
-  serviceCodeOf,
+  serviceCodeOf, missingAttributeOf,
   // The readers of an SDK ConnectionError that transport/unanswered-create.js judges a create sent once by.
   isObject, isConnectionError, isTransportBlip, typedCode, answerOf,
   // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (host/sdk-teardown.js).

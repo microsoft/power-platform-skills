@@ -193,14 +193,17 @@ function setupFormRetirement(run) {
   // are routed now, a declared view's or chart's when it commits, and each is paid through the managed coverage protocol at
   // the points below where the build would have published it. With no store file nothing is routed, and every request is the
   // one the build always sent.
+  // `sendLater`: a publish Dataverse refuses because it does not know yet what this build made (steps.js freshTableReadsStep puts it on the attempt's state after this).
+  const sendLater = () => (run.attemptState && run.attemptState.publishLater) || null;
   const managedTables = bindingGroups && managesTables(bindingGroups.store, requestClientOf(provision))
-    ? managedContract.createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: requestClientOf(provision), halt: managedStop, settle: opts.publicationSettle }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
+    ? managedContract.createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: requestClientOf(provision), halt: managedStop, settle: opts.publicationSettle, sendLater }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
     : null;
   run.managedTables = managedTables;
   // Every table publication of the build below goes through this (createTablePublication), so the commandStates observer hears of each.
   // `createdTables`, read when a publish stops the build owed (publication.js owedPublishHalt): the invocation's set, which the data model steps put on
   // the attempt's state after this (steps.js freshTableReadsStep).
-  const tablePublication = createTablePublication({ observer: owed.commandStateObserver, provision, runner, concurrency, managedTables, warn: opts.warn, createdTables: () => (run.attemptState && run.attemptState.createdTables) || opts.createdTables });
+  const refusals = run.refusals = { tables: null }; // the tables a run without the publish phase was refused (publication.js `one`)
+  const tablePublication = createTablePublication({ refusals, sendLater, observer: owed.commandStateObserver, provision, runner, concurrency, managedTables, warn: opts.warn, createdTables: () => (run.attemptState && run.attemptState.createdTables) || opts.createdTables });
   run.tablePublication = tablePublication;
 }
 

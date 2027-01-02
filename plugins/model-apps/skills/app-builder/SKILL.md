@@ -1314,10 +1314,14 @@ child view id. Each step emits `[n/total]`.
   placing quick-views each publish that one artifact, and with or without it, re-syncing an existing
   app's sitemap and finalizing the sitemap after generative pages publish the app, and repairing a
   lookup column still labelled with an old default publishes its table (an unpublished edit
-  to a live artifact is invisible). A fresh build without `--publish` still leaves new
-  tables/columns/relationships staged-but-unpublished in the solution, except on a table a declared form
-  (`reconcile: "declared"`) is published on: that table publish puts live every saved change on the table,
-  its new columns included (a declared dashboard is likewise published after its write).
+  to a live artifact is invisible). **A build without `--publish` is not a draft**, the first one included: it
+  publishes the app, with the forms, views and charts the app holds, and each table on which it fills the default
+  views, reconciles or wires up a form or view, or writes a declared form (`reconcile: "declared"`), and a declared
+  dashboard after its write. A table's publish puts live every saved change on it, its new columns included. What is
+  saved after its table's last publish, or on a table no such step touches, stays saved but not published. Never tell the maker that leaving the flag out keeps
+  the change from users. With or without the flag, a table whose publish is refused stops the build before the app
+  is published (the app's publish would leave new form labels at their old text for good): once the cause is
+  cleared, run the same command again.
 - **Idempotent — but not full desired-state convergence.** Existing
   solution/tables/columns/relationships/views/charts/forms/commands/dashboards are detected and
   **reused**, so re-runs and existing-table envs work without collisions. **The caveat for EDITS:** a

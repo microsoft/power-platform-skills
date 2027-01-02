@@ -13,7 +13,7 @@ const { unansweredCreateOf } = require('../transport/unanswered-create.js');
 const { BuildHalt } = require('../transport/halt.js');
 const pushFacts = require('../support/push-facts.js');
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
-const { outcomeUnknown } = require('../transport/write-outcome.js');
+const { outcomeUnknown, notReadyOf } = require('../transport/write-outcome.js');
 const { requirePorts } = require('../support/required-ports.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
 
@@ -204,7 +204,8 @@ function requireSuccessfulPush(result, what, warn, { ownCreate = false } = {}) {
 // attempted the publish, and an app CREATE publishes inside the SDK, so telling either to pass a
 // flag they effectively already used sends the operator in a circle. What is true for all three is
 // that the save survived and the publish did not, so a re-run once the cause clears is the fix.
-function reportPartialPush(result, what, warn, ownCreate = false) {
+// `sentLater`: the build keeps a refused publish and sends it again itself (build/writer/refused-tables.js), so the line does not say that the change is lost.
+function reportPartialPush(result, what, warn, ownCreate = false, sentLater = false) {
   if (!result || typeof warn !== 'function') return result;
   const label = what || result.type || 'artifact';
   const st = result.publish;
@@ -220,7 +221,9 @@ function reportPartialPush(result, what, warn, ownCreate = false) {
       : `${label} was already created by an earlier attempt whose answer was lost, and the row is exactly what this build would have written, so it was adopted \u2014 nothing was written again`);
   }
   if (st && st.kind === 'failed') {
-    warn(`publish ${label} FAILED: ${(st.error && st.error.message) || 'unknown error'} \u2014 the change is SAVED ${publishedCopy(st.error, require('./publish-answer.js').notedNotApplied(st))}; the build is idempotent, so re-run it once the cause is cleared`);
+    const why = notReadyOf(st.error) || (st.error && st.error.message) || 'unknown error', copy = `the change is SAVED ${publishedCopy(st.error, require('./publish-answer.js').notedNotApplied(st))}`;
+    warn(sentLater ? `publish ${label} was refused: ${why} \u2014 ${copy} for now; this build publishes it again before it ends, and says so if that is refused too`
+      : `publish ${label} FAILED: ${why} \u2014 ${copy}; the build is idempotent, so re-run it once the cause is cleared`);
   } else if (st && st.kind === 'unverifiable') {
     warn(`publish ${label} could not be CONFIRMED (${st.reason}) \u2014 the publish call succeeded but the published projection was not read back, so treat "live" as unproven`);
   }

@@ -36,6 +36,7 @@ const { takePorts } = require('../support/required-ports.js');
 const { classifyPersisted } = require('./binding-facts.js');
 const { publishTablesXml } = require('./table-publish.js');
 const { withPublishAnswer } = require('../transport/retry-policy.js');
+const PUBLISH_RESPONSE = Symbol.for('power-platform-skills.model-apps.publish-response'); // transport/governed-answer.js
 
 const lc = (s) => String(s == null ? '' : s).toLowerCase();
 
@@ -47,9 +48,10 @@ const lc = (s) => String(s == null ? '' : s).toLowerCase();
  *   client   the Dataverse client the layers are read and the publish is sent with (`get(path)` / `post(path, body)`
  *            answering { status, body });
  *   halt     the build's halt factory, for a publish the protocol refused;
+ *   sendLater  optional, answers the build's wait for what Dataverse does not know yet of what this build made (build/writer/steps.js publishLater), or null;
  *   settle   optional, the pacing of the read-back after each publish (publishManagedScope `settle`); only a test sets it.
  */
-function createManagedTablePublisher({ publishManagedScope }, { store, barrier, client, halt, settle } = {}, wiring = undefined) {
+function createManagedTablePublisher({ publishManagedScope }, { store, barrier, client, halt, settle, sendLater } = {}, wiring = undefined) {
   if (!store || !barrier || typeof barrier.route !== 'function' || !client || typeof halt !== 'function') {
     throw new TypeError('createManagedTablePublisher needs the store, the barrier, a client and the halt factory');
   }
@@ -107,7 +109,7 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
         let out;
         let handed = false;
         try {
-          if (visited && visited.has(table)) out = visited.get(table)(); else out = await scoped((publication) => publishManagedScope({
+          const send = (early) => scoped((publication) => publishManagedScope({
             store, barrier, client, path, settle, publication,
             scope: { type: 'table', table },
             groups: owedOn(table),
@@ -120,9 +122,10 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
               const words = typeof sayRefusal === 'function';
               // The answer's status and code ride on the error, unprinted, so the stop can say a customization lock refused it (host/retry-policy.js lockRefusalText).
               const r = await publishTablesXml(client, [table], { facts: true });
-              if (!r.ok) throw withPublishAnswer(Object.assign(new Error((words ? sayRefusal(r) : r.reason) || `the publish of table ${table} was refused`), { code: 'publish-failed' }), r.facts);
+              if (!r.ok) throw early(r, withPublishAnswer(Object.assign(new Error((words ? sayRefusal(r) : r.reason) || `the publish of table ${table} was refused`), { code: 'publish-failed' }), r.facts));
             }),
           }), () => { handed = true; });
+          if (visited && visited.has(table)) out = visited.get(table)(); else { const late = lateOf(); try { out = await send(late.early); } catch (stop) { out = await waitedOut(late.of(stop), send); } }
         } catch (err) {
           const stop = halt(phase, label, (err && err.code) || 'managed-not-settled', { cause: err, findings: [{ key: table, code: (err && err.code) || 'managed-not-settled', message: String((err && err.message) || err) }] });
           if (typeof onHalt === 'function') {
@@ -137,6 +140,30 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
     });
     chain = run.catch(() => undefined);
     return run;
+  }
+
+  // One publish refused because Dataverse does not know a column or a table yet that this build made a moment ago. That answer is a refusal of the request as it stands, so the dispatch is recorded as not started, which leaves
+  // the debt owed, and after the wait the WHOLE protocol runs again under a new token: the coverage, the reads, the drift check. Without this one such answer fenced the table, in every later run too, until the
+  // maker accepted a risk. `early(outcome, error)` marks the error of such an answer; `of(stop)`: the answer behind a stop, or the stop thrown on, which stays what it was. Nothing here runs for a publish that is accepted.
+  function lateOf() {
+    let marked = null;
+    return {
+      early(outcome, error) {
+        const later = outcome.answered && outcome.answered.status === 400 && sendLater ? sendLater() : null;
+        if (!later || !later.names(outcome)) return error;
+        marked = { later, outcome, error: Object.assign(error, { definiteNoStart: true, cause: outcome[PUBLISH_RESPONSE].body }) };
+        return error;
+      },
+      of(stop) {
+        if (!marked || Object(stop).cause !== marked.error) throw stop; // the record of it failed, or something else did
+        return Object.assign(marked.outcome, { stop, later: marked.later });
+      },
+    };
+  }
+  async function waitedOut(first, send) {
+    const end = await first.later.again(first, async () => { const late = lateOf(); try { return { out: await send(late.early) }; } catch (stop) { return late.of(stop); } });
+    if (end.stop) throw end.stop;
+    return end.out;
   }
 
   // On the engine route (`wiring` given, sdk-build.js) a routed table's publish is the lease's: each table's publish opens one
