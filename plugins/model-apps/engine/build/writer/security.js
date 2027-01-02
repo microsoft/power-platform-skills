@@ -84,6 +84,11 @@ async function ensureAppNotAvailableToRole(sdk, appId, roleId) {
   }
 }
 
+// Whether a persona's role is in a business unit below the root one. Asked only of a persona that names a unit.
+async function personaIsBelow(provision, persona) {
+  return Boolean(persona.businessUnitId) && await isUnitBelow((e, o) => familiesOf(provision).records.queryRecords(e, o), persona.businessUnitId);
+}
+
 // Resolve the EXISTING role a `roleGrants[]` entry extends. AB#6686429.
 //
 // Fail-closed on every ambiguity, because the write is a privilege grant: granting on the wrong role is
@@ -225,10 +230,9 @@ async function securitySteps(callInputs, attemptState, boundary) {
         if (sol && sol.uniqueName) {
           // A role of a business unit below the root one cannot be in a solution (role-lookup.js isUnitBelow): it stays out, and that is said. Only a persona that names a unit is asked about, and a new role
           // only once its add was refused, so a role of the root unit asks nothing more.
-          const below = async () => Boolean(persona.businessUnitId) && await isUnitBelow((e, o) => familiesOf(provision).records.queryRecords(e, o), persona.businessUnitId);
-          const outside = rr.reused && persona.businessUnitId && !(await attemptState.solutionMembers.has(rr.roleId, COMPONENT_TYPE.role)) && await below();
+          const outside = rr.reused && persona.businessUnitId && !(await attemptState.solutionMembers.has(rr.roleId, COMPONENT_TYPE.role)) && await personaIsBelow(provision, persona);
           const added = outside ? false : await (rr.reused ? ensureInSolution(rr.roleId, COMPONENT_TYPE.role) : provision.addSolutionComponent({ componentId: rr.roleId, componentType: COMPONENT_TYPE.role, solutionUniqueName: sol.uniqueName }))
-            .then(() => true, async (error) => { if (await below()) return false; throw error; });
+            .then(() => true, async (error) => { if (await personaIsBelow(provision, persona)) return false; throw error; });
           if (!added && typeof callInputs.opts.warn === 'function') callInputs.opts.warn(notInSolutionLine(roleName, persona.businessUnitId, sol.uniqueName));
         }
         // Reconcile app availability to match `appAccess`: associate so the app appears for the persona
