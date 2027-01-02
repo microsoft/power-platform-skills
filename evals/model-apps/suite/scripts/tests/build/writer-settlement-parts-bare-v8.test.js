@@ -102,7 +102,7 @@ function fixture(events, c) {
     solutionMembers: null,
     readFresh: (table, fn) => fn(),
     retryFreshRead: async () => false,
-    saveConflicts: { refuseDeclaredForm() {}, endForm: () => null, areDone() {} }, // no save met a change (run-save-conflicts.js)
+    saveConflicts: { refuseDeclaredForm() {}, endForm: () => null, areDone() {}, dashboardStops() {}, dashboardSettled() {} }, // no save met a change (run-save-conflicts.js)
     holdRemovedWorkflowAttempts: told(events, 'attempt.holdRemovedWorkflowAttempts', { heldName: () => undefined, heldRow: () => undefined }),
     managedStop: (phase, label, code, { cause } = {}) => Object.assign(new Error(`${label}: ${code}: ${cause && cause.message}`), { code, phase }),
     declaredWorkflowStop: (family, id) => (phase, label, code, { cause } = {}) => Object.assign(new Error(`${family} ${id}: ${code}: ${cause && cause.message}`), { code, phase }),

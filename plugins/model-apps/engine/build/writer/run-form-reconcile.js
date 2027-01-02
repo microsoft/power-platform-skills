@@ -78,6 +78,7 @@ function setupFormReconcile(run) {
 
   const reconcileForm = async (formId, def, specForm) => {
     const conflict = run.saveConflicts.form(formId, def, specForm);
+    run.awaitSave(formId);
     const { draft, edits } = await leftUnconfirmed('form', formId, def);
     // A description a build wrote into the copy and was stopped before it sent. It is taken back, so that the fetch brings the environment's and the
     // rule below judges that one, by the spec as it is now; left in, it would be taken for the environment's and ride the next push.
@@ -238,14 +239,12 @@ function setupFormReconcile(run) {
       });
       for (const o of orphans.slice().reverse()) {
         await provision.removeElement('form', formId, o.pointer);
-        if (typeof opts.warn === 'function') {
-          // The naming hint helps only a GENERATED name (`section_<tab>[_<column>]_<index>`), which is
-          // the one that loses its identity on a move; a named copy or a dropped section needs none. The
-          // shape alone is not proof: an author may NAME a section `section_0_0`, and a copy of that
-          // needs no advice to give it a name.
-          const generated = /^section_\d+(?:_\d+)?_\d+$/.test(String(o.name)) && !(def.__namedSectionNames || []).includes(String(o.name).toLowerCase());
-          opts.warn(`form ${def.name}: removed the now-empty section '${o.name}'${o.label ? ` ("${o.label}")` : ''} \u2014 the layout no longer places anything in it.${generated ? ' Give a section an explicit `name` if you intend to move it between tabs or form-columns.' : ''}`);
-        }
+        // The naming hint helps only a GENERATED name (`section_<tab>[_<column>]_<index>`), which is
+        // the one that loses its identity on a move; a named copy or a dropped section needs none. The
+        // shape alone is not proof: an author may NAME a section `section_0_0`, and a copy of that
+        // needs no advice to give it a name.
+        const generated = /^section_\d+(?:_\d+)?_\d+$/.test(String(o.name)) && !(def.__namedSectionNames || []).includes(String(o.name).toLowerCase());
+        run.sayOnceSaved(formId, `form ${def.name}: removed the now-empty section '${o.name}'${o.label ? ` ("${o.label}")` : ''} \u2014 the layout no longer places anything in it.${generated ? ' Give a section an explicit `name` if you intend to move it between tabs or form-columns.' : ''}`);
       }
     }
     // The Notes timeline of an older build, repaired in place - LAST of the passes that change a form's fields and
@@ -277,6 +276,7 @@ function setupFormReconcile(run) {
       try { pushed = await pushReconciled('form', formId, def, () => provision.pushArtifact('form', formId)); } catch (error) { throw await conflict.failed(error); }
       if (descriptionToWrite && pushed?.saved === true) applied = descriptionToWrite;
     }
+    run.sayDone(formId);
     conflict.settled();
     if (def.description || applied) require('../../state/deployed-baseline.js').noteFormDescription(result.created, normalizeFormId(formId), applied);
     await publishReconciled('form', formId, def.entityLogicalName, `form ${def.name}`);
@@ -302,6 +302,13 @@ function setupFormReconcile(run) {
     // The description rides the push below rather than a separate PATCH: the push rewrites `description`
     // from the artifact, so a standalone PATCH would be immediately overwritten by the stale fetched value.
     for (const edit of viewReconcileEdits(current, def)) await provision.updateElement('view', viewId, edit.pointer, edit.value);
+    // Push only when the copy holds an edit the server has not seen - a new column or description above, or
+    // one an earlier interrupted run left in the workspace. The columns this build writes are the fetched ones
+    // verbatim plus any the spec adds, so an ordinary rebuild changes nothing and issues no write here; this is
+    // what the description guard above already promises.
+    const unsynced = await hasUnsyncedEdits(provision, 'view', viewId);
+    if (conflict.waits()) await conflict.check();
+    if (unsynced) try { await pushReconciled('view', viewId, def, () => provision.pushArtifact('view', viewId)); } catch (error) { throw await conflict.failed(error); }
     // An EXISTING view's FetchXML (filters + sort) is not reapplied here - only columns and the
     // description converge. Silence made an authored filter edit look applied when it was not, so
     // the no-op is reported instead. It is a warning rather than a failure because the common way to
@@ -316,13 +323,6 @@ function setupFormReconcile(run) {
     if (authoredQuery && typeof opts.warn === 'function') {
       opts.warn(`view '${def.name}' already exists \u2014 its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.`);
     }
-    // Push only when the copy holds an edit the server has not seen - a new column or description above, or
-    // one an earlier interrupted run left in the workspace. The columns this build writes are the fetched ones
-    // verbatim plus any the spec adds, so an ordinary rebuild changes nothing and issues no write here; this is
-    // what the description guard above already promises.
-    const unsynced = await hasUnsyncedEdits(provision, 'view', viewId);
-    if (conflict.waits()) await conflict.check();
-    if (unsynced) try { await pushReconciled('view', viewId, def, () => provision.pushArtifact('view', viewId)); } catch (error) { throw await conflict.failed(error); }
     conflict.settled();
     await publishReconciled('view', viewId, def.entityLogicalName, `view ${def.name}`);
     await ensureInSolution(viewId, COMPONENT_TYPE.view, def.entityLogicalName);

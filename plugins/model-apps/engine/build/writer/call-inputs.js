@@ -308,7 +308,8 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
   // length is owed.
   const owed = { tables: new Map(), paid: false, lengths: new Map(), barrier: opts.publicationBarrier || defaults.publicationBarrier(), buildLease, debtsSettled: false };
   // heldBack: the tables whose publish waits for a view or a form of theirs (publication.js). passed: the views and forms this attempt checked against a change somebody made; tablesWaiting: the tables one of which still waits to be (run-save-conflicts.js).
-  Object.assign(owed, { heldBack: new Map(), passed: new Set(), tablesWaiting: () => tablesWaitingOf(opts, ports, owed.passed) });
+  // dashboardsWaiting: the same for the tables a declared dashboard shows (run-save-conflicts.js).
+  Object.assign(owed, { heldBack: new Map(), passed: new Set(), dashboardsWaiting: () => [], tablesWaiting: () => [...tablesWaitingOf(opts, ports, owed.passed), ...owed.dashboardsWaiting()] });
   // commandStates (host/command-state-run.js): whether this invocation's table publication covered each table a command row was written on is
   // recorded by one observer for the whole invocation - build-model-app.js hands every attempt the same one; a direct caller's attempt has one made by the composition's maker.
   owed.commandStateObserver = commandStateModeOf(spec, opts).mode === 'apply' ? (opts.commandStateObserver || defaults.commandStateObserver()) : null;

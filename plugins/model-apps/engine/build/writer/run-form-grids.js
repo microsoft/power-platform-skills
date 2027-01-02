@@ -237,7 +237,7 @@ function setupFormGrids(run) {
     const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const existing = findGridSection(form, sg.relationshipName);
     const dest = gridDestination(form, def, sg, ctx);
-    const warn = (message) => { if (typeof opts.warn === 'function') opts.warn(message); };
+    const warn = (message) => run.sayOnceSaved(formId, message);
     const shown = `the sub-grid for '${sg.targetEntity}'`;
     if (!dest) {
       // The tab or section the layout names is not on this form - the spec gate cannot see a deployed form. The
@@ -245,7 +245,7 @@ function setupFormGrids(run) {
       const r = sg.placement.resolved;
       run.reportLayoutSkip(`form ${def.name}: ${shown} was not placed ${r.anchor ? `${r.anchor.side} section '${r.anchor.name}'` : `in tab '${(def.__subgridLayout[r.tabIndex] || {}).name}'`}`
         + ' \u2014 the deployed form has no such section or tab to place it by'
-        + `${existing ? '; it stays where it is' : ', so it was added at the end of the first tab'}. Adjust the layout in the maker.`);
+        + `${existing ? '; it stays where it is' : ', so it was added at the end of the first tab'}. Adjust the layout in the maker.`, formId);
       if (existing) return;
       const sectionsPtr = firstColumnSectionsPointer(form);
       if (sectionsPtr) await provision.addElement('form', formId, sectionsPtr, subgridSectionIntent({ subgridClassId: SUBGRID_CLASS_ID, targetEntity: sg.targetEntity, relationshipName: sg.relationshipName, viewId: sg.viewId, label: sg.label }));

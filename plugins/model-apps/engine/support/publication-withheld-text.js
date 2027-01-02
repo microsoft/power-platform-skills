@@ -17,8 +17,10 @@ const lookAt = (what) => `Look in Power Apps whether ${what} is published.`;
 const LOCK_REFUSED = '(its publish was refused by the customization lock, HTTP 429, and was not sent again)';
 const lockOnly = (labels) => Array.isArray(labels) && labels.length > 0 && labels.every((label) => String(label).endsWith(LOCK_REFUSED));
 
-// How the label of a table ends that is withheld because a view or a form of it, which somebody changed, waits to be settled or asked about (build/writer/halt-debts.js holdWaitingTables).
+// How the label of a table ends that is withheld because a view or a form of it, which somebody changed, or a dashboard that shows it waits to be settled or asked about (build/writer/halt-debts.js
+// holdWaitingTables). A dashboard is no part of the table: a publish by hand puts nothing of it live, so nothing is said against one.
 const WAITS = 'waits to be settled';
+const waitsLabel = ({ type, table, name }) => (type === 'dashboard' ? `the dashboard "${name}", which shows ${table}, ${WAITS}` : `a ${type} of ${table} ${WAITS}`);
 
 /**
  * The line a build reports for one withheld table or dashboard (an entry of `withheld()`). A change the store keeps pending (a table's
@@ -39,7 +41,7 @@ function describeWithheld(entry) {
     return `dashboard ${entry.dashboard} was not published: ${by} did not settle after saving, and a publish of the dashboard would put that saved state live \u2014 its saved changes stay saved and unpublished; repair and rerun`;
   }
   if (!p && waits.length) {
-    return `table ${entry.table} was not published: ${waits.join('; ')} (see the stop), and a publish of the table, by hand too, would also put live what somebody else may have saved there. What was saved on the table stays saved; the build that settles it publishes the table${ended.length ? `. Also refused or of unknown outcome there: ${by}` : ''}`;
+    return `table ${entry.table} was not published: ${waits.join('; ')} (see the stop)${waits.every((label) => label.startsWith('the dashboard ')) ? '' : ', and a publish of the table, by hand too, would also put live what somebody else may have saved there'}. What was saved on the table stays saved; the build that settles it publishes the table${ended.length ? `. Also refused or of unknown outcome there: ${by}` : ''}`;
   }
   const line = `table ${entry.table} was not published: ${by} ended refused or unknown after saving, and a publish of the table would put that saved state live \u2014 its saved changes stay saved and unpublished; repair and rerun`;
   return p ? `${line}; ${p.owners} also still ${p.has}, so finish or recover ${p.that} too` : line;
@@ -88,4 +90,4 @@ function unfinished(pending) {
   return { owners: pending.map((o) => `managed ${o.family} '${o.key}'`).join(', '), has: single ? 'has an unfinished change' : 'have unfinished changes', that: single ? 'that change' : 'those changes' };
 }
 
-module.exports = { WAITS, RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };
+module.exports = { waitsLabel, RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };

@@ -114,6 +114,31 @@ test('a dashboard that cannot be read after a lost edit stays as it is, with no 
   assert.deepEqual(layers(at), [2, 2]);
 });
 
+test('a build that stops at a dashboard does not publish the tables it shows, with and without the publish phase, and the build that settles it does', async () => {
+  const described = (one, text) => ({ ...one, views: one.views.map((view) => ({ ...view, description: text })) });
+  const published = (at, from) => at.org.requests.slice(from).filter((one) => one.path === '/PublishXml' && JSON.stringify(one.body).includes('<entity>das_loan</entity>')).length;
+  for (const publish of [true, false]) {
+    const at = await lost({ then: (here) => describe(here, 'Theirs.') });
+    const next = described(AFTER, 'Ours.');
+    let from = at.org.requests.length;
+    const stop = await at.build(next, { publish });
+    held(stop, []);
+    assert.deepEqual([published(at, from), at.org.unpublished().filter((row) => row.startsWith('savedqueries ')).length], [0, 2], 'the views are saved, and not live');
+    const told = at.warned().filter((line) => line.startsWith('table das_loan '));
+    assert.deepEqual(told, ['table das_loan was not published: the dashboard "Board", which shows das_loan, waits to be settled (see the stop). What was saved on the table stays saved; the build that settles it publishes the table']);
+    // A tile it then asks about is a question too.
+    from = at.org.requests.length;
+    const tile = await at.build(next, { publish, authorizedOverwrite: new Set([keyOf(stop)]) });
+    assert.match(tile && tile.message, /dashboard-tile-match-unpinned/);
+    assert.equal(published(at, from), 0);
+  }
+  const at = await lost({ arrives: false });
+  const next = described(AFTER, 'Ours.');
+  const stop = await at.build(next, { publish: false });
+  assert.equal(await at.build(next, { publish: false, authorizedOverwrite: new Set([keyOf(stop)]) }), null);
+  assert.deepEqual([layers(at), at.org.unpublished()], [[2, 2], []]);
+});
+
 test('a copy somebody edited after the lost edit stays, whatever they edited, and an approval of the copy before is not one of it', async () => {
   const at = await lost();
   const file = path.join(at.folder, 'dashboards', `${board(at).id}.json`);
@@ -122,7 +147,7 @@ test('a copy somebody edited after the lost edit stays, whatever they edited, an
   for (const [edit, line] of [
     [(copy) => { copy.enabledForMobile = !copy.enabledForMobile; }, /[:;] the dashboard: its enabledForMobile: true in the copy, false there/],
     [(copy) => { copy.components[0].position.rowIndex = 7; }, /[:;] the tile "mine": its position\.rowIndex: 7 in the copy, 0 there/],
-    [(copy) => { copy.components[0].bag.c[0].node.c[0].a[0][1] = 'Theirs'; }, /[:;] the tile "mine": its labels\.label 1033\.description: "Theirs" in the copy, "Mine" there/],
+    [(copy) => { copy.components[0].bag.c[0].node.c[0].a[0][1] = 'Theirs'; }, /[:;] the tile "mine": its label in the language 1033: "Theirs" in the copy, "Mine" there/],
     [(copy) => { copy.components[1].name = 'Ours'; }, /[:;] the tile "yours": its caption: "Ours" in the copy, "Yours" there/],
     [(copy) => { copy.more = 'by hand'; }, /[:;] the dashboard: its more: "by hand" in the copy, nothing there/],
   ]) {
@@ -151,7 +176,7 @@ test('a caption somebody changed in another language is listed', async () => {
   assert.ok(await at.build(AFTER));
   const [stop, sent] = await wrote(at, () => at.build(AFTER));
   held(stop, sent);
-  assert.match(stop.message, /[:;] the tile "mine": its labels\.label 1036[^;]*"Les miens"/);
+  assert.match(stop.message, /[:;] the tile "mine": its label in the language 1036: [^;]*"Les miens"/);
 });
 // An earlier publish is still owed when the edit is lost, and somebody drafts a caption in another language: the draft is saved and not published.
 test('a lost edit over an owed publish, and a draft in another language: nothing is published and the debt stays, in the build\'s language and in the other one', async () => {

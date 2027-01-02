@@ -125,7 +125,29 @@ function setupSaveConflicts(run) {
   const forms = new Map();
   const formOf = (id) => forms.get(String(id).toLowerCase());
 
+  // A declared dashboard an earlier build left unfinished, by its key. It may end in a question too, and it comes after the views and forms: what this build saved of them
+  // is not put live before that. Looked for once, in what the store has read already, and only where the spec declares one. One that stops this build for another cause is added as it stops.
+  let boards = null;
+  const waitingBoards = () => {
+    if (boards) return boards;
+    boards = new Map();
+    const store = run.bindingGroups && run.bindingGroups.store;
+    if (!store || !run.has('dashboards') || !(spec.dashboards || []).some((dash) => dash && dash.reconcile === 'declared')) return boards;
+    const unfinished = new Set(store.snapshot().units().filter((unit) => !unit.invalid && unit.family === 'dashboard' && unit.attempt).map((unit) => unit.key));
+    if (!unfinished.size) return boards;
+    const { isDeclaredDashboardOn } = require('./common.js');
+    const { dashboardKey } = require('../../features/dashboards/dashboard-reconcile.js');
+    for (const dash of spec.dashboards) if (isDeclaredDashboardOn(dash) && unfinished.has(dashboardKey(dash))) boards.set(dashboardKey(dash), dash);
+    return boards;
+  };
+  const tablesShown = (dash) => { const { dashboardTileOpts } = require('./dashboards.js'); return [...new Set((dash.tiles || []).map((tile) => dashboardTileOpts(spec, tile, run.result).targetEntity).filter(Boolean))]; };
+  const shownByWaiting = () => [...waitingBoards().values()].flatMap((dash) => tablesShown(dash).map((table) => ({ type: 'dashboard', table, name: dash.name })));
+  if (run.owed) run.owed.dashboardsWaiting = shownByWaiting;
+
   run.saveConflicts = Object.freeze({
+    /** A declared dashboard that stopped this build, or that is settled. */
+    dashboardStops: (key, dash) => { waitingBoards().set(key, dash); },
+    dashboardSettled: (key) => { waitingBoards().delete(key); },
     heard: possible ? heard : null,
     /** The columns this run sent of a form or a view, or null where that is not known for certain. */
     sentOf,
@@ -140,8 +162,8 @@ function setupSaveConflicts(run) {
       return null;
     },
     /** Whether a view or a form of `table` that this build still comes to waits to be settled or asked about. What publishes the table after it then covers it, or the build stops before. */
-    isPending: (table) => (left().length > 0 || any()) && ['view', 'form'].some((type) => !done.has(type) && (opts.phases || [`${type}s`]).includes(`${type}s`)
-      && [...left().filter((one) => one.type === type), ...(any() ? conflicts().waiting(type) : [])].some(({ id, about }) => about.table === table && !passed.has(String(id).toLowerCase()) && comesTo(type, table))),
+    isPending: (table) => ((left().length > 0 || any()) && ['view', 'form'].some((type) => !done.has(type) && (opts.phases || [`${type}s`]).includes(`${type}s`)
+      && [...left().filter((one) => one.type === type), ...(any() ? conflicts().waiting(type) : [])].some(({ id, about }) => about.table === table && !passed.has(String(id).toLowerCase()) && comesTo(type, table)))) || shownByWaiting().some((one) => one.table === table),
     /** The views (the default ones too) or the forms of the spec have all been built: one that still waits is none of them any more. */
     areDone(type) { done.add(type); },
     failedForm: async (id, error) => (formOf(id) ? formOf(id).failed(error) : error),

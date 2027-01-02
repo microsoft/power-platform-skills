@@ -1,6 +1,6 @@
 'use strict';
 // What a stop of a form lists (save-conflict.js): every difference between the states it was decided on, in words. Nothing is decided here. Pure.
-const { differences, has, named } = require('../../support/form-differences.js');
+const { differences, has, named, withoutRepeatedLabels } = require('../../support/form-differences.js');
 const { canonical } = require('./save-conflict-facts.js');
 
 const say = (value) => (value === undefined ? 'nothing' : JSON.stringify(value));
@@ -64,8 +64,20 @@ function withMoves(list) {
 const placeOf = (one) => one.within || 'the form';
 function wayOf({ gone, come, from, to, name }) {
   const way = listOf(gone.place) === listOf(come.place) ? `within ${placeOf(come)}` : placeOf(gone) === placeOf(come) ? `from ${placeOf(gone)} to another ${placeOf(come).replace(/^the /, '')}` : `from ${placeOf(gone)} to ${placeOf(come)}`;
-  const changed = differences(cellOf(from), cellOf(to), name).filter((one) => !/: its (bag\.)?(id|uniqueid)$/i.test(one.what));
-  return { way, changed: changed.length ? ` and changed (${changed.map((one) => `${one.what} ${one.kind === 'value' ? `from ${say(one.from)} to ${say(one.to)}` : one.kind}`).join(', ')})` : '' };
+  const changes = withoutRepeatedLabels(differences(cellOf(from), cellOf(to), name)).filter((one) => !/: its (bag\.)?(id|uniqueid)$/i.test(one.what)).map((one) => ({ ...one, what: one.what.startsWith(`${name}: `) ? one.what.slice(name.length + 2) : one.what }));
+  return { way, changes, changed: changes.length ? ` and changed (${listed(changes)})` : '' };
+}
+const listed = (changes) => changes.map((one) => `${one.what} ${one.kind === 'value' ? `from ${say(one.from)} to ${say(one.to)}` : one.kind}`).join(', ');
+// What a thing that was moved there, and that this build moves again, has after the save: the settings the build writes itself (`again`: from the form there to the copy that is saved), and of those
+// somebody changed as they moved it (`there`: null where it was not moved but put in) each that stays, or does not.
+function settingsAfter(again, there) {
+  const { changes } = wayOf(again);
+  const theirs = there ? there.changes : [];
+  const isWritten = (one) => changes.some((other) => other.place === one.place || inside(other.place, one.place) || inside(one.place, other.place));
+  const [gone, kept] = [theirs.filter(isWritten), theirs.filter((one) => !isWritten(one))];
+  const keeps = kept.length ? ` and keep ${kept.map((one) => `${one.what} ${one.kind === 'value' ? say(one.to) : 'as it is there'}`).join(', ')}` : '';
+  if (lastStep(again.gone.place) === lastStep(again.come.place)) return `${changes.length ? ` and change it (${listed(changes)})` : ''}${keeps}`;
+  return changes.length ? ` and put it in anew, with the settings of the spec${gone.length ? `, so what was changed of it there is not kept (${gone.map((one) => one.what).join(', ')})` : ''}${keeps}` : keeps;
 }
 
 // What the save would make of one thing that was changed there. `touched`: all that differs between the form there and the copy that would be saved; `after`: what that copy differs in from the
@@ -75,8 +87,7 @@ function outcome(one, touched, after) {
   if (touched.some((other) => isMixedUp(place, other.place) || (other.gone && isMixedUp(place, other.gone.place)))) return UNKNOWN;
   const again = touched.find((other) => other.kind === 'moved' && other.gone.place === place && isSameThing(other, one));
   if (again && (kind === 'moved' || kind === 'added')) {
-    const { changed } = wayOf(again);
-    const too = !changed ? '' : lastStep(again.gone.place) === lastStep(again.come.place) ? changed.replace(' and changed (', ' and change it (') : ' and put it in anew, with the settings of the spec';
+    const too = settingsAfter(again, one.gone ? wayOf(one) : null);
     return `${one.gone && listOf(again.come.place) === listOf(one.gone.place) ? 'this build would move it back' : `this build would move it to ${placeOf(again.come)}`}${too}`;
   }
   if (touched.some((other) => other.kind === 'moved' && (other.gone.place === place || inside(place, other.gone.place)))) return UNKNOWN;
@@ -96,16 +107,13 @@ function outcome(one, touched, after) {
   if (kind === 'removed') return 'this build puts it back if the spec has it';
   return LATER.test(what) ? 'this build keeps it so, but for what the spec says of it' : KEPT;
 }
-// A part has its label twice: as its own, and in the XML beside the other languages. The SDK writes the second from the first as it saves, so only the first says what this build makes of it.
-const isSaidBefore = (one, all) => /: its labels\.label \d+\.description$/.test(one.what) && all.some((other) => other.part === one.part && /: its (control\.)?label$/.test(other.what) && other.kind === one.kind && other.from === one.from && other.to === one.to);
-
 /**
  * What the environment has that the earlier save had not read, each with what this build makes of it: [{ line, own, kept }], never empty where the two differ. `own`: the edit that was not
  * confirmed has the same, so it need not be anybody's; `kept`: this build leaves it as it is.
  */
 function changedThere(base, local, server, wanted) {
   const [touched, edited, after] = [[server, wanted], [base, local], [base, wanted]].map((two) => withMoves(differences(...two)));
-  return withMoves(differences(base, server).filter((one, i, all) => !isSaidBefore(one, all))).map((one) => {
+  return withMoves(withoutRepeatedLabels(differences(base, server))).map((one) => {
     const { what, kind, from, to } = one;
     const { way, changed } = one.gone ? wayOf(one) : {};
     const now = { value: `changed there from ${say(from)} to ${say(to)}`, added: 'added there', removed: 'taken out there', moved: `moved there ${way}${changed}`, order: `changed there from ${[from].flat().join(', ')} to ${[to].flat().join(', ')}` }[kind];

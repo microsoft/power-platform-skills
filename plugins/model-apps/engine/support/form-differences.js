@@ -55,6 +55,10 @@ function namesOf(from, to) {
   return lists.every((list) => list.every((one) => one.key) && new Set(list.map((one) => one.key)).size === list.length) ? lists : null;
 }
 
+// The label of a part as a maker knows it, whose place in the copy is `control.label`, or `labels.label 1036.description` for the one it has in a language.
+const LABEL_IN = /^labels\.label (\d+)\.description$/;
+const memberWords = (members) => { const at = members.join('.'); return at === 'control.label' ? 'label' : at.replace(LABEL_IN, 'label in the language $1'); };
+
 /**
  * [{ text, place, part, name, within, what, kind: 'value' | 'added' | 'removed' | 'order', from, to }]: `what` in words, `name` the innermost part with one and `within` the one around it, `text` the same place in any comparison of this form, and `place` the same by what tells its parts
  * apart: a tab that was given another label is still that tab. In a list whose entries nothing tells apart a step of it is "place 3", which says little once the list has grown. `part` is that of the innermost part with a name.
@@ -65,7 +69,7 @@ function differences(before, after, whole = 'the form') {
   const note = (at, kind, from, to) => {
     const members = at.members.filter((name) => !['bag', 'a', 'c', 'node', 'n', 'i'].includes(name));
     const part = `${at.label}${at.outer ? ` in ${at.outer}` : ''}`;
-    found.push({ text: canonical([...at.trail, ...members]), place: canonical([...at.place, ...members]), part: canonical(at.part), name: at.label, within: at.outer, what: kind === 'order' ? `the order in ${part}${members.length ? ` (${members.join('.')})` : ''}` : `${part}${members.length ? `: its ${members.join('.')}` : ''}`, kind, from, to });
+    found.push({ text: canonical([...at.trail, ...members]), place: canonical([...at.place, ...members]), part: canonical(at.part), name: at.label, within: at.outer, what: kind === 'order' ? `the order in ${part}${members.length ? ` (${members.join('.')})` : ''}` : `${part}${members.length ? `: its ${memberWords(members)}` : ''}`, kind, from, to });
   };
   const into = (at, one, step, apart = true) => {
     const trail = one.row ? at.trail : [...at.trail, one.label || one.member || step]; // the cells of a row are what differs, and name it
@@ -110,4 +114,11 @@ function differences(before, after, whole = 'the form') {
   return found;
 }
 
-module.exports = { differences, has, named };
+/**
+ * The list without the labels it says twice: a part has its label as its own, and in the XML beside the other languages. The SDK writes the second from the first as it saves, so the first
+ * says what is made of it. `name`: what the part's own is called in this list.
+ */
+const withoutRepeatedLabels = (found, name = 'label') => found.filter((one) => !(/: its label in the language \d+$/.test(one.what)
+  && found.some((other) => other.part === one.part && other.what.endsWith(`: its ${name}`) && other.kind === one.kind && other.from === one.from && other.to === one.to)));
+
+module.exports = { differences, has, named, withoutRepeatedLabels };

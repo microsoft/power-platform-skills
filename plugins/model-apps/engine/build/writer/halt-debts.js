@@ -32,13 +32,13 @@ function settleHaltDebts(err, owed) {
 }
 
 /**
- * Before a build that stopped for good publishes what its attempts owed: a table one of whose views or forms waits to be settled is withheld, and named with everything else that was. Not
+ * Before a build that stopped for good publishes what its attempts owed: a table one of whose views or forms, or a dashboard that shows it, waits to be settled is withheld, and named with everything else that was. Not
  * sooner: an attempt that is run again settles it and publishes the table. `owes`: whether an attempt owes a publish; with none owed and none held back there is nothing to withhold.
  */
 function holdWaitingTables(barrier, { tablesWaiting }, owes) {
   if (!owes && !tablesWaiting.heldBack) return;
-  const { WAITS } = require('../../support/publication-withheld-text.js');
-  for (const { type, table } of tablesWaiting()) barrier.block(table, `a ${type} of ${table} ${WAITS}`);
+  const { waitsLabel } = require('../../support/publication-withheld-text.js');
+  for (const waiting of tablesWaiting()) barrier.block(waiting.table, waitsLabel(waiting));
 }
 
 module.exports = { settleHaltDebts, holdWaitingTables };

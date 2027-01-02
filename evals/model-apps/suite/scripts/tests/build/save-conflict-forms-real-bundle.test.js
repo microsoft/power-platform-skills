@@ -84,6 +84,17 @@ test('a view: refused once, and the same command again saves it beside the other
   assert.deepEqual([at.view().description, /cnf_phone/.test(at.view().layoutxml), at.records(), waitingNote(at.folder), at.dropped()], ['Theirs.', true, [], null, []]);
 });
 
+test('a view that was not saved is not said to be updated', async () => {
+  const at = await desk();
+  const next = spec({ view: { columns: ['cnf_name', 'cnf_note', 'cnf_phone'], sort: [{ attr: 'cnf_name', dir: 'asc' }] } });
+  const updated = () => at.warned().filter((line) => /its columns and description were updated/.test(line)).length;
+  at.meet(VIEW, at.theirs.view(() => ({ description: 'Theirs.' })));
+  refused(await at.build(next));
+  assert.equal(updated(), 0);
+  assert.equal(await at.build(next), null);
+  assert.equal(updated(), 1);
+});
+
 test('each save of a form: refused once, asked about once although nothing would be undone, and saved beside the other change', async () => {
   for (const [which, more, mine] of SAVES) {
     const at = await desk();
@@ -256,14 +267,16 @@ test('a field another maker put into another section is said as moved, and the a
   at.meet(FORM, at.theirs.form(moved));
   refused(await at.build(spec(WIDER)));
   const stop = await at.build(spec(WIDER));
-  const key = asks(at, stop, /\n {2}- the field cnf_note: moved there from the section "Main" to the section "Extra" and changed \(the field cnf_note: its control\.label from "note" to "Their note"[^\n]*\), this build would move it back/);
+  const key = asks(at, stop, /\n {2}- the field cnf_note: moved there from the section "Main" to the section "Extra" and changed \((?:[^\n]*, )?its label from "note" to "Their note"[^\n]*\), this build would move it back/);
   const said = stop.message.split('\n  - ').find((one) => one.startsWith('the field cnf_note'));
-  assert.doesNotMatch(stop.message, /cnf_note in the section/);
+  assert.doesNotMatch(stop.message, /cnf_note in the section|control\.label|label 1033/);
+  const removed = () => at.warned().filter((line) => /removed the now-empty section 'theirs'/.test(line)).length;
+  assert.equal(removed(), 0, 'nothing was saved, so nothing is said as done');
   assert.equal(await at.build(spec(WIDER), { authorizedOverwrite: [key] }), null);
   const main = /<section(?:(?!<\/section>).)*description="Main"(?:(?!<\/section>).)*<\/section>/.exec(at.xml())[0];
   assert.deepEqual(has(main, 'datafieldname="cnf_note"', 'datafieldname="cnf_budget"'), [true, true]);
   // Their caption is kept unless the list says that it is replaced.
-  assert.equal(at.xml().includes('description="Their note"'), !/from "Their note" to|put it in anew/.test(said), said);
+  assert.deepEqual([at.xml().includes('description="Their note"'), removed()], [/ and keep [^\n]*its label "Their note"/.test(said), 1], said);
   // The section is theirs, and as the list says: gone with what was in it, or there.
   const line = stop.message.split('\n  - ').find((one) => one.startsWith('the section "Extra"'));
   assert.ok(line, stop.message);

@@ -15,7 +15,7 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { causeChain } = require('../../transport/retry-policy.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
-const { differences } = require('../../support/form-differences.js');
+const { differences, withoutRepeatedLabels } = require('../../support/form-differences.js');
 const { canonicalJson } = require('../../contract/canonical.js');
 const { textSha256 } = require('./text-digest.js');
 
@@ -61,7 +61,7 @@ function lostEditOf(s, deps) {
   // changed that one alone in the copy, for the captions are written from it as it is sent.
   const named = (state) => ({ ...state, components: (state.components || []).map((one) => ({ ...one, name: JSON.parse(tileName(one)), caption: one.name })) });
   // On one line: the stop of a declared item is printed as one. An id with and without its braces is one.
-  const places = (copy, row) => differences(named(copy), named(row), 'the dashboard').filter(({ kind, from, to }) => kind !== 'value' || bare(from) !== bare(to)).map(({ what, kind, from, to }) => `${what}: ${{ value: `${say(from)} in the copy, ${say(to)} there`, added: 'only there', removed: 'only in the copy', order: 'in another order' }[kind]}`).join('; ');
+  const places = (copy, row) => withoutRepeatedLabels(differences(named(copy), named(row), 'the dashboard'), 'caption').filter(({ kind, from, to }) => kind !== 'value' || bare(from) !== bare(to)).map(({ what, kind, from, to }) => `${what}: ${{ value: `${say(from)} in the copy, ${say(to)} there`, added: 'only there', removed: 'only in the copy', order: 'in another order' }[kind]}`).join('; ');
 
   return Object.freeze({
     /** Whether the edited copy of `id` in the maker's workspace may be replaced: the environment holds all of it, or the maker approved exactly this. */

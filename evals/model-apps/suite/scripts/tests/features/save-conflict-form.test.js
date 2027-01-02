@@ -29,7 +29,7 @@ test('a field taken off, one put in, one changed and one moved are each said as 
   const more = main(...BASE.tabs[0].columns[0].sections[0].rows, row(field('7', 'city')));
   assert.deepEqual([said(BASE, more, more), said(BASE, more, BASE)], [['the field city in the section "Main": added there, this build keeps it so'], ['the field city in the section "Main": added there, this build would take it out']]);
   const titled = main(row(field('1', 'name', { label: 'Title' }), field('2', 'budget')), row(field('3', 'phone')));
-  assert.deepEqual(said(BASE, titled, BASE), ['the field name in the section "Main": its control.label: changed there from "name" to "Title", this build would save "name"']);
+  assert.deepEqual(said(BASE, titled, BASE), ['the field name in the section "Main": its label: changed there from "name" to "Title", this build would save "name"']);
   const turned = main(row(field('3', 'phone')), row(field('1', 'name'), field('2', 'budget')));
   assert.deepEqual(said(BASE, turned, turned), ['the order in the section "Main" in the tab "General" (rows): changed there from the field name beside the field budget, the field phone to the field phone, the field name beside the field budget, this build keeps it so']);
 });
@@ -83,9 +83,16 @@ test('a field that is in another section now is said as moved, with both ends, a
   assert.deepEqual(said(before, there, two([row(name), row(added('budget'))], [row(field('3', 'phone'))], [])), [`${moved}this build would move it back and put it in anew, with the settings of the spec`]);
   assert.deepEqual(said(before, there, two([row(name)], [row(field('3', 'phone'))], [row(budget)])), [`${moved}this build would move it to the section "Last"`]);
   assert.deepEqual(said(before, there, two([row(name)], [row(field('3', 'phone'))], [])), [`${moved}this build would take it out`]);
-  assert.deepEqual(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), before), ['the field budget: moved there from the section "Main" to the section "More" and changed (the field budget: its control.label from "budget" to "Theirs"), this build would move it back and change it (the field budget: its control.label from "Theirs" to "budget")']);
+  assert.deepEqual(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), before), ['the field budget: moved there from the section "Main" to the section "More" and changed (its label from "budget" to "Theirs"), this build would move it back and change it (its label from "Theirs" to "budget")']);
+  // What became of their other settings is said of each, the label once: it is in the copy twice.
+  const labelled = (label, more = {}) => ({ ...field('2', 'budget', { label, ...more }), bag: { a: [['id', '2']], c: [{ i: 0, node: { n: 'labels', a: [], c: [{ n: 'label', a: [['description', label], ['languagecode', '1033']], c: [] }] } }] } });
+  const placed = (cell, back) => two([row(name), ...(back ? [row(cell)] : [])], [row(field('3', 'phone')), ...(back ? [] : [row(cell)])], []);
+  const relabelled = (...wanted) => said(placed(labelled('budget'), true), placed(labelled('Theirs', { isReadOnly: true }), false), placed(labelled(...wanted), true));
+  const change = 'the field budget: moved there from the section "Main" to the section "More" and changed (its label from "budget" to "Theirs", its control.isReadOnly from nothing to true), this build would move it back';
+  assert.deepEqual(relabelled('Theirs', { isReadOnly: true }), [`${change} and keep its label "Theirs", its control.isReadOnly true`]);
+  assert.deepEqual(relabelled('Theirs'), [`${change} and change it (its control.isReadOnly from true to nothing) and keep its label "Theirs"`]);
   // The build puts one of its own there, under an id drawn anew.
-  assert.match(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), two([row(name), row(added('budget'))], [row(field('3', 'phone'))], []))[0], /, this build would move it back and put it in anew, with the settings of the spec$/);
+  assert.match(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), two([row(name), row(added('budget'))], [row(field('3', 'phone'))], []))[0], /, this build would move it back and put it in anew, with the settings of the spec, so what was changed of it there is not kept \(its label\)$/);
   // One that was put in there, which the build puts where the spec has it, is not taken out.
   assert.deepEqual(said(two([row(name)], [], []), two([row(name)], [row(budget)], []), two([row(name), row(budget)], [], [])), ['the field budget in the section "More": added there, this build would move it to the section "Main"']);
   // And one that was taken out there and that the build puts into another section.
@@ -161,7 +168,8 @@ test('whatever somebody and the build do with the fields of three sections, each
         const promise = line.slice(line.lastIndexOf(', this build ') + 2);
         const text = `case ${i}: ${line} | there ${is} ${label}, saved ${then} ${saved}`;
         const moved = /^this build would (?:move it to|put it into) the section "([^"]*)"/.exec(promise);
-        // Where it is moved and its label is another one as well, the promise says so.
+        // Where it is moved and its label is another one as well, the promise says so, and also where the label somebody gave it as they moved it stays.
+        if (was && is && is !== was && /^this build would move it/.test(promise) && !/ put it in anew/.test(promise)) assert.equal(promise.includes(` and keep its label ${JSON.stringify(label)}`), before[name][1] !== label && saved === label, text);
         if (/^this build would move it/.test(promise)) assert.equal(promise.includes(` from ${JSON.stringify(label)} to ${JSON.stringify(saved)})`) || / put it in anew/.test(promise), saved !== label, text);
         if (promise === 'this build may change it') unknown += 1;
         else if (promise === 'this build keeps it so') assert.deepEqual([then, saved], [is, label], text);

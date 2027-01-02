@@ -1064,7 +1064,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     Every sentence of the stop is a promise that the approved build has to keep. So a part is told by its id and not by its label (somebody may have renamed the tab around it), "keeps it so" is said only
     where the copy to be saved has the very same change, a field that is in another section now is moved and not taken out, of a list whose entries nothing tells apart nothing is promised once the
     build changes it ("this build may change it"), what a later save of the run may still write (events, pages) is said as that, and a change the unconfirmed edit has as well is not laid to anybody
-    else. One test compares each sentence with the body that is sent, another 3000 made up changes with the form that is saved.
+    else. Of a field that was moved and changed there and that the build moves again, the line says of each such setting whether it stays (`settingsAfter`). A label is said once, as "its label". One test compares each sentence with the body that is sent, another 3000 made up changes with the form that is saved.
     The gate for removals comes before all this (`apply-preflight.js`): where a field it would take off was put in since the folder had read the form, it says so (`addedMeanwhile`).
   - The approval of a form or a view is bound to the environment, the version there, the complete base, unsaved copy and server state, and the complete definition in the spec (never to what this
     run would save: the ids in it are drawn anew). Another spec is another approval. A form is checked once, before the first of its up to four saves (layout, events, quick views,
@@ -1078,6 +1078,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     their table at once) is held back in ONE place, whoever asks for it: `createTablePublication` `one` and `managed`, by `waits` (`isPending`). A later publish then covers it, and what none
     covered goes out at the end of the views and of the forms (`sendHeldBack`). Which table waits is decided by the table alone, never by the name of the form or the view: the service finds those in any spelling. One this attempt has checked counts as settled. A build that was ended leaves an edited copy and no record, so a build without
     the publish phase looks for such copies as it starts (`unsaved`). Add no publish of a table that goes around it.
+    The same holds for the tables whose views and charts a declared dashboard shows, while the store keeps an unfinished change of it or once it has stopped the build (`dashboardsWaiting`): what was
+    held back for it goes out at the end of the dashboards. Without `--publish` a dashboard that had nothing unfinished can still stop the build after its views have published their table.
+  - A pass over a form changes the workspace copy, and the run can stop before the save. So a line that says something as done (a section moved or removed, a field made narrower) goes through
+    `sayOnceSaved` and is printed after the save (`sayDone`); a form that is not saved never says it. `reportLayoutSkip` takes the form's id where its line says what was done instead.
   - Nothing of this takes a turn in an ordinary build: `opens`, `waits`, `checkForm` and `endForm` answer at once, without a promise. One more `await` there changes the order in which
     forms that are built side by side send their requests (the replay tests see it).
   - A form's edited copy is put aside before its unsent description is taken back: after that, the fetch would no longer say that there was an edit. Not where that description is all of the
