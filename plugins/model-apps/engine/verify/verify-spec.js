@@ -4,7 +4,8 @@
 // partial builds. Pure/testable: `read` provides the server lookups; `verifySpec` returns
 // { ok, checks:[{kind,name,present,detail}], missing:[...] } and, only when a check could not be decided
 // (neither a pass nor a failure), `unverified: ["<kind>:<name> (<reason>)"]`. A passing check may also carry a `note` that
-// qualifies what it proves (a same-named declared view present only as a distinct row, not attributed to its key: #845).
+// qualifies what it proves (a same-named declared view present only as a distinct row, not attributed to its key: #845), and, in the verify a
+// build ends with (`opts.insideBuild`), a `warning`: what the verify command would fail on and the build neither caused nor repairs.
 
 const { resolveSurfaces } = require('../contract/surface-resolver.js');
 const { formOrderSpecOf, isMainForm, selectDefaultForm } = require('../contract/form-order.js');
@@ -164,6 +165,7 @@ function createVerifySpec(ports) {
     }
     const { checks, environmentSkipped, phaseSkipped, unverified } = ran;
     const add = (kind, name, present, detail) => checks.push({ kind, name, present: !!present, detail: detail || '' });
+    await ctx.checkServedAgain({ add, unverified }); // the form order of a table whose first form was not served yet (form-checks.js)
 
     // JTBD rollup - translates a technical failure into the business impact it caused. Every other
     // check answers "is this artifact deployed?"; this one answers "can this persona still do this

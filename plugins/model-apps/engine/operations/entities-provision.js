@@ -30,7 +30,7 @@ module.exports = {
   conditionalCapabilities: [{ capability: 'environment', when: 'apply is true', applies: (input) => input.apply === true }],
   calls: ENTITIES_PROVISION_PORTS,
   conditionalCalls: [{
-    capability: 'environment', methods: ENTITIES_PROVISION_ROW_CHECK.environment, when: 'sample rows without a key are to be added',
+    capability: 'environment', methods: ENTITIES_PROVISION_ROW_CHECK.environment, when: 'sample rows without a key, or with an inactive status reason, are to be added',
     applies: (input) => input.apply === true && checksSampleRows(input.document, input.sampleData === true),
   }],
   services: [],

@@ -710,10 +710,15 @@ async function replayRecover(plugin, lines, reads, sends, env, input, sendReques
  * REAL page backend (host/genpage-sdk.js) over a client that answers each read as the captured run was answered (by verb and address; a read the
  * capture never met is answered 404). `raws` [{ verb, url, answered }], `pages` [{ id, title }]. Returns { pins } or { failed: message }, each with
  * `modeled` and `requests` (every read the backend made, in order: { verb, url, body, options }).
+ *
+ * With `disk` the backend keeps its workspace on the disk, as a run does. Without it the workspace is kept in memory (the backend's own
+ * `createStorage` seam): the inventory replays this once per mutation, and on Windows the workspace's files were most of what that took.
  */
-async function replayPins(plugin, raws, env, pages) {
+async function replayPins(plugin, raws, env, pages, { disk = false } = {}) {
   const { appCreatePorts } = require(path.join(plugin, 'scripts', 'host', 'app-create-node.js'));
-  const { makeGenpageSdk } = require(path.join(plugin, 'scripts', 'host', 'genpage-sdk.js'));
+  const backend = require(path.join(plugin, 'scripts', 'host', 'genpage-sdk.js'));
+  const { memoryStorage } = require('../../../engine/tests/helpers/strict-sdk-realms.js');
+  const makeGenpageSdk = disk ? backend.makeGenpageSdk : (url, deps) => backend.makeGenpageSdk(url, { ...deps, createStorage: () => memoryStorage([]) });
   const used = new Set();
   const client = {};
   const modeled = [];

@@ -1,7 +1,7 @@
 'use strict';
 // The scripted request pins of add-page-to-solution.js and dataverse-request.js, as data: each case's command line and the answers
 // its scripted Dataverse gives (helpers/page-pin-org-preload.js reads them as PAGE_PIN_ORG). Two tests run the same table:
-//   - scripts/tests/page-write-scripts-pinned.test.js runs each command line under Node and pins what it printed and sent;
+//   - scripts/tests/cli/page-write-scripts-pinned.test.js runs each command line under Node and pins what it printed and sent;
 //   - engine/tests/page-write-ops-bare-v8.test.js runs the same input through the operation in a bare V8 realm, over the in-memory
 //     environment port serving the same answers, and compares the requests with the ones the Node run pinned.
 // So the answers are written once, here: a case whose answers changed in one test and not the other would compare two different runs.

@@ -1,7 +1,7 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/transport/run-transport.js `reading`: what a LOCAL host hands the run so that its client reads, waits and resends as the
 // client of the host's older socket did (scripts/host/node-transport.js NODE_SOCKET_READING; the loopback differential is
-// scripts/tests/run-transport-node-parity.test.js). Here: what a reading may hold, that a failure the host's words diagnose is sent
+// scripts/tests/hosts/run-transport-node-parity.test.js). Here: what a reading may hold, that a failure the host's words diagnose is sent
 // again — each attempt through the session's fence, its observers and the gate's handoff — that the download's session (its gated settings,
 // read-policy.js SESSION_SETTINGS) waits a throttle out as the older client did, and that the caller's own backoff wait is ended by the session's close.
 
