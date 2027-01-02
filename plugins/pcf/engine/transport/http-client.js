@@ -51,8 +51,7 @@ const HTTP_RETRY_AFTER = Symbol.for('power-platform-skills.http-retry-after');
 // The most distinct ambiguous writes one client remembers (see `ambiguousSends`). A build sends a few hundred writes at most, so this is far above any real use; it
 // exists only so the ledger's memory has a hard bound, not to be reached.
 const MAX_AMBIGUOUS_SENDS = 1000;
-// How Dataverse reports that SQL Server chose a request's transaction as a deadlock VICTIM and rolled
-// it back. Two live captures, both HTTP 500 (a process-flow delete during a teardown, and PublishXml):
+// How Dataverse reports that SQL Server chose a request's transaction as a deadlock VICTIM and rolled it back. Two live captures, both HTTP 500 (a process-flow delete during a teardown, and PublishXml):
 //   HTTP 500 from .../api/data/v9.0/workflows(<id>):  Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205
 //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
 // Only the SQL number identifies it; the code and message text are shared with every other SQL error. (The build's own retry, host/retry-policy.js, reads this same marker - and only in an answer that also carries that code.)
@@ -62,28 +61,31 @@ const MAX_AMBIGUOUS_SENDS = 1000;
 // So the signature is `Sql Number: 1205` with no other `Sql Number: <digits>` after it: the number at the end decides, and a name in front of it decides nothing, whether it quotes the deadlock's number or another one. It is one pattern
 // for everything that reads the marker (the build's retry and the text fallback of its words included). `(?:(?!...)[\s\S])*$` reads on to the end of the text for as long as no further number starts - each candidate is read only as far
 // as the next number, so a message that repeats the marker tens of thousands of times is read in linear time, not quadratic.
-// This client is the ONE layer that re-sends a deadlock victim. The vendored SDK re-sends one too - reads, an app, form, view and
-// publisher create, PublishXml, an opted-in workflow delete and each delete of a row-summary removal - unless its connection is made
-// with `deadlockResend: false`, which model-apps sets when it opens an SDK session: the SDK then sends each of those
-// once and hands the answer back as it came, so two layers never multiply on one deadlock. Both layers judge a deadlock the same
-// way: by the LAST `Sql Number:` the answer gives (above). What this client re-sends of it:
+// This client is the ONE layer that re-sends a deadlock victim. The vendored SDK re-sends one too - reads, an app, form, view and publisher create, PublishXml, an opted-in workflow delete and each delete of a
+// row-summary removal - unless its connection is made with `deadlockResend: false`, which model-apps sets when it opens an SDK session: the SDK then sends each of those once and hands the answer back as it came, so
+// two layers never multiply on one deadlock. Both judge one by the LAST `Sql Number:` the answer gives (above). What this client re-sends of it:
 //   - a read or a create (any request that is not a record delete, a $batch or a publish): every 5xx, six attempts in all (TRANSIENT, below);
-//   - a record DELETE: a 500 whose last SQL number is 1205, or a 400 that is a plugin's wrapping of the same deadlock (isDeleteDeadlockVictim),
-//     three re-sends 1 s / 2 s / 4 s apart - the SDK's own schedule;
+//   - a record DELETE: a 500 whose last SQL number is 1205, or a 400 that is a plugin's wrapping of the same deadlock (isDeleteDeadlockVictim), three re-sends 1 s / 2 s / 4 s apart - the SDK's own schedule;
 //   - a conditional-delete $batch whose every operation lost the deadlock (isBatchDeadlockVictim), on the same schedule;
-//   - a PUBLISH whose answer is a 500 deadlock victim, on the same schedule: it was rolled back, so it published nothing. Every other
-//     failure of a publish is sent once (`publishOnce` in `call`, and why).
-// The SDK still re-sends an app delete for a different answer - the platform's search-index race (HTTP 400, SQL 547) - which this
-// client never re-sends, so the two never act on the same one. All of it is pinned against the real bundle in sdk-resend-layers.test.js.
-//
-// The one other `$batch` this client sends again is a change set that only CREATES columns (a new table's ordinary columns, see
-// isColumnCreateBatch), and only after a 429: the platform refused to start it, so nothing in it committed (a change set is
-// atomic) and it goes out again on the throttle schedule. After any other answer, a deadlock included, it is sent once, because a
-// change set can commit behind a lost or failed answer; the SDK has no re-send of its own for it, so the layers never multiply
-// here either. Pinned through the real client and bundle in table-columns-in-create.test.js and in sdk-http-client.test.js.
+//   - the delete of an APP (its row, or the $batch of the app and its sitemap) and a PUBLISH, three re-sends 3 s / 6 s / 12 s apart. Every other failure of a publish is sent once (`publishOnce` in `call`, and why).
+// MEASURED on a test environment (2027-01-01), for those last two: after 35 such answers the app was whole each time, and 23 of 29 re-sends deleted it; 16 of 18 re-sends of a publish succeeded, and nothing was doubled.
+// The answer came 1.4 to 26 s after the request, never with a Retry-After; no re-send sooner than 3 s was tried. After a publish answered so, a form of one of 19 tables read back published all the same: so it is safe to
+// send again, and NO proof that nothing was published (governed-answer.js deadlocked). Both are re-sent for a typed SDK too, which marks each write to be sent once (answer-evidence.js writesOnce); its other writes are not
+// measured, and go back to it as they came.
+// The SDK still re-sends an app delete for a different answer - the platform's search-index race (HTTP 400, SQL 547) - which this client never re-sends, so the two never act on the same one. All of it is pinned against
+// the real bundle in sdk-resend-layers.test.js. The one other `$batch` this client sends again is a change set that only CREATES columns (a new table's ordinary columns, see isColumnCreateBatch), and only after a 429: the platform refused to start it, so nothing in it
+// committed (a change set is atomic) and it goes out again on the throttle schedule. After any other answer, a deadlock included, it is sent once, because a change set can commit behind a lost or failed answer; the SDK has
+// no re-send of its own for it, so the layers never multiply here either. Pinned through the real client and bundle in table-columns-in-create.test.js and in sdk-http-client.test.js.
 const SQL_DEADLOCK_VICTIM = /\bSql Number:\s*1205\b(?:(?!\bSql Number:\s*\d)[\s\S])*$/i;
+// The same deadlock in another form, HTTP 500 with no SQL number, as 7 of 9 builds met it on a publish beside app creates. By its own words the publish may have been COMMITTED, so only a publish is sent again for it. The code without these words is anything:
+//   {"error":{"code":"0x80040255","message":"The transaction of the SQL command has already been rolled back or committed; this is usually caused by a swallowed SQL deadlock exception."}}
+const SWALLOWED = /^\s*The transaction of the SQL command has already been rolled back or committed; this is usually caused by a swallowed SQL deadlock exception\.?\s*$/i;
+const swallowedDeadlock = (error) => !!error && String(error.code).toLowerCase() === '0x80040255' && SWALLOWED.test(String(error.message));
 // At most this many re-sends of a deadlock victim, 1 s / 2 s / 4 s apart - the SDK's own schedule.
 const DEADLOCK_RESENDS = 3;
+// The waits before each re-send of a publish and of an app delete (one app's row: .../api/data/v9.0/appmodules(<id>)), 21 s for one request, and what one client waits so in all, however many publishes lose a deadlock. A
+// run that is cancelled, or at its deadline, ends the wait and sends nothing more.
+const DEADLOCK_WAITS_MS = Object.freeze([3000, 6000, 12000]), DEADLOCK_WAIT_IN_ALL_MS = 60000, APP_ROW_URL = /\/appmodules\([^)]*\)$/i;
 
 // A publish, addressed by the action's name as the last segment of the path, bare or with its namespace - an unbound action of the Web API:
 //   POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml                             { "ParameterXml": "<importexportxml>...</importexportxml>" }
@@ -272,8 +274,7 @@ function isColumnCreateBatch(body) {
  *   --batchresponse_<id>--
  * The answer is read part by part (batchResults), and it proves the rollback only when it is a complete, well-formed envelope (its outer boundary closed, every change set in it declared, opened and closed, every part a complete response with a
  * status line and no transfer coding, and no part with no response in it), it answers at least one operation, and EVERY operation's own part is a 500 whose answer ends in the deadlock marker (SQL_DEADLOCK_VICTIM: the LAST SQL number it gives is
- * 1205). Anything else (one success, another failure, an operation whose part does not name the deadlock itself, a
- * truncated answer, an answer that closes its outer boundary and is incomplete inside) is returned as it came.
+ * 1205). Anything else (one success, another failure, an operation whose part does not name the deadlock itself, a truncated answer, an answer that closes its outer boundary and is incomplete inside) is returned as it came.
  */
 function isBatchDeadlockVictim(res) {
   const results = batchResults(res);
@@ -758,6 +759,7 @@ function createHttpClient(orgUrl, deps, options) {
   // is the false skip this ledger exists to prevent. Past the bound the client keeps no more keys and answers "an earlier send was ambiguous" for EVERY request from
   // then on (`ambiguityOverflowed`, sticky) - the only consumer, the business-rule gate, then halts instead of skipping, which is the safe side.
   const ambiguousSends = new Set();
+  let deadlockWaitedMs = 0;
   let ambiguityOverflowed = false;
   const earlierSendAmbiguous = ({ meets }) => ambiguityOverflowed || meets.some((key) => ambiguousSends.has(key));
   const rememberAmbiguousSend = ({ leaves }) => {
@@ -825,13 +827,9 @@ function createHttpClient(orgUrl, deps, options) {
     //    wedges the record when a retry races the still-in-flight first delete (web-resource deletes
     //    SQL-time-out under load and trip exactly this). One delete keeps the failure re-runnable -
     //    unless the server ANSWERS that it did not run it (see the re-sends below).
-    //  - A `$batch` change set is a POST, but it CARRIES record deletes (the SDK deletes an app and
-    //    its sitemap in one atomic change set), so it inherits the record-delete hazard above. It is
-    //    also ambiguous on failure: the server may have committed while the response was lost, so a
-    //    blind re-issue is exactly the racing retry that wedges the row. Issue it once and let the
-    //    SDK surface the unknown outcome to the caller - unless its answer proves no operation in it ran,
-    //    and it is a batch of conditional deletes or, for a 429 only, one of column creates (see the
-    //    re-sends below).
+    //  - A `$batch` change set is a POST, but it CARRIES record deletes (the SDK deletes an app and its sitemap in one atomic change set), so it inherits the record-delete hazard above. It is also ambiguous on failure: the
+    //    server may have committed while the response was lost, so a blind re-issue is exactly the racing retry that wedges the row. Issue it once and let the SDK surface the unknown outcome to the caller - unless its answer
+    //    proves no operation in it ran, and it is a batch of conditional deletes or, for a 429 only, one of column creates (see the re-sends below).
     const method_ = String(method).toUpperCase();
     const isMetadataDelete = /\/(EntityDefinitions|RelationshipDefinitions|GlobalOptionSetDefinitions)\b/i.test(url);
     const isBatch = method_ === 'POST' && /\/\$batch(\?|$)/i.test(url);
@@ -862,7 +860,7 @@ function createHttpClient(orgUrl, deps, options) {
     // published the OLD content in 4; an accepted re-send answered 204 while publishing the old content; and an app was seen published right after its
     // publish was refused. So a re-send turns a loud refusal into a quiet stale publish - which the SDK reads back for a web resource (WEB_RESOURCE_UNVERIFIED)
     // and for an app, form, view or dashboard nothing does - and it is the SDK's rule that a publish is never re-sent but as a SQL deadlock victim, which
-    // this client's re-send underneath it defeated. A deadlock victim (rolled back) is re-sent HERE, below, and by no other layer: see SQL_DEADLOCK_VICTIM. A 5xx from a
+    // this client's re-send underneath it defeated. A deadlock victim is re-sent HERE, below, and by no other layer: see SQL_DEADLOCK_VICTIM. A 5xx from a
     // gateway (502, 503, 504) may sit in front of a publish that ran, and a transport failure in front of one that is still running: neither is re-sent.
     // In 15 live builds, no-op rebuilds and teardowns of the release before this one, the plugin sent 30 publishes and none was answered 429 or 5xx: this
     // bites only under real contention.
@@ -915,6 +913,7 @@ function createHttpClient(orgUrl, deps, options) {
     // 6 attempts with capped jittered backoff rides out a per-entity customization lock that
     // can stay held for ~20s while a prior metadata op or publish settles.
     const maxAttempts = 6;
+    let publishDeadlocked = false;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const last = attempt === maxAttempts - 1;
       let bearer = null; if (!hostSigned) try { bearer = ensureToken(); } catch (e) { if (attempt === 0 && publishOnce && !ctl.rawBody && !ctl.bytes && typeof url === 'string' && !earlierSendAmbiguous(keysOfSend())) firstTokenFailed(options, e); throw e; } // a governed publish's first credential: never sent (send-hooks.js)
@@ -968,7 +967,10 @@ function createHttpClient(orgUrl, deps, options) {
       // Read before this answer is recorded: what matters to a caller is whether an EARLIER send was ambiguous.
       const sendKey = keysOfSend();
       const history = { sends: attempt + 1, earlierAmbiguous: earlierSendAmbiguous(sendKey) }, classed = publishOnce && !res.error && !(res.statusCode >= 200 && res.statusCode < 300) ? answerClass(options, res, history, now) : null;
-      if (isWrite && (classed ? classed === 'lock' || classed === 'unknown' : isAmbiguousAnswer(res))) rememberAmbiguousSend(sendKey);
+      // A publish that ended as a deadlock victim may be sent again, here and by the build, so it is no send in doubt; the history says that there was one, for what is said of the published copy.
+      const publishVictim = publishOnce && !res.error && (classed ? classed === 'victim' : isSqlDeadlockVictim(res) || (res.statusCode === 500 && swallowedDeadlock((parseBody(res.body) || {}).error)));
+      if (publishVictim || publishDeadlocked) publishDeadlocked = history.deadlocked = true;
+      if (isWrite && (classed ? classed === 'lock' || classed === 'unknown' : !publishVictim && isAmbiguousAnswer(res))) rememberAmbiguousSend(sendKey);
       if (res.error) {
         if (conditional) {
           throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)} \u2014 this conditional ${method_} was not re-sent, because it may still commit and a re-send could only be refused as a false version conflict`), res);
@@ -1020,18 +1022,13 @@ function createHttpClient(orgUrl, deps, options) {
       // A record DELETE or a `$batch` is otherwise never re-sent (see noRetry). Two ANSWERS are the
       // exceptions, because in each the server says it did not run the request: nothing is still in
       // flight to race the concurrent-delete guard, and nothing was deleted.
-      //  - HTTP 429: the server refused to START the request. Measured live, in two teardowns: the
-      //    solution delete that ends a teardown, sent right after the teardown's own table delete, was
-      //    refused with
+      //  - HTTP 429: the server refused to START the request. Measured live, in two teardowns: the solution delete that ends a teardown, sent right after the teardown's own table delete, was refused with
       //      HTTP 429 ... solutions(<id>): Cannot start the requested operation [Uninstall] because there is
       //      another [EntityCustomization] running at this moment. ... Please try again later.
-      //    and both teardowns finished with the solution left behind. It is re-sent on the schedule of any
-      //    other throttled request, honouring `Retry-After`.
-      //  - A SQL deadlock VICTIM: SQL rolled the request's transaction back. Measured live: a teardown's
-      //    process-flow delete failed exactly this way, and so did a teardown's app delete - a change set -
+      //    and both teardowns finished with the solution left behind. It is re-sent on the schedule of any other throttled request, honouring `Retry-After`.
+      //  - A SQL deadlock VICTIM: SQL rolled the request's transaction back. Measured live: a teardown's process-flow delete failed exactly this way, and so did a teardown's app delete - a change set -
       //    which stopped the whole teardown with nothing removed; both were clean on a re-run.
-      // A batch is re-sent only when it is made of conditional deletes (isConditionalDeleteBatch) and its
-      // answer shows that no operation in it ran (isBatchThrottled, isBatchDeadlockVictim) - or when it only
+      // A batch is re-sent only when it is made of conditional deletes (isConditionalDeleteBatch) and its answer shows that no operation in it ran (isBatchThrottled, isBatchDeadlockVictim) - or when it only
       // creates columns (isColumnCreateBatch) and the answer is a 429 (isBatchThrottled). That change set
       // follows the create of its table, and a table's customization lock can stay held for ~20 s behind
       // that (see maxAttempts): one column's own POST rides it out on this schedule, so the change set that
@@ -1050,11 +1047,14 @@ function createHttpClient(orgUrl, deps, options) {
         await sleep(Math.max(retryWaitMs(res, attempt), isBatch ? batchRetryAfterMs(res, now(), RETRY_AFTER_CAP_MS, parseDate) : 0));
         continue;
       }
-      const deadlocked = !once && !writeOnce && ((recordDelete && isDeleteDeadlockVictim(res))
-        || (publishOnce && (classed ? classed === 'victim' : isSqlDeadlockVictim(res)))
+      // A publish and an app delete are sent again for a typed SDK too (`writeOnce`), on waits of their own: DEADLOCK_WAITS_MS, and why.
+      const appDelete = recordDelete ? APP_ROW_URL.test(target.pathname) : conditionalDeleteBatch && batchOperations(bodyOut).some((op) => APP_ROW_URL.test(op.url));
+      const deadlocked = !once && (!writeOnce || publishOnce || appDelete) && (publishVictim || (recordDelete && isDeleteDeadlockVictim(res))
         || (conditionalDeleteBatch && isBatchDeadlockVictim(res) && require('./grouped-answer.js').answersRequest(res, bodyOut)));
-      if (deadlocked && attempt < DEADLOCK_RESENDS) {
-        await sleep(1000 * 2 ** attempt);
+      const measured = publishOnce || appDelete, deadlockWait = measured ? DEADLOCK_WAITS_MS[attempt] : 1000 * 2 ** attempt;
+      if (deadlocked && attempt < DEADLOCK_RESENDS && (!measured || deadlockWaitedMs + deadlockWait <= DEADLOCK_WAIT_IN_ALL_MS)) {
+        if (measured) deadlockWaitedMs += deadlockWait;
+        await sleep(deadlockWait);
         continue;
       }
       return deliver(res, history, classed ? dueOf(res, now) : res);
@@ -1092,4 +1092,4 @@ function createHttpClient(orgUrl, deps, options) {
   };
 }
 
-module.exports = { createHttpClient, REQUIRED_HOST, HTTP_SEND_HISTORY, MAX_AMBIGUOUS_SENDS, SQL_DEADLOCK_VICTIM, DEADLOCK_RESENDS, isSqlDeadlockVictim, isDeleteDeadlockVictim, isBatchDeadlockVictim, batchResults, isBatchThrottled, completeBatchStatus, batchRetryAfterMs, isConditionalDeleteBatch, isColumnCreateBatch, isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, retryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS, scrub, scrubAnswer, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, HTTP_RETRY_AFTER, isPublishRequest };
+module.exports = { createHttpClient, REQUIRED_HOST, HTTP_SEND_HISTORY, MAX_AMBIGUOUS_SENDS, SQL_DEADLOCK_VICTIM, DEADLOCK_RESENDS, isSqlDeadlockVictim, swallowedDeadlock, isDeleteDeadlockVictim, isBatchDeadlockVictim, batchResults, isBatchThrottled, completeBatchStatus, batchRetryAfterMs, isConditionalDeleteBatch, isColumnCreateBatch, isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, retryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS, scrub, scrubAnswer, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, HTTP_RETRY_AFTER, isPublishRequest };

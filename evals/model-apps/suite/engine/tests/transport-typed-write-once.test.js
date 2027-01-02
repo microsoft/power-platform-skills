@@ -1,7 +1,7 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The send rule of a typed SDK's write (engine/transport/answer-evidence.js writesOnce, its use in http-client.js `call`, and the
 // facade's mark, engine/transport/push-result.js sendsWritesOnce): a write an SDK that answers typed push outcomes makes is sent ONCE,
-// but for the service protection refusal that asked for a wait; the same request unmarked is re-sent exactly as it always was.
+// but for the service protection refusal that asked for a wait, and for a publish or an app delete that lost a SQL deadlock; the same request unmarked is re-sent exactly as it always was.
 // Loaded in a bare context, as the client's own tests load it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,17 +15,18 @@ function client(answers) {
   const { exports: { http, evidence, compat, scope } } = loadBare({ http: 'transport/http-client.js', evidence: 'transport/answer-evidence.js', compat: 'transport/push-result.js', scope: 'context/request-scope.js' });
   const once = { WRITE_ONCE: evidence.WRITE_ONCE, writesOnce: evidence.writesOnce, markWriteOnce: compat.markWriteOnce, sendsWritesOnce: compat.sendsWritesOnce };
   const sent = [];
+  const waited = [];
   const host = {
     request: async (opts) => { sent.push(opts); return answers.shift(); },
     getToken: () => 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.typed-write-once-test-token',
     now: () => Date.UTC(2026, 0, 1),
     random: () => 0.5,
-    sleep: async () => {},
+    sleep: async (ms) => { waited.push(ms); },
     parseDate: (text) => Date.parse(text),
     dataverseOrigin: (text) => (text === ORG ? ORG : null),
     url: { parse: (text) => nodeUrlFacts(text) },
   };
-  return { http: http.createHttpClient(ORG, host), once, scope, sent };
+  return { http: http.createHttpClient(ORG, host), once, scope, sent, waited };
 }
 
 const limit = (code) => JSON.stringify({ error: { code, message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } });
@@ -46,14 +47,44 @@ const WRITES = {
   'a publish': (http, options) => http.post(`${API}/PublishXml`, { ParameterXml: '<importexportxml/>' }, options),
 };
 
-test('a typed SDK\'s write is sent once on every answer but the documented throttle', async () => {
+test('a typed SDK\'s write is sent once on every answer but the documented throttle, and a publish\'s deadlock', async () => {
   for (const [what, write] of Object.entries(WRITES)) {
     for (const [answer, res] of Object.entries(ANSWERS)) {
+      if (what === 'a publish' && answer === 'a deadlock victim') continue;
       const { http, once, sent } = client([res, ok, ok, ok, ok, ok]);
       await write(http, once.markWriteOnce(undefined)).catch(() => undefined);
       assert.equal(sent.length, 1, `${what}, ${answer}: sent once`);
     }
   }
+});
+
+test('a typed SDK\'s publish and its app delete that lose a deadlock are sent again three times, 3 s, 6 s and 12 s apart, and on no other SQL number', async () => {
+  const sql = (number) => ({ statusCode: 500, headers: {}, body: JSON.stringify({ error: { code: '0x80044150', message: ` Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: ${number}` } }) });
+  const deletesApp = (http, options) => http.delete(`${API}/appmodules(00000000-0000-0000-0000-000000000001)`, options);
+  for (const [what, write] of [['a publish', WRITES['a publish']], ['an app DELETE', deletesApp]]) {
+    for (const [answers, sends, waits, status] of [
+      [[sql(1205), ok], 2, [3000], 204],
+      [[1, 2, 3, 4, 5].map(() => sql(1205)), 4, [3000, 6000, 12000], 500],
+      [[sql(547), ok], 1, [], 500],
+      [[{ statusCode: 503, headers: {}, body: '' }, ok], 1, [], 503],
+    ]) {
+      const { http, once, sent, waited } = client(answers);
+      const res = await write(http, once.markWriteOnce(undefined));
+      assert.deepEqual([sent.length, waited, res.status], [sends, waits, status], what);
+    }
+  }
+});
+
+test('one client waits a minute for deadlocks in all, however many publishes lose one', async () => {
+  const { http, sent, waited } = client(Array.from({ length: 40 }, () => ANSWERS['a deadlock victim']));
+  const sends = [];
+  for (let i = 0; i < 5; i += 1) {
+    const before = sent.length;
+    assert.equal((await WRITES['a publish'](http, undefined)).status, 500);
+    sends.push(sent.length - before);
+  }
+  assert.deepEqual(sends, [4, 4, 3, 3, 1]);
+  assert.equal(waited.reduce((sum, ms) => sum + ms, 0), 60000);
 });
 
 test('a typed SDK\'s write refused by the service protection limits WITH a wait is sent again; a 401 refreshes the token', async () => {

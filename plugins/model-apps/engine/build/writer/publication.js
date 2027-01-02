@@ -177,8 +177,8 @@ async function publishTargets(provision, runner, concurrency, entityTargets, ask
     } catch (e) {
       if (!keepGoing) throw e;
       const why = checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e;
-      // Thrown on by publishWitnessed, so this failure is one the witness showed was not applied: the old copy is served.
-      if (typeof warn === 'function') warn(`publish ${label} FAILED: ${why} \u2014 the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
+      // Thrown on by publishWitnessed, so this failure is one the witness showed was not applied, but for a deadlock victim (publishedCopy).
+      if (typeof warn === 'function') warn(`publish ${label} FAILED: ${why} \u2014 the change is SAVED ${publishedCopy(e, true)}; the build is idempotent, so re-run it once the cause is cleared`);
       return undefined;
     }
     return value === OWED ? undefined : report(value, label);
@@ -496,7 +496,7 @@ function reconciledPublishHalt(failed, { checked = false } = {}) {
 // `checked`: the halted build declared commandStates (build-model-app.js passes it when the run made the feature's observer), so a failed
 // publish here is said by its checked facts too (createTablePublication), and so is a failed read of what is still saved and not published
 // (describeSavedNotPublished `checked`); nothing is observed, since the build's proof is over.
-async function settleOwedPublishes(provision, owed, warn, { tables, checked = false } = {}) {
+async function settleOwedPublishes(provision, owed, warn, { tables, checked = false, lookFirst = false } = {}) {
   const targets = Array.isArray(owed) ? owed.filter((target) => Array.isArray(target) && target[0] && target[1]) : [];
   const say = (message) => { if (typeof warn === 'function') warn(`the build stopped before its publish phase; ${message}`); };
   if (provision && targets.length) {
@@ -512,8 +512,8 @@ async function settleOwedPublishes(provision, owed, warn, { tables, checked = fa
   if (typeof warn !== 'function' || !Array.isArray(tables) || !tables.length || !client || typeof client.get !== 'function') return;
   try {
     const text = checked
-      ? describeSavedNotPublished(await readSavedNotPublished(client, tables, { facts: true }), tables, { checked: true })
-      : describeSavedNotPublished(await readSavedNotPublished(client, tables), tables);
+      ? describeSavedNotPublished(await readSavedNotPublished(client, tables, { facts: true }), tables, { checked: true, lookFirst })
+      : describeSavedNotPublished(await readSavedNotPublished(client, tables), tables, { lookFirst });
     if (text) say(text);
   } catch { /* the halt is what the operator must see; a report on what else is not live never hides it */ }
 }

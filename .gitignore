@@ -61,3 +61,5 @@ site/media
 # The `build/` rule above (from the Python template) would also hide NEW files of the model-apps
 # engine's build tier. Tracked files stay tracked, so a missing new file shows only on a clean checkout.
 !plugins/model-apps/engine/build/
+# Test folders named for their area (evals/model-apps/suite), which the rules above would ignore.
+!/evals/model-apps/suite/scripts/tests/build/

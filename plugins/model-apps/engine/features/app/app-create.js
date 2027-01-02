@@ -343,8 +343,8 @@ async function writeApp(sdk, args, plan, sitemapId) {
 // (transport/governed-answer.js leftOpen, as the build reads its own). It was not sent again, and a run again would send it again, so the create
 // says so rather than pass the SDK's code on; the app exists, so the create is not the way to publish it. What is left to do is what the read-back
 // (`left`: readLeftovers) shows: an app that reads published with no change pending has nothing to publish, and any other is to be published once
-// it was checked; one that is not there at all is not said to be saved. The failure is said by its status and code (transport/retry-policy.js failureWords), never the service's text. A deadlock victim (SQL rolled it
-// back), an answered 4xx and a failure that shows no send keep the SDK's own code and words.
+// it was checked; one that is not there at all is not said to be saved. The failure is said by its status and code (transport/retry-policy.js failureWords), never the service's text. A deadlock victim (sent
+// again as often as the client does), an answered 4xx and a failure that shows no send keep the SDK's own code and words.
 function owedPublish(err, send, left) {
   const { causeChain, isConnectionError, failureWords } = require('../../transport/retry-policy.js');
   const { leftOpen, lockHeld, LOCK_ADVICE } = require('../../transport/governed-answer.js');

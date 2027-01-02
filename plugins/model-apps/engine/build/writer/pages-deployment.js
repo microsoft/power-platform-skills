@@ -31,7 +31,7 @@ function setupPageDeployment(pagesRun) {
       const deployment = new Map(); // key -> resolved code (nav sources only)
       pagesRun.deployment = deployment;
       // What a page write answered. The SDK's warnings, and a publish it could not prove, go to the build's log; a page that was SAVED but could not be
-      // published is a halt - the page exists (the caller has recorded it by now), the runtime still serves the copy it had, and a re-run reuses the page
+      // published is a halt - the page exists (the caller has recorded it by now), that publish did not put it live, and a re-run reuses the page
       // and publishes it (a page that already holds its content is published, not written again - unless this workspace recorded that this very content was
       // published, below, and that record is only ever written after a publish that was seen to take effect).
       const afterWrite = async (p, verb, written, fields) => {
@@ -62,7 +62,7 @@ function setupPageDeployment(pagesRun) {
           // The halt quotes the page's name, and in the parentheses the service's own words. What decides whether a run again can help is the FAILURE the backend caught - its status, its type, whether it
           // is a file error on the maker's machine - so the backend passes that error on (`publish.cause`) and the halt wraps it: a service protection 429 or a deadlock victim is run again, a file error, a refusal or an error that
           // says it must never be retried is not, and a page called "SQL Timeout Report" has no say. A backend that reports only the words (`detail`) gets those words read as the service's.
-          throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but publishing it failed (${written.publish.detail}) \u2014 the runtime still serves the previously published copy. Re-run the build once the cause is cleared: the page is reused, not created again`, { phase: 'pages', code: 'pages-publish-failed', recoverable: true, ...retryFrom(written.publish.cause, String(written.publish.detail || '')) });
+          throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but publishing it failed (${written.publish.detail}) \u2014 ${answer.deadlocked(written.publish.cause) ? 'whether it was published is not confirmed' : 'this publish did not put it live'}. Re-run the build once the cause is cleared: the page is reused, not created again`, { phase: 'pages', code: 'pages-publish-failed', recoverable: true, ...retryFrom(written.publish.cause, String(written.publish.detail || '')) });
         }
         await rememberPublished(written, p, fields);
       };

@@ -336,10 +336,11 @@ const MAX_NAMES = 20;
 // The sentence a halted build adds when it stopped before its publish phase: what `read` found saved and not published on the spec's tables, or
 // - when it could not read - that it could not, with the tables to publish. `null` when there is nothing to say: nothing is saved and
 // unpublished. It names forms, views and charts only, and says so: a column or a command saved and not published is not read here.
+// `lookFirst`: the build stopped for a change somebody made, which that publish could put live unseen.
 // `checked` (a build with commandStates): a read that failed is said by its checked facts (readSavedNotPublished `facts`, worded by
 // command-state-contract.js serviceAnswerText): which read it was, by one of the three fixed labels, and what failed, never the platform's
 // text. What a read that succeeded found is said the same either way: the names of the maker's own forms, views and charts.
-function describeSavedNotPublished(read, tables, { checked = false } = {}) {
+function describeSavedNotPublished(read, tables, { checked = false, lookFirst = false } = {}) {
   if (!read) return null;
   const names = [...new Set((Array.isArray(tables) ? tables : []).map((t) => String(t)))];
   if (!read.ok) {
@@ -362,7 +363,7 @@ function describeSavedNotPublished(read, tables, { checked = false } = {}) {
   const listed = entries.slice(0, MAX_TABLES).map(([table, list]) => `${table}: ${records(list)}`).join('; ');
   const left = entries.length - MAX_TABLES;
   return `forms, views and charts saved but not published on the spec's tables \u2014 ${listed}${left > 0 ? `; and ${left} more table${left === 1 ? '' : 's'}` : ''}. `
-    + "Run the build again with --publish, or publish those tables in Power Apps: a table's publish ships everything saved on it, whoever saved it. Columns and other kinds of change were not read.";
+    + `${lookFirst ? 'Look at what the build stopped for (below) before they are published, then run the build again with --publish' : 'Run the build again with --publish, or publish those tables in Power Apps'}: a table's publish ships everything saved on it, whoever saved it. Columns and other kinds of change were not read.`;
 }
 
 // What the form-label risk is, as the build has measured it (sdk-build.js, publishReconciledTables): a PublishXml that names only the app, sent after a form's
