@@ -83,6 +83,7 @@ on:
             - "plugins/pcf/scripts/tests/helpers/az-guard.js"
             - "plugins/pcf/scripts/tests/helpers/scaling-times.js"
             - "plugins/pcf/scripts/tests/helpers/node-test-suite.js"
+            - "plugins/pcf/scripts/tests/helpers/stall-watch.js"
             - "plugins/pcf/scripts/tests/helpers/node-entry-check.js"
             - "plugins/pcf/scripts/tests/helpers/node-entry-probe.js"
             - "plugins/pcf/skills/report-issue/report-issue-workflow.md"

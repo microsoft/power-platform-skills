@@ -4,7 +4,7 @@
 //
 //   A FILE NEVER ENDS. Once no file has ended for some minutes, each that is still running is named, with the processes it started where the system can list them, and stopped. node:test then counts it as failed, prints
 //   what it had said, and goes on with the rest. A file has ended when its process is gone and its output is closed (ChildProcess 'close'); one that left a process behind that holds its output is waited for all the same.
-//   THE COORDINATOR ITSELF STANDS STILL. It can read a file's report wrong as the file ends and then loop for good (helpers/nested-test-run.js says how; macOS and Windows, Node 20). Nothing in that process runs any more, no
+//   THE COORDINATOR ITSELF STANDS STILL. It can read a file's report wrong as the file ends and then loop for good (nested-test-run.js in the model-apps suite says how; macOS and Windows, Node 20). Nothing in that process runs any more, no
 //   timer either, which is why the watch is a thread with a loop of its own: it hears a beat from the coordinator, and when that stops for some minutes it says so, names the files whose report was still to be read, stops
 //   what is left of them and then the whole run. The run is red; starting it again is what helps.
 // https://nodejs.org/api/child_process.html#event-close, https://nodejs.org/api/worker_threads.html
@@ -67,7 +67,7 @@ function watch({ limitMs }) {
     const at = performance.now();
     if (at - lastBeat >= limitMs * SILENT) {
       const all = processes();
-      say(`\nThe process that starts the test files and reads their reports has stood still for ${lasted(at - lastBeat)}. This is a known fault of node:test (scripts/tests/helpers/nested-test-run.js), not of a test. Not done yet:\n`);
+      say(`\nThe process that starts the test files and reads their reports has stood still for ${lasted(at - lastBeat)}. This is a known fault of node:test (nested-test-run.js in the model-apps suite says how), not of a test. Not done yet:\n`);
       for (const [pid, { file, started }] of running) {
         say(`  ${file}, started ${lasted(at - started)} ago${isGone(pid, all) ? ': it has ended, and its report was being read' : ''}\n`);
         stop(pid, startedBy(pid, all));

@@ -74,13 +74,14 @@ const COPY_SETS = [
       copy: path.posix.join('plugins/pcf', copy),
       ...extra,
     })).concat([
-      // The seven test helpers pcf's suite shares with model-apps' come from model-apps' suite, which lives outside the plugin
+      // The eight test helpers pcf's suite shares with model-apps' come from model-apps' suite, which lives outside the plugin
       // (evals/model-apps/suite) so that an install of model-apps carries no tests.
       { source: 'evals/model-apps/suite/scripts/tests/helpers/capability-ledger.js', copy: 'plugins/pcf/scripts/tests/helpers/capability-ledger.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/flag-probe-preload.js', copy: 'plugins/pcf/scripts/tests/helpers/flag-probe-preload.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/az-guard.js', copy: 'plugins/pcf/scripts/tests/helpers/az-guard.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/scaling-times.js', copy: 'plugins/pcf/scripts/tests/helpers/scaling-times.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/node-test-suite.js', copy: 'plugins/pcf/scripts/tests/helpers/node-test-suite.js' },
+      { source: 'evals/model-apps/suite/scripts/tests/helpers/stall-watch.js', copy: 'plugins/pcf/scripts/tests/helpers/stall-watch.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/node-entry-check.js', copy: 'plugins/pcf/scripts/tests/helpers/node-entry-check.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/node-entry-probe.js', copy: 'plugins/pcf/scripts/tests/helpers/node-entry-probe.js' },
       {

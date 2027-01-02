@@ -1,6 +1,8 @@
 'use strict';
 
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
 function runNodeTestSuite(files, { cwd, stdio = 'inherit', env = process.env } = {}) {
   // CreateProcessW limits the whole command line to 32,767 characters, including the executable.
@@ -73,7 +75,6 @@ const RESULTS_ENV = 'MODEL_APPS_TEST_RESULTS_FILE';
 // A skipped or todo test is reported through test:pass (or test:fail for a failing todo) with its `skip` / `todo` set: true, or
 // the reason given. Node 20 also reports each file as a test named by its path; the reader leaves those out.
 function noteResults(stream, file) {
-  const fs = require('node:fs');
   const note = (passed) => (data) => {
     const record = { name: data.name, file: data.file, nesting: data.nesting, type: data.details && data.details.type, skip: data.skip ?? false, todo: data.todo ?? false, passed };
     fs.appendFileSync(file, `${JSON.stringify(record)}\n`);
@@ -82,8 +83,9 @@ function noteResults(stream, file) {
 }
 
 function runFiles(files, { only, testNamePatterns } = {}, resultsFile = '') {
-  // Before node:test is loaded and starts a file.
-  const watch = require('./stall-watch.js').watchForStall(files, { seconds: require('./test-durations.json').seconds });
+  // Before node:test is loaded and starts a file. What each file was last measured at is recorded for the model-apps suite alone (this file has a copy in pcf's).
+  const measured = path.join(__dirname, 'test-durations.json');
+  const watch = require('./stall-watch.js').watchForStall(files, { seconds: fs.existsSync(measured) ? JSON.parse(fs.readFileSync(measured, 'utf8')).seconds : {} });
   const { run } = require('node:test');
   const { spec } = require('node:test/reporters');
   let success;
