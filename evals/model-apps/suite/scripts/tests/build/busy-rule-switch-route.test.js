@@ -44,7 +44,7 @@ function environment(t) {
     const { run, result } = route.main(spec, { argv: ['--publish', '--non-interactive', ...(rules().length ? ['--allow-destructive'] : []), ...KITCHEN_SINK_GRANT_KEYS.flatMap((key) => ['--authorize', key])], folder });
     let ended;
     try { ended = await result; } finally { globalThis.setTimeout = own.setTimeout; Date.now = own.now; }
-    return { sent: [...sent], code: ended.exitCode, error: String(ended.thrown?.message ?? ''), said: run.cli.stderrText() + run.cli.stdoutText(), rules: rules().map((row) => [row.data.statecode, row.data.description || null]) };
+    return { sent: [...sent], code: ended.exitCode, error: String(ended.thrown?.message ?? ''), halt: [ended.thrown?.code, ended.thrown?.retry], said: run.cli.stderrText() + run.cli.stdoutText(), rules: rules().map((row) => [row.data.statecode, row.data.description || null]) };
   }
   return { build };
 }
@@ -57,8 +57,19 @@ test('somebody saves the draft during the wait: the SDK\'s delete of it carries 
   assert.deepEqual(stopped.sent.map(([what]) => what), ['switch', 'DELETE']);
   assert.match(stopped.sent[1][1], VERSION);
   assert.deepEqual(stopped.rules, [[0, 'changed by a colleague']]);
-  assert.match(stopped.error, /^business-rules failed: Dataverse was busy when .* and somebody changed it while the build waited\. The build did not switch it and kept it as it is now: look at it in Power Apps before you run the same command again, which then switches on what is there\.$/);
-  assert.doesNotMatch(stopped.error + stopped.said, /lost or ambiguous|reconcile it/);
+  // All of what a maker reads of this stop, from its step on: each line points to the rule, and none says that something failed or is to be repaired.
+  const rule = 'business rule "Hide headcount" on contoso_project';
+  const why = 'Dataverse was busy when it was to be switched on, and somebody changed it while the build waited. The build did not switch it and kept it as it is now: look at it in Power Apps before you run the same command again, which then switches on what is there.';
+  assert.equal(stopped.error, `business-rules failed: ${rule}: ${why}`);
+  assert.deepEqual(stopped.halt, ['changed-meanwhile', 'never']);
+  const lines = stopped.said.split('\n').filter(Boolean);
+  const after = lines.slice(lines.findIndex((line) => line.includes('\u2717')));
+  assert.match(after[0], /^ +\[\d+\/\d+\] /);
+  assert.deepEqual([after[0].replace(/^ +\[\d+\/\d+\] /, ''), ...after.slice(1).map((line) => line.replace(/ \u2014 contoso_project: .*?\. (?=Look)/, ' \u2014 <list>. '))], [
+    `\u2717 ${rule} \u2014 ${why}`,
+    '\u26a0 the build stopped before its publish phase; forms, views and charts saved but not published on the spec\'s tables \u2014 <list>. Look at what the build stopped for (below) before they are published, then run the build again with --publish: a table\'s publish ships everything saved on it, whoever saved it. Columns and other kinds of change were not read.',
+    `\u26a0 table contoso_project was not published: its publish would also put live what is saved of ${rule}. Everything saved stays saved, and the same command, run again, publishes it.`,
+  ]);
   const next = await build(0);
   assert.deepEqual([next.code, next.rules], [0, [[1, 'changed by a colleague']]], next.error);
 });

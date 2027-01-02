@@ -82,6 +82,8 @@ const POLICY = {
   'alt-key-name-length-not-set': { kinds: ['by-failure'], via: 'build/table-columns-in-create.test.js' },
   'relationship-name-taken': { kinds: ['never'], via: 'build/entity-provision.test.js' },
   'app-name-taken': { kinds: ['never'], via: 'build/unfinished-app-build.test.js' },
+  // Somebody changed a rule or a flow while the build waited to switch it: a run again at once would switch on what nobody has looked at yet.
+  'changed-meanwhile': { kinds: ['never'], via: 'build/busy-rule-switch-route.test.js' },
   'view-filter-label-unresolved': { kinds: ['by-failure'], via: 'features/view-filter-labels.test.js' },
   'pages-locked': { kinds: ['never'] },
   // The build lease (host/app-operation-lease.js): another build of the app holds the workspace, or a lease handed to an apply is not a live one for it.

@@ -40,7 +40,7 @@ async function switchLater(answer, args, send, { session, slots = [], throttle, 
   const moved = (last) => {
     // The SDK keeps the body as the cause of its error when it is an object; a gateway's page is a text.
     const said = last.body !== null && typeof last.body === 'object' ? last.body : { answer: last.body };
-    Object.defineProperty(said, CHANGED_MEANWHILE, { value: `Dataverse was busy when the business rule or process flow ${id} was to be switched ${onOrOff}, and somebody changed it while the build waited. The build did not switch it and kept it as it is now: look at it in Power Apps before you run the same command again, which then switches ${onOrOff} what is there.` });
+    Object.defineProperty(said, CHANGED_MEANWHILE, { value: { id, text: `Dataverse was busy when it was to be switched ${onOrOff}, and somebody changed it while the build waited. The build did not switch it and kept it as it is now: look at it in Power Apps before you run the same command again, which then switches ${onOrOff} what is there.` } });
     return { ...last, body: said };
   };
   let version = Object.entries((options && options.headers) || {}).find(([name]) => name.toLowerCase() === 'if-match')?.[1];

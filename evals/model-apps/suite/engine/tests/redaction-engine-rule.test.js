@@ -1237,6 +1237,7 @@ test('a failure\'s code is handed over where the cause is not when it is one of 
   const CARRIED = [
     ['DATA_FIX_BUSY', () => new DataFixRunnerError('DATA_FIX_BUSY', 'Another data fix is running.')],
     ['metadata-not-ready', () => refusal('Dataverse does not know the new lookup yet.', { code: 'metadata-not-ready' })],
+    ['changed-meanwhile', () => refusal('Somebody changed the rule while the build waited.', { code: 'changed-meanwhile' })],
     ['version-conflict', () => new BuildHalt('the row changed', { phase: 'forms', code: 'version-conflict' })],
     ['create-identity-conflict', () => createStop('create-identity-conflict', 'another row holds the name')],
     ['POWER_APPS_URL_REFUSED', () => new PowerAppsClientError('POWER_APPS_URL_REFUSED', 'not a host this client sends to')],

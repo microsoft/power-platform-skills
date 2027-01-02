@@ -403,11 +403,11 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       if (writesStopped) {
         halted = stoppedAfterEarlierAttempts(err, attempt, [...owedAcrossAttempts.values()], owedLengths, deps.warn);
       } else if (rooted) {
-        const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined, owed = [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt'));
+        const settleOptions = hadPublishPhase ? { tables: specTables(spec), ...(err.code === 'changed-meanwhile' ? { lookFirst: true } : {}) } : undefined, owed = [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt'));
         await deps.settleHalt(err, halted, { owed, tables: settleOptions && settleOptions.tables, lengths: owedLengths, warn: deps.warn }, { publish: (provision) => settleOwedPublishes(provision, owed, deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions), withheld: () => { if (typeof deps.warn === 'function') for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); }, lengths: (sdk, provision) => settleOwedLengths({ sdk, provision, spec, owed: owedLengths, warn: deps.warn, sleep }) });
       } else {
         // A build with commandStates (the run made the feature's observer) has the settle say a failed publish by its checked facts only.
-        const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined;
+        const settleOptions = hadPublishPhase ? { tables: specTables(spec), ...(err.code === 'changed-meanwhile' ? { lookFirst: true } : {}) } : undefined;
         await settleOwedPublishes(deps.provisionSdk || deps.sdk, [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt')), deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions);
       }
       if ((!rooted || writesStopped) && typeof deps.warn === 'function' && publicationBarrier) for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); // Both walks read only the in-memory halt error's own chain (.cause, statusCode, withheldText): no turn, request, write or output.

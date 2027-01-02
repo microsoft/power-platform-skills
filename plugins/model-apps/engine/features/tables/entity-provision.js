@@ -1532,9 +1532,9 @@ function makeRunner({ emit, total, throttle }) {
       }
       // A build with commandStates marks an error thrown at a table publication with the checked words the halt says of it
       // (command-state-contract.js withCheckedDisplay); any other error, and every error without commandStates, is said by its own.
-      const late = notReadyOf(err), changed = changedMeanwhileOf(err), shown = late ? { text: `${late} ${RUN_AGAIN}`, code: 'metadata-not-ready' } : changed ? { text: changed, code: 'changed-meanwhile' } : checkedDisplay(err); // late: a write the service refused until the waits for what this run made ran out
-      emit(outcome({ phase, status: 'error', label, n: myN, total, detail: shown.text }));
-      throw new BuildHalt(`${phase} failed: ${shown.text}${operatorRemedy(err, lagRefusals)}`, { phase, code: shown.code, recoverable, cause: err, retry: late || changed ? RETRY.NEVER : retryPolicyFor(err) });
+      const late = notReadyOf(err), changed = changedMeanwhileOf(err), shown = late ? { text: `${late} ${RUN_AGAIN}`, code: 'metadata-not-ready' } : changed || checkedDisplay(err); // late: a write the service refused until the waits for what this run made ran out
+      emit(outcome({ phase, status: 'error', label, n: myN, total, detail: shown.text })); if (changed) throw Object.assign(new BuildHalt(`${phase} failed: ${label}: ${changed.text}`, { phase, code: 'changed-meanwhile', recoverable, cause: err, retry: RETRY.NEVER }), { withheldText: require('../../support/publication-withheld-text.js').waitsForLook(label, changed.id) });
+      throw new BuildHalt(`${phase} failed: ${shown.text}${operatorRemedy(err, lagRefusals)}`, { phase, code: shown.code, recoverable, cause: err, retry: late ? RETRY.NEVER : retryPolicyFor(err) });
     }
   };
   const skip = (phase, label) => { emit({ phase, status: 'skip', label, n: (n += 1), total }); };

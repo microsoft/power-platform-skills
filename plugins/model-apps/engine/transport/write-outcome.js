@@ -231,7 +231,7 @@ const RUN_AGAIN = 'Run the same command again in a few minutes: it goes on from 
 const notReadyOf = (error) => (Object(error).code === 'metadata-not-ready' ? null : causeChain(error).map((e) => Object(e.cause)[NOT_READY]).find((words) => typeof words === 'string') || null);
 // What a stop says where somebody changed the row while the build waited (features/process-flows/busy-switch.js), kept in the same way: nothing was lost there and nothing is to be reconciled, which the SDK's own words for a busy answer would say.
 const CHANGED_MEANWHILE = Symbol('somebody changed the row while the build waited');
-const changedMeanwhileOf = (error) => causeChain(error).map((e) => Object(e.cause)[CHANGED_MEANWHILE]).find((words) => typeof words === 'string') || null;
+const changedMeanwhileOf = (error) => causeChain(error).map((e) => Object(e.cause)[CHANGED_MEANWHILE]).find(Boolean) || null; // { id, text }: the row, and the words, which go on after its name
 // A single write may be retried after a definitive metadata refusal. Publishes, change sets, metadata creates and sealed dashboard creates use their own rules.
 const ONE_WRITE = /\/v9\.\d\/(?:(?:savedqueries|savedqueryvisualizations|systemforms|appactions)(?:\([^)]*\))?|AddAppComponents|RelationshipDefinitions|EntityDefinitions\([^)]*\)\/Keys|\w+\/Microsoft\.Dynamics\.CRM\.CreateMultiple)(?:\?.*)?$/;
 // `sent`, the answer to a session's write (`args`: its url, body and options), handed when it is a 400 to what the build gave the session for one (`refusals.retry`, sdk-session.js
