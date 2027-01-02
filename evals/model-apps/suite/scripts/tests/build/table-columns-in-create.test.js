@@ -370,6 +370,12 @@ function fakeDataverse({
       if ((m = /^\/GlobalOptionSetDefinitions\(Name='([^']+)'\)\?\$select=MetadataId$/.exec(p))) {
         return optionSets.has(m[1]) ? reply(200, { MetadataId: optionSets.get(m[1]) }) : reply(404, { error: { message: `no option set ${m[1]}` } });
       }
+      // A table that asks for notes: its whole definition, to be sent back with them, and then the one setting (features/tables/table-notes.js).
+      if ((m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)(\?\$select=HasNotes)?$/.exec(p))) {
+        const t = tables.get(m[1]);
+        if (!t) return reply(404, { error: { message: `no table ${m[1]}` } });
+        return reply(200, { '@odata.context': `${API}/$metadata#EntityDefinitions/$entity`, MetadataId: t.id, ...(m[2] ? { HasNotes: t.definition.HasNotes } : clone(t.definition)) });
+      }
       throw new Error(`unexpected GET ${p}`);
     },
     post: async (url, body, options) => {
@@ -390,6 +396,9 @@ function fakeDataverse({
           // the length asked of an auto-numbered one.
           primaryLength: !body.Attributes[0].AutoNumberFormat && !keepsAskedLength ? plainPrimaryLength : body.Attributes[0].MaxLength,
         };
+        // Notes asked for without activities are dropped, and the create succeeds (measured live); a PUT of the definition turns them on.
+        const { Attributes: _, '@odata.type': _type, ...definition } = clone(body);
+        table.definition = { ...definition, LogicalName: logical, HasNotes: body.HasNotes === true && body.HasActivities === true };
         const collision = firstTaken(table, body.Attributes);
         if (collision) return refuse(p, duplicateAttribute(collision, logical));
         tables.set(logical, table);
@@ -464,6 +473,8 @@ function fakeDataverse({
     put: async (url, body, options) => {
       const p = relative(url);
       log.push({ method: 'PUT', path: p, body: clone(body), headers: (options && options.headers) || {} });
+      const whole = /^\/EntityDefinitions\(([0-9a-f-]{36})\)$/.exec(p);
+      if (whole && tableAt(whole[1])) { const { '@odata.type': _, ...definition } = clone(body); tableAt(whole[1]).definition = definition; return reply(204, null); }
       const m = new RegExp(`^/EntityDefinitions\\(${TABLE_KEY}\\)/Attributes\\(([0-9a-f-]{36})\\)$`).exec(p);
       if (!m) throw new Error(`unexpected PUT ${p}`);
       if (updateFails) {
@@ -2488,7 +2499,17 @@ test('A/B with the previous release: the table request and every column body a s
       const { lookupLabels, ...nowResult } = now.result;
       assert.ok(lookupLabels && typeof lookupLabels === 'object', `${label}: the result carries the lookup labels`);
       assert.deepStrictEqual(nowResult, old.result, `${label}: the same result`);
-      assert.deepStrictEqual(now.events, old.events, `${label}: the same steps`);
+      // A table that asks for notes has them now: the previous release left them dropped. That is one step more, the last, with its three requests and no others.
+      const asks = spec.entities[0].hasNotes === true;
+      const id = tableId('new_ticket');
+      const ofNotes = now.events.filter((e) => e.label === 'notes new_ticket');
+      assert.deepStrictEqual(ofNotes.map((e) => e.status), asks ? ['start', 'ok'] : [], `${label}: the step of the notes`);
+      assert.deepStrictEqual(now.events, [...old.events, ...ofNotes], `${label}: otherwise the same steps`);
+      const requestsOfNotes = now.dv.log.map(requestLine).filter((line) => /^\w+ \/EntityDefinitions\((?:LogicalName='new_ticket'|[0-9a-f-]{36})\)(?:\?\$select=HasNotes)?$/.test(line));
+      assert.deepStrictEqual(requestsOfNotes, asks ? ["GET /EntityDefinitions(LogicalName='new_ticket')", `PUT /EntityDefinitions(${id})`, "GET /EntityDefinitions(LogicalName='new_ticket')?$select=HasNotes"] : [], `${label}: the requests of the notes`);
+      assert.deepStrictEqual(now.dv.log.slice(-requestsOfNotes.length || now.dv.log.length).map(requestLine), requestsOfNotes, `${label}: they come last`);
+      assert.deepStrictEqual(puts(now), now.dv.log.filter((r) => requestLine(r) === `PUT /EntityDefinitions(${id})`), `${label}: nothing else is updated`);
+      assert.deepStrictEqual(now.dv.tables.get('new_ticket').definition, { ...old.dv.tables.get('new_ticket').definition, ...(asks ? { MetadataId: id, HasNotes: true } : {}) }, `${label}: the definition is the released code's but for the notes`);
       assert.deepStrictEqual(now.warnings, old.warnings, `${label}: and no warning the released code did not give`);
       for (const [name, table] of old.dv.tables) {
         assert.strictEqual(now.dv.tables.get(name).primaryLength, table.primaryLength, `${label}: ${name}'s name column ends up the length the released code gave it`);
