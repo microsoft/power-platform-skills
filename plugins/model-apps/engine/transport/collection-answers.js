@@ -151,23 +151,43 @@ function askedTable(url, column) {
 const NOT_SENT = () => ({ status: 400, headers: {}, body: { error: { code: '0x80041102', message: 'Dataverse did not say which table a form, view or chart is on, so its publish names no table and was not sent. Run the same command again: the table is known then' } } });
 
 /**
- * The key under which the client answers which rows this run wrote: a Set of `<collection>(<id>)`. Every create and change of a form, view or chart passes here, whoever sends it, so it is what this run saved and nothing
- * else (build/writer/publication.js settleRefusedPublishes). A registered symbol, so it is read through every layer over the client.
+ * The key under which the client answers which rows this run wrote: `has(row)`, and `mayHave(row, table)` where only a lost answer would say, a row being `<collection>(<id>)`. Every create and change of a form, view or
+ * chart passes here, whoever sends it, so it is what this run saved and nothing else (build/writer/publication.js settleRefusedPublishes). A registered symbol, so it is read through every layer over the client.
  */
 const WRITTEN_ROWS = Symbol.for('model-apps.written-rows');
+// An answer that says the write was not done: a 4xx. Not 408, and not 409 or 412: the client sends a write again after a 502 (http-client.js TRANSIENT), and the second can be refused for what the first one did.
+const refusedClearly = (response) => Boolean(response) && response.status >= 400 && response.status < 500 && ![408, 409, 412].includes(response.status);
+
+/**
+ * What this run wrote. A row counts from the moment its write is handed over, since an answer can be lost after Dataverse has done it, and a write that was clearly refused is taken back; the writes are counted, so a row that
+ * another write of the run put there stays. A create whose body names no id says it in its answer only: with that lost, every row of its collection and table may be the one.
+ */
+function writtenRows() {
+  const writes = new Map(), unnamed = new Set();
+  const placeOf = (set, table) => `${set} ${String(table).trim().toLowerCase()}`;
+  const count = (row, by) => { if (row) writes.set(row, (writes.get(row) || 0) + by); };
+  return {
+    has: (row) => writes.get(row) > 0,
+    mayHave: (row, table) => unnamed.has(placeOf(String(row).split('(')[0], table)),
+    handed: (row) => count(row, 1),
+    // `made`: the row a create's answer names, '' for none. `place`: the collection and table of a create.
+    answered(row, response, made = '', place = undefined) {
+      if (made !== row) count(made, 1);
+      if (refusedClearly(response)) count(row, -1);
+      else if (!row && !made && place) unnamed.add(placeOf(...place));
+    },
+  };
+}
+
 /**
  * `client` with two additions: the table of a form, view or chart that an answer leaves out is filled in where the run knows it, and a PublishXml that would name no table is not sent. Every other request and answer is
- * the client's own, untouched. `known`, a WeakMap of the caller's, keeps what was learned per client, so the sessions a build opens over one client share it.
+ * the client's own: the promise it gave is handed on, so a request this has nothing to do with settles when it always did. An apply puts it over its one client, under both of its SDKs (scripts/host/build-root-bases.js).
  * @param {object} client - the SDK's HttpClient
- * @param {WeakMap<object, { tables: Map<string, string>, written: Set<string> }>} known
- * @param {object} [of] - whose client it is where `client` is already a layer over the caller's
  */
-function nameRowTables(client, known, of = client) {
-  if (!client || typeof client.get !== 'function' || typeof client.post !== 'function') return client;
-  if (!known.has(of)) known.set(of, { tables: new Map(), written: new Set() });
-  const { tables, written } = known.get(of);
+function nameRowTables(client) {
+  const tables = new Map(), written = writtenRows();
   // A row is its collection and its id: two rows of different kinds may have one id.
-  const keyOf = (set, id) => (idOf(id) ? `${set}(${idOf(id)})` : '');
+  const keyOf = (set, id) => (set && idOf(id) ? `${set}(${idOf(id)})` : '');
   const learn = (set, id, table) => { if (keyOf(set, id) && typeof table === 'string' && !namesNone(table)) tables.set(keyOf(set, id), table.trim().toLowerCase()); };
   const named = (row, set, [key, column]) => {
     if (!Object.hasOwn(row, column)) return row;
@@ -175,10 +195,8 @@ function nameRowTables(client, known, of = client) {
     const table = tables.get(keyOf(set, row[key]));
     return table ? { ...row, [column]: table } : row;
   };
-  const get = async (url, ...rest) => {
-    const response = await client.get(url, ...rest);
-    const [, set] = ROW_PATH.exec(String(url).split('?')[0]) || [];
-    if (!set || !ok(response) || !isRow(response.body)) return response;
+  const completed = (response, url, set) => {
+    if (!ok(response) || !isRow(response.body)) return response;
     const columns = ROWS[set];
     const asked = askedTable(url, columns[1]);
     const rows = rowsIn(response.body);
@@ -187,36 +205,43 @@ function nameRowTables(client, known, of = client) {
     if (filled.every((row, i) => row === rows[i])) return response;
     return { ...response, body: Array.isArray(response.body.value) ? { ...response.body, value: response.body.value.map((row) => { const i = rows.indexOf(row); return i < 0 ? row : filled[i]; }) } : filled[0] };
   };
-  const post = async (url, body, ...rest) => {
+  const get = (url, ...rest) => {
+    const [, set] = ROW_PATH.exec(String(url).split('?')[0]) || [];
+    const answer = client.get(url, ...rest);
+    return set ? answer.then((response) => completed(response, url, set)) : answer;
+  };
+  // A write is only noted: its answer is the client's own, and the note, asked for first, is made before whoever sent the write goes on.
+  const noted = (answer, note) => { answer.then(note, () => note(undefined)); return answer; };
+  const post = (url, body, ...rest) => {
     const path = String(url).split('?')[0];
-    if (PUBLISH_PATH.test(path) && isRow(body) && [...String(body.ParameterXml).matchAll(ENTITY)].some(([, name]) => namesNone(name))) return NOT_SENT();
-    const response = await client.post(url, body, ...rest);
+    if (PUBLISH_PATH.test(path) && isRow(body) && [...String(body.ParameterXml).matchAll(ENTITY)].some(([, name]) => namesNone(name))) return Promise.resolve(NOT_SENT());
     const [, set] = ROW_PATH.exec(path) || [];
-    if (set && !path.includes('(') && isRow(body) && ok(response)) {
-      const [key, column] = ROWS[set];
-      const id = (isRow(response.body) && response.body[key]) || body[key];
+    if (!set || path.includes('(') || !isRow(body)) return client.post(url, body, ...rest);
+    const [key, column] = ROWS[set], row = keyOf(set, body[key]);
+    learn(set, body[key], body[column]);
+    written.handed(row);
+    return noted(client.post(url, body, ...rest), (response) => {
+      const id = ok(response) && isRow(response.body) ? response.body[key] : '';
       learn(set, id, body[column]);
-      if (keyOf(set, id)) written.add(keyOf(set, id));
-    }
-    return response;
+      written.answered(row, response, keyOf(set, id), [set, body[column]]);
+    });
   };
   // A change of a row: PATCH systemforms(<id>), whichever of the two methods sends it.
-  const change = (method) => async (url, ...rest) => {
-    const response = await client[method](url, ...rest);
+  const change = (method) => (url, ...rest) => {
     const [, set, id] = /\/(systemforms|savedqueries|savedqueryvisualizations)\(([^)]+)\)/.exec(String(url).split('?')[0]) || [];
-    if (set && ok(response) && keyOf(set, id)) written.add(keyOf(set, id));
-    return response;
+    const row = keyOf(set, id);
+    if (!row) return client[method](url, ...rest);
+    written.handed(row);
+    return noted(client[method](url, ...rest), (response) => written.answered(row, response));
   };
-  const changes = { patch: change('patch'), patchRaw: change('patchRaw') };
+  const own = { get, post, patch: change('patch'), patchRaw: change('patchRaw') };
   // A delegating Proxy over an empty target, for the reasons requireCollectionAnswers gives: every other member is the client's own at the moment it is read, and runs with the client as its receiver.
   return new Proxy({}, {
     get: (_, member) => {
-      if (member === 'get') return get;
-      if (member === 'post') return post;
       if (member === WRITTEN_ROWS) return written;
       const value = client[member];
-      if (typeof value === 'function' && Object.hasOwn(changes, member)) return changes[member];
-      return typeof value === 'function' ? value.bind(client) : value;
+      if (typeof value !== 'function') return value;
+      return Object.hasOwn(own, member) ? own[member] : value.bind(client);
     },
     has: (_, member) => member === WRITTEN_ROWS || member in client,
     getPrototypeOf: () => Object.getPrototypeOf(client),

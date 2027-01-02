@@ -30,8 +30,11 @@ const makeBuildBases = buildBasesOver({
 // bytes either way (scripts/tests/sdk-host-digest.test.js). Only the apply opts in (host/engine-build-parts.js, here and for its page backend): a dry plan makes its
 // bases with makeBuildBases and no opt-in (host/build-plan-host.js), so it keeps the SDK's digest and loads neither the port nor the
 // maker. The port is made here, at the call, so loading this module loads neither.
+// Only an apply writes and publishes, so only its two SDKs go through the layer that knows the table of each form, view and chart of the run and which of them it
+// wrote (engine/transport/collection-answers.js nameRowTables): one layer under both, since what the one made, the other publishes.
 function makeApplyBases(input, client) {
-  return makeBuildBases(input, client, { hostHash: require('./node/ports/hash.js').hashPort() });
+  const { nameRowTables } = require('../../engine/transport/collection-answers.js');
+  return makeBuildBases(input, nameRowTables(client), { hostHash: require('./node/ports/hash.js').hashPort() });
 }
 
 module.exports = { makeBuildBases, makeApplyBases };

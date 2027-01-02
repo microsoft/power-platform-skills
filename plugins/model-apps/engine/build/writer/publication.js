@@ -564,7 +564,9 @@ async function settleRefusedPublishes(refused, { client, warn, markIncomplete, c
     }
     const pending = read.byTable.get(table) || [];
     const own = pending.filter(({ row }) => written.has(row));
-    if (own.length) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_REFUSED', message: `table ${table}: its publish was refused (HTTP ${answerOf().answeredStatusOf(error)}), so these changes of this build are saved but not live: ${named(own)}. ${require('../../support/publication-withheld-text.js').RUN_AGAIN}.` });
+    // Whether it is this run's, no answer said: not called somebody else's, and not passed over. The next run knows its rows by their ids again.
+    const maybe = own.length ? [] : pending.filter(({ row }) => written.mayHave(row, table));
+    if (own.length || maybe.length) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_REFUSED', message: `table ${table}: its publish was refused (HTTP ${answerOf().answeredStatusOf(error)}), so ${own.length ? `these changes of this build are saved but not live: ${named(own)}.` : `what is saved there is not live: ${named(maybe)}. This run may have saved it: the answer to a create was lost.`} ${require('../../support/publication-withheld-text.js').RUN_AGAIN}.` });
     else if (pending.length) say(`table ${table}: its publish was refused above. What this run saved there is live, but not ${named(pending)}: an earlier run or somebody else saved that. The next publish of the table makes it live.`);
     else say(`table ${table}: its publish was refused above, but everything this build saved there is live now.`);
   }

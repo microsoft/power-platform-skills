@@ -10,7 +10,9 @@ const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('../helpers/lifecycle-harness.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-const { nameRowTables } = require(path.join(PLUGIN_ROOT, 'engine', 'transport', 'collection-answers.js'));
+const { nameRowTables, WRITTEN_ROWS } = require(path.join(PLUGIN_ROOT, 'engine', 'transport', 'collection-answers.js'));
+
+const { createMakerSdk } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'maker-sdk.js'));
 
 const LIMIT = { timeout: 240000 };
 const KINDS = { systemforms: ['formid', 'objecttypecode'], savedqueries: ['savedqueryid', 'returnedtypecode'], savedqueryvisualizations: ['savedqueryvisualizationid', 'primaryentitytypecode'] };
@@ -21,16 +23,20 @@ const entitiesOf = (r) => [...String(JSON.parse(r.body).ParameterXml).matchAll(/
 
 async function world(answerOf) {
   const org = createLifecycleOrg();
-  let sent = [];
+  let sent = [], printed = [];
   const request = async (req) => {
     sent.push(req);
     if (req.method === 'POST' && pathOf(req) === '/PublishXml' && entitiesOf(req).some((name) => !name || name === 'none')) return json(400, NOT_FOUND);
     return (await answerOf(req, org)) || org.request(req);
   };
-  const harness = createLifecycleHarness({ ...org, request }, makeTempDir('publish-none-'));
+  // As an apply makes its two SDKs (scripts/host/build-root-bases.js makeApplyBases): one layer over the run's one client.
+  const layers = new WeakMap();
+  const over = (client) => { if (!layers.has(client)) layers.set(client, nameRowTables(client)); return layers.get(client); };
+  const harness = createLifecycleHarness({ ...org, request }, makeTempDir('publish-none-'), { createMakerSdk: (options) => createMakerSdk({ ...options, httpClient: over(options.httpClient) }), observer: { line: (kind, text) => { if (kind === 'warn') printed.push(text); } } });
   return { org, build: async (spec, options = {}) => {
     sent = [];
-    const { result, warnings = [] } = await harness.build(spec, { authorize: KITCHEN_SINK_GRANT_KEYS, verify: false, ...options }).catch((stop) => ({ result: { ok: false, error: stop.message, code: stop.code }, warnings: [] }));
+    printed = [];
+    const { result, warnings = [] } = await harness.build(spec, { authorize: KITCHEN_SINK_GRANT_KEYS, verify: false, ...options }).catch((stop) => ({ result: { ok: false, error: stop.message, code: stop.code }, warnings: printed }));
     return { result, warnings, message: String(result.error || ((result.errors || [])[0] || {}).message || (result.errors || [])[0] || ''), sent: sent.map((r) => `${r.method} ${pathOf(r).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '<id>')}`), published: sent.filter((r) => r.method === 'POST' && pathOf(r) === '/PublishXml').map(entitiesOf) };
   } };
 }
@@ -87,7 +93,7 @@ for (const [set, [key, table]] of Object.entries(KINDS)) {
         : url === lookup ? { status: 200, body: { value: [{ [key]: ID }] } }
           : /\?/.test(url) && !/\(/.test(url) ? { status: 200, body: { value: [{ [key]: ID, [table]: 'contoso_log' }] } }
             : { status: 200, headers: { etag: 'W/"1"' }, body: { [key]: ID, [table]: 'none', name: 'A' } }));
-      const named = nameRowTables(client, new WeakMap());
+      const named = nameRowTables(client);
       const read = `${BASE}/${set}(${ID})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=${key},${table}`;
       assert.equal((await named.get(read)).body[table], 'none', 'not known yet');
       await teach(named);
@@ -97,24 +103,42 @@ for (const [set, [key, table]] of Object.entries(KINDS)) {
   });
 }
 
-test('what is known is shared by the sessions over one client, and a row the build knows nothing of stays as it was answered', async () => {
-  const { client } = plain((method) => (method === 'POST' ? { status: 201, body: { formid: ID } } : { status: 200, body: { formid: ID, objecttypecode: 'none' } }));
-  const known = new WeakMap(), [one, two] = [nameRowTables(client, known), nameRowTables(client, known)];
-  await one.post(`${BASE}/systemforms`, { objecttypecode: 'contoso_log' });
-  assert.equal((await two.get(`${BASE}/systemforms(${ID})?$select=formid,objecttypecode`)).body.objecttypecode, 'contoso_log');
+test('the two SDKs of an apply share what is known, and the SDKs of a dry run go through no such layer', async () => {
+  const { makeApplyBases, makeBuildBases } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'build-root-bases.js'));
+  const { requestClientOf } = require(path.join(PLUGIN_ROOT, 'engine', 'transport', 'dataverse-requests.js'));
+  const { client } = plain((method, url) => (/WhoAmI/.test(url) ? { status: 200, body: { OrganizationId: ID, UserId: ID, BusinessUnitId: ID } } : { status: 200, body: { value: [] } }));
+  const written = async (make, persistent) => {
+    const bases = await make({ env: 'https://contoso.crm.dynamics.com', spec: {}, workspaceDir: makeTempDir('publish-none-bases-'), persistent }, client);
+    try { return [bases.sdk, bases.provisionSdk].map((sdk) => requestClientOf(sdk).httpClient[WRITTEN_ROWS]); } finally { bases.release(); }
+  };
+  const [solution, provision] = await written(makeApplyBases, true);
+  assert.ok(solution && solution === provision);
+  assert.deepEqual(await written(makeBuildBases, false), [undefined, undefined]);
+});
+
+test('a request the layer has nothing to do with is the client\'s own, its promise too, and so is every write', async () => {
+  const promises = [];
+  const call = () => { const answer = Promise.resolve({ status: 204 }); promises.push(answer); return answer; };
+  const named = nameRowTables({ get: call, post: call, patch: call, patchRaw: call, delete: call });
+  const given = [named.get(`${BASE}/EntityDefinitions`), named.post(`${BASE}/PublishXml`, { ParameterXml: '<entity>contoso_log</entity>' }), named.post(`${BASE}/accounts`, {}), named.post(`${BASE}/systemforms`, {}), named.patch(`${BASE}/systemforms(${ID})`, {}), named.patchRaw(`${BASE}/accounts(${ID})`, ''), named.delete(`${BASE}/systemforms(${ID})`)];
+  assert.equal(promises.length, given.length);
+  given.forEach((answer, i) => assert.equal(answer, promises[i], String(i)));
+});
+
+test('a row the build knows nothing of stays as it was answered', async () => {
   // A dashboard is for no table: `none` is its right answer.
-  const other = nameRowTables(plain((method) => (method === 'POST' ? { status: 201, body: { formid: ID } } : { status: 200, body: { formid: ID, objecttypecode: 'none' } })).client, new WeakMap());
+  const other = nameRowTables(plain((method) => (method === 'POST' ? { status: 201, body: { formid: ID } } : { status: 200, body: { formid: ID, objecttypecode: 'none' } })).client);
   await other.post(`${BASE}/systemforms`, { type: 0, name: 'Overview' });
   assert.equal((await other.get(`${BASE}/systemforms(${ID})`)).body.objecttypecode, 'none');
   // The default views of a table have a rule of their own in the SDK (view-defs.js defaultViewStop): a list of them teaches nothing.
-  const views = nameRowTables(plain((_, url) => (/\(/.test(url) ? { status: 200, body: { savedqueryid: ID, returnedtypecode: 'none' } } : { status: 200, body: { value: [{ savedqueryid: ID }] } })).client, new WeakMap());
+  const views = nameRowTables(plain((_, url) => (/\(/.test(url) ? { status: 200, body: { savedqueryid: ID, returnedtypecode: 'none' } } : { status: 200, body: { value: [{ savedqueryid: ID }] } })).client);
   await views.get(`${BASE}/savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_log' and querytype eq 0`);
   assert.equal((await views.get(`${BASE}/savedqueries(${ID})`)).body.returnedtypecode, 'none');
 });
 
 test('two rows of different kinds may have one id: what is known of the one says nothing of the other', async () => {
   const { client } = plain((method, url) => (method === 'POST' ? { status: 201, body: { formid: ID } } : { status: 200, body: { savedqueryid: ID, returnedtypecode: 'none', url } }));
-  const named = nameRowTables(client, new WeakMap());
+  const named = nameRowTables(client);
   await named.post(`${BASE}/systemforms`, { objecttypecode: 'contoso_log' });
   assert.equal((await named.get(`${BASE}/savedqueries(${ID})`)).body.returnedtypecode, 'none');
 });
@@ -122,7 +146,7 @@ test('two rows of different kinds may have one id: what is known of the one says
 test('a lookup teaches a table only when its whole filter says one: another row can have answered an `or`', async () => {
   const learns = async (filter) => {
     const { client } = plain((_, url) => (/\(/.test(url.split('?')[0]) ? { status: 200, body: { formid: ID, objecttypecode: 'none' } } : { status: 200, body: { value: [{ formid: ID }] } }));
-    const named = nameRowTables(client, new WeakMap());
+    const named = nameRowTables(client);
     await named.get(`${BASE}/systemforms?$select=formid&$filter=${encodeURIComponent(filter)}&$top=2`);
     return (await named.get(`${BASE}/systemforms(${ID})`)).body.objecttypecode;
   };
@@ -133,7 +157,7 @@ test('a lookup teaches a table only when its whole filter says one: another row 
 
 test('a publish that names no table is never sent, and is answered as the refusal it would get; any other is sent as it is', async () => {
   const { client, sent } = plain(() => ({ status: 204 }));
-  const named = nameRowTables(client, new WeakMap());
+  const named = nameRowTables(client);
   const publish = (...names) => named.post(`${BASE}/PublishXml`, { ParameterXml: `<importexportxml><entities>${names.map((n) => `<entity>${n}</entity>`).join('')}</entities></importexportxml>` });
   for (const names of [['none'], [''], ['contoso_log', ' None ']]) {
     const answer = await publish(...names);
@@ -175,6 +199,8 @@ test('a table whose publish was refused, with saved changes of this build that a
   assert.equal(r.result.ok, false);
   assert.match(r.message, /table contoso_project: its publish was refused \(HTTP 403.*\), so these changes of this build are saved but not live: form 'Project, renamed'\. Once the cause is cleared, run the same command again\./);
   assert.equal(r.result.code, 'TABLE_PUBLISH_REFUSED');
+  // The line printed when the publish failed still names what it covers.
+  assert.ok(r.warnings.some((w) => /^publish .*form Project\b.* FAILED: .*the change is SAVED but the runtime still serves/.test(w)), r.warnings.join('\n'));
   assert.ok(asked > 0);
   refused = false;
   asked = 0;
@@ -200,4 +226,79 @@ test('a refused publish whose changes a later publish made live ends the build a
     assert.equal(r.result.ok, true, r.message);
     assert.equal(r.warnings.filter((w) => words.test(w)).length, 1, r.warnings.join('\n'));
   }
+});
+
+// --- a write whose answer never came ---------------------------------------------------------------------------------------------
+const lost = () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); };
+test('a row counts as written from the moment its write is handed over, and is taken out only when Dataverse clearly refused it and no other write of the run put it there', async () => {
+  for (const [set, [key, table]] of Object.entries(KINDS)) {
+    const row = `${set}(${ID})`, other = ID.replace(/5$/, '6');
+    const after = async (...steps) => {
+      let answer;
+      const call = async () => answer();
+      const named = nameRowTables({ get: call, post: call, patch: call, patchRaw: call });
+      for (const [method, id, reply] of steps) {
+        answer = typeof reply === 'function' ? reply : () => reply;
+        const url = method === 'post' ? `${BASE}/${set}` : `${BASE}/${set}(${ID})`;
+        await named[method](url, { name: 'A', [table]: 'contoso_log', ...(id ? { [key]: id } : {}) }).catch((e) => assert.equal(e.code, 'ECONNRESET'));
+      }
+      const written = named[WRITTEN_ROWS];
+      return [written.has(row), written.mayHave(row, 'contoso_log'), written.mayHave(row, 'contoso_task')];
+    };
+    const made = { status: 201, body: { [key]: ID } }, no = { status: 403, body: {} };
+    for (const [what, expected, ...steps] of [
+      ['a create whose answer was lost', [true, false, false], ['post', ID, lost]],
+      ['a create a gateway answered', [true, false, false], ['post', ID, { status: 502 }]],
+      ['a change whose answer was lost', [true, false, false], ['patch', null, lost]],
+      ['the same by the other method', [true, false, false], ['patchRaw', null, lost]],
+      // The client sends a write again after a 502, and the second can meet what the first has done: 412.
+      ['a write answered 412', [true, false, false], ['post', ID, { status: 412 }]],
+      ['a refused create', [false, false, false], ['post', ID, no]],
+      ['a refused change', [false, false, false], ['patch', null, no]],
+      ['a refused change after a good create', [true, false, false], ['post', null, made], ['patch', null, no]],
+      ['a refused change after a lost create', [true, false, false], ['post', ID, lost], ['patch', null, no]],
+      ['a good change after a refused one', [true, false, false], ['patch', null, no], ['patch', null, { status: 204 }]],
+      ['a create that says no id, its answer lost', [false, true, false], ['post', null, lost]],
+      ['a create that says no id, refused', [false, false, false], ['post', null, no]],
+      ['another row', [false, false, false], ['post', other, lost]],
+    ]) assert.deepEqual(await after(...steps), expected, `${set}: ${what}`);
+  }
+});
+
+// The connection ends after the create was applied; the SDK reads the row back at the id it sent, takes it, and the build goes on. A change that ends so stops the build at the view, so it never comes to this.
+test('a view whose create was applied and its answer lost is this build\'s own, where its table could not be published', LIMIT, async () => {
+  const no = refusesPublishOf('contoso_project');
+  let view = null;
+  const { build } = await world(async (req, org) => {
+    const at = pathOf(req);
+    if (PENDING_READ.test(`${req.method} ${at}`) && /contoso_project/.test(at)) return json(200, { ...JSON.parse((await org.request(req)).body), value: view && at.startsWith('/savedqueries/') ? [view] : [] });
+    if (view || req.method !== 'POST' || !/^\/savedqueries(\?|$)/.test(at) || JSON.parse(req.body).returnedtypecode !== 'contoso_project') return no(req);
+    const { savedqueryid, name, returnedtypecode } = JSON.parse(req.body);
+    assert.ok((await org.request(req)).statusCode < 300);
+    view = { savedqueryid, name, returnedtypecode, componentstate: 1 };
+    return { error: 'socket hang up', code: 'ECONNRESET' };
+  });
+  const r = await build(kitchenSinkSpec());
+  assert.ok(view);
+  assert.deepEqual([r.result.ok, r.result.code], [false, 'TABLE_PUBLISH_REFUSED'], r.message);
+  assert.ok(r.message.includes(`so these changes of this build are saved but not live: view '${view.name}'.`), r.message);
+  assert.doesNotMatch(r.warnings.join('\n'), /somebody else/);
+});
+test('a create that named no id and whose answer was lost: what is not live there may be this run\'s, is not called somebody else\'s, and leaves the build unfinished', async () => {
+  const { settleRefusedPublishes } = require(path.join(PLUGIN_ROOT, 'engine', 'build', 'writer', 'publication.js'));
+  const say = async (reply) => {
+    const call = async (url) => (/componentstate/.test(url) ? { status: 200, body: { value: /savedqueries\//.test(url) ? [{ savedqueryid: ID, name: 'Open', returnedtypecode: 'contoso_log', componentstate: 1 }] : [] } } : reply());
+    const httpClient = nameRowTables({ get: call, post: call, patch: call });
+    await httpClient.post(`${BASE}/savedqueries`, { name: 'Open', returnedtypecode: 'contoso_log' }).catch(() => {});
+    const warnings = [], left = [];
+    await settleRefusedPublishes(new Map([['contoso_log', { error: Object.assign(new Error('HTTP 403'), { code: 'CONNECTION_ERROR', statusCode: 403, cause: { error: { code: '0x80040220', message: 'no' } } }) }]]), { client: { httpClient, get: (at) => httpClient.get(BASE + at) }, warn: (w) => warnings.push(w), markIncomplete: (m) => left.push(m), checked: false });
+    return { warnings, left };
+  };
+  const unknown = await say(lost);
+  assert.deepEqual(unknown.warnings, []);
+  assert.deepEqual(unknown.left.map((m) => m.code), ['TABLE_PUBLISH_REFUSED']);
+  assert.match(unknown.left[0].message, /so what is saved there is not live: view 'Open'\. This run may have saved it: the answer to a create was lost\. Once the cause is cleared, run the same command again\./);
+  const refused = await say(() => ({ status: 403, body: {} }));
+  assert.deepEqual(refused.left, []);
+  assert.match(refused.warnings.join(), /not view 'Open': an earlier run or somebody else saved that/);
 });
