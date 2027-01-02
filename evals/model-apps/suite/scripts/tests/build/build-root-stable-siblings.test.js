@@ -157,10 +157,10 @@ const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0
 // The build asks, once its steps are over, whether the workspace owes the solution's creation record anything: one read more of `env` and `workspaceDir`, with the same
 // turns, requests, order and rows.
 const TODAY = Object.freeze({
-  'two views on one table': { reads: 'd4373c7f1a6cfd81', turns: 3985, order: '9bd7e746b7b1a965', requests: 'e98696d3d5c4a510', rows: 'e546e3de0224b5dd' },
-  'two views on two tables': { reads: 'd4373c7f1a6cfd81', turns: 4008, order: '9bd7e746b7b1a965', requests: 'b8feff1934d1097b', rows: 'c17f7f2b1987eeba' },
-  'a view and a chart': { reads: '027c38c6f1c713a1', turns: 3780, order: '6c0211b2596bdd31', requests: '529460da0f45c7ee', rows: '3e2500b410ea29fb' },
-  'two charts on two tables': { reads: '4ecfc3a930707157', turns: 3698, order: '73c1e67012b6cd2e', requests: '38b301b47a6629bf', rows: '318fe525a83cb9de' },
+  'two views on one table': { reads: '7844afa51ffce0ac', turns: 3985, order: '9bd7e746b7b1a965', requests: 'e98696d3d5c4a510', rows: 'e546e3de0224b5dd' },
+  'two views on two tables': { reads: '7844afa51ffce0ac', turns: 4008, order: '9bd7e746b7b1a965', requests: 'b8feff1934d1097b', rows: 'c17f7f2b1987eeba' },
+  'a view and a chart': { reads: '225233ddc8d55975', turns: 3780, order: '6c0211b2596bdd31', requests: '529460da0f45c7ee', rows: '3e2500b410ea29fb' },
+  'two charts on two tables': { reads: '450a371d95bf8ea0', turns: 3698, order: '73c1e67012b6cd2e', requests: '38b301b47a6629bf', rows: '318fe525a83cb9de' },
 });
 
 for (const [name, spec] of Object.entries(FIXTURES)) {

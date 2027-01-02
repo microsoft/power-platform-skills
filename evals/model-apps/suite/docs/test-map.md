@@ -11,16 +11,16 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1372 stamped files.
+1379 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 58 | 4 | 0 | 64 |
-| build | 322 | 63 | 10 | 39 | 1 | 435 |
+| build | 327 | 63 | 10 | 39 | 1 | 440 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 123 | 11 | 8 | 5 | 0 | 147 |
-| features | 124 | 5 | 2 | 10 | 0 | 141 |
+| features | 126 | 5 | 2 | 10 | 0 | 143 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
 | hosts | 136 | 4 | 19 | 9 | 0 | 168 |
@@ -111,6 +111,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
+    - `engine/tests/creation-record.test.js`
     - `engine/tests/keep-primary.test.js`
     - `scripts/tests/build/app-components.test.js`
     - `scripts/tests/build/app-header-bare.test.js`
@@ -353,6 +354,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/configuration-create-guard.test.js`
     - `scripts/tests/build/configuration-protected.test.js`
     - `scripts/tests/build/configuration-recovery-cli.test.js`
+    - `scripts/tests/build/creation-record-real-bundle.test.js`
     - `scripts/tests/build/data-plan-live.test.js`
     - `scripts/tests/build/data-stage-root.test.js`
     - `scripts/tests/build/default-view-copy-real-bundle.test.js`
@@ -361,6 +363,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/exact-edit-authority.test.js`
     - `scripts/tests/build/exact-edit-route-lock.test.js`
     - `scripts/tests/build/exact-publish-refused-build.test.js`
+    - `scripts/tests/build/existing-table-missing.test.js`
     - `scripts/tests/build/form-content-real-bundle.test.js`
     - `scripts/tests/build/fresh-table-read-lag-real-bundle.test.js`
     - `scripts/tests/build/governed-raw-publish-evidence.test.js`
@@ -408,6 +411,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/run-cleanup.test.js`
     - `scripts/tests/build/run-settlements.test.js`
     - `scripts/tests/build/sample-insert-once-real-bundle.test.js`
+    - `scripts/tests/build/sample-rows-stop-first.test.js`
     - `scripts/tests/build/save-conflict-rebuild-real-bundle.test.js`
     - `scripts/tests/build/schema-features-real-bundle.test.js`
     - `scripts/tests/build/settlement-capture-moment.test.js`
@@ -496,6 +500,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/sample-rows-accepted-before.test.js`
     - `scripts/tests/build/sample-rows-once.test.js`
     - `scripts/tests/build/sdk-build-declared.test.js`
+    - `scripts/tests/build/setting-checks-command.test.js`
     - `scripts/tests/build/stable-view-refused-create.test.js`
     - `scripts/tests/build/translation-labels.test.js`
     - `scripts/tests/build/unkeyed-sample-rows.test.js`
@@ -956,6 +961,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/features/role-grants.test.js`
     - `scripts/tests/features/role-privileges.test.js`
     - `scripts/tests/features/save-conflict-facts.test.js`
+    - `scripts/tests/features/setting-checks-verify.test.js`
+    - `scripts/tests/features/setting-reads-real-bundle.test.js`
     - `scripts/tests/features/view-assignment.test.js`
     - `scripts/tests/features/view-key-refusal.test.js`
 - root
