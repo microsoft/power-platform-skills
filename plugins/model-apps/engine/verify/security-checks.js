@@ -18,7 +18,7 @@ const { roleMembership } = require('../features/app/app-roles.js'); // every sup
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerSecurity(ctx) {
-  const { spec, read, opts, plan } = ctx;
+  const { spec, read, opts, plan, seen } = ctx;
 
   // Persona security roles. Existence + SDK-ownership is a sufficient content oracle here (unlike the
   // additive view/form checks): the SDK applies a role's privileges with ReplacePrivilegesRole, so an
@@ -72,6 +72,7 @@ function registerSecurity(ctx) {
         row = (rows || []).find((r) => r.ismanaged !== true && (r.description || '') === SDK_ROLE_MARKER);
       }
     } catch { row = undefined; }
+    if (row && seen) seen.roles.set(roleName.toLowerCase(), row);
     add('role', roleName, row, row ? '' : 'persona security role not found (or its business unit could not be resolved)');
 
     if (row && p.appAccess !== false && typeof read.appRoleIds === 'function') {

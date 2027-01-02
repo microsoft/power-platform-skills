@@ -5,7 +5,7 @@ const { requireSuccessfulPush } = require('../../managed/push-outcome.js');
 const { RETRY, refusal } = require('../../transport/retry-policy.js');
 const { isManagedEntity, planCommandReconcile, applyCommandReconcile } = require('../../features/commands/reconcile.js');
 const { CODES: COMMAND_STATE_CODES, REMEDY: COMMAND_STATE_REMEDY } = require('../../features/commands/command-state-run.js');
-const { commandsByEntity } = require('../../features/commands/commands-by-entity.js');
+const { commandsByEntity, callsScript, childrenMade } = require('../../features/commands/commands-by-entity.js');
 const { BuildHalt } = require('./common.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
@@ -53,7 +53,7 @@ function buildCommandControl(c, webResources, location, uuid) {
   const type = c.type || 'Button';
   const control = { id, type, label: c.label, command: id };
   if (c.icon) control.icon = c.icon;
-  if (c.library && c.function) {
+  if (callsScript(c)) {
     const wrId = webResources[c.library];
     if (!wrId) throw refusal(`command "${c.label}" references web resource '${c.library}' which wasn't created \u2014 declare it in webResources[] and don't skip the web-resources phase`);
     control.action = { type: 'javascript', webResourceId: wrId, functionName: c.function };
@@ -66,7 +66,7 @@ function buildCommandControl(c, webResources, location, uuid) {
   }
   if (c.hidden) control.hidden = true;
   if (c.disabled) control.disabled = true;
-  if ((type === 'FlyoutAnchor' || type === 'SplitButton') && Array.isArray(c.children)) {
+  if (childrenMade(c)) {
     // Children live on the same command bar as their anchor, so they inherit its location.
     control.children = c.children.map((ch) => buildCommandControl(ch, webResources, location, uuid));
   }

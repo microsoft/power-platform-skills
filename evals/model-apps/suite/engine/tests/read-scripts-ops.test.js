@@ -5,7 +5,7 @@
 //     port, before any call;
 //   - a failed read is OPERATION_FAILED carrying the thrown error whole under full diagnostics (the command line prints its words),
 //     and nothing after it is read.
-// What each answers is pinned through its command line (scripts/tests/reads-pinned.test.js); the same calls leaving a bare-V8 host
+// What each answers is pinned through its command line (scripts/tests/cli/reads-pinned.test.js); the same calls leaving a bare-V8 host
 // are proven by engine/tests/read-scripts-bare-v8.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');

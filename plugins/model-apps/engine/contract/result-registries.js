@@ -14,12 +14,12 @@ const MANAGED_FAMILIES = Object.freeze(['form', 'dashboard', 'rule', 'bpf', 'vie
 const VERIFY_CHECK_KINDS = Object.freeze([
   'ai-feature', 'ai-summary', 'alternate-key', 'app-ai-description', 'app-main-forms', 'app-role', 'app-table-component', 'app-theme',
   'area-icon', 'area-vectorIcon', 'bpf-roles', 'business-process-flow', 'business-rule', 'chart', 'chart-data', 'chart-description',
-  'chart-title', 'chart-type', 'column', 'column-type', 'column-visualization', 'command', 'command-state', 'configuration', 'dashboard',
+  'chart-title', 'chart-type', 'column', 'column-allowed', 'column-required', 'column-type', 'column-visualization', 'command', 'command-button', 'command-state', 'configuration', 'dashboard',
   'dateTimeBehavior', 'entity', 'fieldSecurityAssignment', 'fieldSecurityProfile', 'form', 'form-default', 'form-default-unique',
-  'form-field-state', 'form-identities', 'form-order', 'form-order-served', 'form-subgrid', 'form-timeline', 'form-topology', 'isSecured',
-  'job-surface', 'page', 'page-code', 'page-extra', 'page-nav', 'page-no-pageref', 'page-subarea', 'page-verify', 'quick-find',
+  'form-active', 'form-content', 'form-field-state', 'form-identities', 'form-order', 'form-order-served', 'form-roles', 'form-subgrid', 'form-timeline', 'form-topology', 'isSecured',
+  'job-surface', 'page', 'page-code', 'page-extra', 'page-nav', 'page-no-pageref', 'page-subarea', 'page-verify', 'quick-create', 'quick-find',
   'relationship', 'role', 'role-grant', 'role-grant-privileges', 'role-privileges', 'status-reason', 'subarea',
-  'subarea-dashboard-launcher', 'subarea-icon', 'subarea-vectorIcon', 'tableFlag', 'view', 'view-columns', 'view-content', 'view-filters',
+  'subarea-dashboard-launcher', 'subarea-icon', 'subarea-link', 'subarea-vectorIcon', 'tableFlag', 'view', 'view-active', 'view-columns', 'view-content', 'view-filters',
   'view-sort', 'web-resource',
   ...MANAGED_FAMILIES.map((family) => `managed-${family}`),
 ]);

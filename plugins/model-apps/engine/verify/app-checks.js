@@ -18,7 +18,7 @@ const KEPT_BY_DESIGNER = 'kept as the environment has it: changed in the designe
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerAppShell(ctx) {
-  const { spec, read, opts, plan, ownDashboard } = ctx;
+  const { spec, read, opts, plan, ownDashboard, seen } = ctx;
 
   // Sitemap subareas (+ icons). Scope every check to the specific element type (and, for a subarea
   // icon, the owning entity) so an icon/entity value reused elsewhere in the XML can't satisfy an
@@ -29,6 +29,7 @@ function registerAppShell(ctx) {
   const sitemapXml = once(async () => (await read.sitemapXml()) || '');
   plan.section(async ({ add }) => {
   const xml = await sitemapXml();
+  if (seen) seen.sitemap = xml;
   // AB#6726727: a rebuild KEEPS a nav entry's icon that changed in the designer since the spec's
   // baseline while the spec did not (sitemap-merge.js), and its own --verify must not fail on that.
   // Such a failing icon check is accepted only when the build's rule (keepsLiveValue) holds for the

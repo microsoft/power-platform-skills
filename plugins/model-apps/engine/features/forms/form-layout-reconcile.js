@@ -57,6 +57,8 @@ const {
   subgridSectionIntent,
   quickViewCellIntent,
   formEventsRegionIntent,
+  eventHandlerKey: handlerKey,
+  eventHandlersOf,
   sectionGridWidth,
 } = require('./artifact-intent.js');
 const { formColumnsOf } = require('../../contract/app-spec.js');
@@ -531,34 +533,9 @@ async function readForm(sdk, formId) {
   }
 }
 
-// The form's handlers, keyed `<event>|<attribute>|<function>|<library>`: an onchange handler is known by the
-// field it runs for too (the `attribute` of its <event> node), so the same function on two fields is two
-// handlers; onload and onsave carry no attribute. They live in
-// the root bag's <events> region, one <event name=".."> per handler whose first child's first child is the
-// <Handler functionName=".." libraryName=".."> node, e.g. (as the SDK holds it)
-//   { n: 'events', c: [ { n: 'event', a: [['name','onload'], ...], c: [ { n: 'Handlers', c: [ { n: 'Handler',
-//     a: [['functionName','app.onLoad'], ['libraryName','new_/app.js'], ...] } ] } ] } ] }
-function handlerEntriesOf(form) {
-  const out = [];
-  const attrOf = (node, name) => (((node && node.a) || []).find((a) => a[0] === name) || [])[1];
-  for (const entry of ((form && form.bag && form.bag.c) || [])) {
-    if (!entry || !entry.node || entry.node.n !== 'events') continue;
-    for (const evNode of entry.node.c || []) {
-      for (const handlers of (evNode && evNode.c) || []) {
-        for (const handler of (handlers && handlers.c) || []) {
-          out.push({
-            key: keyOfHandler(attrOf(evNode, 'name'), attrOf(evNode, 'attribute'), attrOf(handler, 'functionName'), attrOf(handler, 'libraryName')),
-            options: handlerOptionsOf(handler),
-          });
-        }
-      }
-    }
-  }
-  return out;
-}
+// The form's handlers with the options they are on it with, keyed as artifact-intent.js eventHandlersOf keys them.
+const handlerEntriesOf = (form) => eventHandlersOf(form).map(({ key, node }) => ({ key, options: handlerOptionsOf(node) }));
 const handlerKeysOf = (form) => new Set(handlerEntriesOf(form).map((h) => h.key));
-const keyOfHandler = (event, attribute, fn, library) => `${event}|${event === 'onchange' ? lc(attribute) : ''}|${fn}|${library}`;
-const handlerKey = (ev) => keyOfHandler(ev.event, ev.attribute, ev.function, ev.library);
 const requestedHandlers = (events) => (events || []).filter((ev) => ev && FORM_EVENTS.has(ev.event) && ev.library && ev.function);
 // The options a <Handler> node carries, as comparable text: enabled and passExecutionContext as lower-cased flags
 // ('true'/'false'), parameters exactly. An attribute the node lacks reads as '' - never as a default - so a handler

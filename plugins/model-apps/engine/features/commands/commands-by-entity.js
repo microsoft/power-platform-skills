@@ -13,4 +13,9 @@ function commandsByEntity(spec) {
   return byEntity;
 }
 
-module.exports = { commandsByEntity };
+// What a build makes of one command of the spec, as its writer (build/writer/commands.js) and the verify both read it: a button calls a script only with
+// both a library and a function, and only a flyout or a split button has children. `children` of a plain button make nothing.
+const callsScript = (c) => !!(c && c.library && c.function);
+const childrenMade = (c) => (c && (c.type === 'FlyoutAnchor' || c.type === 'SplitButton') && Array.isArray(c.children) ? c.children : null);
+
+module.exports = { commandsByEntity, callsScript, childrenMade };

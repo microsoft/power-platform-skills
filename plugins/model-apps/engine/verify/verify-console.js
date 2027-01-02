@@ -19,9 +19,11 @@ const VERIFY_FLAGS = Object.freeze({
 // writes - and only then is the next line's turn, so a line reads the answer as it is when it is written. Returns { ok, result }: `result`
 // is the JSON emitResult prints with `ok`, made after the last line.
 function renderVerification({ report: r, components, warnings }, emit) {
+  const { verifyCounts } = require('../contract/verify-counts.js'); // here: a usage answer loads nothing it does not need
   // `detail` on a failing check: without it a READ that failed (throttling, auth expiry, a 5xx) is indistinguishable from an artifact that is
   // genuinely absent. A passing check's `note` qualifies what it proves (a same-named declared view present only as a distinct row: #845).
-  for (const c of r.checks) emit(() => `  ${c.present ? '\u2713' : '\u2717'} ${c.kind}: ${c.name}${!c.present && c.detail ? ` \u2014 ${c.detail}` : ''}${c.present && c.note ? ` \u2014 ${c.note}` : ''}\n`);
+  // A `warning` is on a check that passes: something is not as the spec has it, and that alone fails nothing.
+  for (const c of r.checks) emit(() => `  ${c.warning ? '\u26a0' : c.present ? '\u2713' : '\u2717'} ${c.kind}: ${c.name}${!c.present && c.detail ? ` \u2014 ${c.detail}` : ''}${c.present && c.note ? ` \u2014 ${c.note}` : ''}${c.warning ? ` \u2014 ${c.warning}` : ''}\n`);
   // `--inspect-components` adds its own requested checks: one that did not pass fails the run like a missing artifact. Without the flag
   // `components` is undefined and every line and field below is what it was.
   const ok = r.ok && (!components || components.ok);
@@ -30,7 +32,7 @@ function renderVerification({ report: r, components, warnings }, emit) {
     for (const p of components.problems) emit(() => `  \u2717 ${p}\n`);
   }
   const componentFailure = components && !components.ok ? `, ${components.problems.length} component check${components.problems.length === 1 ? '' : 's'} not passed` : '';
-  emit(() => `\n${ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${r.missing.length} missing${componentFailure}`} (${r.checks.length - r.missing.length}/${r.checks.length} present)\n`);
+  emit(() => `\n${ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${r.missing.length} missing${componentFailure}`} (${verifyCounts(r).text})\n`);
   // What verify could not DECIDE is neither a pass nor a failure: listed beside the verdict, with its reason, so a green run never reads as
   // "everything the spec declares is deployed" while a label was not compared. It changes neither `ok` nor the exit status.
   const unverified = r.unverified || [];
@@ -40,10 +42,12 @@ function renderVerification({ report: r, components, warnings }, emit) {
   }
   // `errors` (alias of missing) lets emitResult's failure note report an accurate count; the inspection's lines join it.
   const missing = r.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`);
-  // `warnings` repeats the `WARNING:` lines printed on stderr for a caller that reads only this JSON. Like `unverified` it is left out when
+  // `warnings` repeats the `WARNING:` lines printed on stderr, and after them each check's warning, for a caller that reads only this JSON. Like `unverified` it is left out when
   // there is none, and it changes neither `ok` nor the exit status. `components` is there only with --inspect-components.
   const componentProblems = components ? components.problems : [];
-  const result = { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(warnings.length ? { warnings } : {}) };
+  const said = [...warnings, ...r.checks.filter((c) => c.warning).map((c) => `${c.kind}:${c.name} (${c.warning})`)];
+  const { present, total } = verifyCounts(r);
+  const result = { ok, present, total, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(said.length ? { warnings: said } : {}) };
   return { ok, result };
 }
 

@@ -44,6 +44,8 @@ module.exports = [
   { file: 'engine/verify/process-flow-checks.js', binding: 'checkBoundWorkflow', text: 'read.queryRecords', count: 1, why: 'the verifier\'s reader (verify/verify-reader.js), which takes each read from its family itself' },
   { file: 'engine/verify/process-flow-checks.js', binding: 'registerProcessFlows', text: 'read.queryRecords', count: 2, why: 'the verifier\'s reader (verify/verify-reader.js), which takes each read from its family itself' },
   { file: 'engine/verify/security-checks.js', binding: 'registerSecurity', text: 'read.queryRecords', count: 9, why: 'the verifier\'s reader (verify/verify-reader.js), which takes each read from its family itself' },
+  { file: 'engine/verify/setting-reads.js', binding: 'withSettings', text: 'findColumns', count: 1, why: 'the verifier\'s reader (verify/verify-reader.js), which takes each read from its family itself' },
+  { file: 'engine/verify/setting-reads.js', binding: 'withSettings', text: 'queryRecords', count: 1, why: 'the verifier\'s reader (verify/verify-reader.js), which takes each read from its family itself' },
   { file: 'engine/verify/single-flight-reads.js', binding: 'send', text: 'records', count: 1, why: 'the verify reader\'s scheduled record read invokes the read it took on its original receiver, the records family' },
   { file: 'engine/verify/subgrid-checks.js', binding: 'resolveSubgridView', text: 'read.queryRecords', count: 3, why: 'the verifier\'s reader (verify/verify-reader.js), which takes each read from its family itself' },
   { file: 'engine/verify/subgrid-checks.js', binding: 'boundSubgridView', text: 'read.queryRecords', count: 1, why: 'the verifier\'s reader (verify/verify-reader.js), which takes each read from its family itself' },
