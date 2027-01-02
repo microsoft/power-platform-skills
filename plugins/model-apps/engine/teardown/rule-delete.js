@@ -11,12 +11,14 @@
 // delete of an app does (features/app/app-sitemap-dangling.js). That version is the one the step found it with; where the step switched the rule off first, which changes the
 // rule and its copy, it is read right after the answer. A rule somebody saved or switched on meanwhile, and a read that does not say, leave the failure as it was.
 const { requestClientOf } = require('../transport/dataverse-requests.js');
-const { serviceFailure } = require('../transport/retry-policy.js');
+const { serviceFailure, serviceCodeOf } = require('../transport/retry-policy.js');
+const { CUSTOMIZATION_LOCK_CODES } = require('../transport/send-hooks.js');
 const { odataGuid } = require('../contract/odata-guid.js');
 const { errMsg } = require('../support/err-msg.js');
 
 const UNREAD = 'the rule could not be read again';
 const CHANGED = 'the rule was changed meanwhile';
+const LOCK_WAITS_MS = Object.freeze([5000, 15000, 30000]);
 
 // { gone: true }, { version }, or { why } the row must not be deleted again. Only a whole list says that it is gone.
 async function readAgain(sdk, id) {
@@ -40,6 +42,25 @@ async function deleteAtVersion(sdk, id, version, stop) {
   if (status === 412) throw stop(CHANGED);
   const answered = body && body.error;
   throw serviceFailure(`HTTP ${status} from ${client.apiUrl(path)}${answered && answered.message ? `: ${answered.message}` : ''}`, { status, answered });
+}
+
+// Switches a running rule off for its delete, which Dataverse refuses otherwise: "Cannot delete an active workflow definition". While another job changes the environment it answers
+//   HTTP 429 { "error": { "code": "0x80071151", "message": "Cannot start the requested operation [WorkflowSetState] because there is another [Publish] running at this moment. ..." } }
+// and has not started it (measured live), so it is sent again after a wait. After the last one, and after any other failure, the rule is read: when it is off or gone the delete can
+// follow. Otherwise nothing is deleted, and the failure says so; `failClosed`, as its words - a "does not exist" among them - say nothing of the rule.
+async function switchRuleOff(sdk, item, wait) {
+  for (let turn = 0; ; turn += 1) {
+    try {
+      await sdk.updateRecord('workflow', item.id, { statecode: 0, statuscode: 1 });
+      return;
+    } catch (failed) {
+      const locked = Object(failed).statusCode === 429 && CUSTOMIZATION_LOCK_CODES.has(serviceCodeOf(failed));
+      if (locked && turn < LOCK_WAITS_MS.length) { await wait.wait(LOCK_WAITS_MS[turn]); continue; }
+      const now = await readAgain(sdk, item.id);
+      if (now.gone || now.version) return;
+      throw Object.assign(new Error(`${errMsg(failed).replace(/\.?\s*$/, '.')} The rule could not be switched off${locked ? ', as something else was changing the environment' : ''}, so it was not deleted. Run the teardown again.`), { statusCode: Object(failed).statusCode, cause: failed, failClosed: true });
+    }
+  }
 }
 
 /**
@@ -71,4 +92,4 @@ async function deleteRuleRow(sdk, item, { wait, isLost, resends }) {
   }
 }
 
-module.exports = { deleteRuleRow };
+module.exports = { deleteRuleRow, switchRuleOff };

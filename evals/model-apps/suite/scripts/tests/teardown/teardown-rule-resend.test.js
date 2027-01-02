@@ -26,7 +26,8 @@ const list = (value, more = {}, status = 200) => ({ status, headers: {}, body: {
 // `deletes[id]`: what the next deletes of that row answer, before they do anything; `{ done: true }` runs the delete and answers LOST all the same. `active`: whether
 // the rule runs, with its activated copy. `reread(id, nth, rows)`: an answer of its own for the nth read of one row by its id; it may change the row first.
 // `race(id, nth, rows)`: runs right before the nth delete of a row is looked at.
-async function world({ deletes = {}, active = true, reread = () => null, race = () => {} } = {}) {
+// `switches`: what the next switch-offs answer, each before it does anything; `{ done: true }` runs it and answers a 500 all the same.
+async function world({ deletes = {}, switches = [], active = true, reread = () => null, race = () => {} } = {}) {
   const fake = createFakeDataverse({ entities: { new_order: { attributes: { new_name: 'String' } } } });
   const rows = new Map([[RULE, { type: 1, statecode: active ? 1 : 0, version: 10 }], ...(active ? [[COPY, { type: 2, statecode: 1, version: 20, _parentworkflowid_value: RULE }]] : [])]);
   const state = { rows, table: true, sent: [], waits: [] };
@@ -39,8 +40,10 @@ async function world({ deletes = {}, active = true, reread = () => null, race = 
     state.sent.push(`${method} ${at.replaceAll(RULE, '<rule>').replaceAll(COPY, '<copy>')}${held ? ` if ${held}` : ''}`);
     const id = (/^\/workflows\(([0-9a-f-]{36})\)/.exec(at) || [])[1];
     if (id && method === 'PATCH') {
+      const own = switches.shift();
+      if (own && !own.done) return own;
       for (const [key, row] of rows) if (key === id || row._parentworkflowid_value === id) { Object.assign(row, body); row.version += 1; }
-      return { status: 204, headers: {}, body: {} };
+      return own ? odata(500, '0x80040216', 'An unexpected error occurred.') : { status: 204, headers: {}, body: {} };
     }
     if (id && method === 'DELETE') {
       asked[id] = (asked[id] || 0) + 1;
@@ -71,7 +74,7 @@ async function world({ deletes = {}, active = true, reread = () => null, race = 
   await sdk.initWorkspace();
   // The waits between sends are real timers, which no test sits through.
   const delay = global.setTimeout;
-  global.setTimeout = (fn, ms, ...rest) => { if (ms >= 1000 && ms <= 4000) state.waits.push(ms); return delay(fn, ms >= 1000 && ms <= 4000 ? 0 : ms, ...rest); };
+  global.setTimeout = (fn, ms, ...rest) => { if (ms >= 1000 && ms <= 30000) state.waits.push(ms); return delay(fn, ms >= 1000 && ms <= 30000 ? 0 : ms, ...rest); };
   try { state.result = await runTeardown(SPEC, { apply: true }, { sdk, emit: () => {} }); } finally { global.setTimeout = delay; }
   state.ofRules = state.sent.filter((line) => line.includes('/workflows(') || /workflowid eq <(rule|copy)>/.test(line)).map((line) => line.replace(/^GET .*workflowid eq (<\w+>).*$/, 'read $1').replace(/^(\w+) \/workflows\((<\w+>)\).*?( if .*)?$/, (_, method, row, held = '') => `${method} ${row}${held}`));
   return state;
@@ -176,4 +179,35 @@ test('REAL BUNDLE: every other answer to the delete of a rule is sent once, and 
     assert.equal(s.result.errors.length, 1);
     assert.equal(s.table, true);
   }
+});
+
+// The switch-off a running rule needs before its delete. Live: answered HTTP 429 while another job was changing the environment, and not started.
+const LOCKED = odata(429, '0x80071151', 'Cannot start the requested operation [WorkflowSetState] because there is another [Publish] running at this moment. Use Solution History for more details.');
+const leftOn = (s, words) => {
+  assert.deepEqual(s.result.errors.map((e) => e.step), ['business rule "Lock closed orders" (new_order)']);
+  assert.match(s.result.errors[0].message, words);
+  assert.equal(s.sent.some((line) => line.startsWith('DELETE')), false, 'neither the rule, nor its copy, nor its table');
+  assert.deepEqual([...s.rows.values()].map((row) => row.statecode), [1, 1]);
+};
+
+test('REAL BUNDLE: a rule whose switch-off was not started, as something else was changing the environment, is switched off after a wait and deleted', async () => {
+  const s = await world({ switches: [LOCKED, LOCKED] });
+  finished(s);
+  assert.deepEqual(s.ofRules, ['PATCH <rule>', 'PATCH <rule>', 'PATCH <rule>', 'DELETE <rule>', 'DELETE <copy>']);
+  assert.deepEqual(s.waits, [5000, 15000]);
+});
+
+test('REAL BUNDLE: a rule that could not be switched off is not deleted, and the run says so', async () => {
+  const locked = await world({ switches: [LOCKED, LOCKED, LOCKED, LOCKED] });
+  leftOn(locked, /another \[Publish\] running.*The rule could not be switched off, as something else was changing the environment, so it was not deleted\. Run the teardown again\.$/);
+  assert.deepEqual(locked.waits, [5000, 15000, 30000]);
+  const refused = await world({ switches: [odata(403, '0x80040220', 'missing prvActivateBusinessRule')] });
+  leftOn(refused, /missing prvActivateBusinessRule\. The rule could not be switched off, so it was not deleted\./);
+  assert.deepEqual(refused.waits, []);
+});
+
+test('REAL BUNDLE: a switch-off that failed and was done all the same is followed by the delete', async () => {
+  const s = await world({ switches: [{ done: true }] });
+  finished(s);
+  assert.deepEqual(s.ofRules, ['PATCH <rule>', 'read <rule>', 'DELETE <rule>', 'DELETE <copy>']);
 });

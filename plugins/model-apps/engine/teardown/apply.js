@@ -101,7 +101,7 @@ const { MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps } = require('.
 const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
 const { lastForms: lastFormsOf } = require('./last-forms.js');
 const { takeLookupOffStockViews, resetHolds } = require('./stock-view-lookup.js');
-const deleteRuleRow = (...args) => require('./rule-delete.js').deleteRuleRow(...args); // only a teardown with a business rule loads it
+const [deleteRuleRow, switchRuleOff] = ['deleteRuleRow', 'switchRuleOff'].map((name) => (...args) => require('./rule-delete.js')[name](...args)); // only a teardown with a business rule loads it
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
@@ -852,9 +852,7 @@ function createTeardownApply(ports) {
         // Deactivate before delete. Dataverse refuses to delete an activated process, and the error it
         // returns names neither the rule nor the reason clearly. This also flips the activated copy to
         // Draft, which is what makes the copy deletable in the step that follows.
-        if (item.statecode === 1) {
-          try { await sdk.updateRecord('workflow', item.id, { statecode: 0, statuscode: 1 }); } catch { /* fall through: the delete below reports the real failure */ }
-        }
+        if (item.statecode === 1) await switchRuleOff(sdk, item, wait);
         return deleteRuleRow(sdk, item, { wait, isLost: isLostTransactionAnswer, resends: LOST_TRANSACTION_RESENDS });
       },
       tolerateNotFound: true,
