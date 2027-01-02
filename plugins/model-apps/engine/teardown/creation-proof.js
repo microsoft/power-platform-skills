@@ -24,10 +24,11 @@ const BY_ID_ALONE = new Set(['button', 'chart', 'dashboard', 'form', 'view', 'vi
  * @param {{ get: Function }} client
  * @param {{ solution: string | null, app: string | null, appName: string, workspace?: ReadonlyArray<object> }} of the ids of the solution and of the app that are there, and
  *   what the build's workspace still holds
- * @returns {Promise<{ proves: (kind: string, id: string, createdOn?: unknown) => boolean, remade: (kind: string, id: string, name: string) => boolean }>}
+ * @returns {Promise<{ me: string | null, proves: (kind: string, id: string, createdOn?: unknown) => boolean, remade: (kind: string, id: string, name: string) => boolean }>}
  */
 async function creationProof(client, { solution, app, appName, workspace = [] }) {
-  const recorded = solution ? await entriesOf(client, low(solution)) : [];
+  const caller = app || solution ? await callerOf(client) : {};
+  const recorded = solution ? await entriesOf(client, low(solution), caller.organization) : [];
   const gone = new Set();
   if (!app && appName) {
     for (const id of new Set(recorded.filter((entry) => entry.app && low(entry.appName) === low(appName)).map((entry) => entry.app))) {
@@ -38,6 +39,7 @@ async function creationProof(client, { solution, app, appName, workspace = [] })
   const ofThisApp = (entry) => (!appName ? entry.appName === null : entry.app !== null && (app ? entry.app === low(app) : low(entry.appName) === low(appName) && gone.has(entry.app)));
   const entries = [...recorded.filter(ofThisApp), ...workspace];
   return {
+    me: caller.user || null,
     proves: (kind, id, createdOn) => entries.some((entry) => {
       if (entry.kind !== kind || entry.id !== low(id)) return false;
       if (BY_ID_ALONE.has(kind)) return true;
@@ -50,13 +52,19 @@ async function creationProof(client, { solution, app, appName, workspace = [] })
   };
 }
 
+// Which organization this is and who the teardown runs as: GET /WhoAmI() -> { "OrganizationId": "...", "UserId": "...", "BusinessUnitId": "..." }
+async function callerOf(client) {
+  const what = 'which organization this is';
+  const { status, body } = await answerTo(client, '/WhoAmI()', what);
+  const organization = guid(status === 200 && body && body.OrganizationId);
+  if (!organization) throw new Unread(what, 'the environment did not say it');
+  return { organization, user: guid(body.UserId) };
+}
+
 // The entries of the record as published: what is only saved can be lost again. A record that is not there, not whole, of another version or another solution proves
 // nothing; one that can not be read refuses the run.
-async function entriesOf(client, solution) {
+async function entriesOf(client, solution, organization) {
   const what = 'the list of what builds created';
-  const me = await answerTo(client, '/WhoAmI()', what);
-  const organization = guid(me.status === 200 && me.body && me.body.OrganizationId);
-  if (!organization) throw new Unread(what, 'the environment did not say which organization it is');
   const id = recordIdOf(sha256Hex, { organization, solution });
   const answer = await answerTo(client, `/webresourceset(${id})?$select=webresourceid,content,ismanaged`, what);
   if (answer.status === 404) return [];

@@ -1548,7 +1548,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   reads right before it and right after; what is saved in the moment between is written over, unseen. **Nobody's saved, unpublished change is written over or published by the reset of default views**
   (`stock-view-lookup.js` `resetHolds`): a table with one is asked for before the first write, then nothing of it is written, its lookup goes with the table, and both are named. **The app that was asked about is the app that is deleted**: its step reads id and `ismanaged`
   once more in the find it makes anyway, and any other id, `true` or no answer ends the run before its first delete; no row
-  there is no absence when the first look saw the app: it is then read by its id, and only its own 404 counts. **A flow whose delete is
+  there is no absence when the first look saw the app: it is then read by its id, and only its own 404 counts. **The app and its navigation go whoever changed them**; the app's
+  line says who saved each last, if that is another account, and whether the navigation has a change that is not published (`nameSavers`). **A flow whose delete is
   refused is switched on again** only when this run is known to have switched it off and nobody changed it since (`flow-ends.js`): its
   switch-off was answered, and the write is held to the version that answer gave (`If-Match`). Else - no answer, a changed row, off before
   the run - it is left as it is, and the step says what is known and how to switch it on. **A view that came with its table** (`Active <plural>`), which a build adopts

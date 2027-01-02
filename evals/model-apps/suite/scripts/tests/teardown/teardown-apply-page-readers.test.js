@@ -261,7 +261,7 @@ const disagreeWords = (files, page) => `This app's records (${files.join(', ')})
 const WOULD_DELETE = `${PAGES_STEP}: <page "${PAGE}"> "${PAGE}" (would delete)`;
 const SUMMARY_WOULD_DELETE = `${PAGES_STEP}: <page "${SUMMARY}"> "${SUMMARY}" (would delete)`;
 // The preview's line for the built page when no record of this app proves it (engine/teardown/page-preview.js, the kept reason).
-const KEPT_NOT_PROVEN = `${PAGES_STEP}: <page "${PAGE}"> "${PAGE}" (kept — not proven to belong to this app`;
+const KEPT_NOT_PROVEN = `generative pages: <page "${PAGE}"> "${PAGE}" (kept — not proven to belong to this app`;
 // The built page taken out of the app's navigation, in its saved and its published layer (the fake keeps each row's published copy
 // beside it), so that nothing but the page-ownership records can prove the page this app's.
 function offNavigation(env) {

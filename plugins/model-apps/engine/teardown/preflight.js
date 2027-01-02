@@ -29,8 +29,8 @@ const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { bpfFilter } = require('../features/process-flows/bpf-def.js');
 const { formFilterOf, formIdFrom, normalizeFormId } = require('../features/forms/form-lookup.js');
 const { errMsg } = require('../support/err-msg.js');
-const { ownershipOf } = require('./ownership.js');
-const { Unread, rowsOf, goneTable, definitionOf, names, low, isId, isYesNo, stillEmpty, LEFT_EMPTY } = require('./reads.js');
+const { ownershipOf, timeOf } = require('./ownership.js');
+const { Unread, rowsOf, goneTable, definitionOf, names, low, isId, isYesNo, answerTo, stillEmpty, LEFT_EMPTY } = require('./reads.js');
 
 const SAVED = '/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()';
 
@@ -99,7 +99,7 @@ async function preflightTeardown(plan, spec, client, { wait = null, apply = fals
       if (going.length) notes.set(step, { tables: going.map((row) => row.table) });
     }
     await nameEmptied();
-    if (!apply && appStep && decision.ids.has(appStep)) await nameNavigation(appStep);
+    if (appStep && decision.ids.has(appStep)) await nameSavers(appStep);
   } catch (error) {
     if (!error || error.unread !== true) throw error;
     return nothing({ step: asking, message: `${error.message}. Nothing was deleted. Run the teardown again.` });
@@ -116,12 +116,30 @@ async function preflightTeardown(plan, spec, client, { wait = null, apply = fals
     }
   }
 
-  // The app's own navigation goes with the app, and a change of it that is saved and not published goes too: in the dry run it is named, as it can be somebody else's.
-  async function nameNavigation(step) {
+  // The app and its navigation go whoever changed them. Who saved each last, when that is another account, and whether a change of the navigation is saved and not published is said of the
+  // app, in the dry run and in the run. Both rows are read already, but for the navigation of an app whose tables are not in it; a name is asked for once for each such account.
+  async function nameSavers(step) {
     asking = step;
-    const rows = await rowsOf(client, `/sitemaps${SAVED}?$select=sitemapid,sitemapname,componentstate&$filter=sitemapnameunique eq ${odataFilterLiteral(step.target.uniqueName)} and componentstate ne 0`,
-      'whether the app\u2019s navigation has a change that is not published', (row) => isId(row.sitemapid) && Number.isInteger(row.componentstate));
-    if (rows.some((row) => row.componentstate === 1)) told.goes.set(step, [told.goes.get(step), 'with its navigation, which has a change that is saved and not published'].filter(Boolean).join('; '));
+    const { me, navigation } = own.seen();
+    const [map = null] = navigation ? [navigation] : await rowsOf(client, `/sitemaps${SAVED}?$select=sitemapid,sitemapname,componentstate,modifiedon,_modifiedby_value&$filter=sitemapnameunique eq ${odataFilterLiteral(step.target.uniqueName)}`,
+      'the app\u2019s navigation', (row) => isId(row.sitemapid));
+    const names = new Map();
+    const savedBy = async (row) => {
+      const by = low(row && row._modifiedby_value);
+      if (!isId(by) || !me || by === me) return '';
+      if (!names.has(by)) names.set(by, await nameOfUser(by));
+      return `last saved by ${names.get(by)}${Number.isNaN(Date.parse(row.modifiedon)) ? '' : ` on ${timeOf(row.modifiedon)}`}`;
+    };
+    const app = await savedBy(apps.get(decision.ids.get(step)[0]));
+    const nav = [await savedBy(map), map && map.componentstate === 1 ? 'with a change that is not published' : ''].filter(Boolean).join(', ');
+    const said = [told.goes.get(step), app && `as it was ${app}`, nav && `with its navigation, ${nav}`].filter(Boolean);
+    if (said.length) told.goes.set(step, said.join('; '));
+  }
+
+  async function nameOfUser(id) {
+    // A name that can not be read keeps nobody from tearing down: the account's id is said instead.
+    const { status, body } = await answerTo(client, `/systemusers(${odataGuid(id)})?$select=fullname`, 'who saved the app last').catch((error) => { if (error.unread !== true) throw error; return {}; });
+    return (status === 200 && body && typeof body.fullname === 'string' && body.fullname.trim()) || `another account (${id})`;
   }
 
   // What `ask` answers, asked again while its answers disagree.
@@ -282,8 +300,14 @@ async function managedSolution(client, { target }, ids) {
 // In the saved layer, which has every app, published or not; one with a change that is not published can have a row there for each layer, and any of them may say
 // that it is managed. `apps` is given the id of each.
 async function managedApp(client, { target }, apps) {
-  const rows = await rowsOf(client, `/appmodules${SAVED}?$select=appmoduleid,uniquename,ismanaged,createdon&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}`, `whether app '${target.uniqueName}' is an installed product`, (row) => isId(row.appmoduleid) && isYesNo(row.ismanaged));
-  for (const row of rows) apps.set(low(row.appmoduleid), { createdOn: row.createdon });
+  const rows = await rowsOf(client, `/appmodules${SAVED}?$select=appmoduleid,uniquename,ismanaged,createdon,modifiedon,_modifiedby_value&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}`, `whether app '${target.uniqueName}' is an installed product`, (row) => isId(row.appmoduleid) && isYesNo(row.ismanaged));
+  // Of two layers of one app, the one that was saved last says who saved it.
+  for (const row of rows) {
+    const id = low(row.appmoduleid);
+    const before = apps.get(id);
+    const last = before && !(Date.parse(row.modifiedon) > Date.parse(before.modifiedon)) ? before : row;
+    apps.set(id, { createdOn: row.createdon, modifiedon: last.modifiedon, _modifiedby_value: last._modifiedby_value });
+  }
   return rows.some((row) => row.ismanaged) ? MANAGED_APP(target.uniqueName) : null;
 }
 

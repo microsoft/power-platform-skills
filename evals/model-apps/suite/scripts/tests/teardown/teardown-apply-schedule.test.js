@@ -133,7 +133,7 @@ const MEASURED = {
 // The marks after `delete:solution` are one turn later than they were first measured: the stand-in answers the solution's find with `ismanaged` out of its
 // SDK's own find (helpers/teardown-preflight-answers.js), one promise further.
 // The same holds for the app, two turns: its find is answered out of the SDK's own find.
-const PREFLIGHT_TURNS = 28;
+const PREFLIGHT_TURNS = 36;
 const afterPreflight = (marks) => {
   const look = marks.findIndex((mark) => mark.startsWith('resolve:app@'));
   assert.ok(look >= 0, 'the first look finds the app');

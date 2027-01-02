@@ -114,7 +114,7 @@ async function runOn(state, mode) {
 const keptLine = /^(\S+) ("(?:[^"\\]|\\.)*") \(kept — (?!page proof unreadable)(.*)\)$/;
 const pageErrors = (errors = []) => errors.filter((e) => e.step === PAGES_STEP).map((e) => e.message);
 function predicted({ plan, errors }) {
-  const lines = plan.filter((l) => l.startsWith(`${PAGES_STEP}: `)).map((l) => l.slice(PAGES_STEP.length + 2));
+  const lines = plan.map((l) => /^generative pages(?: proven for this app)?: (.*)$/.exec(l)).filter(Boolean).map(([, line]) => line); // a page that is not proven stands under the shorter heading
   return {
     deletes: lines.filter((l) => l.endsWith(' (would delete)')).map((l) => l.split(' ')[0]),
     kept: lines.filter((l) => keptLine.test(l)),

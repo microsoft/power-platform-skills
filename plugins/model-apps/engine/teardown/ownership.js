@@ -44,7 +44,7 @@ function removalOf({ kind, name, table }) {
  * @param {{ plan: ReadonlyArray<object>, spec: object, client: object, settled: Function, solution: { id: string | null, uniqueName: string }, apps: Map, appName: string, flows: Map, relationshipOf: Function,
  *   workspace?: ReadonlyArray<object>, choice?: { ids: ReadonlyArray<string>, digest: string } | null, apply: boolean }} of `workspace`: what the build's workspace holds of its creations;
  *   `choice`: the ids the maker approved, and the digest of the list they were shown on
- * @returns {Promise<{ refusal: { step: object, message: string } } | { decide: Function, report: Function, gone: Set<string> }>}
+ * @returns {Promise<{ refusal: { step: object, message: string } } | { decide: Function, report: Function, seen: Function, gone: Set<string> }>}
  *   `decide(held)`: what goes, when the steps in `held` (step -> why) stay for a reason of their own (preflight.js keepForms): { kept: Map(step -> why), ids: Map(step -> the exact ids it
  *   may delete), ... }. `all`: as if every part that can be offered were approved; `before`: what was held then, which the offer goes by, so that it does not depend on the choice. `report(decision)`: what is to be said of it: { refusal, offer: { lines, digest, ids } | null, goes: Map(step -> what goes along and is not in the spec) }.
  */
@@ -133,7 +133,10 @@ async function ownershipOf(of) {
     return `${first} \u2014 it is not known whether this app\u2019s build made it, and ${isHome(homes.get(part.id), solution.uniqueName) ? 'what uses it stays' : homeWords(homes.get(part.id), solution.uniqueName)}. If it can go, in Power Apps: ${removalOf(part)}; ${AGAIN}`;
   }
 
-  return { decide, report, gone };
+  // Who this teardown runs as, and the app's own navigation where its tables are in it.
+  const seen = () => ({ me: proof && proof.me, navigation: (parts.find((part) => part.kind === 'app') || {}).navigation || null });
+
+  return { decide, report, seen, gone };
 }
 
 const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]);
@@ -219,7 +222,7 @@ async function offerLines(client, offered, { homes, solution, extrasOf }) {
     if (part.kind === 'table') facts.push(counts.has(part.table) ? `about ${counts.get(part.table)} rows, which are deleted` : 'its rows are deleted');
     if (part.kind === 'lookup') facts.push('the column and its values are deleted');
     if (part.kind === 'flow') facts.push('its table, with where every record stands in it, is deleted');
-    if (part.createdOn) facts.push(`made ${day(part.createdOn)}`);
+    if (part.createdOn) facts.push(`made ${timeOf(part.createdOn)}`);
     const since = (homes.get(part.id) || []).map((home) => home.since).find(Boolean);
     const later = Date.parse(since) - Date.parse(part.createdOn);
     if (later > 120000) facts.push(`it came into solution ${solution.uniqueName} ${howLong(later)} later, so it may be older than the app`);
@@ -228,7 +231,7 @@ async function offerLines(client, offered, { homes, solution, extrasOf }) {
     return `${i + 1}. ${nameOf(part)} \u2014 ${facts.length ? facts.join('; ') : 'is deleted'}\n     ${part.id}`;
   });
 }
-const day = (value) => (Number.isNaN(Date.parse(value)) ? 'at a time that is not known' : new Date(Date.parse(value)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC');
+const timeOf = (value) => (Number.isNaN(Date.parse(value)) ? 'at a time that is not known' : new Date(Date.parse(value)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC');
 const howLong = (ms) => (ms >= 172800000 ? `${Math.round(ms / 86400000)} days` : ms >= 7200000 ? `${Math.round(ms / 3600000)} hours` : `${Math.round(ms / 60000)} minutes`);
 
 /**
@@ -261,4 +264,4 @@ async function lookedAt(client, step, items, { ids, withTable, gone }) {
 // and sends nothing either.
 const stillOf = ({ kind }, look) => (LOOKED_AGAIN.has(kind) ? async () => { const now = await look(); return !Array.isArray(now) || now.length > 0; } : null);
 
-module.exports = { ownershipOf, lookedAt, LOOKED_AGAIN, stillOf };
+module.exports = { ownershipOf, lookedAt, timeOf, LOOKED_AGAIN, stillOf };

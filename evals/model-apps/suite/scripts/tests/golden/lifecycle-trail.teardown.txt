@@ -26,7 +26,7 @@
   1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq <id> -> 200
   2x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> -> 200
   1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
-  1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon&$filter=uniquename eq 'contoso_kitchensink' -> 200
+  1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon,modifiedon,_modifiedby_value&$filter=uniquename eq 'contoso_kitchensink' -> 200
   1x GET /appmodules?$select=appmoduleid&$filter=appmoduleroles_association/any(x:x/roleid eq <id>)&$top=1 -> 200
   1x GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
   1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
@@ -50,7 +50,7 @@
   1x GET /savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid,name,primaryentitytypecode&$filter=(primaryentitytypecode eq 'contoso_tag' or primaryentitytypecode eq 'contoso_task' or primaryentitytypecode eq 'contoso_project') -> 200
   1x GET /savedqueryvisualizations?$select=savedqueryvisualizationid,name&$filter=name eq 'Projects by Priority' and primaryentitytypecode eq 'contoso_project' -> 200
   1x GET /sitemaps(<id>)?$select=sitemapid -> 200
-  1x GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique&$filter=sitemapid eq <id> -> 200
+  1x GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,componentstate,modifiedon,_modifiedby_value&$filter=sitemapid eq <id> -> 200
   1x GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapxml&$filter=sitemapid eq <id>&$top=1 -> 200
   1x GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <id>&$top=1 -> 200
   1x GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq <id> and componenttype eq 60 and (objectid eq <id>)&$top=50 -> 200

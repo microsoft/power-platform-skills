@@ -46,7 +46,7 @@ const UNPUBLISHED_MULTIPLE = 'Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple
 const UNPUBLISHED = 'Microsoft.Dynamics.CRM.RetrieveUnpublished()';
 // The targets, derived from the code by the inventory test. Each list is closed and sorted; the metadata set is the SDK's.
 const TEARDOWN_PLAN_TARGETS = deepFreeze({
-  entitySets: ['appactions', 'appmodulecomponents', 'appmodules', 'controlconfigurations', 'roles', 'sitemaps', 'solutioncomponents', 'solutions', 'systemforms', 'webresourceset', 'workflows'],
+  entitySets: ['appactions', 'appmodulecomponents', 'appmodules', 'controlconfigurations', 'roles', 'sitemaps', 'solutioncomponents', 'solutions', 'systemforms', 'systemusers', 'webresourceset', 'workflows'],
   functions: [
     `appmodules/${UNPUBLISHED_MULTIPLE}`,
     `savedqueries/${UNPUBLISHED_MULTIPLE}`,

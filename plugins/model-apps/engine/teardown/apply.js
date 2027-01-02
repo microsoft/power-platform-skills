@@ -88,7 +88,7 @@ const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { readSystemFormRootPresence } = require('../managed/systemform-published.js');
 const { unreadableAnswer } = require('../transport/collection-answers.js');
 const { assertPageDeletionSafe, pageDeletionReferences } = require('../features/forms/page-reference-guard.js');
-const { resolvePageCandidates, dryRunFormBlockers, previewLines } = require('./page-preview.js');
+const { resolvePageCandidates, dryRunFormBlockers, previewLines, headingOf } = require('./page-preview.js');
 const { ownedPageReaders, presentFailure } = require('./preview.js');
 const { planTeardown, HELD_BY } = require('./plan.js');
 const { preflightTeardown, refusedLines, flowNote, pagesRead, NOTHING_READ } = require('./preflight.js');
@@ -1508,7 +1508,7 @@ function createTeardownApply(ports) {
         const found = Array.isArray(resolved) ? resolved : (resolved.items || []);
         const items = LOOKED_AGAIN.has(step.kind) ? await guard.effect('read', () => lookedAt(requestClientOf(sdk), step, found, facts)) : found;
         const kept = Array.isArray(resolved) ? [] : (resolved.kept || []);
-        const keptLabels = kept.map((item) => `${item.id} ${JSON.stringify(item.name)} (kept \u2014 ${item.reason})`);
+        const keptLabels = kept.map((item) => `${item.id} ${JSON.stringify(item.name)} (kept \u2014 ${item.reason})`); const heading = headingOf(step, kept.length);
         result.skipped.push(...keptLabels);
         if (!Array.isArray(resolved) && resolved.readError) throw new Error(`${resolved.readError}; ${keptLabels.join('; ')}`);
         const skipReason = Array.isArray(resolved) ? null : (resolved.skipReason || (keptLabels.length ? keptLabels.join('; ') : null));
@@ -1521,10 +1521,10 @@ function createTeardownApply(ports) {
             if (pending && typeof pending.then === 'function') pending = await pending;
             if (pending.length) throw new Error(`proven pages remain undeleted: ${pending.map((p) => p.pageId).join(', ')}; keeping the manifest and solution`);
           }
-          result.skipped.push(skipReason ? `${step.label} (${skipReason})` : step.label);
+          result.skipped.push(skipReason ? `${heading} (${skipReason})` : step.label);
           // `skip` says WHICH kind of skip this is, for the summary: nothing there to delete, or a step
           // that found the artifact and deliberately left it (every `skipReason` is a keep-on-purpose).
-          emit({ phase: step.phase, status: 'skip', skip: skipReason ? 'kept' : 'not-found', label: `${step.label} (${skipReason || 'not found'})`, n: myN, total });
+          emit({ phase: step.phase, status: 'skip', skip: skipReason ? 'kept' : 'not-found', label: `${heading} (${skipReason || 'not found'})`, n: myN, total });
           continue;
         }
         // The table of a failed business rule waits for a re-run (see failedRulesByTable). Asked AFTER the
@@ -1601,7 +1601,7 @@ function createTeardownApply(ports) {
         }
         const notRemoved = skipped.filter((s) => s.reason === 'failed');
         if (parts.length) {
-          result.skipped.push(`${step.label} (${parts.join(', ')} \u2014 skipped)`);
+          result.skipped.push(`${heading} (${parts.join(', ')} \u2014 skipped)`);
         }
         // A tolerated removal that wholly failed (`tolerateFailure`) deleted nothing, so it is not an `ok` step: the
         // closing line counts `ok` steps as deleted, and so would count a row summary that is still there. It is a
@@ -1623,7 +1623,7 @@ function createTeardownApply(ports) {
         const flowTables = deletedIds.length && facts.notes.has(step) ? [flowNote(facts.notes.get(step), true)] : []; const along = deletedIds.length && facts.goes.has(step) ? [facts.goes.get(step)] : [];
         if (flowTables.length) (result.deleted.processFlowTables = result.deleted.processFlowTables || []).push(...facts.notes.get(step).tables);
         const summary = [`${deletedIds.length} deleted`, ...flowTables, ...along, ...gone, ...parts].join(', ');
-        emit({ phase: step.phase, status: 'ok', label: `${step.label} (${summary})`, n: myN, total });
+        emit({ phase: step.phase, status: 'ok', label: `${heading} (${summary})`, n: myN, total });
       } catch (err) {
         // A guarded step's failure is a survivor too - the fate of the rows it had not settled is unknown (delete-outcomes.js stepFailedError) - and the guard records it
         // before anything else; once the guard has stopped, the survivors are its own, whatever this error says. A table's last Main form refused is no survivor: it is settled below, as today.

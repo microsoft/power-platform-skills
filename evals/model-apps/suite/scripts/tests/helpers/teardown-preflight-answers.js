@@ -42,7 +42,9 @@ function answerOf(path, made, appOf, place = PLACE) {
   }
   if (path.startsWith(`/appmodules(${GONE_APP})/`)) return { status: 404, headers: {}, body: { error: { code: '0x80040217', message: 'Does Not Exist' } } };
   // What of a table is saved and not published, asked before its stock views are reset (engine/teardown/stock-view-lookup.js resetHolds): nothing.
-  if (/\?\$select=\w+,(?:sitemap)?name,componentstate&\$filter=\w+ eq '[^']+' and componentstate ne 0$/.test(path)) return list([]);
+  if (/\?\$select=\w+,name,componentstate&\$filter=\w+ eq '[^']+' and componentstate ne 0$/.test(path)) return list([]);
+  // The app's navigation, where no table of the app is in it: none.
+  if (/^\/sitemaps\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=sitemapid,sitemapname,componentstate,modifiedon,_modifiedby_value&/.test(path)) return list([]);
   if (/^\/systemforms\?\$select=formid(?:,objecttypecode,type,name)?&\$filter=[^ ]*$/.test(path)) return list([]);
   return null;
 }
@@ -70,7 +72,7 @@ function answeringLook(request, { solution = null, app = { id: null, name: null 
     const answer = req.method === 'GET' && !own ? answerOf(path, made, appNow, place) : null;
     if (answer) return { statusCode: answer.status, headers: { 'content-type': 'application/json; odata.metadata=minimal' }, body: JSON.stringify(answer.body) };
     const theirs = request(req);
-    return /^\/appmodules[^?]*\?\$select=appmoduleid,uniquename,ismanaged,createdon&/.test(path) ? whenMade(await theirs) : theirs;
+    return /^\/appmodules[^?]*\?\$select=appmoduleid,uniquename,ismanaged,createdon,modifiedon,_modifiedby_value&/.test(path) ? whenMade(await theirs) : theirs;
   };
 }
 
@@ -114,7 +116,7 @@ function withPreflightAnswers(sdk) {
       // The app by its id, asked for where a find by name has none and after a delete that failed: there as long as the stand-in's SDK finds it.
       const exact = /^\/appmodules\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=[a-z,]*\bismanaged$/.exec(path);
       if (exact) return appById(exact[1]);
-      if (/^\/appmodules\/[^?]*\?\$select=[a-z,]*\bismanaged[,a-z]*&/.test(path)) return appRows(path);
+      if (/^\/appmodules\/[^?]*\?\$select=[a-z,]*\bismanaged[,a-z_]*&/.test(path)) return appRows(path);
       if (/^\/workflows\?\$select=workflowid,uniquename,statecode,createdon&/.test(path)) return flowRows(path);
       const answer = answerOf(path, made, () => ({ id: appSeen, name: uniqueNameSeen }));
       if (answer) return Promise.resolve(answer);

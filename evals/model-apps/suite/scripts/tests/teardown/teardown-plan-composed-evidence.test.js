@@ -48,7 +48,7 @@ function render(lines) {
 }
 const planLines = (log) => log.filter((line) => /^\n▶ |^ {2}\[\d+\/\d+\] ▢ /.test(line));
 const withoutLines = ({ lines, ...rest }) => rest;
-const pageLines = (plan) => plan.filter((label) => label.startsWith(PAGES_STEP));
+const pageLines = (plan) => plan.filter((label) => label.startsWith('generative pages')); // one that is kept as it is not proven does not stand under "proven for this app"
 const clear = (ws) => { for (const name of fs.readdirSync(ws)) fs.rmSync(path.join(ws, name), { recursive: true, force: true }); };
 
 // The build's creation receipt: the app, the page's key and its name, which every record of a case is written for.
@@ -131,7 +131,7 @@ test('a pending creation replaced between the scans by one that sent another nam
   const ran = await composed(t, { before: { pending: [{ id: PAGE, name: PAGE_NAME }] }, after: { pending: [{ id: PAGE, name: 'Renamed Page' }] } });
   sameAsCommandLine(ran);
   assert.deepEqual(pageLines(ran.answer.result.plan), [
-    `${PAGES_STEP}: ${PAGE} "${PAGE_NAME}" (kept — a create this app started under this id was never acknowledged, but the page is named "${PAGE_NAME}", not what that create sent ("Renamed Page") — it is not proven to be the page that create was sending; inspect this id and remove it manually only if it is yours)`,
+    `generative pages: ${PAGE} "${PAGE_NAME}" (kept — a create this app started under this id was never acknowledged, but the page is named "${PAGE_NAME}", not what that create sent ("Renamed Page") — it is not proven to be the page that create was sending; inspect this id and remove it manually only if it is yours)`,
   ]);
 });
 

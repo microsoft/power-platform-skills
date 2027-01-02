@@ -51,10 +51,10 @@ function recordWithout(record, isTaken) {
 // The solution step's own find asks for the same columns, and for one row ($top). Since a teardown settles whose its parts are (engine/teardown/ownership.js), it also asks what is on its tables, who
 // uses them, what the creation record has of them and, of a part that is not in it, which solutions it is in.
 const PREFLIGHT = new RegExp([
-  '/(?:solutions|appmodules(?:/Microsoft\\.Dynamics\\.CRM\\.RetrieveUnpublishedMultiple\\(\\))?)\\?\\$select=(?:solutionid|appmoduleid),uniquename,ismanaged(?:,createdon)?&(?!.*\\$top=)',
+  '/(?:solutions|appmodules(?:/Microsoft\\.Dynamics\\.CRM\\.RetrieveUnpublishedMultiple\\(\\))?)\\?\\$select=(?:solutionid|appmoduleid),uniquename,ismanaged(?:,createdon(?:,modifiedon,_modifiedby_value)?)?&(?!.*\\$top=)',
   "/EntityDefinitions\\(LogicalName='\\w+'\\)\\?\\$select=LogicalName,MetadataId(?:,CreatedOn|$|[&\\s])", '/RetrieveDependenciesForDelete\\(ObjectId=(?:G|[0-9a-f-]+),ComponentType=(?:1|10|26|59|60)\\)',
   '/RelationshipDefinitions/Microsoft\\.Dynamics\\.CRM\\.(?:OneToMany|ManyToMany)RelationshipMetadata\\?\\$select=MetadataId,(?:ReferencingEntity,ReferencingAttribute|IntersectEntityName),IsManaged&', "/Attributes\\(LogicalName='\\w+'\\)\\?\\$select=MetadataId,CreatedOn",
-  '\\$select=(?:savedqueryid,name,returnedtypecode,(?:createdon|canbedeleted)|formid,name,objecttypecode,type&|savedqueryvisualizationid,name,primaryentitytypecode&|workflowid,name,(?:category,)?primaryentity&|workflowid,uniquename,statecode,createdon&|sitemapid,sitemapname,(?:sitemapnameunique|componentstate)&|appactionid,name,buttonlabeltext|controlconfigurationid,uniquename|objectid,createdon&|webresourceid,content,ismanaged)',
+  '\\$select=(?:savedqueryid,name,returnedtypecode,(?:createdon|canbedeleted)|formid,name,objecttypecode,type&|savedqueryvisualizationid,name,primaryentitytypecode&|workflowid,name,(?:category,)?primaryentity&|workflowid,uniquename,statecode,createdon&|sitemapid,sitemapname,(?:sitemapnameunique,)?componentstate,modifiedon,_modifiedby_value&|appactionid,name,buttonlabeltext|controlconfigurationid,uniquename|objectid,createdon&|webresourceid,content,ismanaged)',
   '/WhoAmI\\(\\)',
 ].join('|'));
 // What a step asks right before it deletes or writes: whether a table or a relationship is still the one that was looked at (ownership.js lookedAt), and whether anything of a table is saved

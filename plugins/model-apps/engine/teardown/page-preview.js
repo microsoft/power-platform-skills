@@ -229,7 +229,7 @@ function previewLines(plan, pageResolutions, formBlockers, emit, facts) {
     const blocked = formBlockers.get(p);
     if (blocked) errors.push({ step: p.label, message: blocked.message });
     const lines = candidates.length
-      ? candidates.map((item) => `${p.label}: ${item.id} ${JSON.stringify(item.name)} (${readError ? `kept \u2014 page proof unreadable: ${readError}` : item.absent ? 'not found \u2014 manifest name only' : item.reason ? `kept \u2014 ${item.reason}` : blocked ? blocked.verdictOf(item.id) : 'would delete'})`)
+      ? candidates.map((item) => `${headingOf(p, item.reason && !item.absent)}: ${item.id} ${JSON.stringify(item.name)} (${readError ? `kept \u2014 page proof unreadable: ${readError}` : item.absent ? 'not found \u2014 manifest name only' : item.reason ? `kept \u2014 ${item.reason}` : blocked ? blocked.verdictOf(item.id) : 'would delete'})`)
       : [readError ? `${p.label} (page discovery failed: ${readError})` : facts.kept.has(p) ? `${p.label} (${facts.kept.get(p)})` : p.kind === 'commands' ? commandBarPreview(p.label, p.target) : withNotes(p, facts)];
     for (const label of lines) {
       labels.push(label);
@@ -239,10 +239,13 @@ function previewLines(plan, pageResolutions, formBlockers, emit, facts) {
   return { labels, errors };
 }
 
+// "generative pages proven for this app" is no heading for a page that is kept because that is not proven.
+const headingOf = ({ kind, label }, kept) => (kept && kind === 'genpage' ? 'generative pages' : label);
+
 // A step with what goes along with its part: the table of a process flow, and what is on a table and not in the spec.
 function withNotes(step, { notes, goes }) {
   const said = [flowNote(notes.get(step), false), goes.has(step) ? `deleted ${goes.get(step)}` : ''].filter(Boolean);
   return said.length ? `${step.label} (${said.join('; ')})` : step.label;
 }
 
-module.exports = { resolvePageCandidates, dryRunFormBlockers, previewLines };
+module.exports = { resolvePageCandidates, dryRunFormBlockers, previewLines, headingOf };

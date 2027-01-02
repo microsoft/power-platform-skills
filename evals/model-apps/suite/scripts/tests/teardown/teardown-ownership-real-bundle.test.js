@@ -79,9 +79,34 @@ test('a change of the app\u2019s own navigation that somebody saved and did not 
   const [map] = world.org.find('sitemaps', (one) => one.sitemapnameunique === 'contoso_desk');
   const { statusCode } = await world.org.real({ method: 'PATCH', url: `https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(${map.sitemapid})`, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sitemapxml: map.sitemapxml.replace('Tickets', 'Our tickets') }) });
   assert.equal(statusCode, 204);
-  assert.match(await lineOfApp(), /with its navigation, which has a change that is saved and not published/);
+  assert.match(await lineOfApp(), /\(deleted with its navigation, with a change that is not published\)/);
   const { result } = await teardown(world);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
+});
+
+const HERS = other(40);
+const saver = (row, by, on) => { for (const layer of [row.data, row.published]) if (layer) Object.assign(layer, { _modifiedby_value: by, modifiedon: on }); };
+test('who saved the app and its navigation last, when that is somebody else, is said in the dry run and in the run; the name is asked for once', async () => {
+  const names = (sent) => sent.filter((r) => /\/systemusers\(/.test(r.path || r.url)).length;
+  for (const [who, arrange, says, asks, refused] of [
+    ['nobody else', () => {}, null, 0],
+    ['both, by one colleague', (app, map) => { saver(app, HERS, '2026-12-01T10:24:50Z'); saver(map, HERS, '2026-12-02T08:00:00Z'); }, /as it was last saved by Anna Example on 2026-12-01 10:24 UTC; with its navigation, last saved by Anna Example on 2026-12-02 08:00 UTC/, 1],
+    ['an account whose name can not be read', (app) => saver(app, other(41), '2026-12-01T10:24:50Z'), /as it was last saved by another account \(dddddddd-0000-4000-8000-000000000041\) on 2026-12-01 10:24 UTC/, 1],
+    ['a colleague whose name may not be read', (app) => saver(app, HERS, '2026-12-01T10:24:50Z'), /as it was last saved by another account \(dddddddd-0000-4000-8000-000000000040\) on 2026-12-01 10:24 UTC/, 1, true],
+  ]) {
+    const world = await built();
+    if (refused) world.org.answer = async (req, real) => { if (!/\/systemusers\(/.test(req.url)) return undefined; await real(); return json({ error: { code: '0x80040220', message: 'missing privilege' } }, 403); };
+    seed(world.org, 'systemusers', { systemuserid: HERS, fullname: 'Anna Example', domainname: 'anna@contoso.onmicrosoft.com', _businessunitid_value: other(1) });
+    const only = (set) => [...world.org.rowsOf(set).values()][0];
+    arrange(only('appmodules'), only('sitemaps'));
+    for (const apply of [false, true]) {
+      const run = await teardown(world, apply);
+      assert.equal(run.result.ok, true, JSON.stringify(run.result.errors));
+      const line = apply ? run.text.split('\n').find((one) => one.includes('app module "Desk"')) : lineOf(run, 'app module "Desk"');
+      if (says) assert.match(line, says, who); else assert.doesNotMatch(line, /saved/, who);
+      assert.equal(names(run.sent), asks, who);
+    }
+  }
 });
 
 // What does not prove it, each on its own: the table is kept, or offered where the maker can say so, and nothing is sent.

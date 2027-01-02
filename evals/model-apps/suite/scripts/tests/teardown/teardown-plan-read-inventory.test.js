@@ -109,6 +109,7 @@ const NOT_SENDS = Object.freeze({
   'teardown/page-preview.js previewLines formBlockers.get': 'its parameter: the Map dryRunFormBlockers answers',
   'teardown/preflight.js mainFormsThatStay forms.get': 'its parameter: a Map of main forms by their id (mainFormsIn)',
   'teardown/preflight.js preflightTeardown kept.get': 'a Map it builds (a plan step -> why it stays)',
+  'teardown/preflight.js managedApp apps.get': 'its parameter: the Map preflightTeardown builds (the id of an app -> when it was made, and who saved it last)',
   'teardown/preflight.js preflightTeardown told.goes.get': 'a Map ownership.js answers (a plan step -> what goes along with it)',
   'teardown/preflight.js preflightTeardown decision.ids.get': 'a Map ownership.js answers (a plan step -> the ids it may delete)',
   'teardown/ownership.js ownershipOf homes.get': 'the Map homesOf answers (an id -> its solutions)',

@@ -15,8 +15,8 @@ s4 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidu
   <- s4 200 #30e196ec0a16
 s5 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq adf13c0e-66ab-40fd-b959-b2e26e21690e&$top=1 #-
   <- s5 200 #ab231efbe43d
-s6 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon&$filter=uniquename eq 'contoso_kitchensink' #-
-  <- s6 200 #7a2e9d61647f
+s6 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon,modifiedon,_modifiedby_value&$filter=uniquename eq 'contoso_kitchensink' #-
+  <- s6 200 #06cc50ce052a
 s7 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoKitchen' #-
   <- s7 200 #6c197e8a8857
 s8 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,CreatedOn,IsCustomEntity,IsManaged&$expand=Attributes($select=LogicalName,SchemaName,AttributeOf,IsPrimaryId;$filter=IsCustomAttribute eq true),ManyToOneRelationships($select=MetadataId,SchemaName,ReferencedEntity,ReferencingAttribute,IsCustomRelationship),ManyToManyRelationships($select=MetadataId,SchemaName,IntersectEntityName) #-
@@ -47,8 +47,8 @@ s20 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$selec
   <- s20 200 #c89407cf699d
 s21 GET /RetrieveDependenciesForDelete(ObjectId=f66cab58-b9f8-44a5-8d96-043d2288e912,ComponentType=60) #-
   <- s21 200 #94b224423ecd
-s22 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique&$filter=sitemapid eq adf13c0e-66ab-40fd-b959-b2e26e21690e #-
-  <- s22 200 #6b4141847ce1
+s22 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,componentstate,modifiedon,_modifiedby_value&$filter=sitemapid eq adf13c0e-66ab-40fd-b959-b2e26e21690e #-
+  <- s22 200 #230b68ed136a
 s23 GET /appactions?$select=appactionid,name,buttonlabeltext,contextvalue&$filter=appactionid eq c42dbd03-7843-4dad-9a9e-64411b0c0f10 or appactionid eq 2ec1e1a2-b4cb-4016-a1aa-338729d97db7 or appactionid eq 3ad9695f-b084-f214-77c8-50d9932c5ea6 or appactionid eq c0bbfd9f-2fdc-4a1b-85f5-6d8e9acb6233 #-
   <- s23 200 #875612b69518
 s24 GET /WhoAmI() #-

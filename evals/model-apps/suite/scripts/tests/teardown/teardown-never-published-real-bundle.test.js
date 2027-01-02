@@ -92,7 +92,7 @@ async function scenario(t, { publish = false, refuse = () => null, inNavigation 
 
 const pathsOf = (writes, prefix) => writes.filter((w) => w.startsWith(`DELETE /${prefix}(`)).map((w) => w.slice(`DELETE /${prefix}(`.length, -1));
 // Without the preflight's own question whether the app is a managed one (engine/teardown/preflight.js), which asks both layers.
-const lookupsOfApp = (requests) => requests.filter((r) => r.method === 'GET' && !/\$select=appmoduleid,uniquename,ismanaged(?:,createdon)?&/.test(r.path) && /^\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?.*uniquename eq/.test(r.path));
+const lookupsOfApp = (requests) => requests.filter((r) => r.method === 'GET' && !/\$select=appmoduleid,uniquename,ismanaged(?:,createdon,modifiedon,_modifiedby_value)?&/.test(r.path) && /^\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?.*uniquename eq/.test(r.path));
 
 test('REAL BUNDLE: an app that was created and never published is torn down with the pages its saved navigation holds — and with nothing else', async (t) => {
   const { org, created, teardown, requests, writes } = await scenario(t);

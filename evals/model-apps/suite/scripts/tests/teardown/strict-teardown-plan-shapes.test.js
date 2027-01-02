@@ -46,7 +46,7 @@ function render(lines) {
 }
 const planLines = (log) => log.filter((line) => /^\n▶ |^ {2}\[\d+\/\d+\] ▢ /.test(line));
 const withoutLines = ({ lines, ...rest }) => rest;
-const pageLines = (plan) => plan.filter((label) => label.startsWith(PAGES_STEP));
+const pageLines = (plan) => plan.filter((label) => label.startsWith('generative pages')); // one that is kept as it is not proven does not stand under "proven for this app"
 const json = (status, body, headers = {}) => ({ statusCode: status, headers: { 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', ...headers }, body });
 const header = (headers, name) => { const hit = Object.entries(headers || {}).find(([k]) => k.toLowerCase() === name); return hit ? String(hit[1]) : undefined; };
 const bodyOf = (answer) => JSON.parse(Buffer.isBuffer(answer.body) ? answer.body.toString('utf8') : typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body));
@@ -80,7 +80,7 @@ const formLayers = ({ rows = () => [], next = null }) => async (sent, served) =>
 
 const SHAPES = {
   'navigated-no-receipts': { base: 'no-workspace-navigated' },
-  'manifest-only': { base: 'no-workspace', environment: navigationOnlyDropped, page: [`${PAGES_STEP}: ${PAGE} "${PAGE_NAME}" (kept — ${NOT_PROVEN})`] },
+  'manifest-only': { base: 'no-workspace', environment: navigationOnlyDropped, page: [`generative pages: ${PAGE} "${PAGE_NAME}" (kept — ${NOT_PROVEN})`] },
   'draft-only-app': {
     base: 'no-workspace-navigated', environment: asBuilt,
     serve: async (sent, served) => (/\/appmodules\?/.test(sent.url) ? json(200, { value: [] }) : served(sent)),
@@ -88,7 +88,7 @@ const SHAPES = {
   'published-no-sitemap-component': {
     base: 'no-workspace-navigated', environment: asBuilt,
     serve: async (sent, served) => (/\/appmodulecomponents\?/.test(sent.url) ? json(200, { value: [] }) : served(sent)),
-    page: [`${PAGES_STEP}: ${PAGE} "${PAGE_NAME}" (kept — page proof unreadable: app sitemap unreadable (sitemap-component-not-found))`],
+    page: [`generative pages: ${PAGE} "${PAGE_NAME}" (kept — page proof unreadable: app sitemap unreadable (sitemap-component-not-found))`],
   },
   'draft-no-sitemap-component': {
     base: 'no-workspace-navigated', environment: asBuilt,

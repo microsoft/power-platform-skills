@@ -113,7 +113,7 @@ const RULES = [
   // The page manifest teardown reads to prove the app's pages: this app never had one.
   [/^GET \/webresourceset\?\$select=content&\$filter=name eq '\w+'&\$top=1$/, () => rows([])],
   // Whether the app (in either layer) and the solution are managed: asked before the first step (engine/teardown/preflight.js).
-  [/^GET \/appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?\$select=appmoduleid,uniquename,ismanaged,createdon&\$filter=uniquename eq '(\w+)'$/,
+  [/^GET \/appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?\$select=appmoduleid,uniquename,ismanaged,createdon,modifiedon,_modifiedby_value&\$filter=uniquename eq '(\w+)'$/,
     (m, req, st) => { st.asked = m[1]; return rows(m[1] === APP_UNIQUE_NAME ? [{ appmoduleid: APP, uniquename: APP_UNIQUE_NAME, ismanaged: false, createdon: MADE }] : []); }],
   [/^GET \/solutions\?\$select=solutionid,uniquename,ismanaged&\$filter=uniquename eq '(\w+)'$/,
     (m) => rows(m[1] === SOLUTION_UNIQUE_NAME ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME, ismanaged: false }] : [])],
@@ -133,6 +133,9 @@ const RULES = [
   [/^GET \/sitemaps\((\S+)\)\?\$select=sitemapid$/, (m) => (m[1] === SITEMAP ? json(200, { sitemapid: SITEMAP }, { ETag: 'W/"6001"' }) : null)],
   [/^GET \/sitemaps\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=sitemapid,sitemapnameunique,sitemapxml&\$filter=sitemapid eq (\S+)&\$top=1$/,
     (m) => rows(m[1] === SITEMAP ? [{ sitemapid: SITEMAP, sitemapnameunique: APP_UNIQUE_NAME, sitemapxml: SITEMAP_XML }] : [])],
+  // Who saved the app's navigation last, and whether a change of it is not published (engine/teardown/preflight.js nameSavers): not said, and none.
+  [/^GET \/sitemaps\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=sitemapid,sitemapname,componentstate,modifiedon,_modifiedby_value&\$filter=sitemapnameunique eq '(\w+)'$/,
+    (m) => rows(m[1] === APP_UNIQUE_NAME ? [{ sitemapid: SITEMAP, sitemapname: SPEC.app.name, componentstate: 0 }] : [])],
   // The app and its sitemap go together in one change set of two conditional deletes.
   [/^POST \/\$batch$/, (m, req, st) => {
     const operations = batchOperations(req.text);

@@ -3,7 +3,7 @@
 2 a1 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o1
 3 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62&$top=1 #- o1
 4 a1 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <id>&$top=1 #- o1
-5 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon&$filter=uniquename eq 'contoso_kitchensink' #- o1
+5 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged,createdon,modifiedon,_modifiedby_value&$filter=uniquename eq 'contoso_kitchensink' #- o1
 6 a1 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoKitchen' #- o1
 7 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,CreatedOn,IsCustomEntity,IsManaged&$expand=Attributes($select=LogicalName,SchemaName,AttributeOf,IsPrimaryId;$filter=IsCustomAttribute eq true),ManyToOneRelationships($select=MetadataId,SchemaName,ReferencedEntity,ReferencingAttribute,IsCustomRelationship),ManyToManyRelationships($select=MetadataId,SchemaName,IntersectEntityName) #- o1
 8 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,CreatedOn,IsCustomEntity,IsManaged&$expand=Attributes($select=LogicalName,SchemaName,AttributeOf,IsPrimaryId;$filter=IsCustomAttribute eq true),ManyToOneRelationships($select=MetadataId,SchemaName,ReferencedEntity,ReferencingAttribute,IsCustomRelationship),ManyToManyRelationships($select=MetadataId,SchemaName,IntersectEntityName) #- o1
@@ -19,7 +19,7 @@
 18 a1 GET /workflows?$select=workflowid,name,primaryentity&$filter=(primaryentity eq 'contoso_tag' or primaryentity eq 'contoso_task' or primaryentity eq 'contoso_project') and category eq 2 and (type eq 1 or type eq 2) #- o1
 19 a1 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,objecttypecode,type&$filter=formid eq <id> #- o1
 20 a1 GET /RetrieveDependenciesForDelete(ObjectId=<id>,ComponentType=60) #- o1
-21 a1 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique&$filter=sitemapid eq <id> #- o1
+21 a1 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,componentstate,modifiedon,_modifiedby_value&$filter=sitemapid eq <id> #- o1
 22 a1 GET /appactions?$select=appactionid,name,buttonlabeltext,contextvalue&$filter=appactionid eq <id> or appactionid eq <id> or appactionid eq <id> or appactionid eq <id> #- o1
 23 a1 GET /WhoAmI() #- o1
 24 a1 GET /webresourceset(<id>)?$select=webresourceid,content,ismanaged #- o1

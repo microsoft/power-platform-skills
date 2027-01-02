@@ -83,6 +83,7 @@ const PURE = new Map([
   ['recordDeferredResetPublish', 'appends an entity name to the run\'s in-memory queue; no I/O'],
   ['warnStoppedResetPublishes', 'turns the in-memory queue into warning text after a stop; sends nothing'],
   ['dryRunFormBlockers', 'reads only through the form scan it is handed, which the runner wraps in guard.effect; sends nothing itself'],
+  ['headingOf', 'picks the words a page step stands under, from the step and how many of its pages are kept; no I/O'],
   ['previewLines', 'turns the plan and the page resolutions already read into the preview\'s lines; no I/O'],
   ['guardedDeletesOf', 'reads a symbol the compat SDK set on itself (engine/transport/push-result.js); calls nothing on it, sends nothing'],
   ['guardedDeletes', 'the run\'s marks port: guardedDeletesOf handed in by the binding (engine/teardown/run.js); calls nothing on the SDK, sends nothing'],

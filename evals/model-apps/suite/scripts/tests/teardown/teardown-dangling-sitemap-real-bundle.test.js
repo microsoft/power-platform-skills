@@ -143,12 +143,13 @@ const proofReads = (app) => [PUBLISHED_SITEMAP(app.sitemapId), SAVED_SITEMAP(app
 // step, so its read comes after the solution's.
 // Before any of its steps, and after its look for the app's pages, a teardown asks whether its app and its solution are managed (engine/teardown/preflight.js),
 // and for the list of what builds created in this organization and solution, which says that the app is its own (engine/teardown/creation-proof.js).
-const PREFLIGHT_READS = ['GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET solutions', 'GET WhoAmI', 'GET webresourceset'];
+// No table of this app is in its navigation, so that is read by itself, for who saved it last.
+const PREFLIGHT_READS = ['GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET solutions', 'GET WhoAmI', 'GET webresourceset', 'GET sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple'];
 // After a delete the SDK refused, whether the app is gone is asked by its id, which one empty answer to a name does not settle.
 const ASKED_BY_ID = 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublished';
 function readsAfterPreflight(reads) {
-  assert.deepEqual(reads.slice(1, 5), PREFLIGHT_READS);
-  return [reads[0], ...reads.slice(5)];
+  assert.deepEqual(reads.slice(1, 6), PREFLIGHT_READS);
+  return [reads[0], ...reads.slice(6)];
 }
 const ORDINARY_READS = [
   'GET webresourceset', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodules',
@@ -249,7 +250,7 @@ test('a dangling link on this spec\'s own app: teardown deletes exactly that app
   assert.ok(at(`GET ${APP_ROW(app.id)}`) < at(`GET ${LINK(app.layer)}`), 'the app\'s row version is read BEFORE the proof begins: the delete is conditioned on the app as it was proven');
   assert.equal(sent.filter((line) => line === `GET ${LINK(app.layer)}`).length, 2, 'the link is read again after the sitemap, as the SDK reads it again');
   assert.deepEqual(readsAfterPreflight(env.org.readNames(run.mark)), DANGLING_READS);
-  assert.equal(run.end - run.mark, 27, 'the reads, the app\'s delete, and the two deletes after it');
+  assert.equal(run.end - run.mark, 28, 'the reads, the app\'s delete, and the two deletes after it');
 
   assert.equal(env.org.rowsOf('appmodules').has(app.id), false, 'the app is gone');
   backToSeed(env);
@@ -573,8 +574,8 @@ test('unchanged: an ordinary teardown sends exactly the requests it sent before 
   assert.deepEqual(env.org.writes(run.mark).filter((w) => /^\/(appmodules|sitemaps)\(/.test(w.path)).map((w) => `${w.method} ${w.path} ${w.batched ? 'in a change set' : 'alone'}`),
     [`DELETE /appmodules(${app.id}) in a change set`, `DELETE /sitemaps(${app.sitemapId}) in a change set`]);
   assert.deepEqual(readsAfterPreflight(env.org.readNames(run.mark)), ORDINARY_READS);
-  assert.equal(run.reads, 18);
-  assert.equal(run.end - run.mark, 21, 'requests in all');
+  assert.equal(run.reads, 19);
+  assert.equal(run.end - run.mark, 22, 'requests in all');
   const sent = env.org.since(run.mark).map((r) => r.path);
   for (const read of proofReads(app)) assert.ok(!sent.includes(read), `not sent: ${read}`);
   assert.equal(result.warnings, undefined, 'and nothing to warn about');

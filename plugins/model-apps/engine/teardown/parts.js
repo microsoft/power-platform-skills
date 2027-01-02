@@ -159,7 +159,7 @@ const READ_BY = Object.freeze([
   { kind: 'chart', type: TYPE.chart, set: `savedqueryvisualizations${SAVED}`, id: 'savedqueryvisualizationid', more: ['name', 'primaryentitytypecode'] },
   { kind: 'process', type: TYPE.process, set: 'workflows', id: 'workflowid', more: ['name', 'category', 'primaryentity'] },
   { kind: 'app', type: TYPE.app, set: `appmodules${SAVED}`, id: 'appmoduleid', more: ['name', 'uniquename'] },
-  { kind: 'navigation', type: TYPE.navigation, set: `sitemaps${SAVED}`, id: 'sitemapid', more: ['sitemapname', 'sitemapnameunique'] },
+  { kind: 'navigation', type: TYPE.navigation, set: `sitemaps${SAVED}`, id: 'sitemapid', more: ['sitemapname', 'sitemapnameunique', 'componentstate', 'modifiedon', '_modifiedby_value'] },
   { kind: 'button', type: null, set: 'appactions', id: 'appactionid', more: ['name', 'buttonlabeltext', 'contextvalue'] },
   { kind: 'visualization', type: null, set: 'controlconfigurations', id: 'controlconfigurationid', more: ['uniquename', 'entitylogicalname'] },
 ]);
@@ -182,7 +182,7 @@ async function namesOf(client, parts, { appName, plan, known }) {
           const user = open.get(low(row[reader.id]));
           if (!user || isKnown(user)) continue;
           const seen = describe(reader.kind, row);
-          if (seen.kind === 'navigation' && low(row.sitemapnameunique) === low(appName) && parts.some((one) => one.kind === 'app')) { parts.find((one) => one.kind === 'app').along.add(user.id); continue; }
+          if (seen.kind === 'navigation' && low(row.sitemapnameunique) === low(appName) && parts.some((one) => one.kind === 'app')) { const app = parts.find((one) => one.kind === 'app'); app.along.add(user.id); app.navigation = row; continue; }
           if (seen.kind === 'view' && (row.ismanaged === true || (row.canbedeleted && row.canbedeleted.Value === false))) {
             for (const one of parts) if (one.kind === 'lookup' && one.table === seen.table) one.along.add(user.id);
             if (isKnown(user)) continue;
