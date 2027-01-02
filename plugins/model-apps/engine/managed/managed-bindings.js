@@ -2506,15 +2506,15 @@ function createManagedBindings(port) {
        * committed group, if any, its publication debt and every other attempt and effect stay. Rows the attempt may have
        * created stay on the service, unmanaged - a later declaration of the item goes through the unbound create path, whose
        * reads stop on a row already at the derived id, so nothing is ever created twice or bound unseen. Checked under the
-       * lease against the record reread there: the attempt must still be `token`, of a configuration family, for exactly
-       * that family and key (an approval given for one attempt never retires another). Answers { retired: true, effects }.
+       * lease against the record reread there: the attempt must still be `token`, of a configuration family or the edit of a
+       * declared dashboard (dashboard-lost-edit.js), for exactly that family and key (one approval never retires another attempt). Answers { retired: true, effects }.
        */
       abandonAttempt({ token, family, key } = {}) {
         if (typeof token !== 'string' || !token) throw storeError(CODES.notSettled, 'abandonAttempt needs the attempt token');
         let removed = 0;
         mutate((env, disk) => {
           const a = requireAttempt(env, disk, token);
-          if (!isRowFamily(a.family) || a.family !== family || a.key !== key) throw storeError(CODES.notSettled, `the attempt ${token} is not the configuration attempt of the managed ${family} "${key}"; nothing is retired`);
+          if (!(isRowFamily(a.family) || (a.family === 'dashboard' && a.expected && a.expected.baseObservation)) || a.family !== family || a.key !== key) throw storeError(CODES.notSettled, `the attempt ${token} is not the configuration attempt of the managed ${family} "${key}"; nothing is retired`);
           const owned = env.workflowEffects.filter((e) => e.attemptToken === a.token);
           env.attempts = env.attempts.filter((x) => x !== a);
           env.workflowEffects = env.workflowEffects.filter((e) => e.attemptToken !== a.token);

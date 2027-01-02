@@ -1227,7 +1227,14 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // 361 with the check for an unconfirmed create (engine/support/unsynced-edits.js, two) and the read of a form's description (run-form-reconcile.js).
 // 362 with the draft flow's row version read before activation (business-process-flows.js activateOwn).
 // 363 with the local page read after a write, for the marks carried by its answer (genpage-backend.js withHeld).
-const ROUTED_SITES = 364;
+// 372 with the saves that met a change made meanwhile: the unsaved copy, its differences and the server's (engine/features/app/save-conflict.js, five), and the
+// same of a default view saved again (default-view-enrich-step.js, three).
+// 374 with the same of a view or a form of the spec: the read before an unsaved description is taken back (run-save-conflicts.js), and the one after a stopped edit
+// is taken out of the copy (save-conflict.js).
+// 375 with the form's copy after the last save of the run, for what was dropped of an earlier edit (save-conflict.js end).
+// 377 with the two of a held default view: the fetch of its copy (default-view-release.js), and the copy its next save is held to (save-conflict.js hold).
+// 378 with the copy of a declared dashboard whose edit was never answered (dashboard-lost-edit.js).
+const ROUTED_SITES = 378;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();

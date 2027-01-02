@@ -95,6 +95,11 @@ const POLICY = {
   'publication-risk-record-unconfirmed': { kinds: ['never'], via: 'features/sdk-build-declared-forms.test.js' },
   'app-header-unpublished': { kinds: ['never'] },
   'app-copy-unpushed-edits': { kinds: ['never'] },
+  // A save that would undo a change made meanwhile, or a record of one that cannot be used (engine/features/app/save-conflict.js): the maker's to settle.
+  'save-conflict': { kinds: ['never'] },
+  // A default view whose save was sent and never answered, and that does not hold what was sent or could not be read (engine/features/views/default-view-release.js).
+  'default-view-held': { kinds: ['never'] },
+  'save-conflict-unreadable': { kinds: ['never'] },
   // The workspace's own copy of a form or view that cannot be read, before a build edits it (engine/managed/push-outcome.js unreadableCopyHalt): the maker frees the file.
   'workspace-copy-unreadable': { kinds: ['never'] },
   'sitemap-removal-unapproved': { kinds: ['never'] },
@@ -442,6 +447,12 @@ const flowDouble = (over = {}) => ({
   ...over,
 });
 
+// The check before a save of the app, over one record of an earlier refused save.
+const conflictHalt = (text) => haltOf(() => require('../../../../../../plugins/model-apps/engine/features/app/save-conflict.js').createSaveConflicts(
+  { list: () => [{ name: LABEL, text }], fileOf: (name) => name, header: () => null, displaced: () => [] },
+  { environment: ENV, sha256Hex: (whole) => require('node:crypto').createHash('sha256').update(whole).digest('hex') },
+).guard({ getArtifact: async () => ({ name: 'Now' }), diffArtifact: async () => ({ changes: [{ pointer: '/name', type: 'modified', oldValue: 'There', newValue: 'Now' }] }) }, 'app', APP, { key: 'app:contoso_app', label: () => LABEL, about: {} }).check());
+
 // Each row raises one halt. `make({ failure })` — `failure` is the error a `by-failure` halt wraps, absent for a halt with none or for the refusal the production
 // code itself makes — returns the halt. `quotes` says the halt's message holds the label (the control: its words alone read as transient).
 const ROWS = {
@@ -465,6 +476,11 @@ const ROWS = {
   'version-conflict': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'VERSION_CONFLICT' }) }, `view ${LABEL}`)),
   'app-header-unpublished': () => haltOf(() => haltOnUnpublishedAppHeader({ fetchArtifact: async () => ({}) }, APP, { saved: false, error: Object.assign(new Error('publish first'), { code: 'APP_DRAFT_HEADER_NOT_WRITABLE' }) }, LABEL)),
   'app-copy-unpushed-edits': () => haltOf(() => refuseUnpushedAppCopy({ listArtifacts: async () => [{ id: APP, isDirty: true }] }, APP, LABEL)),
+  'save-conflict': () => conflictHalt(JSON.stringify({ version: 1, environment: ENV, type: 'app', id: APP, base: { name: 'Before' }, local: { name: LABEL } })),
+  'save-conflict-unreadable': () => conflictHalt('{'),
+  'default-view-held': () => haltOf(() => require('../../../../../../plugins/model-apps/engine/features/views/default-view-release.js').releaseHeldViews(
+    { dataverse: { get: async () => ({ status: 200, body: { savedqueryid: ROLE, name: LABEL, description: null, fetchxml: '', layoutxml: '', returnedtypecode: 'contoso_project' } }) } },
+    [{ logical: 'contoso_project', id: ROLE, sent: null }], { environment: ENV, sha256Hex: () => '0'.repeat(64) })),
   'sitemap-removal-unapproved': () => {
     const live = { siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'URL', url: `https://contoso.example/help?q=${LABEL}` }] }] }] } };
     return haltOf(() => assertAuthorizedSitemapRewrite({ fetchArtifact: async () => ({}), getArtifact: async () => live }, APP, { areas: [] }, new Set(), 'app-shell'));

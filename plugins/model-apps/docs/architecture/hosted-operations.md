@@ -302,5 +302,6 @@ Before a host can make `app.build` or `data.add` callable, it needs more than th
   about the hold. It enriches the table again and publishes the write that is in doubt. Measured with a
   fake SDK that answers typed outcomes, the enrichment calls and publishes were 1/0 and 1/0 within one
   invocation, then 2/1 on a fresh one. A host that enables hosted builds must therefore supply durable
-  hold state, keyed to the app and its environment, that every later build and teardown reads. If it
+  hold state, keyed to the app and its environment, that every later build and teardown reads. To let a hold go, the
+  next build also needs what the view was sent (`record`'s third argument), `held` and `release`. If it
   cannot, it must keep the affected write and its publish disabled until the doubt is resolved.

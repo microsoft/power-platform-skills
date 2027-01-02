@@ -403,7 +403,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   the approved list. If live state contains a new removal, the build halts, lists only that new removal,
   refreshes the record, and the engine keeps any field or sitemap target that appears during the run
   rather than pruning beyond the preflight-approved set. Every push routes through `requireSuccessfulPush` (a 412 version conflict
-  halts the build for a fresh download instead of silently dropping the edit) — so new, existing, and mixed
+  halts the build instead of silently dropping the edit; for the app and the default views see "A save refused with 412") — so new, existing, and mixed
   envs all work. The data model is **complete** (all column types, global choices, status reasons,
   alternate keys, N:N). It also builds **quick-create/quick-view forms** (`formType`) with **quick-view
   placement** (`forms[].quickViews[]` — embed a QuickView form via a lookup), **modern command-bar
@@ -1023,11 +1023,96 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   header change takes it: the vendored SDK conditions the header write on the appmodule's row token, so
   the push saves and keeps that change (live-verified). A 412 is a concurrent edit, on the appmodule
   row as on the sitemap, and is never re-explained as "publish first". Any
-  other failed push that carried the change resets the copy too — except a concurrent edit
-  (`VERSION_CONFLICT` / a code-less 412), where the unrecorded copy is what stops a blind re-run — and
+  other failed push that carried the change resets the copy too — except a concurrent edit (next paragraph) — and
   without the pages phase the change is applied only after the live-page gate, so a gate halt leaves
-  nothing behind; a page-backed app's standalone header push refuses a copy still holding an earlier
-  run's unpushed edits (`app-copy-unpushed-edits`) rather than replay them.
+  nothing behind; a page-backed app's standalone header push never replays a copy still holding an earlier
+  run's unpushed edits: it puts them aside (next paragraph), and refuses the copy (`app-copy-unpushed-edits`) where that cannot be done.
+  **A save refused with 412** (`engine/features/app/save-conflict.js`; the app's texts and navigation, the columns of a
+  table's default views, and the views and forms of the spec). The SDK keeps the edited copy after such a refusal and never replaces it once the server has moved, so the
+  same command used to stop at that copy for ever. Now, after a proved 412 (and a form's save whose answer was lost), the build writes `<workspace>/save-conflicts/<type>.<id>.<random>.json`
+  — what it had read (the base) and the copy it could not save — and stops. The copy stays. The next run reads the record back, moves exactly that copy
+  away, takes the server's, edits that and, before it saves, asks `save-conflict-facts.js` whether the save would lose a
+  change made on the server since the base, or a part of the unsaved edit. Nothing lost: it saves. A save that changes nothing on the
+  server saves too, and one warning says which part of the unsaved edit it dropped. Anything else lost: `save-conflict`, with
+  every change, its values whole, and an approval (`--authorize "overwrite:app:<unique name>@<12 hex>"`, `overwrite:default-view:<table>/<view id>@…`, `spec-view:`, `spec-form:`) bound
+  to exactly these changes (the complete values, never the printed words), this artifact and this version of it. Keep these:
+  - Nothing says WHO made the unsaved edit, so a copy left by 2.31.1 or 2.32.0, by a build that was interrupted, or by a hand edit in the
+    folder is taken in the same way: its content is shown when this run would not save it, and never thrown away without a word.
+  - The comparison is of structure (an entry's parent, its existence, the order, its values, and whether it has a value at all: what
+    somebody cleared or deleted stays so, whatever this run would put there). `sitemap-merge.js` matches a moved
+    entry by its target to carry it over; its answer never stands for "unchanged". Entries that cannot be told apart (a repeated target, one
+    deleted and made again, no name) compare their whole parent.
+  - The refused run never takes the edited copy away: the build of another app that looked for records just before this one was written still meets it when it reads the
+    shared default view (`LOCAL_EDITS_WOULD_BE_LOST`), stops there and then finds the record. The SDK reads, edits and saves a default view in one call, so there is no place
+    in between for a second look. What is left: a build in that call while ANOTHER run takes the copy (it has to be refused, stop, be started again and reach its views meanwhile);
+    and two builds that both want the columns as they are: the refused one's copy has no edit, so it protects nothing, and the other saves its columns over a change made before its read, as a single
+    build without a conflict does (2.31.1 too; seen live with two unchanged rebuilds at once). The refused build's stop then says so, and does not promise that the change stays.
+  - A run can end after it moved a copy away and before it fetched the server's. So a waiting artifact is fetched before its copy is compared (`readWaitingView`; the app's steps fetch first anyway).
+  - An unchanged build saves a default view's columns too. Refused, its copy holds no edit and the SDK has replaced it: the record then says that these columns were there (`unchanged`).
+  - What keeps a default view as it is, is `"enrichDefaultViews": false` on its table (the spec has no place for a width), and the stop says so (`keep`). The record goes then (`leaveDefaultViews`).
+  - Two apps in one folder can share a view: the copy is moved by a rename and judged afterwards, never compared and then overwritten.
+    One that is not the recorded copy goes back by a link, which never replaces another. Where that fails its file (`.copy` beside the
+    records) stays, and only a build that is about to use that artifact stops and names it (`refuseDisplaced`); nothing puts it back later.
+  - An edit the fetch kept in a waiting artifact's copy is written down before this run edits the copy. A dropped edit is said before its record goes.
+  - `baseOf` takes the SDK's differences back by the index each has in its own list (the SDK compares lists place by place, ascending).
+  - **A form is not judged by its parts.** Nearly every real form has tabs, sections or cells that nothing tells apart, and a mistake there undoes or publishes somebody's work without a
+    word. With a record waiting, a build goes on unasked only when the WHOLE form there (canonical JSON, nothing left out) is the one the earlier save had read or the edited one, or the saved row is, in every
+    column, what that save sent (`isExact`: the save arrived and its answer was lost; the version of the row and of the copy must be the same). Dataverse stores a form's XML in another spelling than it was
+    sent: white space between elements is dropped, `<x></x>` becomes `<x />`, `&apos;` comes back as `'` (live-verified). So XML is compared as it is stored (`saved-row.js` `isSame`), never as text; one with CDATA or `xml:space` as it stands, for taken for the same wrongly it would clear a real conflict. In every other case it asks once, also where
+    nothing would be undone and where the build has nothing to save: a build PUBLISHES the form, and the stop says so. The parts are told apart for the words only
+    (`save-conflict-form.js`), and whatever it has no name for is listed by its place, so a stop never has an empty list. Do not let that file decide anything.
+    Every sentence of the stop is a promise that the approved build has to keep. So a part is told by its id and not by its label (somebody may have renamed the tab around it), "keeps it so" is said only
+    where the copy to be saved has the very same change, a field that is in another section now is moved and not taken out, of a list whose entries nothing tells apart nothing is promised once the
+    build changes it ("this build may change it"), what a later save of the run may still write (events, pages) is said as that, and a change the unconfirmed edit has as well is not laid to anybody
+    else. One test compares each sentence with the body that is sent, another 3000 made up changes with the form that is saved.
+    The gate for removals comes before all this (`apply-preflight.js`): where a field it would take off was put in since the folder had read the form, it says so (`addedMeanwhile`).
+  - The approval of a form or a view is bound to the environment, the version there, the complete base, unsaved copy and server state, and the complete definition in the spec (never to what this
+    run would save: the ids in it are drawn anew). Another spec is another approval. A form is checked once, before the first of its up to four saves (layout, events, quick views,
+    pages: `checkForm`), and has then passed for the run; a record another build adds meanwhile is checked at the next save.
+  - A form's save whose answer was lost is written down at once with what it sent (`sent`, heard at the client: `sdk-session.js` REFUSED_WRITES `heard`), for the ids in it are drawn at the
+    push and are nowhere else. Without it (an older version's folder, a killed process) the build asks. The SDK's copy of a form read back is never the copy that was pushed: the SDK fills in ids and defaults.
+  - Where nobody has changed the form, what the unsaved edit had and the spec does not have is no stop: it is said after the form's last save (`endForm`), and the records go then.
+  - A build that stops publishes what its attempts had saved on a table, and with the table every view and form of it as it is saved. Not while one of them waits (`tablesWaiting`): the last settle
+    (`apply-body.js`) withholds the table on the barrier and names it (`halt-debts.js` `holdWaitingTables`), also where an earlier, retried attempt owes it. Never sooner: the barrier
+    outlives an attempt, and the next one may settle it. A publish of the table before the build has come to that view or form (without `--publish` a view, a chart and the default views each publish
+    their table at once) is held back in ONE place, whoever asks for it: `createTablePublication` `one` and `managed`, by `waits` (`isPending`). A later publish then covers it, and what none
+    covered goes out at the end of the views and of the forms (`sendHeldBack`). Which table waits is decided by the table alone, never by the name of the form or the view: the service finds those in any spelling. One this attempt has checked counts as settled. A build that was ended leaves an edited copy and no record, so a build without
+    the publish phase looks for such copies as it starts (`unsaved`). Add no publish of a table that goes around it.
+  - Nothing of this takes a turn in an ordinary build: `opens`, `waits`, `checkForm` and `endForm` answer at once, without a promise. One more `await` there changes the order in which
+    forms that are built side by side send their requests (the replay tests see it).
+  - A form's edited copy is put aside before its unsent description is taken back: after that, the fetch would no longer say that there was an edit. Not where that description is all of the
+    edit and is what the spec says: a build that was ended before it sent it left that, and it is taken back and judged as in any build, with no question.
+  - An edit left in a view's or a form's copy while nobody moved the row, and with no record waiting, goes out with the next save as before: no stop without a conflict.
+  - A view or a form with `reconcile: "declared"` stops before it is edited while a conflict waits for it (`refuseDeclared`, `refuseDeclaredForm`): that way has no check. A view
+    the spec once had and that still waits is left out of the default views' enrichment (`heldViews`).
+  - A default view saved again after a conflict is held, and its publication accounted for, as the enrichment's own (`default-view-enrich-step.js`).
+  - Only ENOENT means that there is no folder of records; any other error stops before the save.
+  - A record goes only after a save that was checked against it. A third writer is one more 412, one more record and one more stop, never a retry in the same run.
+  - A build without a conflict only asks the disk whether the folder exists, at each place a save could meet one, since another build of the workspace may make it at any moment: no hash, no disk write, no extra request. A dry run names what waits (`waitingNote`).
+  - A host without the `saveConflicts` port keeps the edited copy (`LOCAL_EDITS_WOULD_BE_LOST` on the next run).
+
+  **A default view whose save was sent and never answered** (or that the workspace did not record) is held in `<workspace>/default-view-holds.json`, with what that save
+  carried. The next build settles it before its first phase (`default-view-release.js`), also for a table its spec does not have. Keep these:
+  - The hold goes only when the saved row (`RetrieveUnpublished`, never the published one) equals what was sent in every column of that save, or when the service says the
+    view does not exist. A read that fails, or lacks the columns of the view, keeps it and stops the build (`default-view-held`). Any other column that is not in the answer holds nothing:
+    `RetrieveUnpublished` leaves it out, where a plain read answers null (live-verified: a description saved as ""). Never take its absence for a bad read.
+  - Anything else stops before anything is written, shows both sides and takes `--authorize "overwrite:held-view:<table>/<view id>@<12 hex>"`, bound to the row shown. A
+    hold of an earlier version does not say what was sent, so it always needs that.
+  - What was decided is good for one version of the row: the saved row must still have it after the server's copy was taken, after a match and after an approval; else nothing is let
+    go. The copy itself carries the version of the PUBLISHED row, which is another one while a saved change is not published (of a view one below the saved row's), so it is held to a plain read. And the save of the same build that follows is held to that copy (`save-conflict.js` `hold`), because the SDK's own call for the default views reads them once more: a
+    change made in between is asked about, never overwritten. A view that arrived is not sent again, only published.
+  - Nobody is told to edit the file. A teardown still stops at a hold before its first step, and names a build as what settles it.
+
+  **The edit of a declared dashboard that was sent and never answered** (`engine/features/dashboards/dashboard-lost-edit.js`; a create has its own way). Its attempt in the
+  binding store says what was sent, and an edit is never sent again under it. Keep these:
+  - The edited workspace copy is replaced without a question only where the WHOLE copy equals the saved dashboard (`covers`). The store says of what was sent only the managed tiles
+    and a digest of some of the rest, so a tile somebody moved in the copy, or a caption they changed there, would be dropped without a word otherwise. An edit that added a tile never
+    passes (the SDK reads a saved tile back with values the copy lacked), so it asks once, also when it arrived. A digest of the sent copy kept with the attempt would spare
+    that, but 2.31.1 and 2.32.0 refuse a store with a member they do not know.
+  - Only `proveDashboard` commits the attempt, from the saved row. Where that row is something else (also a caption somebody drafted in another language), nothing is written
+    or published, a debt that was owed stays owed, and the proof's stop takes `--authorize "overwrite:dashboard-held:<key>@<12 hex>"`, bound to the attempt, the row and the copy.
+    Given, the proof commits a row that is what was sent; else the store stops tracking the attempt (`abandonAttempt`), and the run plans anew with every check of an ordinary change.
+
   **A navigation Dataverse would refuse stops the build before it writes anything.** A new app is created in the
   app-shell phase with the navigation the spec gives it MINUS its page entries (`appDef` with `omitUnbuiltPages`: a page
   does not exist yet, and the pages phase writes it into the navigation afterwards), and Dataverse refuses to CREATE a
@@ -2313,7 +2398,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   rather than read as "no solution".
   Edit the downloaded spec and re-run the build (idempotent) — create and edit share one path. Always
   pull fresh at the start of an edit session (the build reads an etag; a write against an artifact
-  changed in Maker throws a version conflict → re-pull, never clobber). **Classic DashBoard subareas
+  changed while the build ran is a version conflict, never clobbered: "A save refused with 412"). **Classic DashBoard subareas
   round-trip** too — `readDashboards` reconstructs each into `dashboards[]` with **id-passthrough tiles**
   (every tile carries the deployed view/chart ids), so a rebuild recreates the dashboard against the
   existing views/charts without re-declaring them (genpage/entity/URL subareas round-trip losslessly). A
@@ -4550,6 +4635,9 @@ engine/                        ← the engine: the modules that run without Node
   features/app/genpage-subarea.js ← `genPageSubArea(base, genPageId)`, `genPageSubAreaId(pageId)` and `GENPAGE_DEFAULT_VECTOR_ICON` (the icon the platform gives a page entry that names none, so a rebuild does not take it for a designer edit): the one shape a generative page has as a sub-area of an app's navigation (`{ ...base, type: 'GenPage', genPageId }`). The build's `appDef` and `placeInApp` — and a script that creates an app around a first page — all build it here
   features/app/hydrate-spec.js ← reconstruct an App Spec from a deployed app (edit flow); judges a URL with the `parseUrl` it is handed (no default)
   features/app/preview.js      ← whole-app design renderer (data model + sitemap + forms + page-intents + design)
+  features/app/save-conflict.js ← a save refused because the row had moved (412): writes down the base and the unsaved copy, takes the server's, and judges the next save against both (`createSaveConflicts`; files: host/save-conflicts.js, the writer's side: engine/build/writer/run-save-conflicts.js)
+  features/app/save-conflict-facts.js ← pure: what a save would lose of a change made on the server or of an unsaved edit (`lostChanges`), and the base of an edited copy from the SDK's differences (`baseOf`)
+  features/app/save-conflict-form.js ← pure: what a stop of a form lists, in words (`changedThere`, `leftOfEdit`), over `support/form-differences.js` (`differences`: two states of a form or a dashboard, nothing left out); never for a decision
   features/app/sitemap-merge.js ← pure: re-attach an existing app's rewritten sitemap to its live nodes (ids + everything the spec cannot describe), keep designer nav edits the spec did not make
   features/app/sitemap-pages.js ← pure GenPageId extractors (the TEXT readers `sitemapGenPages` / `sitemapGenPageIds`, which only refuse or report; `navigationGenPageIds`, which reads the navigation ELEMENTS through `strict-xml.js` and is what a page is deleted by) + fail-closed fetchSitemap MEMBERSHIP reader + navigationProof (page ownership proof, read as navigation, from either app layer — or from the saved layer alone, for an app that was never published and so has no published one) + cross-app scan (every other app's published AND saved navigation — the saved layer in one request — and the apps that were never published, listed in one more; a never-published app with no sitemap component is looked up by the name its sitemap carries); a read that fails is reported by value with the error itself as a non-enumerable `cause` (`withCause`), for the halt raised around it to decide from (`engine/support/with-cause.js`); `rescanWhileUnreadable` waits with the `sleep(ms)` its caller hands it (the command line hands Node's timer) and refuses a call with none
   features/app/spec-doc.js     ← pure App Spec → readable Markdown design doc (model-app-plan.md)
@@ -6609,11 +6697,12 @@ answered — the only trace of a page that may still land: without it the next b
 for the spec entry), and the `ordinary-view-create.*.json` records with the view draft each names (`views/<id>.json`:
 an ordinary view create that stopped with its outcome unknown, which the next build sends once at that same id, or confirms by reads —
 without both, a row standing unpublished is missed by the name lookup and a second view is created under a new id;
-`--clear-workspace` refuses while one is held), which no re-run can rebuild. The build does not reset the copy itself: the
+`--clear-workspace` refuses while one is held), and the `save-conflicts` folder (edits that met a change made meanwhile: without it
+the next save would undo that change without a word), which no re-run can rebuild. The build does not reset the copy itself: the
 SDK's per-artifact lock is per process, so an overwrite could discard another build's newer edits on
 the same workspace. For the fetch refusal it asks for a review first: the environment has changed
-since the copy was fetched (maybe by a maker — the same copy is what a concurrent-edit halt keeps as
-a fence), so rebuilding the same spec over a cleared copy could overwrite that change. The halt says
+since the copy was fetched (maybe by a maker — the same copy is what a concurrent-edit halt of a declared view or form keeps as
+a fence; the app's and a default view's is put aside instead, "A save refused with 412"), so rebuilding the same spec over a cleared copy could overwrite that change. The halt says
 to look at the change in Maker and put into the spec what should stay, then make the same reset. (A
 re-download is no substitute: it captures no forms, views or charts, and an interrupted first build
 can leave them before the app exists.)

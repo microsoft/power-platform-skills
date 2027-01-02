@@ -33,7 +33,7 @@ const FAILURE_CODES = Object.freeze([
   'APP_MAIN_FORMS_EXACT_UNAUTHORIZED', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', 'SAMPLE_DATA_KEY_REPEATED', 'SAMPLE_DATA_PARENT_NOT_ADDED',
   'SAMPLE_DATA_STATE_UNREAD', 'already-exists', 'alt-key-name-length-not-set', 'app-copy-unpushed-edits', 'app-header-unpublished',
   'app-name-taken', 'bpf-role-grant-failed', 'bpf-role-unresolved', 'bpf-unique-name-conflict', 'configuration-intent-invalid',
-  'configuration-prerequisite-not-applied', 'form-page-embeds-incomplete', 'grant-view-unavailable', 'language-not-provisioned',
+  'configuration-prerequisite-not-applied', 'default-view-held', 'form-page-embeds-incomplete', 'grant-view-unavailable', 'language-not-provisioned',
   'localized-label-language-not-provisioned', 'managed-binding-store-unreadable', 'pages-binding-reference-conflict',
   'pages-blank-provenance', 'pages-creation-receipt-failed', 'pages-dangling-navref', 'pages-duplicate-name-create',
   'pages-existence-failed', 'pages-griffel-shorthand', 'pages-identity-conflict', 'pages-malformed-navref',
@@ -42,7 +42,7 @@ const FAILURE_CODES = Object.freeze([
   'pages-solution-type-unreadable', 'pages-source-not-utf8', 'pages-source-unreadable', 'pages-stray-pageref',
   'pages-update-identity-mismatch', 'publication-risk-accepted', 'publication-risk-record-unconfirmed', 'publication-withheld',
   'publish-owed', 'reconciled-publish-failed', 'relationship-name-taken', 'role-grant-duplicate-target', 'role-grant-failed',
-  'role-grant-persona-overlap', 'role-grant-unresolved', 'security-role-failed', 'sitemap-removal-unapproved',
+  'role-grant-persona-overlap', 'role-grant-unresolved', 'save-conflict', 'save-conflict-unreadable', 'security-role-failed', 'sitemap-removal-unapproved',
   'table-list-unreadable', 'table-probe-inconclusive', 'throttle-budget-exhausted', 'version-conflict', 'view-continuation-refused',
   'view-filter-label-unresolved', 'workspace-copy-unreadable',
   // a create stop (contract/creates-identity.js)

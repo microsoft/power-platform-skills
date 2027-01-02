@@ -58,6 +58,8 @@ const pluginRelative = runFolderRelative(PLUGIN);
 // never load it (SDK_FAMILIES below). The grant:role: approval keys (GRANT_KEYS below) are not in it: the sample spec declares no
 // grant, and its plan neither shows a key nor checks an --authorize grant:role: token, so it never loads the module that makes them.
 // A plan that does either loads it when it first needs it (a plan with a grant, and a stray token, below).
+// 487 since engine/build/writer/run-save-conflicts.js, a part of the writer's run that every run sets up; what it uses of a conflict
+// (scripts/host/save-conflicts.js, engine/features/app/save-conflict.js) loads only when a conflict is met or waiting.
 // The request module binds its change-set reader as it loads. It adds one file to build help, dry plan, verify help and download help,
 // but adds nothing to lint or the raw request command, which don't load the request module.
 // The raw request command (dataverse-request.js) decides each attempt by the send rule in engine/transport/answer-evidence.js, a module
@@ -66,7 +68,7 @@ const PINS = Object.freeze({
   help: { first: 208, exit: 208 },
   lint: { first: 106, exit: 106 },
   'dry plan': { first: 250, exit: 250 },
-  'dry plan, whole composition': { first: 486, exit: 486 },
+  'dry plan, whole composition': { first: 487, exit: 487 },
   verify: { first: 135, exit: 135 },
   download: { first: 138, exit: 138 },
   'raw request usage': { first: 37, exit: 37 },

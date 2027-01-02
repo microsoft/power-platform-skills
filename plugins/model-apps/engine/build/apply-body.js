@@ -400,14 +400,16 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // rewrites the column of a table it finds (provisionDataModel), so the warning says the length to set. Every other
       // halt settles as before. Over a root it settles in a post lease of the run's own root (engine-build-deps.js settleHalt), and the root then ends before the journal closes (deps.complete).
       const writesStopped = runStopped(createdTables) || !!(err && err.stopsServiceWrites === true) || !publicationBarrier; // a stop on an uncertain metadata create registered on this invocation (write-outcome.js runStopped), read first so that its error is not asked, or the halt's own flag
+      // A view or a form somebody changed waits to be settled: its table is not published by this stop, whichever attempt owes that (writer/halt-debts.js).
+      if (publicationBarrier && err && err.tablesWaiting) require('./writer/halt-debts.js').holdWaitingTables(publicationBarrier, err, owedAcrossAttempts.size > 0);
       if (writesStopped) {
         halted = stoppedAfterEarlierAttempts(err, attempt, [...owedAcrossAttempts.values()], owedLengths, deps.warn);
       } else if (rooted) {
-        const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined, owed = [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt'));
+        const settleOptions = hadPublishPhase ? { tables: specTables(spec), ...(err && err.tablesWaiting ? { waiting: err.tablesWaiting } : {}) } : undefined, owed = [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt'));
         await deps.settleHalt(err, halted, { owed, tables: settleOptions && settleOptions.tables, lengths: owedLengths, warn: deps.warn }, { publish: (provision) => settleOwedPublishes(provision, owed, deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions), withheld: () => { if (typeof deps.warn === 'function') for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); }, lengths: (sdk, provision) => settleOwedLengths({ sdk, provision, spec, owed: owedLengths, warn: deps.warn, sleep }) });
       } else {
         // A build with commandStates (the run made the feature's observer) has the settle say a failed publish by its checked facts only.
-        const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined;
+        const settleOptions = hadPublishPhase ? { tables: specTables(spec), ...(err && err.tablesWaiting ? { waiting: err.tablesWaiting } : {}) } : undefined;
         await settleOwedPublishes(deps.provisionSdk || deps.sdk, [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt')), deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions);
       }
       if ((!rooted || writesStopped) && typeof deps.warn === 'function' && publicationBarrier) for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); // Both walks read only the in-memory halt error's own chain (.cause, statusCode, withheldText): no turn, request, write or output.

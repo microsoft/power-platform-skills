@@ -72,7 +72,7 @@ function fixture(events, c) {
       return out;
     },
   });
-  const owed = { barrier: recorder(events, 'barrier'), buildLease: { token: 'lease' } };
+  const owed = { barrier: recorder(events, 'barrier'), buildLease: { token: 'lease' }, heldBack: new Map() };
   const provision = recorder(events, 'provision', { ...(c.provision ? c.provision(events) : {}) });
   const opts = { env: ENV, workspaceDir: '/memory/ws', warn: told(events, 'warn'), sendObserver: null, ...(c.opts ? c.opts(events) : {}) };
   const callInputs = {
@@ -102,6 +102,7 @@ function fixture(events, c) {
     solutionMembers: null,
     readFresh: (table, fn) => fn(),
     retryFreshRead: async () => false,
+    saveConflicts: { refuseDeclaredForm() {}, endForm: () => null, areDone() {} }, // no save met a change (run-save-conflicts.js)
     holdRemovedWorkflowAttempts: told(events, 'attempt.holdRemovedWorkflowAttempts', { heldName: () => undefined, heldRow: () => undefined }),
     managedStop: (phase, label, code, { cause } = {}) => Object.assign(new Error(`${label}: ${code}: ${cause && cause.message}`), { code, phase }),
     declaredWorkflowStop: (family, id) => (phase, label, code, { cause } = {}) => Object.assign(new Error(`${family} ${id}: ${code}: ${cause && cause.message}`), { code, phase }),

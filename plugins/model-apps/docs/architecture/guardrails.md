@@ -1191,8 +1191,9 @@ again by the invocation, and the teardown's own reset of such a view stops the r
 delete (cause `write-unrecorded`). The hold outlives the invocation: an applied build also writes it to the workspace
 (`scripts/host/default-view-holds.js`, `default-view-holds.json`, keyed by the environment's origin fingerprint), every
 later build of that workspace loads it into its barrier before its first phase, and a later teardown stops, not ok, before
-its first step. It is released by hand, as a page verdict is: fetch the view with overwrite, review it, then remove its
-entry.
+its first step. What each view was sent is kept with the hold, and the next build reads the view before its first phase
+(`engine/features/views/default-view-release.js`): the hold goes when the saved row is exactly what was sent, or when the
+maker approves going on from the row that is there. A failed or partial read keeps it.
 
 These are not one consumer's gaps. A final outcome has to veto the whole attempt: the limiter's other workers, the
 outer retry, publish, clean-up and a restart. That is built once at the run level, on the write composition root.
