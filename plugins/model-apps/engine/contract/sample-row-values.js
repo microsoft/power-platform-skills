@@ -222,6 +222,14 @@ function inactiveStatusRows(spec, entity, rows) {
 }
 const inactiveStatusFinding = (table, rows, [first, ...others]) => `sampleData['${table}'][${first}]: the ${rows[first].statusReason ? `status reason '${rows[first].statusReason}'` : `status code ${rows[first].statuscode}`} is one of the Inactive state, and Dataverse refuses to add a row in that state. `
   + `Give it an Active status reason or none, and deactivate the row in the app after the build.${alsoIn(others)}`;
+// The same row where a run stops on it, which knows more: why it has to add the row. `missing`: the column and the value its lookup asked for, `{ column, value, name }` with `name` for the table's name column. A maker who renamed
+// the row in the app sees this too, and has one row, not none: under its present name the lookup finds it, and a row that is there is not sent, whatever its status. Without the status alone the build could add it a second time.
+function inactiveRowStop(table, rows, [first, ...others], { missing = null, empty = false } = {}) {
+  const row = rows[first], own = row.statusReason ? 'statusReason' : 'statuscode';
+  const why = missing ? `No row ${missing.name ? 'named' : `whose ${missing.column} is`} '${missing.value}' was found` : empty ? 'This table has no rows' : 'This table was made in this run';
+  const renamed = missing ? `If you ${missing.name ? 'renamed that row' : `changed the ${missing.column} of that row`} in the app, use its present ${missing.name ? 'name' : 'value'} here and in each \`$parent.match\` that names the row. Otherwise remove` : 'Remove';
+  return `sampleData['${table}'][${first}]: ${why}, so the build would add ${missing ? 'it' : 'this one'}, and Dataverse adds no row as Inactive ('${row[own]}'). ${renamed} \`${own}\` from this row; you can deactivate it in the app after the build.${alsoIn(others)}`;
+}
 
 // Where the spec gate puts them (app-spec.js), by whether rows are loaded: errors where the run adds the rows, a warning that says so where
 // it judges the spec without adding them, and nothing where the spec is only read to verify, preview or tear down what is deployed.
@@ -244,4 +252,4 @@ function reportSampleRowValues({ spec, entity, table, rows, errors, warnings, re
   }
 }
 
-module.exports = { sampleRowValueFindings, reportSampleRowValues, miscasedBinds, inactiveStatusRows, inactiveStatusFinding };
+module.exports = { sampleRowValueFindings, reportSampleRowValues, miscasedBinds, inactiveStatusRows, inactiveStatusFinding, inactiveRowStop };

@@ -31,7 +31,11 @@ const spec = (rows, more = {}) => ({
 });
 const ACTIVE = { contoso_name: 'A', statusReason: 'In Review' };
 const SHIPPED = { contoso_name: 'B', statusReason: 'Shipped' };
-const FINDING = "sampleData['contoso_order'][1]: the status reason 'Shipped' is one of the Inactive state, and Dataverse refuses to add a row in that state.";
+const INACTIVE = ", and Dataverse adds no row as Inactive ('Shipped').";
+const WITHOUT = 'emove `statusReason` from this row; you can deactivate it in the app after the build.';
+const FIRST = `sampleData['contoso_order'][1]: This table was made in this run, so the build would add this one${INACTIVE} R${WITHOUT}`;
+const MISSING = (i, name) => `sampleData['contoso_order'][${i}]: No row named '${name}' was found, so the build would add it${INACTIVE} If you renamed that row in the app, use its present name here and in each \`$parent.match\` that names the row. Otherwise r${WITHOUT}`;
+const WARNED = "sampleData['contoso_order'][1]: the status reason 'Shipped' is one of the Inactive state, and Dataverse refuses to add a row in that state.";
 
 const isInsert = (line) => line.includes('CreateMultiple');
 const TABLE_READ = "GET /EntityDefinitions(LogicalName='contoso_order')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,TableType";
@@ -71,9 +75,10 @@ function environment() {
     return { result: await provisionEntities({ solution, entities, relationships: [], sampleData }, { apply: true, sampleData: true }, deps) };
   });
   const add = async (row) => assert.equal((await org.request({ method: 'POST', url: `${org.origin}/api/data/v9.2/contoso_orders`, headers: { 'content-type': 'application/json' }, body: JSON.stringify(row) })).statusCode, 204);
-  return { build, provision, add, rows: () => org.find('contoso_orders', () => true).map((row) => row.contoso_name) };
+  const rename = async (from, to) => { org.find('contoso_orders', (row) => row.contoso_name === from)[0].contoso_name = to; };
+  return { build, provision, add, rename, rows: () => org.find('contoso_orders', () => true).map((row) => row.contoso_name) };
 }
-const refusedBeforeAnyWrite = (r, words = FINDING) => {
+const refusedBeforeAnyWrite = (r, words) => {
   assert.equal(r.ok, false);
   // Nothing was saved, so nothing is left to publish, and nothing is read to say so.
   assert.doesNotMatch(r.lines, /publish phase|publish these tables/);
@@ -82,7 +87,7 @@ const refusedBeforeAnyWrite = (r, words = FINDING) => {
   assert.ok(r.said && r.said.includes(words) && r.said.includes('Nothing was written.'), r.said);
 };
 
-const refusedBeforeAnyRow = (r, words = FINDING) => {
+const refusedBeforeAnyRow = (r, words = FIRST) => {
   assert.equal(r.ok, false);
   assert.deepEqual(r.sent.filter(isInsert), [], 'no row is sent');
   assert.ok(r.said && r.said.includes(words) && r.said.includes('No sample row was written.'), r.said);
@@ -93,7 +98,7 @@ test('a first build with a row of an inactive status reason stops before its fir
   const env = environment();
   const r = await env.build(spec([ACTIVE, SHIPPED, { ...SHIPPED, contoso_name: 'C' }]));
   refusedBeforeAnyRow(r);
-  assert.match(r.said, /Give it an Active status reason or none, and deactivate the row in the app after the build\. The same goes for row 2\./);
+  assert.ok(r.said.includes(`${WITHOUT} The same goes for row 2. No sample row was written.`), r.said);
   assert.deepEqual([r.sent.filter((l) => l === TABLE_READ).length, r.sent.filter((l) => l === STATUS_READ).length], [1, 1], 'one read before the first write, one before the rows');
   assert.equal(r.thrown.code, 'SAMPLE_DATA_INACTIVE_STATUS');
   // The way forward: the same spec with an active reason.
@@ -139,18 +144,36 @@ test('in a table that is there, a row that is there already goes on building, an
   const [table, rows, status] = [there, plain].map(({ sent }) => [sent.filter((l) => l === TABLE_READ).length, sent.filter((l) => /^GET \/contoso_orders\?/.test(l)).length, sent.filter((l) => l === STATUS_READ).length]).reduce((a, b) => a.map((n, i) => n - b[i]));
   assert.deepEqual([table, rows, status, there.sent.length - plain.sent.length], [1, 1, 0, 2]);
   // Only the row to add is named.
-  refusedBeforeAnyWrite(await env.build(spec([ACTIVE, SHIPPED, { ...SHIPPED, contoso_name: 'C' }])), FINDING.replace('[1]', '[2]'));
+  refusedBeforeAnyWrite(await env.build(spec([ACTIVE, SHIPPED, { ...SHIPPED, contoso_name: 'C' }])), MISSING(2, 'C'));
 });
 
 test('rows without a key stop the build while their table is empty, and are left out as before once it has rows', TIMEOUT, async () => {
   const env = environment();
   const rows = [{ contoso_note: 'first' }, { contoso_note: 'second', statusReason: 'Shipped' }];
   assert.equal((await env.build(spec())).ok, true);
-  refusedBeforeAnyWrite(await env.build(spec(rows)));
+  refusedBeforeAnyWrite(await env.build(spec(rows)), `sampleData['contoso_order'][1]: This table has no rows, so the build would add this one${INACTIVE} R${WITHOUT}`);
   await env.add({ contoso_note: 'first' });
   const left = await env.build(spec(rows));
   assert.equal(left.ok, true, left.said);
   assert.deepEqual(left.sent.filter(isInsert), []);
+});
+
+// A maker meets this without having done anything wrong: the build added the row, they renamed it in the app. Both ways out are followed as they are printed.
+test('a row renamed in the app whose status reason is an inactive one: each way out the stop names ends in a finished build, and its present name adds no second row', TIMEOUT, async () => {
+  const env = environment();
+  const { statusReason, ...plain } = SHIPPED;
+  assert.equal((await env.build(spec([ACTIVE, plain]))).ok, true);
+  await env.rename('B', 'Renamed');
+  refusedBeforeAnyWrite(await env.build(spec([ACTIVE, SHIPPED])), MISSING(1, 'B'));
+  const present = await env.build(spec([ACTIVE, { ...SHIPPED, contoso_name: 'Renamed' }]));
+  assert.deepEqual([present.ok, present.sent.filter(isInsert), env.rows().sort()], [true, [], ['A', 'Renamed']], present.said);
+  const without = await env.build(spec([ACTIVE, { ...plain, contoso_name: 'C' }]));
+  assert.deepEqual([without.ok, env.rows().sort()], [true, ['A', 'C', 'Renamed']], without.said);
+});
+
+test('the stop names the column of an alternate key, and the status code of a row that states one', () => {
+  assert.equal(inactiveRowStop('contoso_order', [{ contoso_code: 7, statuscode: 2 }], [0], { missing: { column: 'contoso_code', value: 7, name: false } }),
+    "sampleData['contoso_order'][0]: No row whose contoso_code is '7' was found, so the build would add it, and Dataverse adds no row as Inactive ('2'). If you changed the contoso_code of that row in the app, use its present value here and in each `$parent.match` that names the row. Otherwise remove `statuscode` from this row; you can deactivate it in the app after the build.");
 });
 
 test('what cannot be read stops nothing: the build goes on as it did', TIMEOUT, async () => {
@@ -165,6 +188,7 @@ test('what cannot be read stops nothing: the build goes on as it did', TIMEOUT, 
   }
 });
 
+const { inactiveRowStop } = require(path.join(PLUGIN_ROOT, 'engine', 'contract', 'sample-row-values.js'));
 const { refuseInactiveSampleRows } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'inactive-sample-rows.js'));
 // What the spec calls a reason is not read as what the deployed one is: it stops only for a code that Dataverse lists under the Inactive state.
 test('only a code that is listed under the Inactive state now stops the run, whatever the spec calls it', async () => {
@@ -208,7 +232,7 @@ test('an answer with a row that does not say its id or its key is no answer abou
   for (const rows of [[row('B')], [row('B', 'id-b'), row('C')], [row('B', 7)], [row(null, 'id-b')], [null], ['B'], [row('B', 'id-b'), {}], [{ contoso_name: '', contoso_orderid: 'id-b' }]]) assert.deepEqual(await looked(...rows), { stopped: false, statusReads: 0, settled: 0 }, JSON.stringify(rows));
   // Whole answers say what they said.
   assert.deepEqual(await looked(row('B', 'id-b'), row('C', 'id-c')), { stopped: false, statusReads: 0, settled: 1 });
-  assert.match((await looked(row('B', 'id-b'))).stopped, /^sample-data failed: sampleData\['contoso_order'\]\[2\]: the status reason 'Shipped'/);
+  assert.match((await looked(row('B', 'id-b'))).stopped, /^sample-data failed: sampleData\['contoso_order'\]\[2\]: No row named 'C' was found/);
 });
 
 // Measured live: a new row with an inactive status code is refused with every state code, and one with `statecode: 1` alone is stored as Active.
@@ -277,7 +301,7 @@ test('rows with a text key the spec does not declare are not looked up in a tabl
 
 test('a build that adds no sample row asks nothing and goes on; the check of the spec warns wherever it is judged', TIMEOUT, async () => {
   const s = spec([ACTIVE, SHIPPED]);
-  const warned = (options) => validateAppSpec(s, options).warnings.filter((w) => w.startsWith(FINDING));
+  const warned = (options) => validateAppSpec(s, options).warnings.filter((w) => w.startsWith(WARNED));
   assert.equal(warned({ profile: 'deploy' }).length, 1);
   assert.equal(warned({ profile: 'deploy', sampleDataNotLoaded: true }).length, 1);
   assert.deepEqual(validateAppSpec(s, { profile: 'deploy' }).errors, []);

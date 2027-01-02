@@ -15,7 +15,7 @@
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
-const { inactiveStatusRows, inactiveStatusFinding } = require('../../contract/sample-row-values.js');
+const { inactiveStatusRows, inactiveRowStop } = require('../../contract/sample-row-values.js');
 const { sampleRowWrites } = require('../../contract/sample-row-key.js');
 const { ownValue } = require('../../support/own-keys.js');
 const { sampleKeyTables, sampleRowsDecider } = require('./unkeyed-sample-rows.js');
@@ -64,6 +64,15 @@ async function inactiveNow(provision, spec, t, rows, captured) {
   });
 }
 
+// Why the run has to add row `i`, for the words of the stop: it made the table, the table has no rows, or the lookup by the rows' key did not find it.
+function reasonToAdd(t, i, madeNow) {
+  if (madeNow) return {};
+  if (!t.column) return { empty: true };
+  const is = (name) => String(name).toLowerCase() === t.column.toLowerCase();
+  const [, value] = Object.entries(t.records[i]).find(([name]) => is(name)) || [];
+  return { missing: { column: t.column, value, name: is((t.e.primaryAttribute || {}).schemaName) } };
+}
+
 /**
  * Stops on a row to add in an inactive status.
  * @param {{ spec: object, provision: object, made?: (logical: string) => boolean, settled?: Set<string>, seeding?: boolean, captured?: object }} run `made`: whether this
@@ -77,7 +86,7 @@ async function refuseInactiveSampleRows({ spec, provision, made = () => false, s
     if (rows && !rows.length) settled.add(t.logical);
     const refused = rows && rows.length ? await inactiveNow(provision, spec, t, rows, captured) : [];
     if (refused.length) {
-      throw new BuildHalt(`sample-data failed: ${inactiveStatusFinding(t.table, t.records, refused)} ${seeding ? 'No sample row was written.' : 'Nothing was written.'}`, { phase: 'sample-data', code: 'SAMPLE_DATA_INACTIVE_STATUS', recoverable: false, retry: RETRY.NEVER });
+      throw new BuildHalt(`sample-data failed: ${inactiveRowStop(t.table, t.records, refused, reasonToAdd(t, refused[0], made(t.logical)))} ${seeding ? 'No sample row was written.' : 'Nothing was written.'}`, { phase: 'sample-data', code: 'SAMPLE_DATA_INACTIVE_STATUS', recoverable: false, retry: RETRY.NEVER });
     }
   }
 }
