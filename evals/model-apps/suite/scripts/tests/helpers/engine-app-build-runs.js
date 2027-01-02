@@ -7,6 +7,7 @@ const { PLUGIN_ROOT, TESTS_ROOT, REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const recorder = require('./route-oracle-recorder.js');
+const { withoutCreationRecord } = require('./creation-record-requests.js');
 const { runFolderNormaliser, runFolderRelative, slashRunPaths } = require('./run-folder.js');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
@@ -38,7 +39,7 @@ async function runBuild(work, { argv, direct, prepare, preloads = [], credential
   const run = await recorder.runEntry({ header, mode: 'record', workDir: work, scenarioModule: SCENARIOS, preloads, credentials, ...(direct ? {} : { buildRoute: null }) });
   const rel = runFolderRelative(run.dirs.run);
   const norm = (text) => slashRunPaths(runFolderNormaliser(run.dirs.run)(text));
-  const sends = run.events.filter((e) => e.ev === 'send');
+  const sends = withoutCreationRecord(run.events.filter((e) => e.ev === 'send'));
   const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
   return {
     exit: run.exit.status,

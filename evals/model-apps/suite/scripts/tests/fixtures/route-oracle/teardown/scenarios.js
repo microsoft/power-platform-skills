@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { appSitemapLinkRows } = require('../../../helpers/app-sitemap-link-rows.js');
 const { seedManagedDebt } = require('../../../helpers/managed-debt.js');
+const { lookAnswer, MADE } = require('../../../helpers/teardown-preflight-answers.js');
 
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
 const APP_UNIQUE_NAME = 'contoso_oracleprojects';
@@ -111,8 +112,17 @@ const RULES = [
   [/^GET \/EntityDefinitions\(LogicalName='(\w+)'\)\?\$select=EntitySetName$/, (m) => json(200, { EntitySetName: m[1] === 'webresource' ? 'webresourceset' : `${m[1]}s` })],
   // The page manifest teardown reads to prove the app's pages: this app never had one.
   [/^GET \/webresourceset\?\$select=content&\$filter=name eq '\w+'&\$top=1$/, () => rows([])],
-  [/^GET \/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,name,appmoduleidunique&\$filter=uniquename eq '(\w+)'&\$top=1$/,
-    (m, req, st) => rows(m[1] === APP_UNIQUE_NAME && !st.gone.has(`/appmodules(${APP})`) ? [{ appmoduleid: APP, name: SPEC.app.name, appmoduleidunique: APP_LAYER }] : [])],
+  // Whether the app (in either layer) and the solution are managed: asked before the first step (engine/teardown/preflight.js).
+  [/^GET \/appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?\$select=appmoduleid,uniquename,ismanaged,createdon,modifiedon,_modifiedby_value&\$filter=uniquename eq '(\w+)'$/,
+    (m, req, st) => { st.asked = m[1]; return rows(m[1] === APP_UNIQUE_NAME ? [{ appmoduleid: APP, uniquename: APP_UNIQUE_NAME, ismanaged: false, createdon: MADE }] : []); }],
+  [/^GET \/solutions\?\$select=solutionid,uniquename,ismanaged&\$filter=uniquename eq '(\w+)'$/,
+    (m) => rows(m[1] === SOLUTION_UNIQUE_NAME ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME, ismanaged: false }] : [])],
+  [/^GET \/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,name,appmoduleidunique(?:,ismanaged)?&\$filter=uniquename eq '(\w+)'&\$top=1$/,
+    (m, req, st) => rows(m[1] === APP_UNIQUE_NAME && !st.gone.has(`/appmodules(${APP})`) ? [{ appmoduleid: APP, name: SPEC.app.name, appmoduleidunique: APP_LAYER, ...(m[0].includes(',ismanaged&') ? { ismanaged: false } : {}) }] : [])],
+  // The app by its id, asked for after a delete that failed: only its own 404 says that it is gone.
+  [/^GET \/appmodules\((\S+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=appmoduleid,name,appmoduleidunique,ismanaged$/,
+    (m, req, st) => (m[1] === APP && !st.gone.has(`/appmodules(${APP})`) ? json(200, { appmoduleid: APP, name: SPEC.app.name, appmoduleidunique: APP_LAYER, ismanaged: false })
+      : json(404, { error: { code: '0x80040217', message: `appmodule With Id = ${m[1]} Does Not Exist` } }))],
   [/^GET \/appmodules\((\S+)\)\?\$select=appmoduleid,name,uniquename,description,aiappdescription$/,
     (m) => (m[1] === APP ? json(200, { appmoduleid: APP, name: SPEC.app.name, uniquename: APP_UNIQUE_NAME, description: SPEC.app.description, aiappdescription: null }, { ETag: 'W/"5001"' }) : null)],
   // The app's sitemap link (its type-62 component, by layer and by reverse owner): helpers/app-sitemap-link-rows.js filters it.
@@ -123,6 +133,9 @@ const RULES = [
   [/^GET \/sitemaps\((\S+)\)\?\$select=sitemapid$/, (m) => (m[1] === SITEMAP ? json(200, { sitemapid: SITEMAP }, { ETag: 'W/"6001"' }) : null)],
   [/^GET \/sitemaps\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=sitemapid,sitemapnameunique,sitemapxml&\$filter=sitemapid eq (\S+)&\$top=1$/,
     (m) => rows(m[1] === SITEMAP ? [{ sitemapid: SITEMAP, sitemapnameunique: APP_UNIQUE_NAME, sitemapxml: SITEMAP_XML }] : [])],
+  // Who saved the app's navigation last, and whether a change of it is not published (engine/teardown/preflight.js nameSavers): not said, and none.
+  [/^GET \/sitemaps\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=sitemapid,sitemapname,componentstate,modifiedon,_modifiedby_value&\$filter=sitemapnameunique eq '(\w+)'$/,
+    (m) => rows(m[1] === APP_UNIQUE_NAME ? [{ sitemapid: SITEMAP, sitemapname: SPEC.app.name, componentstate: 0 }] : [])],
   // The app and its sitemap go together in one change set of two conditional deletes.
   [/^POST \/\$batch$/, (m, req, st) => {
     const operations = batchOperations(req.text);
@@ -131,7 +144,7 @@ const RULES = [
     return batchAnswer(operations.map((op) => ({ id: op.id, status: 204 })));
   }],
   [/^GET \/savedqueries\?\$select=savedqueryid,name,canbedeleted,fetchxml,createdon&\$filter=returnedtypecode eq '(\w+)' and querytype eq 0$/,
-    (m) => rows(TABLES[m[1]] && TABLES[m[1]].views ? [view(m[1], 0), view(m[1], 1)].map(({ layoutxml, ...row }) => row) : [])],
+    (m, req, st) => rows(TABLES[m[1]] && TABLES[m[1]].views && !st.gone.has(`/EntityDefinitions(LogicalName='${m[1]}')`) ? [view(m[1], 0), view(m[1], 1)].map(({ layoutxml, ...row }) => row) : [])],
   [/^GET \/savedqueries\((\S+)\)\?\$select=savedqueryid$/, (m, req, st) => {
     const table = viewTable(m[1]);
     if (!table) return null;
@@ -152,6 +165,8 @@ const RULES = [
     return json(200, { savedqueryid: m[1] }, { ETag: `W/"${7100 + Number(m[1].slice(-2))}"` });
   }],
   [/^POST \/PublishXml$/, () => noContent()],
+  // Nothing of a table is saved and not published but what this run wrote: asked before its stock views are reset (engine/teardown/stock-view-lookup.js).
+  [/^GET \/(?:systemforms|savedqueries|savedqueryvisualizations)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=\w+,name,componentstate&\$filter=\w+ eq '\w+' and componentstate ne 0$/, () => rows([])],
   [/^GET \/RelationshipDefinitions\?\$filter=SchemaName eq '(\w+)'&\$select=MetadataId$/, (m, req, st) => {
     const table = Object.values(TABLES).find((t) => t.relationship === m[1]);
     return rows(table && !st.gone.has(`/RelationshipDefinitions(${table.relationshipId})`) ? [{ MetadataId: table.relationshipId }] : []);
@@ -168,9 +183,19 @@ const RULES = [
     const id = WEB_RESOURCES[m[1]];
     return rows(id && !st.gone.has(`/webresourceset(${id})`) ? [{ webresourceid: id, name: m[1] }] : []);
   }],
-  [/^GET \/solutions\?\$select=solutionid,uniquename&\$filter=uniquename eq '(\w+)'&\$top=1$/,
-    (m, req, st) => rows(m[1] === SOLUTION_UNIQUE_NAME && !st.gone.has(`/solutions(${SOLUTION})`) ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME }] : [])],
+  [/^GET \/solutions\?\$select=solutionid,uniquename(,ismanaged)?&\$filter=uniquename eq '(\w+)'&\$top=1$/,
+    (m, req, st) => rows(m[2] === SOLUTION_UNIQUE_NAME && !st.gone.has(`/solutions(${SOLUTION})`) ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME, ...(m[1] ? { ismanaged: false } : {}) }] : [])],
   [/^DELETE (\/(?:RelationshipDefinitions|EntityDefinitions|webresourceset|solutions)\(\S+\))$/, (m, req, st) => { st.gone.add(m[1]); return noContent(); }],
+  // What is on the tables, who uses them (nobody else) and what the creation record has of them (each, as made for the app that was asked for): engine/teardown/ownership.js.
+  // Nothing is in a solution of another name.
+  [/^GET \/solutioncomponents\?/, () => rows([])],
+  // A table an earlier run deleted: its own 404, and the list that has it no more, which proves it.
+  [/^GET \/EntityDefinitions\(LogicalName='(\w+)'\)/, (m, req, st) => (st.gone.has(`/EntityDefinitions(LogicalName='${m[1]}')`) ? odataError(404, '0x80060888', `EntityMetadata With Id = LogicalName='${m[1]}' does not exist.`) : null)],
+  [/^GET \/EntityDefinitions\?\$select=LogicalName&\$filter=LogicalName eq '(\w+)'$/, (m, req, st) => rows(TABLES[m[1]] && !st.gone.has(`/EntityDefinitions(LogicalName='${m[1]}')`) ? [{ LogicalName: m[1], MetadataId: ID(41) }] : [])],
+  [/^GET (\/.+)$/, (m, req, st) => {
+    const answer = lookAnswer(m[1], st.made || (st.made = []), { solution: SOLUTION, app: { id: st.asked === APP_UNIQUE_NAME ? APP : null, name: st.asked } });
+    return answer && json(answer.status, answer.body);
+  }],
 ];
 
 // The environment of one scenario: `refuse(line, req, state)` answers first (the platform refusing a request in its words).
@@ -213,8 +238,8 @@ const TABLE_DELETE = (table) => `DELETE https://contoso.crm.dynamics.com/api/dat
 const RELATIONSHIP_DELETE = (id) => `DELETE https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions(${id})`;
 // The op as the product route sends it: Node is handed the WHATWG-parsed href, which percent-encodes the `$filter` value's
 // apostrophes (the same bytes the retired older route put on the wire: the two routes' below-socket transcripts were compared before it was removed).
-const SOLUTION_LOOKUP = "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename&$filter=uniquename%20eq%20%27ContosoOracle%27&$top=1";
-const SOLUTION_LOOKUP_LINE = "GET /solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoOracle'&$top=1";
+const SOLUTION_LOOKUP = "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cismanaged&$filter=uniquename%20eq%20%27ContosoOracle%27&$top=1";
+const SOLUTION_LOOKUP_LINE = "GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoOracle'&$top=1";
 
 // Each scenario: what it starts from (`setup`), how the environment answers (`answer`), the command line, an optional cancel
 // point, and the facts its author expects whatever is recorded (record-route-oracle.js checks them against every run).
@@ -388,4 +413,7 @@ for (const scenario of Object.values(scenarios)) {
 // The command line's --apply on the product (engine) route, through the tests' entry for it (helpers/teardown-engine-entry.js:
 // teardown-model-app.js runOnEngine over a socket the entry hands it). `route: 'product'` has the recorder answer the engine's own
 // Node requests and run its backoffs on a logical clock (route-oracle-recorder.js runEntry), with no preload.
-module.exports = { operation: 'teardown', entry: 'scripts/tests/helpers/teardown-engine-entry.js', route: 'product', scenarios };
+// A whole teardown is about seventy requests since it first looks at everything it may delete, each line whole.
+const maxBytes = 256 * 1024;
+
+module.exports = { operation: 'teardown', entry: 'scripts/tests/helpers/teardown-engine-entry.js', route: 'product', maxBytes, scenarios };

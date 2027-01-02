@@ -19,6 +19,7 @@ const { savedPageRows, currentLayerRow } = require('../managed/app-components.js
 const { fetchSitemap, navigationProof } = require('../features/app/sitemap-pages.js');
 const { formText } = require('../features/forms/page-reference-guard.js');
 const { commandBarPreview } = require('../features/commands/bar-scope.js');
+const { flowNote } = require('./preflight.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 async function resolvePageCandidates(sdk, target, readers) {
@@ -210,7 +211,7 @@ async function dryRunFormBlockers(plan, pageResolutions, scanForms) {
 
 // The preview's lines and errors, from the plan, the page resolutions read before it and the form blockers: one line per step, one per page
 // candidate of a page step, each emitted as it is made. Synchronous, so the command line's preview answers in the turn it did.
-function previewLines(plan, pageResolutions, formBlockers, emit) {
+function previewLines(plan, pageResolutions, formBlockers, emit, facts) {
   const labels = [];
   const errors = [];
   const total = plan.length;
@@ -228,8 +229,8 @@ function previewLines(plan, pageResolutions, formBlockers, emit) {
     const blocked = formBlockers.get(p);
     if (blocked) errors.push({ step: p.label, message: blocked.message });
     const lines = candidates.length
-      ? candidates.map((item) => `${p.label}: ${item.id} ${JSON.stringify(item.name)} (${readError ? `kept \u2014 page proof unreadable: ${readError}` : item.absent ? 'not found \u2014 manifest name only' : item.reason ? `kept \u2014 ${item.reason}` : blocked ? blocked.verdictOf(item.id) : 'would delete'})`)
-      : [readError ? `${p.label} (page discovery failed: ${readError})` : p.kind === 'commands' ? commandBarPreview(p.label, p.target) : p.label];
+      ? candidates.map((item) => `${headingOf(p, item.reason && !item.absent)}: ${item.id} ${JSON.stringify(item.name)} (${readError ? `kept \u2014 page proof unreadable: ${readError}` : item.absent ? 'not found \u2014 manifest name only' : item.reason ? `kept \u2014 ${item.reason}` : blocked ? blocked.verdictOf(item.id) : 'would delete'})`)
+      : [readError ? `${p.label} (page discovery failed: ${readError})` : facts.kept.has(p) ? `${p.label} (${facts.kept.get(p)})` : p.kind === 'commands' ? commandBarPreview(p.label, p.target) : withNotes(p, facts)];
     for (const label of lines) {
       labels.push(label);
       emit({ phase: p.phase, status: 'skip', label, n: i + 1, total });
@@ -238,4 +239,13 @@ function previewLines(plan, pageResolutions, formBlockers, emit) {
   return { labels, errors };
 }
 
-module.exports = { resolvePageCandidates, dryRunFormBlockers, previewLines };
+// "generative pages proven for this app" is no heading for a page that is kept because that is not proven.
+const headingOf = ({ kind, label }, kept) => (kept && kind === 'genpage' ? 'generative pages' : label);
+
+// A step with what goes along with its part: the table of a process flow, and what is on a table and not in the spec.
+function withNotes(step, { notes, goes }) {
+  const said = [flowNote(notes.get(step), false), goes.has(step) ? `deleted ${goes.get(step)}` : ''].filter(Boolean);
+  return said.length ? `${step.label} (${said.join('; ')})` : step.label;
+}
+
+module.exports = { resolvePageCandidates, dryRunFormBlockers, previewLines, headingOf };

@@ -10,7 +10,7 @@
 //     name and echoed;
 //   - a failed read is the thrown error, kept whole as the envelope's cause under 'full' (the command line prints it as it did),
 //     and under 'safe' the apps are counted, never handed out.
-// The HTTP requests the command line sends are pinned by scripts/tests/write-scripts-pinned.test.js; the same requests leaving a
+// The HTTP requests the command line sends are pinned by scripts/tests/cli/write-scripts-pinned.test.js; the same requests leaving a
 // bare-V8 host are proven by engine/tests/write-ops-bare-v8.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');

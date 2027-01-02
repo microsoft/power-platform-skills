@@ -67,9 +67,10 @@ module.exports = {
       const lines = [];
       const preview = await previewTeardown(spec, {
         sdk: sessions.app,
-        readers: createPageReaders(records, { origin, appUniqueName: uniqueName, pageNames }),
+        readers: createPageReaders(records, { origin, appUniqueName: uniqueName, pageNames, solution: spec.solution && spec.solution.uniqueName }),
         handlers: guardedFlags(Boolean(sdkFacts && sdkFacts.guardedDeletes === true)),
         emit: (line) => lines.push({ phase: line.phase, n: line.n, total: line.total, label: line.label }),
+        wait: sdkFacts && sdkFacts.wait,
       });
       return { preview, lines };
     };
@@ -101,6 +102,7 @@ module.exports = {
     plan: R.counted,
     errors: R.counted,
     survivors: R.counted,
+    offer: R.presence,
     lines: R.list(R.object({
       phase: R.engine(TEARDOWN_PHASES),
       n: R.count,

@@ -42,6 +42,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const asyncHooks = require('node:async_hooks');
+const { openRecords } = require('./lifecycle-trail-format.js');
 
 // Real asynchronous work started DURING a run, tracked by identity. process.getActiveResourcesInfo() lists only what keeps the event
 // loop alive, so a timer the code made through a real setTimeout it captured and then unref()'d is invisible to it — and would fire
@@ -69,7 +70,7 @@ const TIMESTAMP = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?/g;
 const API_ROOT = /^\/api\/data\/v\d+\.\d+/;
 // 12 hex digits (48 bits): two different bodies printing alike within one recording is not a realistic risk at this size.
 const digest = (data) => crypto.createHash('sha256').update(data).digest('hex').slice(0, 12);
-const maskIds = (text) => String(text).replace(GUID, '<id>').replace(TIMESTAMP, '<time>');
+const maskIds = (text) => openRecords(String(text)).replace(GUID, '<id>').replace(TIMESTAMP, '<time>');
 
 class ReplayError extends Error {
   constructor(message, details = {}) {

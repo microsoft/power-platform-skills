@@ -6,7 +6,7 @@
 //   listing(answer)      the answer the port contract accepts (ports/records.js takeRecordList), bounded by the host's `limits.matches`
 //                        - an overflow says which bound it met - and every listed name under the prefix; it carries the limits in
 //                        force and, when the host named it, the records folder's own name, so a refusal can say the number and where;
-//   readRefusal(name)    a read of a record's exact name only;
+//   readRefusal(name)    a read of a record's exact name only (or of what a build still owes the solution's creation record: contract/creation-record.js OWED_FILE);
 //   record(answer)       the answer the port contract accepts (takeRecordRead).
 // `refuse(code, message)` makes the error each refusal throws (or, for an argument, answers): the read session's records view keeps
 // it as the run's fault, the apply's checked port just throws it.
@@ -15,6 +15,7 @@
 //                               outside the prefix.
 
 const { PREFIX, RECORD_FILE, OVERFLOW_BOUNDS, underPrefix } = require('../contract/page-ownership-names.js');
+const isOwed = (name) => require('../contract/creation-record.js').OWED_FILE.test(name); // asked by a teardown alone: a download, which reads records too, does not load it
 const { takeRecordList, takeRecordRead } = require('../ports/records.js');
 
 // A name the host could not classify may differ from the prefix in any way the receipts' one classifier folds away
@@ -35,7 +36,7 @@ function recordChecks({ limits, folder, refuse }) {
       if (taken.value.entries && !taken.value.entries.every(listedName)) throw refuse('SESSION_RESULT_UNAPPROVED', 'The records listing named a record outside the page-ownership records.');
       return { ...taken.value, limits, ...(folder !== null ? { folder } : {}) };
     },
-    readRefusal: (name) => (typeof name !== 'string' || !RECORD_FILE.test(name) ? refuse('SESSION_ARGUMENT_UNAPPROVED', 'The records view reads only a page-ownership record, by its exact name.') : null),
+    readRefusal: (name) => (typeof name !== 'string' || !(RECORD_FILE.test(name) || isOwed(name)) ? refuse('SESSION_ARGUMENT_UNAPPROVED', 'The records view reads only a page-ownership record, or what a build still owes the list of what it created, by its exact name.') : null),
     record(answer) {
       const taken = takeRecordRead(answer);
       if (taken.problems.length) throw refuse('SESSION_RESULT_UNAPPROVED', `The record read is not one the contract accepts (${taken.problems.map((p) => p.at).join(', ')}).`);

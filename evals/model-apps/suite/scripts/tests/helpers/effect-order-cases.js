@@ -64,7 +64,12 @@ function normalRuns() {
       ok('appmodules', { value: [appRow('contoso_app')] }),
       nothingElse(),
     ]),
-    dv('teardown-model-app.js', 'fake/exit0-preview', ['--env', ENV, '--spec', '@app/app-spec.json'], [...entitySets(), nothingElse()], withSetup(oneTableSpec)),
+    // The table is not there any more: a preview asks nothing else of it then.
+    dv('teardown-model-app.js', 'fake/exit0-preview', ['--env', ENV, '--spec', '@app/app-spec.json'], [
+      ...entitySets(),
+      { ...ok("EntityDefinitions(LogicalName='new_project')", { error: { code: '0x80060888', message: 'Could not find an entity with the specified name.' } }), status: 404 },
+      nothingElse(),
+    ], withSetup(oneTableSpec)),
     dv('verify-model-app.js', 'fake/exit0-pass', ['--env', ENV, '--spec', '@app/app-spec.json'], [
       ...entitySets(),
       ok('v9.0/EntityDefinitions', { value: [{ LogicalName: 'new_project', SchemaName: 'new_project', EntitySetName: 'new_projects', MetadataId: TABLE_META, IsCustomEntity: true, DisplayName: { UserLocalizedLabel: { Label: 'Project' } } }] }),

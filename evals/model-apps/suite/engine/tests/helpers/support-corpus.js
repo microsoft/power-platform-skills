@@ -9,7 +9,7 @@ const { loadBare } = require('./bare-vm.js');
 
 const CORPUS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'support', 'corpus.json'), 'utf8'));
 
-// mulberry32: a 32-bit seeded stream (the same one scripts/tests/engine-pages-primitives.test.js uses). Math.random is not
+// mulberry32: a 32-bit seeded stream (the same one scripts/tests/engine-core/engine-pages-primitives.test.js uses). Math.random is not
 // used so the inputs are the same on every run and every machine.
 function seeded(seed) {
   let a = seed >>> 0;

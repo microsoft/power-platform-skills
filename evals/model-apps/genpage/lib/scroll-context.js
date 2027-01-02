@@ -8,7 +8,7 @@
 // The pages captured before the rule existed are real outputs and are not rewritten, so they are listed
 // below with the verdict the rule gives them today and report SKIP with that verdict as the reason: the
 // report still shows which captures clip. A page that is not listed (a new capture) is graded.
-// scripts/tests/page-scroll.test.js pins this list against the files, so a parser change that flips a
+// scripts/tests/genpage/page-scroll.test.js pins this list against the files, so a parser change that flips a
 // verdict, or a new capture that does not pass, fails the plugin suite rather than drifting silently.
 
 'use strict';

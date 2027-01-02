@@ -287,11 +287,12 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   }
 
   // teardown-model-app.js: a throwaway SDK workspace; the build's workspace is where it fences the changed-only snapshot.
-  async function teardown(spec, { apply = true, workspace = workspaceDir } = {}) {
+  // `choice`: the parts the maker approved ({ ids, digest }), as the command line reads --delete-unproved and --approve.
+  async function teardown(spec, { apply = true, workspace = workspaceDir, choice = null } = {}) {
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(throwaway('teardown-')), instanceUrl: org.origin, httpClient: client });
     await sdk.initWorkspace();
     const log = [];
-    const result = await teardownModelApp(spec, { apply, allowDestructive: apply, workspaceDir: workspace, env: org.origin }, { sdk, log: (m) => { line('log', m); log.push(String(m)); } });
+    const result = await teardownModelApp(spec, { apply, allowDestructive: apply, workspaceDir: workspace, env: org.origin, ...(choice ? { choice } : {}) }, { sdk, log: (m) => { line('log', m); log.push(String(m)); } });
     return { result, log };
   }
 

@@ -4,7 +4,7 @@
 // refusal and ending the process is the host's tail (scripts/host/teardown-arguments.js).
 
 const USAGE =
-  'Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n' +
+  'Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>] [--delete-unproved <id>,<id> --approve <digest>]\n' +
   '  Note: --workspace names the build\'s workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.';
 
 // The flags this tool accepts, for validateFlags (host/dataverse-auth.js).
@@ -12,8 +12,8 @@ const USAGE =
 // `--allow-destructiv` was previously dropped in silence, and the safety flag the operator
 // believed they had passed simply did not exist.
 const TEARDOWN_FLAGS = Object.freeze({
-  known: Object.freeze(['env', 'spec', 'apply', 'allow-destructive', 'clear-workspace', 'workspace']),
-  needValue: Object.freeze(['env', 'spec', 'workspace']),
+  known: Object.freeze(['env', 'spec', 'apply', 'allow-destructive', 'clear-workspace', 'workspace', 'delete-unproved', 'approve']),
+  needValue: Object.freeze(['env', 'spec', 'workspace', 'delete-unproved', 'approve']),
 });
 
 /**
@@ -33,7 +33,20 @@ function readTeardownArguments({ positional, flags }, flagError) {
   const specArg = flags.spec || positional[0];
   const workspaceArg = flags.workspace;
   if (!env || !specArg) return { ok: false, code: 'ARGUMENT_MISSING', text: USAGE + '\n', flags, env, specArg, workspaceArg };
-  return { ok: true, flags, env, specArg, workspaceArg };
+  const choice = choiceOf(flags);
+  if (choice && choice.refused) return { ok: false, code: 'FLAG_INVALID', text: `\u2717 ${choice.refused}\n${USAGE}\n` };
+  return { ok: true, flags, env, specArg, workspaceArg, choice };
+}
+
+// What the maker approved of the parts that are not known to be this app's (ownership.js): { ids, digest } - the ids may be none -, null without the flags, or why it is refused.
+function choiceOf(flags) {
+  const [ids, digest] = [flags['delete-unproved'], flags.approve];
+  if (ids === undefined && digest === undefined) return null;
+  if (digest === undefined) return { refused: '--delete-unproved needs --approve with the digest that the dry run printed' };
+  if (flags.apply !== true) return { refused: '--delete-unproved and --approve go with --apply: run without them first to see what they would delete' };
+  const list = String(ids === undefined ? '' : ids).split(',').map((id) => id.trim().toLowerCase()).filter(Boolean);
+  const wrong = list.find((id) => !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id));
+  return wrong ? { refused: `--delete-unproved takes the ids that the dry run printed, separated by commas: '${wrong}' is none` } : { ids: [...new Set(list)], digest: String(digest) };
 }
 
 module.exports = { USAGE, TEARDOWN_FLAGS, readTeardownArguments };

@@ -50,7 +50,7 @@ const { fieldSecurityTeardownNotes } = lazyFunctions(() => require('../contract/
 const { classifyOps } = lazyFunctions(() => require('../features/app/op-diff.js'));
 const { planTeardown } = lazyFunctions(() => require('../teardown/apply.js'));
 const { keptSnapshot } = lazyFunctions(() => require('../teardown/apply-end.js'));
-const { cliEmit, summaryLines, destructiveRefusal, configurationRefusal } = lazyFunctions(() => require('../teardown/lines.js'));
+const { cliEmit, previewNotes, summaryLines, destructiveRefusal, configurationRefusal } = lazyFunctions(() => require('../teardown/lines.js'));
 
 const ENVIRONMENT = ['applying', 'runTeardown', 'rereadFence', 'log', 'warn', 'emit', 'underLease', 'endFenced', 'endLeased', 'endWarned'];
 const JOURNAL = ['missingTop', 'unresolved', 'withLease', 'tombstone', 'beat', 'release', 'removeCreatedDir'];
@@ -194,6 +194,7 @@ module.exports = {
     } else {
       r = await fencedTeardown();
     }
+    if (r) for (const line of previewNotes(spec, r)) log(line);
     if (apply() && r && !r.dryRun) for (const line of summaryLines(spec, r, counts)) log(line);
     return r;
   },
@@ -205,9 +206,11 @@ module.exports = {
     plan: R.counted,
     deleted: R.presence,
     skipped: R.counted,
+    stays: R.counted,
     errors: R.counted,
     warnings: R.counted,
     survivors: R.counted,
+    offer: R.presence,
     settled: R.counted,
     code: R.presence,
     retry: R.presence,

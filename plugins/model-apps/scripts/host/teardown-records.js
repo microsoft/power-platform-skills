@@ -46,12 +46,12 @@ function teardownPageReaders({ env, spec, workspaceDir }) {
     if (readers === null) {
       const { records, recordLimits, recordFolder } = teardownRecords({ workspaceDir, clock: createNodeClock() });
       readers = createPageReaders(checkedRecords(records, { limits: recordLimits, folder: recordFolder }), {
-        origin: dataverseOrigin(String(env)), appUniqueName: appUniqueName(spec), pageNames: pageNamesOf(spec),
+        origin: dataverseOrigin(String(env)), appUniqueName: appUniqueName(spec), pageNames: pageNamesOf(spec), solution: spec.solution && spec.solution.uniqueName,
       });
     }
     return readers;
   };
-  return { ownership: () => built().ownership(), pendingCreations: () => built().pendingCreations() };
+  return { ownership: () => built().ownership(), pendingCreations: () => built().pendingCreations(), creations: (solutionId) => built().creations(solutionId) };
 }
 
 module.exports = { teardownRecords, teardownPageReaders };

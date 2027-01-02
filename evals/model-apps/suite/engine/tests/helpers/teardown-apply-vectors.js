@@ -57,7 +57,7 @@ const DELETE_NAME = /^(delete|remove)/i;
 const LIST_NAME = /^(query|resolve|list|retrieve|find|read|fetch)/i;
 
 // An SDK that answers every method: a delete-like method throws the scripted failure while row `b` is being deleted (`at.id`, set by
-// `rowAware`), a list-like method answers an empty list, anything else nothing. `sdk.dataverse.<m>` likewise. Every call is logged.
+// `rowAware`), a list-like method answers an empty list, a PATCH its row's version, anything else nothing. `sdk.dataverse.<m>` likewise. Every call is logged.
 function recordingSdk(failure) {
   const calls = [];
   const at = { id: null };
@@ -65,6 +65,9 @@ function recordingSdk(failure) {
   const method = (prefix, name) => async (...args) => {
     calls.push([prefix + name, ...args.map(brief)]);
     if (DELETE_NAME.test(name) && at.id === 'b' && failure !== null) throw failure;
+    // An app looked for by its id: not there.
+    if (prefix + name === 'dataverse.get' && /^\/appmodules\(/.test(args[0])) return { status: 404, headers: {}, body: { error: { code: '0x80040217' } } };
+    if (prefix + name === 'dataverse.patch') return { status: 200, headers: {}, body: { '@odata.etag': 'W/"1"' } }; // a flow switched off or on
     return LIST_NAME.test(name) ? [] : undefined;
   };
   const surface = (prefix) => new Proxy({}, {
@@ -80,7 +83,9 @@ function recordingSdk(failure) {
 // The handler as deleteStep sees it (its flags and methods inherited), with the row its delete is for noted first.
 function rowAware(handler, at, flow) {
   const seen = Object.create(handler);
-  seen.del = (sdk, it, ctx) => { at.id = it && it.id; return handler.del(sdk, flow ? { ...it, id: FLOW_IDS[it.id] } : it, ctx); };
+  const exact = (it) => ({ ...it, id: FLOW_IDS[it.id] });
+  if (handler.confirmAbsent) seen.confirmAbsent = (sdk, it) => handler.confirmAbsent(sdk, FLOW_IDS[it.id] ? exact(it) : it);
+  seen.del = (sdk, it, ctx) => { at.id = it && it.id; return handler.del(sdk, flow ? exact(it) : it, ctx); };
   return seen;
 }
 
@@ -211,7 +216,7 @@ async function flowVectors(api, waits) {
     const sdk = {
       deleteRecord: async (...a) => { calls.push(['deleteRecord', ...a]); const next = deletes.length ? deletes.shift() : null; if (next) throw next; return undefined; },
       queryRecords: async (table, q) => { calls.push(['queryRecords', table, q.filter]); const next = probes.length ? probes.shift() : []; if (next instanceof Error) throw next; return next; },
-      updateRecord: async (...a) => { calls.push(['updateRecord', ...a]); if (script.update) throw script.update; },
+      dataverse: { patch: async (...a) => { calls.push(['dataverse.patch', ...a]); if (script.update) throw script.update; return { status: 200, headers: {}, body: { '@odata.etag': 'W/"1"' } }; } },
     };
     waits.length = 0;
     const outcome = await run(() => handler.del(sdk, { id: FLOW_IDS.b, statecode: 1 }));

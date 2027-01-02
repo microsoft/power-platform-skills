@@ -83,7 +83,7 @@ const APPSETTING_TYPE = 10049;
 
 function makeOrg(options = {}) {
   const { createLifecycleOrg } = orgModules();
-  const org = createLifecycleOrg({ origin: ENVIRONMENT, ...(options.org || {}) });
+  const org = createLifecycleOrg({ origin: ENVIRONMENT, dates: false, ...(options.org || {}) });
   if (options.themeDefinitions) {
     for (const [id, name] of THEME_DEFINITIONS) org.seedRow('settingdefinitions', { settingdefinitionid: id, uniquename: name, displayname: name, datatype: 1, defaultvalue: '""', isoverridable: true, overridablelevel: 0 });
   }

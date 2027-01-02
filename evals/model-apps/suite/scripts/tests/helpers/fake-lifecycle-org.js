@@ -125,6 +125,7 @@ const { createMetadataStore } = require('./fake-lifecycle-metadata.js');
 const { withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');
 const { FakeGenPageServer, API: PAGE_API, sqlGuidOrder } = require('./fake-genpage-server.js');
 const { declareRoutes, firstResource } = require('./fake-routes.js');
+const { dependentsOf } = require('./fake-lifecycle-dependents.js');
 
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 const GUID_TEXT = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -149,6 +150,8 @@ const SYSTEM_TABLES = {
   webresource: { set: 'webresourceset', id: 'webresourceid', name: 'name', otc: 9333, componentType: 61 },
   workflow: { set: 'workflows', id: 'workflowid', name: 'name', otc: 4703, componentType: 29 },
   appaction: { set: 'appactions', id: 'appactionid', name: 'name', otc: 10129 },
+  // Its rows only, without a definition: one would take ids of the seeded stream, which recordings name.
+  controlconfiguration: { set: 'controlconfigurations', id: 'controlconfigurationid', name: 'name', otc: 10130, rowsOnly: true },
   role: { set: 'roles', id: 'roleid', name: 'name', otc: 1036, componentType: 20 },
   roleprivileges: { set: 'roleprivilegescollection', id: 'roleprivilegeid', name: null, otc: 1037 },
   privilege: { set: 'privileges', id: 'privilegeid', name: 'name', otc: 1023 },
@@ -208,7 +211,7 @@ const PAGE_PATH = /^\/(uxagentprojects|uxagentprojectfiles|agentconversationmess
 // `privilegeobjecttypecodeses` is declared UNSERVED: it is answered 404, as a live environment answers it (see `dispatch`).
 const ROUTES = declareRoutes({
   served: ['WhoAmI', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
-    'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch',
+    'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch', 'RetrieveDependenciesForDelete', 'RetrieveTotalRecordCount',
     'CreateCustomerRelationships', 'EntityDefinitions', 'RelationshipDefinitions', 'GlobalOptionSetDefinitions',
     ...[SYSTEM_TABLES, FIELD_SECURITY_TABLES, CONFIGURATION_TABLES].flatMap((tables) => Object.values(tables).map((t) => t.set)), 'fileattachments', 'imagedescriptors'],
   unserved: ['privilegeobjecttypecodeses'],
@@ -227,15 +230,16 @@ const AUDIT = ['createdon', 'modifiedon', 'versionnumber'];
 const RECORD_SCHEMA = {
   solution: { fields: ['solutionid', 'uniquename', 'friendlyname', 'version', 'ismanaged', 'isvisible', '_publisherid_value', ...AUDIT], nullable: ['description'], lookups: { publisherid: 'publishers' }, expands: { publisherid: 'publishers' } },
   publisher: { fields: ['publisherid', 'uniquename', 'friendlyname', 'customizationprefix', 'customizationoptionvalueprefix', ...AUDIT], nullable: ['description'] },
-  solutioncomponent: { fields: ['solutioncomponentid', '_solutionid_value', 'objectid', 'componenttype', ...AUDIT], nullable: ['rootcomponentbehavior'], lookups: { solutionid: 'solutions' } },
+  solutioncomponent: { fields: ['solutioncomponentid', '_solutionid_value', 'objectid', 'componenttype', ...AUDIT], nullable: ['rootcomponentbehavior'], lookups: { solutionid: 'solutions' }, expands: { solutionid: 'solutions' } },
   savedquery: { fields: ['savedqueryid', 'name', 'returnedtypecode', 'querytype', 'isdefault', 'isquickfindquery', 'isprivate', 'fetchxml', 'layoutxml', 'statecode', 'statuscode', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description'] },
   systemform: { fields: ['formid', 'formidunique', 'name', 'objecttypecode', 'type', 'formxml', 'isdefault', 'formactivationstate', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'formpresentation', 'istabletenabled', 'uniquename', 'publishedon'] },
   savedqueryvisualization: { fields: ['savedqueryvisualizationid', 'name', 'primaryentitytypecode', 'datadescription', 'presentationdescription', 'isdefault', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'charttype', 'type'] },
-  appmodule: { fields: ['appmoduleid', 'appmoduleidunique', 'name', 'uniquename', 'clienttype', 'ismanaged', 'statecode', 'statuscode', 'componentstate', ...AUDIT], nullable: ['description', 'aiappdescription', 'webresourceid', 'formfactor', 'navigationtype'], navigations: { appmoduleroles_association: 'roles' } },
+  appmodule: { fields: ['appmoduleid', 'appmoduleidunique', 'name', 'uniquename', 'clienttype', 'ismanaged', 'statecode', 'statuscode', 'componentstate', ...AUDIT], nullable: ['description', 'aiappdescription', 'webresourceid', 'formfactor', 'navigationtype', '_modifiedby_value'], navigations: { appmoduleroles_association: 'roles' } },
   appmodulecomponent: { fields: ['appmodulecomponentid', '_appmoduleidunique_value', 'objectid', 'componenttype', 'rootcomponentbehavior', ...AUDIT], nullable: [] },
-  sitemap: { fields: ['sitemapid', 'sitemapidunique', 'sitemapname', 'sitemapnameunique', 'sitemapxml', 'ismanaged', 'componentstate', ...AUDIT], nullable: [] },
+  sitemap: { fields: ['sitemapid', 'sitemapidunique', 'sitemapname', 'sitemapnameunique', 'sitemapxml', 'ismanaged', 'componentstate', ...AUDIT], nullable: ['_modifiedby_value'] },
   webresource: { fields: ['webresourceid', 'name', 'displayname', 'webresourcetype', 'content', 'ismanaged', 'iscustomizable', 'canbedeleted', ...AUDIT], nullable: ['description'] },
   workflow: { fields: ['workflowid', 'name', 'category', 'type', 'primaryentity', 'statecode', 'statuscode', 'ismanaged', ...AUDIT], nullable: ['description', 'uniquename', 'xaml', 'clientdata', 'businessprocesstype', 'processorder', 'mode', 'scope'] },
+  controlconfiguration: { fields: ['controlconfigurationid', 'name', 'uniquename', 'entitylogicalname', ...AUDIT], nullable: ['metadatajson', '_attribute_value'] },
   appaction: { fields: ['appactionid', 'name', 'uniquename', 'context', 'contextvalue', 'location', 'type', 'ismanaged', 'statecode', 'statuscode', ...AUDIT], nullable: ['buttonlabeltext', 'sequence', 'onclickeventtype', 'onclickeventjavascriptfunctionname', 'onclickeventjavascriptparameters', 'grouptitle', 'isgrouptitlehidden', '_contextentity_value', '_parentappactionid_value', '_onclickeventjavascriptwebresourceid_value', '_iconwebresourceid_value', '_appmoduleid_value'], lookups: { parentappactionid: 'appactions' }, expands: { OnClickEventJavaScriptWebResourceId: 'webresourceset', IconWebResourceId: 'webresourceset' } },
   role: { fields: ['roleid', 'name', '_businessunitid_value', '_parentrootroleid_value', 'ismanaged', 'iscustomizable', '_createdby_value', '_modifiedby_value', ...AUDIT], nullable: ['description', '_parentroleid_value', '_roletemplateid_value'], lookups: { businessunitid: 'businessunits', parentrootroleid: 'roles', parentroleid: 'roles' }, navigations: { appmoduleroles_association: 'appmodules' } },
   roleprivileges: { fields: ['roleprivilegeid', 'roleid', 'privilegeid', 'privilegedepthmask', ...AUDIT], nullable: [] },
@@ -326,7 +330,13 @@ function createLifecycleOrg(options = {}) {
   const unexpected = [];
   let rowVersion = 5000;
   const nextVersion = () => { rowVersion += 1; return rowVersion; };
-
+  // The solution's creation record (engine/build/writer/creation-record.js) is told by its set and its name (sample rows have version 8 UUIDs too). It takes no id and no version from the sequences
+  // the other rows are numbered by, so what a later command reads and writes here is, to the byte, what it was without the record. What a teardown or a download does
+  // about the record itself, creation-record-real-bundle.test.js holds: `inventory()`, `contents()` and `find()` leave it to `creationRecords()`.
+  const creationRecordIds = new Set();
+  const isCreationRecord = (id) => creationRecordIds.has(lc(id));
+  let recordVersion = 900000;
+  const versionOf = (id) => { if (!isCreationRecord(id)) return nextVersion(); recordVersion += 1; return recordVersion; };
   // Answers. The transport the plugin's client takes answers `{ statusCode, headers, body }` with the body as TEXT.
   const json = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', ...headers }, body: body === undefined ? '' : JSON.stringify(body) });
   const noContent = (headers = {}) => ({ statusCode: 204, headers: { 'odata-version': '4.0', ...headers }, body: '' });
@@ -357,7 +367,8 @@ function createLifecycleOrg(options = {}) {
   });
 
   // The system tables of this org: column security's two only when the test asked for them (FIELD_SECURITY_TABLES).
-  const systemTables = { ...SYSTEM_TABLES, ...(options.fieldSecurity ? FIELD_SECURITY_TABLES : {}), ...(options.configuration ? CONFIGURATION_TABLES : {}) };
+  const systemTables = { ...SYSTEM_TABLES, ...(options.fieldSecurity ? FIELD_SECURITY_TABLES : {}), ...(options.configuration ? CONFIGURATION_TABLES : {}),
+    ...(options.webResourceLayers ? { webresource: { ...SYSTEM_TABLES.webresource, layered: true } } : {}) };
   const tableInfo = (logical) => {
     const system = systemTables[logical];
     if (system) return { logical, ...system };
@@ -375,8 +386,9 @@ function createLifecycleOrg(options = {}) {
   };
   function insertRow(set, data, { published = false } = {}) {
     const info = infoOfSet(set);
-    const id = bare(data[info.id] || randomUUID());
-    const version = nextVersion();
+    if (set === 'webresourceset' && /_buildrecord_[0-9a-f]{8}$/.test(data.name)) creationRecordIds.add(bare(data[info.id]));
+    const id = bare(data[info.id] || (isCreationRecord(data.objectid) ? `component-of-${data.objectid}` : randomUUID()));
+    const version = versionOf(data.objectid || id);
     // Every row carries its creation time; the platform's default views of a table are made together, which is how the SDK tells
     // the generated "Active"/"Inactive" pair from other views (helpers/fake-dataverse.js seedDefaultViews does the same).
     const row = { set, id, data: { createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z', ...clone(data), [info.id]: id, versionnumber: version }, version, published: null, publishedVersion: null };
@@ -411,7 +423,7 @@ function createLifecycleOrg(options = {}) {
     // With an edit pending it was not measured, and moves. It is an option because the recordings made before it was measured hold the tokens of the older model.
     const keepsToken = ((isTableForm(row) && !legacyForms) || (options.siteMapKeepsToken === true && row.set === 'sitemaps')) && row.published && row.publishedVersion === row.version;
     // The counter still advances, so every other row's token reads as it did before forms kept theirs (the recorded replays hold them).
-    const rotated = nextVersion();
+    const rotated = versionOf(row.id);
     if (!keepsToken) {
       row.version = rotated;
       row.data.versionnumber = row.version;
@@ -521,6 +533,7 @@ function createLifecycleOrg(options = {}) {
     // A <dashboard> envelope publishes a type-0 dashboard only; one naming a form of a table leaves it alone (not measured). That is
     // the conservative direction for a test: no production path can pass by relying on a dashboard envelope publishing a form.
     for (const id of dashboards) { const row = rowsOf('systemforms').get(id); if (row && Number(row.data.type) === 0) publishRow(row); }
+    if (options.webResourceLayers) for (const id of names('webresources', 'webresource').map(bare)) { const row = rowsOf('webresourceset').get(id); if (row) publishRow(row); }
     for (const id of sitemaps) { const row = rowsOf('sitemaps').get(id); if (row) publishRow(row); }
     for (const id of apps) {
       const app = rowsOf('appmodules').get(id);
@@ -838,9 +851,15 @@ function createLifecycleOrg(options = {}) {
       delete own[name];
     }
     const data = { ...(CREATE_DEFAULTS[set] ? CREATE_DEFAULTS[set]() : {}), ...coerce(bindLookups(set, own)) };
+    // A Main form created through the Web API returns ClassicForm (0) when
+    // presentation is omitted; the platform-generated Information form is AirForm (1).
+    // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform#BKMK_FormPresentation
+    if (set === 'systemforms' && data.type === 2 && data.formpresentation === undefined) data.formpresentation = 0;
     // A dashboard is a form of no table: the platform stores `objecttypecode` "none" for it.
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
+    // The name of a web resource is checked before its id, for a create that comes after the other (live-verified); two at once meet the id.
+    if (set === 'webresourceset' && options.webResourceLayers && [...rowsOf(set).values()].some((other) => lc(other.data.name) === lc(data.name))) return failure(400, '0x8004f115', 'A webresource with the same name already exists.');
     if (rowsOf(set).has(id)) return failure(412, '0x80040237', 'A record with matching key values already exists.');
     // A second app under a unique name another app has - a draft no publish has shown yet included - is refused; one under another unique name is
     // made, whatever its display name (live-verified: HTTP 400 with this code, its message the number alone).
@@ -874,8 +893,11 @@ function createLifecycleOrg(options = {}) {
       if (!(options.createPublishesDashboardCaptions ?? CREATE_PUBLISHES_DASHBOARD_CAPTIONS)) { row.published.formxml = withBlankCaptions(row.published.formxml); row.createdContent = clone(row.data); }
       row.publishedVersion = row.version;
     }
-    // A view's, a chart's and a site map's create publishes the row as it is (see the header).
-    if (['savedqueries', 'savedqueryvisualizations', 'sitemaps'].includes(set)) {
+    // A view's, a chart's and a site map's create publishes the row as it is (see the header). So does a web resource's (live-verified on 9.2.26112): from
+    // then on a PATCH changes its saved layer alone, `If-Match` is held to the published version, which every save and publish moves, and only a
+    // publish that names it copies the saved content. `webResourceLayers: true` models that; without it a web resource is one row, as the recordings
+    // made before hold it.
+    if (['savedqueries', 'savedqueryvisualizations', 'sitemaps', ...(options.webResourceLayers ? ['webresourceset'] : [])].includes(set)) {
       row.published = clone(row.data);
       row.publishedVersion = row.version;
     }
@@ -927,7 +949,8 @@ function createLifecycleOrg(options = {}) {
     // neither layer. Before the first saved edit the two tokens are one, so either spelling is accepted there. The older model
     // (formCreateUnpublished) answers the saved token on the plain read, so its precondition stays the saved token.
     const formToken = set === 'systemforms' && isTableForm(row) && !legacyForms && row.published ? row.publishedVersion : null;
-    const current = (tag) => tag === etagOf(formToken || (dashboard ? row.publishedVersion : row.version));
+    const layeredFile = set === 'webresourceset' && options.webResourceLayers;
+    const current = (tag) => tag === etagOf(formToken || (dashboard || layeredFile ? row.publishedVersion : row.version));
     if (ifMatch && ifMatch[1] !== '*' && !current(ifMatch[1])) return failure(412, '0x80060882', "The version of the existing record doesn't match the RowVersion property provided.");
     // The window after a create closes with the next save (modelled; see the header).
     if (dashboard && row.createdContent) { row.published = row.createdContent; delete row.createdContent; }
@@ -935,10 +958,10 @@ function createLifecycleOrg(options = {}) {
     // Activating a flow that was a draft makes its backing table too (see createRow).
     if (set === 'workflows' && options.processFlowTables && body.statecode === 1 && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     if (set === 'roles') row.data._modifiedby_value = IDS.user;
-    row.version = nextVersion();
+    if (layeredFile) row.publishedVersion = versionOf(row.id);
+    row.version = versionOf(row.id);
     row.data.versionnumber = row.version;
-    // A table has ONE default form of each type: making a form the default takes the flag off the one that had it (the teardown's
-    // restore of the stock Main form relies on that to demote the build's form — engine/teardown/stock-main-form.js restoreStockMainForm).
+    // A table has ONE default form of each type: making a form the default takes the flag off the one that had it.
     if (set === 'systemforms' && body && body.isdefault === true) {
       for (const other of rowsOf('systemforms').values()) {
         if (other.id === row.id || other.data.objecttypecode !== row.data.objecttypecode || Number(other.data.type) !== Number(row.data.type) || other.data.isdefault !== true) continue;
@@ -1008,7 +1031,7 @@ function createLifecycleOrg(options = {}) {
   function recordPrivileges(table) {
     for (const p of table.Privileges || []) insertRow('privileges', { privilegeid: p.PrivilegeId, name: p.Name, accessright: p.PrivilegeType, canbebasic: p.CanBeBasic, canbelocal: p.CanBeLocal, canbedeep: p.CanBeDeep, canbeglobal: p.CanBeGlobal });
   }
-  for (const [logical, info] of Object.entries(systemTables)) seedSystemTable(logical, info);
+  for (const [logical, info] of Object.entries(systemTables)) if (!info.rowsOnly) seedSystemTable(logical, info);
   for (const p of SERVICE_ROLE_PRIVILEGES) placeRow('privileges', p.id, { name: p.name, accessright: /^prv(Create|Read|Write)/.exec(p.name)[1], canbebasic: false, canbelocal: false, canbedeep: false, canbeglobal: true });
   // The two stock tables the platform relates every File and Image column to (fake-lifecycle-metadata.js mediaRelationshipOf), as
   // definitions only: nothing reads or writes their rows. MEASURED: `fileattachment` reads back `IsCustomEntity: false`.
@@ -1230,10 +1253,19 @@ function createLifecycleOrg(options = {}) {
       }
       return noContent();
     }
+    // Who uses a component (fake-lifecycle-dependents.js), and how many rows tables hold, which the service counts about once a day.
+    const dependents = /^\/RetrieveDependenciesForDelete\(ObjectId=([0-9a-f-]{36}),ComponentType=(\d+)\)$/i.exec(p);
+    if (method === 'GET' && dependents) return json(200, { value: dependentsOf({ rowsOf, metadata, appComponentsOf }, dependents[1], Number(dependents[2])) });
+    const counted = /^\/RetrieveTotalRecordCount\(EntityNames=\[([^\]]*)\]\)$/.exec(p);
+    if (method === 'GET' && counted) {
+      const names = counted[1].split(',').map((name) => name.replace(/'/g, ''));
+      return json(200, { EntityRecordCountCollection: { Count: names.length, IsReadOnly: false, Keys: names, Values: names.map((name) => rowsOf(metadata.tables.get(name).EntitySetName).size) } });
+    }
     const unpublished = /^\/([A-Za-z_]\w*)\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)$/.exec(p);
     if (method === 'GET' && unpublished) {
       const { info } = checkRead(unpublished[1], query, 'unpublished', p).schema;
-      if (!info.layered) throw new Unmodelled(`${unpublished[1]} has no unpublished layer (${p})`);
+      // A web resource is stored as one row here, its saved read answering what a plain read does, unless `webResourceLayers` is set (see createRow).
+      if (!info.layered && unpublished[1] !== 'webresourceset') throw new Unmodelled(`${unpublished[1]} has no unpublished layer (${p})`);
     // Live-verified: HTTP 400 for a site map (its RetrieveUnpublishedMultiple is answered). The code was not recorded.
     if (unpublished[1] === 'sitemaps') return failure(400, '0x80040216', 'RetrieveUnpublished is not answered for a site map.');
       const row = rowsOf(unpublished[1]).get(idOf(unpublished[2], p));
@@ -1396,7 +1428,8 @@ function createLifecycleOrg(options = {}) {
     if (!m) throw new Unmodelled(`${method} ${p}`);
     const [, set, key, rest] = m;
     const info = infoOfSet(set);
-    if (!info) throw new Unmodelled(`${method} ${p}: no table has the entity set ${set}`);
+    // The SDK finds a visualization by its column (`$expand=Attribute`), which these rows do not hold: refused in the words of a set that is not there.
+    if (!info || (info.rowsOnly && query.$expand)) throw new Unmodelled(`${method} ${p}: no table has the entity set ${set}`);
     if (key !== undefined) idOf(key, `${method} ${p}`);
     // Column security is modelled for reading only: a write to a profile, a permission or a profile's links is not modelled.
     if (method !== 'GET' && Object.values(FIELD_SECURITY_TABLES).some((t) => t.set === set)) throw new Unmodelled(`${method} ${p}: a write to column security is not modelled`);
@@ -1427,8 +1460,9 @@ function createLifecycleOrg(options = {}) {
         // published layer the plain collection read answers. The older model (`formCreateUnpublished`) keeps the saved row it answered.
         const dashboardPublished = set === 'systemforms' && Number(row.data.type) === 0 && !!row.published;
         const formPublished = set === 'systemforms' && isTableForm(row) && !legacyForms && !!row.published;
-        const data = set === 'appmodules' || dashboardPublished || formPublished ? row.published : row.data;
-        const shaped = shape(row, data, query, info, { saved: !dashboardPublished && !formPublished });
+        const filePublished = set === 'webresourceset' && !!options.webResourceLayers && !!row.published;
+        const data = set === 'appmodules' || dashboardPublished || formPublished || filePublished ? row.published : row.data;
+        const shaped = shape(row, data, query, info, { saved: !dashboardPublished && !formPublished && !filePublished });
         if (info.layered && !listOf(query.$select || '').includes('componentstate')) delete shaped.componentstate;
         // `dashboardCaptionWindowReads`: the window after a create closes by itself once that many plain reads have answered it.
         if (dashboardPublished && row.createdContent && options.dashboardCaptionWindowReads) {
@@ -1688,6 +1722,8 @@ function createLifecycleOrg(options = {}) {
     try {
       const answer = paged(method, where, url, await dispatch(method, where, parsedBody, headers));
       recorded.status = answer && answer.statusCode;
+      // The service says when it answered a create, on its own clock: everything here is made at one moment. `dates: false`: not said, as in recordings made before this said it.
+      if (options.dates !== false && method === 'POST' && answer && answer.headers && answer.headers['odata-entityid']) answer.headers.date = 'Thu, 01 Oct 2026 00:00:00 GMT';
       return answer;
     } catch (error) {
       if (error && error.refusal) { recorded.status = error.refusal.statusCode; return error.refusal; }
@@ -1724,7 +1760,7 @@ function createLifecycleOrg(options = {}) {
       relationships: [...metadata.relationships.values()].map((r) => r.SchemaName).sort(),
       optionSets: [...metadata.optionSets.values()].map((s) => s.Name).sort(),
       rows: {},
-      solutionComponents: componentRows().map((c) => `${c.data._solutionid_value} ${c.data.componenttype} ${c.data.objectid}`).sort(),
+      solutionComponents: componentRows().filter((c) => !isCreationRecord(c.data.objectid)).map((c) => `${c.data._solutionid_value} ${c.data.componenttype} ${c.data.objectid}`).sort(),
       associations: associations.map((a) => `${a.set}(${a.id}) ${a.nav} ${a.toSet}(${a.toId})`).sort(),
       pages: [...pageServer.state.projects.keys()].sort(),
       pageFiles: [...pageServer.state.files.keys()].sort(),
@@ -1739,9 +1775,10 @@ function createLifecycleOrg(options = {}) {
       appsettings: (d) => `${d._parentappmoduleid_value} ${d._settingdefinitionid_value} ${d.value}`,
     };
     for (const [set, rows] of sets) {
-      if (!rows.size) continue;
       const info = infoOfSet(set);
-      out.rows[set] = [...rows.values()].map((row) => (describe[set] ? describe[set](row.data) : `${row.id} ${info && info.name ? row.data[info.name] : ''}`.trim())).sort();
+      const named = [...rows.values()].filter((row) => !isCreationRecord(row.id) && !isCreationRecord(row.data.objectid));
+      if (!named.length) continue;
+      out.rows[set] = named.map((row) => (describe[set] ? describe[set](row.data) : `${row.id} ${info && info.name ? row.data[info.name] : ''}`.trim())).sort();
     }
     return out;
   }
@@ -1769,6 +1806,7 @@ function createLifecycleOrg(options = {}) {
     for (const [set, rows] of sets) {
       const info = infoOfSet(set);
       for (const row of rows.values()) {
+        if (isCreationRecord(row.id) || isCreationRecord(row.data.objectid)) continue;
         const name = info && info.name ? row.data[info.name] : null;
         out[`row ${set} ${row.id}`] = { label: `${set} ${row.id}${name ? ` "${name}"` : ''}`, content: canon({ saved: row.data, published: row.published }) };
       }
@@ -1811,16 +1849,19 @@ function createLifecycleOrg(options = {}) {
     readCounts: (since = 0) => countBy(readNames(since)),
     inventory,
     contents,
+    creationRecords: () => [...rowsOf('webresourceset').values()].filter((row) => isCreationRecord(row.id)).map((row) => row.data),
     // Rows whose saved layer holds a change no publish has copied: by version, and for a type-0 dashboard also by content, since an
     // app publish makes its two tokens one without copying it (see publish above).
     // A systemform is unpublished while its published content differs from its saved one, whatever the tokens say: an app's publish
     // equalises a held form's or dashboard's tokens without publishing its content (see the header). Every column counts but the
     // ones a write or a publish stamps on its own.
+    // The saved layer of a row falls back to its published one, as the service was seen to do to web resources by itself.
+    loseSaved: (set, id) => { const row = rowsOf(set).get(bare(id)); row.data = clone(row.published); row.publishedVersion = versionOf(row.id); row.version = versionOf(row.id); row.data.versionnumber = row.version; },
     unpublished: () => [...sets].flatMap(([set, rows]) => (isLayered(set) ? [...rows.values()].filter((row) => row.publishedVersion !== row.version
       || (set === 'systemforms' && row.published && [...new Set([...Object.keys(row.data), ...Object.keys(row.published)])]
         .some((k) => !['versionnumber', 'publishedon', 'modifiedon'].includes(k) && JSON.stringify(row.published[k] ?? null) !== JSON.stringify(row.data[k] ?? null)))).map((row) => `${set} ${row.data.name || row.id}`) : [])),
     // A row by name, saved layer: what the platform holds whatever is published.
-    find: (set, predicate) => [...rowsOf(set).values()].map((row) => row.data).filter(predicate),
+    find: (set, predicate) => [...rowsOf(set).values()].filter((row) => !isCreationRecord(row.id)).map((row) => row.data).filter(predicate),
     // What a test sets up that no lifecycle request makes (a column security profile, its permissions, a second user): a row put in
     // place as the platform holds it, and a component put in a solution, without a request — so neither is counted as a write.
     callerPrivileges,

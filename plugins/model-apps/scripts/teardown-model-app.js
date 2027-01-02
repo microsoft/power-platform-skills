@@ -5,7 +5,7 @@
 // whose identity is resolved from a name/logical/uniquename the given spec declares, so it can never wildcard-scan an org.
 //
 // Usage:
-//   node scripts/teardown-model-app.js --env <orgUrl> --spec @<app-folder>/app-spec.json [--apply] [--clear-workspace] [--workspace <dir>]
+//   node scripts/teardown-model-app.js --env <orgUrl> --spec @<app-folder>/app-spec.json [--apply] [--clear-workspace] [--workspace <dir>] [--delete-unproved <ids>] [--approve <digest>]
 //        (--workspace names the build's workspace: teardown fences its --changed-only snapshot there, and --clear-workspace removes it after a clean run)
 //
 // Order: app -> security roles -> dashboards -> command bars -> forms -> charts -> views
@@ -92,7 +92,7 @@ function main() {
 }
 async function runEntry(host) {
   const argv = process.argv.slice(2);
-  const { flags, env, specArg, workspaceArg } = teardownArguments(parseArgs(argv), validateFlags(argv, TEARDOWN_FLAGS), { makeWritesBlocking, proc: process });
+  const { flags, env, specArg, workspaceArg, choice } = teardownArguments(parseArgs(argv), validateFlags(argv, TEARDOWN_FLAGS), { makeWritesBlocking, proc: process });
   const specPath = path.resolve(typeof specArg === 'string' && specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const spec = migrateAppSpec(readJsonArg('@' + specPath));
   const apply = flags.apply === true;
@@ -117,7 +117,7 @@ async function runEntry(host) {
     emitResult(false, refused);
     return;
   }
-  return applyOnEngine({ env, spec, opts: { apply, allowDestructive, workspaceDir, env, ...managed, pageReaders: require('./host/teardown-records.js').teardownPageReaders({ env, spec, workspaceDir }) }, managed, flags, workspaceDir, host }, {
+  return applyOnEngine({ env, spec, opts: { apply, allowDestructive, workspaceDir, env, choice, ...managed, pageReaders: require('./host/teardown-records.js').teardownPageReaders({ env, spec, workspaceDir }) }, managed, flags, workspaceDir, host }, {
     openTeardownApply: require('./host/teardown-apply.js').openTeardownApply, sdkOver: (client, keep) => sdkOver(env, client, keep),
     runTeardownApp, clearParts: CLEAR_PARTS, emitResult, makeWritesBlocking, proc: process,
   });

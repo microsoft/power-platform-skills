@@ -14,10 +14,10 @@
 // write, so a frozen spec makes it throw and the operation fail); and the deployment check and the environment's roles answer
 // with a piece of that spec, so an answer that kept a frozen piece of the snapshot shows. They are stand-ins: the real build plan
 // (app.plan's build), the real deployment check and the real roles read are the recorders' to show (scripts/tests/record-*.js
-// --check), and the real page-file check is run on frozen specs in scripts/tests/spec-read-only.test.js.
+// --check), and the real page-file check is run on frozen specs in scripts/tests/engine-core/spec-read-only.test.js.
 //
 // Pure, so a hosted realm (helpers/hosted-realm.js) runs it on the engine's own bundled copy and Node runs it on the modules: the two
-// lists are the same (scripts/tests/spec-read-only.test.js). The corpus crosses as data and the URL parser as JSON text.
+// lists are the same (scripts/tests/engine-core/spec-read-only.test.js). The corpus crosses as data and the URL parser as JSON text.
 //
 //   await specReadOnlyVectors(urlText, corpus) → [{ name, op, trusted, engine, engineAgain, frozen, mutable, unchanged, handed, answerFrozen }]
 //     corpus: [{ name, spec }]; `engine` / `engineAgain`: the two envelopes (null for app.teardown.plan, a native operation run

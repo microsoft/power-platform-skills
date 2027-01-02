@@ -226,6 +226,21 @@ deterministic, idempotent, narrated SDK build. Create and **edit share one path*
 `--non-interactive`/autopilot mode suppresses prompts only — it never bypasses safety gates.
 The durable `<app>_pagemanifest` web resource carries page semantics across download and rebuild.
 
+**Creation record.** A build that creates something writes it down in the app's solution: one unmanaged web resource,
+`<prefix>_buildrecord_<8 hex digits>` (shown as "App builder: list of what it created"), with the ids of the tables, lookups, N:N
+relationships, process flows and apps whose create the service acknowledged, each with the app it was made for; also of its dashboards, command buttons
+and column visualizations, not of forms, views and charts. It is evidence for a later
+removal and no more: no app uses it, and a build goes on without it. A teardown reads it to tell what it may delete, and leaves it behind. It is written and
+published when the build is finished, by itself - a build that stopped only notes it in the workspace; where somebody else's publish stands in the way, once more after ten seconds, and else by the next
+build from that workspace, even one that changes nothing: a file there keeps what is still owed. An entry without an app means "not known
+which": only the build that made the thing, or a later one from the same workspace, names it. The list can lack entries, so a missing one
+means "not known", never "not ours"; and an id can come back by an import or a restore, so a reader compares the thing's creation time too.
+See `engine/contract/creation-record.js` and `engine/build/writer/creation-record.js`.
+
+**What a teardown may delete.** Before its first delete a teardown makes one list of exact ids: the app of the spec's unique name, and its tables, relationships on tables that stay and process
+flows that the record proves, or that the maker approved by id (`--delete-unproved`, `--approve`), and that nothing outside that list uses. Dry run and
+run make it with the same code. What is not on it is kept and named with the way to remove it. See `engine/teardown/ownership.js`, `parts.js`, `creation-proof.js` and `closure.js`.
+
 **Existing button state (`commandStates[]`, run 2 only):** a full build with `--publish` reads every
 declared command row and checks its exact approvals in the earliest preflight, before the first write;
 the `commands` phase re-reads each row and sends one conditional flag-only update per changed row
@@ -443,7 +458,7 @@ itself get it through a private installer (`INSTALL_WRITE_PERMISSION` on the ses
 engine's own transport layers keep it through a private derivation (`AUTHORIZED_VIEW`). One existing
 behaviour is kept as it was: `createNodeEngine({ env, defaults: true, tokens })` with a token source
 the caller supplies still gets the permission, as it got the fallback before; that one exception is
-pinned by `evals/model-apps/suite/scripts/tests/write-authority-graph.test.js`.
+pinned by `evals/model-apps/suite/scripts/tests/architecture/write-authority-graph.test.js`.
 
 Nothing a caller is handed carries the permission, so it is held by confinement rather than by
 noticing a replacement: a session made by any other composition, an HTTP client, transport or

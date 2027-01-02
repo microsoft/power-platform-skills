@@ -65,6 +65,7 @@ function environmentOf(spec, opts, deps, ending, { runTeardown, openStandaloneMa
       ...(held.publicationBarrier ? { publicationBarrier: held.publicationBarrier } : {}),
       ...(held.managedFenceError ? { managedFenceError: held.managedFenceError } : {}),
       ...(ending !== null ? { pageReaders: held.pageReaders } : {}),
+      ...(held.choice ? { choice: held.choice } : {}),
     }, { sdk: deps.sdk, emit, warn: told }),
     rereadFence: () => { held = rereadManagedFence(held, spec, openStandaloneManagedFence); },
     log,

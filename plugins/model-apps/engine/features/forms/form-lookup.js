@@ -18,10 +18,63 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 //     matches ONLY the Main form; same-named Quick View / Card siblings never block it. >1 match (two forms
 //     share entity+type+name) throws an ACTIONABLE error telling the author to pin forms[].formId - we
 //     refuse to guess rather than reconcile an arbitrary form (fail-closed).
-async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent' } = {}) {
+async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent', pinNotThere = null } = {}) {
+  if (def.formId) {
+    const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: formFilterOf(def), top: 1 });
+    // `pinNotThere(formId)` (the teardown, which makes nothing) is asked for a second answer, by the row's saved layer: a pinned form an earlier run deleted
+    // is then null, nothing to delete, as a form found by its name is. No other form is looked for in its place.
+    if (!(rows && rows[0]) && pinNotThere && Array.isArray(rows) && require('../../support/query-completeness.js').hasMoreOf(rows) !== true && (await pinNotThere(def.formId)) === true) return null;
+    return formIdFrom(def, rows);
+  }
+  let rows;
+  try {
+    rows = await familiesOf(provision).records.queryRecords('systemform', {
+      select: ['formid'],
+      filter: formFilterOf(def),
+      top: 2,
+    });
+  } catch (err) {
+    // A brand-new table isn't in the metadata cache yet, so filtering `objecttypecode eq '<t>'` 400s with
+    // "The entity with a name = '<t>' ... was not found in the MetadataCache". A form on a table that does
+    // not exist definitionally does not exist, so treat this as NOT FOUND (-> build creates it, preflight
+    // has nothing to prune, teardown nothing to delete) - mirroring the SDK findArtifact this replaced,
+    // which swallowed it. This must NOT swallow a transient/real failure: re-throw anything else so the
+    // fail-closed preflight still refuses to write when it truly can't verify safety.
+    // Dataverse error shape: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/compose-http-requests-handle-errors#parse-errors-from-the-response
+    // But the same answer (code 0x80041102) is also the platform's metadata-cache LAG on a table that exists and was created moments
+    // ago (#796), so the answer alone never proves the table, and with it the form, absent. `tableNotInCache` says what the caller makes
+    // of it:
+    //   'absent' (the default): null, as above - for a caller that only reads and writes nothing on a miss (verify);
+    //   'fail': the failure as it came - the build's form step, where a null would create a second form of the same name, and the teardown, whose
+    //     runner asks for the proof itself;
+    //   a function: the caller's own proof that the table is absent (`await tableNotInCache(err)` answers true) - the preflight,
+    //     which must not skip its removal gate for a form that is there; anything but a proof of absence keeps the failure.
+    if (err && /not found in the MetadataCache/i.test(String(err.message || ''))) {
+      if (tableNotInCache === 'absent') return null;
+      if (typeof tableNotInCache === 'function' && (await tableNotInCache(err)) === true) return null;
+      throw err;
+    }
+    throw err;
+  }
+  return formIdFrom(def, rows);
+}
+
+// The filter that finds the form, by its pinned id or else by table, name and type (see resolveExistingFormId).
+function formFilterOf(def) {
   if (def.formId) {
     if (!FORM_GUID_RE.test(String(def.formId))) throw refusal(`form "${def.name}": formId '${def.formId}' is not a valid GUID`);
-    const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: `formid eq ${odataGuid(def.formId)}`, top: 1 });
+    return `formid eq ${odataGuid(def.formId)}`;
+  }
+  const typeCode = FORM_TYPE_CODE[def.formType || 'Main'];
+  // A known formType always maps to a code; an unknown one falls back to a name-only match (no worse than
+  // the old behavior, and authored formType is lint-constrained to Main/QuickCreate/QuickView anyway).
+  const typeFilter = typeCode != null ? ` and type eq ${typeCode}` : '';
+  return `objecttypecode eq '${odataLit(def.entityLogicalName)}' and name eq '${odataLit(def.name)}'${typeFilter}`;
+}
+
+// The id of the one form the rows of that filter name, null when there is none; refused when they do not name exactly the one the spec means.
+function formIdFrom(def, rows) {
+  if (def.formId) {
     const row = rows && rows[0];
     // A pinned id names an EXISTING form to reconcile. If it's ABSENT this is a stale/wrong pin, NOT a
     // create trigger - returning null would drop to the create path and mint a NEW form on EVERY rerun
@@ -44,39 +97,6 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     }
     return String(row.formid);
   }
-  const typeCode = FORM_TYPE_CODE[def.formType || 'Main'];
-  // A known formType always maps to a code; an unknown one falls back to a name-only match (no worse than
-  // the old behavior, and authored formType is lint-constrained to Main/QuickCreate/QuickView anyway).
-  const typeFilter = typeCode != null ? ` and type eq ${typeCode}` : '';
-  let rows;
-  try {
-    rows = await familiesOf(provision).records.queryRecords('systemform', {
-      select: ['formid'],
-      filter: `objecttypecode eq '${odataLit(def.entityLogicalName)}' and name eq '${odataLit(def.name)}'${typeFilter}`,
-      top: 2,
-    });
-  } catch (err) {
-    // A brand-new table isn't in the metadata cache yet, so filtering `objecttypecode eq '<t>'` 400s with
-    // "The entity with a name = '<t>' ... was not found in the MetadataCache". A form on a table that does
-    // not exist definitionally does not exist, so treat this as NOT FOUND (-> build creates it, preflight
-    // has nothing to prune, teardown nothing to delete) - mirroring the SDK findArtifact this replaced,
-    // which swallowed it. This must NOT swallow a transient/real failure: re-throw anything else so the
-    // fail-closed preflight still refuses to write when it truly can't verify safety.
-    // Dataverse error shape: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/compose-http-requests-handle-errors#parse-errors-from-the-response
-    // But the same answer (code 0x80041102) is also the platform's metadata-cache LAG on a table that exists and was created moments
-    // ago (#796), so the answer alone never proves the table, and with it the form, absent. `tableNotInCache` says what the caller makes
-    // of it:
-    //   'absent' (the default): null, as above - for a caller that only reads and writes nothing on a miss (verify, teardown);
-    //   'fail': the failure as it came - the build's form step, where a null would create a second form of the same name;
-    //   a function: the caller's own proof that the table is absent (`await tableNotInCache(err)` answers true) - the preflight,
-    //     which must not skip its removal gate for a form that is there; anything but a proof of absence keeps the failure.
-    if (err && /not found in the MetadataCache/i.test(String(err.message || ''))) {
-      if (tableNotInCache === 'absent') return null;
-      if (typeof tableNotInCache === 'function' && (await tableNotInCache(err)) === true) return null;
-      throw err;
-    }
-    throw err;
-  }
   if (!rows || !rows.length) return null;
   if (rows.length > 1) {
     throw refusal(`form "${def.name}" (${def.formType || 'Main'}) on ${def.entityLogicalName}: ${rows.length} forms share this table, type, and name \u2014 pin the exact one with forms[].formId (e.g. "${rows[0].formid}")`);
@@ -88,4 +108,4 @@ function normalizeFormId(value) {
   return String(value || '').trim().replace(/^\{+|\}+$/g, '').toLowerCase();
 }
 
-module.exports = { resolveExistingFormId, normalizeFormId };
+module.exports = { resolveExistingFormId, formFilterOf, formIdFrom, normalizeFormId };
