@@ -463,7 +463,7 @@ function defineTests() {
   // r220's margin leaves room for the release's rare run at 79 MiB (4 of 60). What a run keeps in use hardly moves (22 to 25 MiB on r220), so it is
   // held closer: LIVE_MARGIN_MIB, over the median of what a full collection left.
   const SAMPLES_PER_INPUT = 7;
-  const steadyPeak = (peaks) => [...peaks].sort((a, b) => a - b)[1];
+  const { steadyPeak } = require('../helpers/steady-peak.js');
   const peakVerdict = (candidate, release, marginMiB) => {
     const peaks = { candidate: steadyPeak(candidate), release: steadyPeak(release) };
     return { ...peaks, within: peaks.candidate <= peaks.release + marginMiB };
