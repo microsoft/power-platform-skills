@@ -217,14 +217,15 @@ function formLayerHashes(r, recorded) {
 }
 
 /**
- * What the publication of a form that owes nothing records of its saved row, where its captions are answered in several languages: the hash formLayerHashes gives
+ * What the publication of a form that owes nothing records of its saved row: the hash formLayerHashes gives
  * that row as read, once it is shown to be live, so that a later read which says nothing of a caption (`captionsUnseen`) still tells this row from one somebody changed
  * since. `known`: what it records so far. `asProved`: the saved row is the one the form's last proof was made of, or is proved for the first time; that proof is all there
- * is to go by where nothing was recorded. A row that changed since and is not shown to be live records what was live before it, or a hash no row has. Undefined in
- * one language: nothing is ever unseen there.
+ * is to go by where nothing was recorded. A row that is not shown to be live records what was live before it, or a hash no row has, however
+ * many languages this read answered: the next one may answer another, and the proof of this row is then no evidence that it is live. Undefined where nothing has
+ * to be recorded: both layers answered one language, alike, and nothing else was recorded before.
  */
 function liveSavedSha256(r, known, asProved) {
-  if (new Set([...captionLanguages(r.saved.formxml), ...(r.published ? captionLanguages(r.published.formxml) : [])]).size < 2) return undefined;
+  if (r.state === 'equal' && !known && new Set([...captionLanguages(r.saved.formxml), ...captionLanguages(r.published.formxml)]).size < 2) return undefined;
   const now = formLayerHashes(r, known).savedSha256;
   return r.state === 'equal' || (r.captionsUnseen && asProved && (!known || known === now)) ? systemFormLayerSha256(r.saved) : known || NEVER_PUBLISHED_SHA256;
 }

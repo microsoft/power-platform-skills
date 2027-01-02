@@ -4091,8 +4091,12 @@ other caption is answered whole by the saved read and in fewer languages by the 
 SAME hash (`formLayerHashes`, `dashboardLayerHashes`), and verify compares a dashboard so too (`sameDashboardLayers`). What an account
 was not shown is no proof either: with `captionsUnseen` no debt is taken for paid without a send, no publish whose answer was
 lost is taken for done, and no other group of the scope for live. That one is published along only as the saved row its recorded
-publication, or a dashboard's proof, was made of; a form that owes nothing records that row once it is shown live (`liveSavedSha256`).
-Else the published layer is read again a few times, for a read in a common language, and then the stop names the group. A caption that is not answered is never written for, and nobody is told to change the account's language for it. A declared DASHBOARD whose proof names its
+publication, or a dashboard's proof, was made of; a form that owes nothing records that row once it is shown live (`liveSavedSha256`),
+and where the two layers differ what was live before, or a hash no row has, in one language too: a run that shows one language in both and sends nothing
+proves a colleague's unpublished row, and the next one may not be shown that it is unpublished.
+Else the published layer is read again a few times, for a read in a common language, and then the stop names the group. A form an earlier release bound
+records nothing of what is live (`unrecorded`): while the build does not settle it, as the spec no longer declares it, the stop says there is no record,
+not that somebody changed it, and a build that declares it writes the record. A caption that is not answered is never written for, and nobody is told to change the account's language for it. A declared DASHBOARD whose proof names its
 language (`dashboard-v1;<lcid>`) is compared in that one in both layers first (`dashboardXmlIn`, `dashboardLayerHashes`): live, one
 reader's published read of an unchanged dashboard carried the table's name in the base language alone, then the sent caption
 alone, so the rule above gave the same saved row another hash from read to read. That hash says whether a publish is live in that

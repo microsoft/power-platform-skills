@@ -1864,7 +1864,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
       throw codeError('form-layout-obstacle-moved', 'the planned layout would change a control, row or container the spec does not own; nothing was written');
     }
     const savedSha256 = savedShaOf(live);
-    // What its publication records is brought up to date where several languages are answered, which writes only the binding store (liveSavedSha256).
+    // What its publication records is brought up to date, which writes only the binding store (liveSavedSha256).
     const recordedLive = (pub) => { const live = pub && SETTLED.has(pub.state) ? liveSavedSha256(resolution.layers, pub.desiredSha256, true) : undefined; return live === undefined || live === pub.desiredSha256; };
     if (p.action === 'noChange' && committed && committed.proof && committed.proof.savedSha256 === savedSha256 && recordedLive(committed.publication)
       && stillProven(children, (committed.consumerState && committed.consumerState.children) || {}, live.tabs)
