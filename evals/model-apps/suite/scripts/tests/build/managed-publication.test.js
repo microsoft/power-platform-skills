@@ -3324,6 +3324,7 @@ async function lostViewPublish({ applied, views = 1, s: given, table = 'account'
   return { s, groups, token: s.store.readGroup('view', groups[0].key).committed.publication.dispatchToken };
 }
 // A fresh process: its store, its publisher routing what the store holds, then the visit. `readers` stand in for the layer readers.
+// `reads`, `sent` and `stood`: what the visit itself read and sent, and how it left the publications, before the table is asked for.
 async function freshVisit(s, { during } = {}) {
   const n = await nextRun(s);
   const publisher = createManagedTablePublisher({ store: n.store, barrier: n.barrier, client: n.sdk.dataverse, halt });
@@ -3331,21 +3332,22 @@ async function freshVisit(s, { during } = {}) {
   if (during) during(n);
   const at = s.wire.log.length;
   const words = await visitLostViewPublish({ store: n.store, barrier: n.barrier, client: n.sdk.dataverse, units, publisher });
+  const visited = s.wire.log.slice(at);
+  const stood = (units || []).map((u) => pubState(n.store, u));
   const flushed = await publisher.flush(['account']).then((r) => r, (e) => e.cause || e);
-  return { n, words, flushed, reads: s.wire.log.slice(at).filter((e) => /^savedqueries/.test(e.path)).map((e) => `${e.method} ${e.path}`) };
+  return { n, words, flushed, stood, reads: visited.filter((e) => /^savedqueries/.test(e.path)).map((e) => `${e.method} ${e.path}`), sent: visited.filter((e) => e.method !== 'GET').length };
 }
 const pubState = (store, g) => [store.readGroup(g.family, g.key).committed.publication.state, store.readGroup(g.family, g.key).committed.publication.dispatchToken];
 
-test('a fresh run proves a view\'s lost table publish the service applied with one read of each layer at the bound id: confirmed under its own dispatch, nothing sent, the table still withheld, no approval', async () => {
-  const { s, groups, token } = await lostViewPublish({ applied: true });
-  const { n, words, flushed, reads } = await freshVisit(s);
+test('a fresh run proves a view\'s lost table publish the service applied with one read of each layer at the bound id: confirmed under its own dispatch, nothing sent for it, no approval, and the table is free again', async () => {
+  const { s, token } = await lostViewPublish({ applied: true });
+  const { words, flushed, reads, sent, stood } = await freshVisit(s);
   const id = LOST_VIEWS[0][1];
   assert.deepEqual(reads, [`GET savedqueries(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`, `GET savedqueries(${id})`]);
-  assert.deepEqual(pubState(n.store, groups[0]), ['confirmed', token]);
-  assert.deepEqual(flushed, { published: [], withheld: ['account'] }, 'the run\'s quarantine stands');
-  assert.equal(s.wire.publishes().length, 1, 'nothing sent again');
-  assert.equal(words.says('account'), `table account: previous publish verified (dispatch ${token}); no publish sent here; rerun for withheld work`);
-  assert.equal(words.cause().dispatchToken, undefined, 'and offers nothing to accept');
+  assert.deepEqual(stood, [['confirmed', token]]);
+  assert.equal(sent, 0, 'nothing sent again');
+  assert.equal(words, null, 'nothing to say, and nothing to accept');
+  assert.deepEqual(flushed, { published: ['account'], withheld: [] }, 'what this run wants of the table is published');
   assert.equal((await freshVisit(s)).words, null, 'the next run has nothing to visit');
 });
 
@@ -3464,5 +3466,5 @@ test('a sibling view live since its own proved publish does not prove a later lo
   assert.deepEqual([pubState(n.store, lost), pubState(n.store, sibling)], [['unconfirmed', token], ['unconfirmed', token]], 'the sibling rode the later dispatch, already live: no witness');
   assert.deepEqual([words.cause().dispatchToken, words.cause().approval], [token, publicationRiskApproval(ACCOUNT, token)]);
   assert.doesNotMatch(words.says('account'), /verified/);
-  assert.equal(s.wire.publishes().length, 2, 'one send each, in the runs that lost them');
+  assert.equal(s.wire.publishes().length, 3, 'one send each in the runs that lost them, and the one asked for once the first was proved; none over the unproved one');
 });

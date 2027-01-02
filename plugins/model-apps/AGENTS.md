@@ -3596,6 +3596,11 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   spec did not make. Where it **cannot be read**, or the local draft was changed, the build stops with everything kept and says the one
   thing to do. An entry the spec no longer has asks nothing.
   Tests: `build/sent-creates.test.js`, `engine/tests/sent-create.test.js`.
+- **A publish whose answer, or the read after it, was lost** is looked at once at the start of the next run
+  (`managed/view-publication-recovery.js`), for declared views, charts, forms and dashboards alike. The store's opening puts
+  one hold on it per artifact (`publishHoldOf` in `managed/binding-facts.js`). What a fresh read proves live is let go, and the same run goes on;
+  what it does not prove keeps its stop and its own `publication-risk:` approval. Nothing is sent by that look.
+  Tests: `build/managed-publication.test.js`, `build/build-entry-cross-route.test.js`, `build/sent-creates.test.js`.
 - **Business rule** (`businessRules[].reconcile: "declared"`, `host/rule-settlement.js`, enabled by
   `DECLARED_FEATURES.rules` in `contract/declared-features.js`): a rule is ONE `workflows` row managed whole (one
   binding, kind `business-rule`); its nodes are not rows and a read gives them new ids, so they are never

@@ -475,7 +475,7 @@ const bound = (folder) => `(${bindingStore(folder).groups.find((g) => g.family =
 const viewPublication = (folder) => bindingStore(folder).groups.find((g) => g.family === 'view').publication;
 const run = (route, spec, folder, orgOf, answer, argv = RESUME_ARGV) => inProcess({ kind: 'build', route, spec, folder, argv }, { orgOf, answer });
 
-test('a view\'s table publish whose answer was lost after the service applied it is proved by the next run on either route after either, with one read-only pass: never sent again, and nothing to accept', async () => {
+test('a view\'s table publish whose answer was lost after the service applied it is proved by the next run on either route after either, with one read-only pass, and that run goes on: never sent again, and nothing to accept', async () => {
   for (const [first, second] of DIRECTIONS) {
     const spec = lostPublishSpec();
     const folder = appFolder(spec);
@@ -483,15 +483,14 @@ test('a view\'s table publish whose answer was lost after the service applied it
     const answer = lostTablePublish(orgOf, { applied: true });
     const left = await run(first, spec, folder, orgOf, answer);
     assert.strictEqual(left.exit, 1, `${first}: the run stops on the lost publish`);
-    const { state, dispatchToken: token } = viewPublication(folder);
-    assert.strictEqual(state, 'unconfirmed', `${first}: the dispatch is uncertain`);
+    assert.strictEqual(viewPublication(folder).state, 'unconfirmed', `${first}: the dispatch is uncertain`);
     const next = await run(second, spec, folder, orgOf, answer);
-    assert.strictEqual(next.exit, 1, `${first} → ${second}: the table stays withheld for this run`);
-    assert.ok(next.stderr.includes(`previous publish verified (dispatch ${token}); no publish sent here; rerun for withheld work`), `${first} → ${second}: says the earlier publish is proved: ${next.stderr.slice(-1500)}`);
+    assert.strictEqual(next.exit, 0, `${first} → ${second}: the run goes on and completes: ${next.stderr.slice(-1500)}`);
     assert.doesNotMatch(next.stderr, /publication-risk:|may still complete/, `${first} → ${second}: and offers nothing to accept`);
-    assert.deepStrictEqual(next.wire.filter((w) => w.method === 'GET' && LAYER_READ.test(w.url)).map((w) => w.url.includes(bound(folder))), [true, true], `${first} → ${second}: one read of each layer, at the bound id`);
-    assert.deepStrictEqual(next.wire.filter((w) => w.method === 'POST' || (w.method !== 'GET' && w.url.includes(bound(folder)))).map((w) => `${w.method} ${w.url}`), [], `${first} → ${second}: no POST, and no write of the view`);
-    assert.deepStrictEqual([viewPublication(folder).state, viewPublication(folder).dispatchToken], ['confirmed', token], `${first} → ${second}: confirmed under its own dispatch`);
+    const firstSend = next.wire.findIndex((w) => w.method !== 'GET');
+    assert.deepStrictEqual((firstSend < 0 ? next.wire : next.wire.slice(0, firstSend)).filter((w) => LAYER_READ.test(w.url)).slice(0, 2).map((w) => w.url.includes(bound(folder))), [true, true], `${first} → ${second}: one read of each layer, at the bound id, before anything is sent`);
+    assert.deepStrictEqual(next.wire.filter((w) => w.method !== 'GET' && (w.url.includes(bound(folder)) || (w.method === 'POST' && /savedquer/.test(w.url)))).map((w) => `${w.method} ${w.url}`), [], `${first} → ${second}: no write of the view, and no second one`);
+    assert.strictEqual(viewPublication(folder).state, 'confirmed', `${first} → ${second}: the publication is settled`);
     const after = await run(first, spec, folder, orgOf, answer);
     assert.strictEqual(after.exit, 0, `${first} → ${second} → ${first}: the next run completes: ${after.stderr.slice(-1500)}`);
     const control = lostPublishSpec();
@@ -500,7 +499,9 @@ test('a view\'s table publish whose answer was lost after the service applied it
     await run(first, control, controlFolder, controlOrg, null);
     const steady = await run(first, control, controlFolder, controlOrg, null);
     assert.ok(tablePublishes(after.wire, LOST_TABLE) <= tablePublishes(steady.wire, LOST_TABLE), `${first} → ${second} → ${first}: the proved publish is not replayed: no more publishes of the table than a settled rebuild sends`);
+    assert.ok(tablePublishes(next.wire, LOST_TABLE) <= tablePublishes(steady.wire, LOST_TABLE), `${first} → ${second}: nor by the run that proved it`);
     const layerReads = (wire) => wire.filter((w) => w.method === 'GET' && LAYER_READ.test(w.url)).length;
+    assert.ok(layerReads(next.wire) <= layerReads(steady.wire) + 2, `${first} → ${second}: one pass more than a settled rebuild reads`);
     assert.ok(layerReads(after.wire) <= layerReads(steady.wire), `${first} → ${second} → ${first}: a run with nothing uncertain left reads no layer a settled rebuild does not`);
     assert.strictEqual(viewPublication(folder).state, 'confirmed', `${first} → ${second} → ${first}: nothing left uncertain`);
   }

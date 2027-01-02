@@ -50,7 +50,7 @@ const {
   COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, DECLARATION_MAX_BYTES, CODES, ROW_FAMILIES, ROW_PROOF_SCHEMA, ROOT_KIND, UNCERTAIN, CONSUMER_KEYS, JWT,
   isObj, storeError, invalid, scopeKey, validateDeclaration, declarationChecker, checkCompletionBytes, classifyPersisted,
   attemptProvenUnsent, createRefused, refusedCreatesOf, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
-  publicationRiskApproval, publicationRemedy, blockedPublication,
+  publicationRiskApproval, publicationRemedy, blockedPublication, publishHoldOf,
 } = require('./binding-facts.js');
 
 /**
@@ -2884,7 +2884,7 @@ function createManagedBindings(port) {
           const why = p && UNCERTAIN.has(p.state)
             ? `its publish may have been sent and is not yet confirmed; ${publicationRemedy(p.scope, p.dispatchToken)}`
             : 'a workflow change may have been sent and is not yet confirmed';
-          barrier.quarantine(scopes, ids, `${label} (${why})`);
+          if (p && UNCERTAIN.has(p.state) && typeof p.dispatchToken === 'string' && p.dispatchToken) barrier.hold(publishHoldOf(p.dispatchToken, d.family, d.key), scopes, ids, `${label} (${why})`); else barrier.quarantine(scopes, ids, `${label} (${why})`);
         } else if (d.kind === 'corrupt') {
           // A group whose targets cannot be read cannot be fenced by scope: nothing it may cover can be shown safe.
           if (!scopes.length) throw storeError(CODES.unreadable, `${label} is not usable and names no scope the build could withhold`);

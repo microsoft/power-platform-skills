@@ -484,7 +484,12 @@ function classifyPersisted(unit) {
   return { kind: 'settled', targets };
 }
 
+// The hold of a publish that may have been sent and is not confirmed, while the store was opened over it: one for each artifact it covers, so that what a fresh read
+// at the start of the run proves live (view-publication-recovery.js) is let go, and nothing else with it.
+const publishHoldOf = (dispatchToken, family, key) => `publish:${dispatchToken}:${family}:${key}`;
+
 module.exports = {
+  publishHoldOf,
   COMPLETION_BASE_BYTES,
   COMPLETION_MAX_BYTES,
   DECLARATION_MAX_BYTES,

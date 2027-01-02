@@ -259,7 +259,7 @@ test('in an organization of two languages a tile\u2019s base-language caption ch
 // Every hash a publication records and every read that confirms it are in one domain: the saved layer as the saved/published
 // comparison sees it (systemform-published.js savedCompared). In a two-language organization the raw saved row differs from it,
 // so a debt recorded in the raw domain would never read as published, and a fresh run would publish again.
-test('in an organization of two languages a dashboard publish whose answer was lost is confirmed read-only by the next build, and the one after is clean', async () => {
+test('in an organization of two languages a dashboard publish whose answer was lost is confirmed read-only by the next build, which goes on, and the one after is clean', async () => {
   await withDashboards(true, async () => {
     const noWait = { publicationSettle: { sleep: async () => {} } };
     const wire = createManagedWire({ platform: { emptyContainerCaptions: true, secondLanguage: 3082 } });
@@ -271,7 +271,7 @@ test('in an organization of two languages a dashboard publish whose answer was l
     assert.equal(g.publication.state, 'unconfirmed');
     assert.equal(lost.publishes.length, 1);
     const next = await build(wire, dir, makeSpec(), noWait);
-    assert.ok(next.err, 'the invocation that confirms it stays withheld, as every uncertain publication leaves it');
+    assert.equal(next.err, undefined, chainText(next.err));
     assert.deepEqual(next.publishes, [], 'the applied publish is never sent again');
     assert.deepEqual(next.formWrites, []);
     assert.equal(committedGroup(dir).publication.state, 'confirmed');
@@ -742,9 +742,9 @@ for (const keepOther of [false, true]) {
       assert.equal(committedGroup(dir).publication.state, 'confirmed');
       assert.equal(wire.publishes(old.root.id).length, before, 'never replayed');
       assert.equal(out.formWrites.filter((c) => c.path.includes(old.root.id)).length, 0);
-      assert.equal(out.barrier.checkAppWrite({ addedDashboards: [old.root.id] }).ok, false, 'the read does not clear this run\'s quarantine');
+      assert.equal(out.err, undefined, chainText(out.err));
+      assert.equal(out.barrier.checkAppWrite({ addedDashboards: [old.root.id] }).ok, true, 'what is proved holds nothing back any more');
       assert.deepEqual(committedGroup(dir).originalDeclaration, old.originalDeclaration, 'no new content authority');
-      // The quarantine this run opened with stays, so the next run is the clean one.
       const next = await build(wire, dir, spec);
       assert.equal(next.err, undefined, chainText(next.err));
       assert.equal(wire.publishes(old.root.id).length, before);

@@ -9,7 +9,8 @@
 // engine/managed/stable-create-facts.js), for keys with astral characters,
 // lone surrogates and control characters (helpers/stable-publication-vectors.js). A changed answer can publish a table twice,
 // put an unproved saved layer live or drop the approval a halt names, so the record is never regenerated to make this pass: a
-// difference is a behaviour change to explain.
+// difference is a behaviour change to explain. One was: `recoveryProved` is today's answer, since a publish proved live no longer withholds
+// its table for the rest of the run.
 const test = require('node:test');
 const assert = require('node:assert');
 const GOLDEN = require('../fixtures/stable-publication-golden.json');

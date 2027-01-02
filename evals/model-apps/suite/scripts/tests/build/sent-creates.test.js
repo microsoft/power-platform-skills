@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
 // A declared view, chart or form whose create was answered with a refusal, or not at all, although Dataverse saved it (engine/build/writer/sent-creates.js): the next build
 // reads the row and decides by it, never by the answer. All of it through the build command over the stateful org: what was sent is there exactly, it differs, it cannot be read,
-// its local draft was changed, and a store an older version left.
+// its local draft was changed, and a store an older version left. And a publish whose read after it was lost (engine/managed/view-publication-recovery.js): done is done.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -193,4 +193,24 @@ for (const kind of ['view', 'chart']) {
     fs.unlinkSync(w.file());
     assert.deepEqual(ended(await w.build()), DONE);
   });
+}
+
+for (const kind of ['form', 'dashboard']) {
+  test(`a ${kind} whose publish was answered and could not be read back: the same command reads that it is done and goes on`, async (t) => {
+    const w = await world(t, kind, 'its publish read lost');
+    assert.equal(bindingState(w, kind), 'unconfirmed');
+    const next = await w.build();
+    assert.deepEqual([next.ok, next.creates, next.publication], [true, 0, 'confirmed'], next.said.slice(0, 1500));
+  });
+
+  test(`a ${kind} whose publish cannot be shown done keeps the stop and its approval`, async (t) => {
+    const w = await world(t, kind, 'its publish read lost');
+    w.read = (url) => (url.startsWith(`/${w.K.set}(${w.id})?`) ? refused(403, '0x80040220') : null);
+    const next = await w.build();
+    assert.deepEqual([next.ok, next.publication], [false, 'unconfirmed']);
+    assert.match(next.said, /publication-risk:/);
+  });
+}
+function bindingState(w, kind) {
+  return JSON.parse(fs.readFileSync(w.storeFile(), 'utf8')).groups.find((g) => g.family === kind).publication.state;
 }

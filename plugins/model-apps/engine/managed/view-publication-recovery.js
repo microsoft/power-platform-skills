@@ -1,9 +1,11 @@
 'use strict';
-// A declared view's table publish whose answer an EARLIER run lost (its group's publication 'dispatching' or 'unconfirmed' in the
-// store) is looked at once by the next run that opens the store, before any phase that could want that table published.
+// A declared view's, chart's, form's or dashboard's publish whose answer, or whose read after it, an EARLIER run lost (its group's publication
+// 'dispatching' or 'unconfirmed' in the store) is looked at once by the next run that opens the store, before any phase that could want that
+// table or dashboard published.
 //
-// WHY. Nothing else reads such a dispatch for a view: the forms phase confirms only form tables, and an unchanged view never
-// reaches the settlement that would. So a fresh run would stop on it with the words the store's opening installed ("its publish
+// WHY. Nothing else reads such a dispatch in time. An unchanged view never reaches the settlement that would; a form's was read only in the
+// publish phase, and the app, which is not written over it, stopped the run before that, in every run; a dashboard's was read in its phase, and
+// stayed withheld for the rest of that run. So a fresh run would stop on it with the words the store's opening installed ("its publish
 // may have been sent and is not yet confirmed"), never knowing whether the service had in fact applied it, and a later lease of
 // the same run would say "may have been sent unconfirmed" of a publish it never sent. Both read as if this run had sent it.
 //
@@ -11,10 +13,11 @@
 //   - one read-only confirmation pass (managed-feature-contract.js confirmUncertainPublication): the layer readers read the
 //     covered groups' layers at their bound ids, and the store settles the dispatch only on a witness, a layer that publish
 //     changed. Nothing is sent. A pass that throws is a pass that proved nothing (fail closed).
-//   - the run's table publisher is told the table's outcome (managed-scope-publisher.js `visit`), so no later point of the run
-//     reads that dispatch a second time, nor does a changed view's own settlement (the pass is marked `once`): a proved table is
-//     withheld for the rest of the run (the store's opening quarantined it, and that quarantine is never lifted mid-run); an
-//     unproved one stops with the dispatch's own approval.
+//   - a proved one is done: the hold the store's opening put on it ends (binding-facts.js publishHoldOf), and the run goes on. Whatever else
+//     holds the table keeps holding it.
+//   - for a table with one that is not proved, the run's table publisher is told the outcome (managed-scope-publisher.js `visit`), so no later
+//     point of the run reads that dispatch a second time, nor does a changed view's own settlement (the pass is marked `once`): it stops
+//     with the dispatch's own approval. An unproved dashboard is left to its own phase, which says it.
 //   - the words: what the run says of that table names the dispatch, says this run sent no publish, and, unproved, repeats the
 //     exact `publication-risk:table:<logical>/<dispatch>` approval (managed-bindings.js blockedPublication). The dispatch rides as
 //     data on the halt's cause, as every refusal over an unconfirmed publish carries it, so the CLI offers it without parsing text.
@@ -27,7 +30,7 @@
 // (scripts/host/view-publication-recovery.js). Its `confirmUncertainPublication` is read once, as the factory is called.
 
 const { takePorts } = require('../support/required-ports.js');
-const { blockedPublication } = require('./binding-facts.js');
+const { blockedPublication, publishHoldOf } = require('./binding-facts.js');
 const { describeWithheld, describeWithheldApp } = require('../support/publication-withheld-text.js');
 
 const UNCERTAIN = new Set(['dispatching', 'unconfirmed']);
@@ -56,16 +59,22 @@ function dispatchesOn(store, table, states = UNCERTAIN) {
   return out;
 }
 
-// The tables to visit: each table scope a stored, usable view group holds an uncertain publication on, once.
+// The tables to visit: each table scope a stored, usable view, chart or form group holds an uncertain publication on, once.
+const TABLE_FAMILIES = new Set(['view', 'chart', 'form']);
 function tablesOf(units) {
   const tables = [];
   for (const unit of units || []) {
-    const pub = unit && unit.family === 'view' && !unit.invalid && unit.group && unit.group.publication;
+    const pub = unit && TABLE_FAMILIES.has(unit.family) && !unit.invalid && unit.group && unit.group.publication;
     if (!pub || !UNCERTAIN.has(pub.state) || !pub.scope || pub.scope.type !== 'table' || !pub.scope.table) continue;
     if (typeof pub.dispatchToken === 'string' && pub.dispatchToken && !tables.includes(lc(pub.scope.table))) tables.push(lc(pub.scope.table));
   }
   return tables;
 }
+
+// The dashboards to look at: [{ scope, dispatchToken, key }] of each usable dashboard group that holds an uncertain publication of its own.
+const dashboardsOf = (units) => (units || []).filter((unit) => unit && unit.family === 'dashboard' && !unit.invalid && unit.group && unit.group.publication)
+  .map(({ key, group: { publication: { state, scope, dispatchToken } } }) => ({ state, scope, dispatchToken, key }))
+  .filter(({ state, scope, dispatchToken }) => UNCERTAIN.has(state) && scope && scope.type === 'dashboard' && typeof dispatchToken === 'string' && dispatchToken);
 
 /**
  * Visit every table scope `units` (managed-scope-publisher.js routeStored's uncertain units) hold an uncertain view publication
@@ -77,6 +86,11 @@ function tablesOf(units) {
 function visitOver(contract) {
   return async function visit({ store, barrier, client, units, publisher }) {
     const { confirmUncertainPublication } = contract;
+    for (const { scope, dispatchToken, key } of dashboardsOf(units)) {
+      let proved = false;
+      try { proved = (await confirmUncertainPublication({ store, barrier, scope, client })).confirmed.some((c) => c.family === 'dashboard' && c.key === key); } catch { /* proved nothing: its phase says it */ }
+      if (proved) barrier.release(publishHoldOf(dispatchToken, 'dashboard', key));
+    }
     const tables = tablesOf(units);
     if (!tables.length) return null;
     const visited = new Map();
@@ -91,16 +105,14 @@ function visitOver(contract) {
       const settled = (token) => before.get(token).groups.every((g) => ((confirmed.get(token) || {}).groups || []).some((c) => c.family === g.family && c.key === g.key));
       const proved = [...before.keys()].filter((token) => !after.has(token) && settled(token));
       const blocked = [...after.entries(), ...[...before.entries()].filter(([token]) => !after.has(token) && !settled(token))].map(([token, d]) => ({ groups: d.groups, sent: d.state === 'unconfirmed', ...blockedPublication(d.scope, token) }));
+      for (const token of proved) for (const { family, key } of before.get(token).groups) barrier.release(publishHoldOf(token, family, key));
+      if (!blocked.length) continue;
       const names = [...before.values(), ...after.values()].flatMap((d) => d.groups.map((g) => `managed ${g.family} "${g.key}"`));
-      const text = blocked.length
-        ? blocked.map((b) => `an earlier publish may still complete (dispatch ${b.dispatchToken}); no publish was sent by this attempt; ${b.remedy}`).join('; ')
-        : `previous publish verified (dispatch ${proved.join(', ')}); no publish sent here; rerun for withheld work`;
+      const text = blocked.map((b) => `an earlier publish may still complete (dispatch ${b.dispatchToken}); no publish was sent by this attempt; ${b.remedy}`).join('; ');
       visited.set(table, { text, blocked, ownLabel: (label) => typeof label === 'string' && label.includes(DISPATCH_LABEL) && names.some((n) => label.startsWith(n)) });
-      publisher.visit(table, blocked.length
-        ? () => { throw Object.assign(new Error(`an earlier publish of table ${table} may still complete; no publish was sent by this attempt; ${blocked[0].remedy}`), { code: PUBLICATION_UNCONFIRMED, dispatchToken: blocked[0].dispatchToken, approval: blocked[0].approval, remedy: blocked[0].remedy, sent: blocked[0].sent }); }
-        : () => ({ withheld: true }));
+      publisher.visit(table, () => { throw Object.assign(new Error(`an earlier publish of table ${table} may still complete; no publish was sent by this attempt; ${blocked[0].remedy}`), { code: PUBLICATION_UNCONFIRMED, dispatchToken: blocked[0].dispatchToken, approval: blocked[0].approval, remedy: blocked[0].remedy, sent: blocked[0].sent }); });
     }
-    return words(visited);
+    return visited.size ? words(visited) : null;
   };
 }
 
@@ -139,9 +151,8 @@ function words(visited) {
   function cause() {
     const blocked = [...visited.values()].flatMap((v) => v.blocked);
     const first = blocked[0];
-    const err = Object.assign(new Error(blocked.length ? 'an earlier publish may still complete; no publish was sent by this attempt' : 'a previous publish was verified; no publish was sent by this attempt'),
-      { code: blocked.length ? PUBLICATION_UNCONFIRMED : 'publication-withheld' },
-      first ? { dispatchToken: first.dispatchToken, approval: first.approval, remedy: first.remedy, sent: first.sent } : {});
+    const err = Object.assign(new Error('an earlier publish may still complete; no publish was sent by this attempt'),
+      { code: PUBLICATION_UNCONFIRMED, dispatchToken: first.dispatchToken, approval: first.approval, remedy: first.remedy, sent: first.sent });
     return Object.defineProperty(err, 'withheldText', { value: withheld });
   }
   return Object.freeze({ withheld, app, says, cause });

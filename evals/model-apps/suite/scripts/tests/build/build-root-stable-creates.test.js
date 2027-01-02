@@ -339,12 +339,11 @@ test('a view\'s lost publication after its acknowledged create is sent once ever
 
 // The next invocation after a lost publication: a fresh root and barrier over the same workspace store and the same org. The fresh
 // root reads the view's two layers once at its bound id (the confirmation's own reader) and sends nothing: one PublishXml at the
-// socket, ever. Applied, the read proves the publish and the dispatch is confirmed under its own token, though the table stays
-// withheld for the rest of that run and no approval is offered; not applied, the dispatch stays unconfirmed and the stop names its
+// socket, ever. Applied, the read proves the publish, the dispatch is confirmed under its own token, and the run goes on; not applied, the dispatch stays unconfirmed and the stop names its
 // exact approval, saying that this run sent no publish.
 const LAYER_READ = /\/savedqueries\([0-9a-f-]{36}\)(\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\))?\?\$select=savedqueryid,name,description,fetchxml,layoutxml$/;
 for (const [what, applied] of [['before the service applied it', false], ['after the service applied it', true]]) {
-  test(`a view's publication whose answer was lost ${what} is never sent again by a fresh root: one read-only pass, and the stop says what was sent`, async () => {
+  test(`a view's publication whose answer was lost ${what} is never sent again by a fresh root: one read-only pass, ${applied ? 'and the run completes' : 'and the stop says what was sent'}`, async () => {
     const dir = makeTempDir('root-stable-creates-');
     const dataverse = org();
     const lost = (request) => (isPublish(request) ? (applied && dataverse(request), { drop: true }) : null);
@@ -353,11 +352,8 @@ for (const [what, applied] of [['before the service applied it', false], ['after
     assert.equal(dataverse.state.published.length, applied ? 1 : 0, 'the service applied it, or not');
     const token = first.groups.store.readGroup('view', VIEW_KEY).committed.publication.dispatchToken;
     const next = await engineRoot([(build) => build(only('view'))], { dir, dataverse });
-    assert.deepEqual(next.errors.map((e) => e.code), ['publication-withheld'], next.errors.map((e) => e.stack).join('\n'));
-    if (applied) {
-      assert.match(next.errors[0].message, /table contoso_item was not published: previous publish verified \(dispatch [0-9a-f-]{36}\); no publish sent here; rerun for withheld work/);
-      assert.doesNotMatch(next.errors[0].message, /publication-risk:|may still complete/);
-    } else {
+    assert.deepEqual(next.errors.map((e) => e.code), applied ? [] : ['publication-withheld'], next.errors.map((e) => e.stack).join('\n'));
+    if (!applied) {
       assert.match(next.errors[0].message, /table contoso_item was not published: an earlier publish may still complete \(dispatch [0-9a-f-]{36}\); no publish was sent by this attempt; /);
       assert.ok(next.errors[0].message.includes(`"publication-risk:table:contoso_item/${token}"`), 'its own approval');
     }
