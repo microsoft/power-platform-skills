@@ -894,7 +894,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   not enrich — added at the end; saved and not
   published, with nothing missing — its table's publish is owed; any other missing column — left, in one warning,
   because nothing tells whether it was taken out (no record of a last build, or a column older than this run that the
-  record does not know: a co-maker's build, or this folder's that stopped). A local edit that was never sent is never
+  record does not know: a co-maker's build, or this folder's that stopped). A pair that is not recognised (a filter a
+  maker added, a rename) gets nothing and one warning. A save that is thrown with its outcome unknown holds the table
+  as the SDK's own record does (`default-view-holds.json`). A local edit that was never sent is never
   written over: the fetch is a plain one, so such a copy stops the step once the view has changed. That holds after this
   step's own save was refused too: another session may have edited the copy during that save, so it is left as it is.
   Only a copy that differs in nothing but its table's name is read anew, and that is looked at before the fetch. **A default view whose workspace copy names no table is never edited or sent** (the SDK's `enrichDefaultViews`, its stops answered by `defaultViewStop`,

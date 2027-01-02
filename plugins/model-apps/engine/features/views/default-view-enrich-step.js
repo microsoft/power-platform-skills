@@ -96,8 +96,10 @@ async function addToDefaultViews(sdk, logical, cols, plan, { authorViewIds, owe,
     const add = columns.filter((c) => !shown.some((have) => String(have.name).toLowerCase() === c.name));
     if (!add.length && !edited.has(id)) continue;
     if (add.length) await sdk.updateElement('view', id, '/columns', [...shown, ...add.map((c, at) => ({ name: c.name, width: c.width, order: shown.length + at }))]);
-    const pushed = await sdk.pushArtifact('view', id);
-    owe({ results: [pushed] }); // a save in doubt holds the table, as the SDK's own record does
+    // A save in doubt holds the table, as the SDK's own record of an enrichment does: answered as one, or thrown (a lost answer, or one the workspace could not record). Only a failure that
+    // says nothing was written (push-facts.js mayHaveWritten), a refusal, holds nothing. A connection that broke does not say it: the save is sent on a condition, and may still be made.
+    const pushed = await sdk.pushArtifact('view', id).catch((error) => { owe({ results: [{ type: 'view', id, saved: false, error }] }); throw error; });
+    owe({ results: [pushed] });
     settled(pushed, id); // after a refusal the copy keeps this step's edit, and perhaps one another session made during the save: nothing takes the server's over it
     saved(id);
   }
@@ -141,7 +143,9 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
     if (managed) await managed();
     return updated;
   }
+  const inDoubt = [];
   const owe = (record) => {
+    inDoubt.push(...unsettledEnrichmentOf(record));
     holdUnsettled(barrier, logical, record, run.holds);
     if (defer) recordOwed(logical, record);
   };
@@ -157,7 +161,7 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
   } catch (err) {
     const partial = partialEnrichment(err);
     owe(partial);
-    throw marked(namingUnsettled(err, unsettledEnrichmentOf(partial)));
+    throw marked(namingUnsettled(err, plan ? [...new Set(inDoubt)] : unsettledEnrichmentOf(partial)));
   }
   if (!defer) {
     // The publish the eager form would have made: a routed table by the managed publisher, any other one artifact per envelope

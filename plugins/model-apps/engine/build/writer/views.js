@@ -119,6 +119,7 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
         const found = await additions.defaultViewAdditions(requestClientOf(provision), { logical, cols, last, except: authorViewIds, made: (column) => columnsMade(createdTables).has(`${logical}|${column}`),
           reused: e.existing === true ? () => familiesOf(provision).discovery.findArtifact('app', { uniqueName: appUniqueName(spec) }) : null });
         if (found.left.length && typeof opts.warn === 'function') opts.warn(additions.leftWords(logical, found.left));
+        if (found.unknown && typeof opts.warn === 'function') opts.warn(additions.unknownWords(logical, additions.newColumns(last, logical, cols)));
         return found;
       };
       // Only a table this BUILD created - by an acknowledged create, in this attempt or an earlier one of the same invocation (`createdTables`); a table found, or found after a create whose answer was lost, is not - is

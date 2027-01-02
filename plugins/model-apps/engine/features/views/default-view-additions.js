@@ -66,9 +66,9 @@ async function savedViews(client, logical) {
 }
 
 /**
- * What this build may do to the default views of `logical`, from one read of their saved layer: `{ whole, add, left, pending, untouched }` - the ids of the views that get the whole set, the
+ * What this build may do to the default views of `logical`, from one read of their saved layer: `{ whole, add, left, pending, untouched, unknown }` - the ids of the views that get the whole set, the
  * columns each other one gets (`{ id, columns }`), those nothing can tell of (`{ name, columns }`), the ids of the views that hold all of it and are not published, and those of
- * every view that gets nothing.
+ * every view that gets nothing; `unknown`: the table has views, and the pair is not among them.
  * `last`: the last build's record; `made(column)`: whether this run made it; `except`: the ids of the spec's own views; `reused`: for a table marked "existing": true, whether the app is
  * there already, asked only when no record names the table.
  */
@@ -78,7 +78,10 @@ async function defaultViewAdditions(client, { logical, cols, last, made, except,
   const neverEnriched = had ? !had.enriched : Boolean(reused && (last || !await reused()));
   const plan = { whole: [], add: [], left: [], pending: [], untouched: [] };
   const own = new Set(except.map(lower));
-  for (const row of pairOf(await savedViews(client, logical))) {
+  const rows = await savedViews(client, logical);
+  const pair = pairOf(rows);
+  plan.unknown = rows.length > 0 && !pair.length;
+  for (const row of pair) {
     const id = lower(row.savedqueryid);
     if (own.has(id)) continue;
     const read = readXmlElements(row.layoutxml, (name) => name === 'cell');
@@ -105,4 +108,7 @@ function leftWords(logical, left) {
   return `${left.map((view) => `view "${view.name}"`).join(' and ')} of ${logical} ${left.length > 1 ? 'do' : 'does'} not show ${columns.join(', ')}. Whether somebody took ${columns.length > 1 ? 'them' : 'it'} out or no build ever added ${columns.length > 1 ? 'them' : 'it'} cannot be told here, so ${left.length > 1 ? 'the views were' : 'the view was'} left as ${left.length > 1 ? 'they are' : 'it is'}. To show ${columns.length > 1 ? 'them' : 'it'}, add ${columns.length > 1 ? 'them' : 'it'} in Power Apps.`;
 }
 
-module.exports = { defaultViewAdditions, newColumns, leftWords };
+/** The one line of a build that could not tell which views are the pair, by the rule of `pairOf`. `columns`: what they would have been given. */
+const unknownWords = (logical, columns) => `no column was added to the default views of ${logical}: they could not be told from its other views. Somebody may have added a filter to one of them, renamed it or removed it. To show ${columns.map((c) => c.name).join(', ')} there, add ${columns.length > 1 ? 'them' : 'it'} in Power Apps.`;
+
+module.exports = { defaultViewAdditions, newColumns, leftWords, unknownWords };

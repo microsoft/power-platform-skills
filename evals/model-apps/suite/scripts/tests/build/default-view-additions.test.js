@@ -339,6 +339,59 @@ for (const [what, whole] of [['added to', false], ['given the whole set', true]]
   });
 }
 
+// The save was made and its answer was lost: the SDK throws that, where it answers a refusal. Measured live: 2.32.0 held the table, and this step did not, so the next run published what nobody had
+// looked at. Off (only an answered save held): no hold is written, and the next run publishes the table.
+const holdsOf = (w) => { const file = path.join(w.folder.workspaceDir, 'default-view-holds.json'); return fs.existsSync(file) ? Object.values(JSON.parse(fs.readFileSync(file, 'utf8')).holds).flatMap((tables) => Object.entries(tables)) : []; };
+const publishesItem = (run) => run.sent.filter((r) => (r.xml || '').includes(`<entity>${ITEM}</entity>`)).length;
+for (const [what, last, next, whole] of [
+  ['the whole set', () => specOf(), () => withColumn('colour'), true],
+  ['a new column', () => specOf(), () => withColumn('colour')],
+  ['a column moved up into the six', () => specOf((_, item) => { item.columns = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => column(name)); }), () => specOf((_, item) => { item.columns = ['g', 'a', 'b', 'c', 'd', 'e', 'f'].map((name) => column(name)); })],
+]) {
+  test(`a save of a default view whose answer is lost, for ${what}: its table is held, in this run and the next, as on the SDK's own route`, async () => {
+    const w = whole ? await untouchedViews() : world();
+    if (!whole) ok(await build(w, last()));
+    const run = await build(w, next(), { stop: { when: savesDefaultView(w), how: 'lost' } });
+    assert.equal(run.halt && run.halt.code, 'PUSH_OUTCOME_UNKNOWN', run.halt ? run.halt.message : 'the build went on');
+    const { id } = viewOf(w, 'Active Items');
+    assert.match(run.halt.message, new RegExp(id), 'the stop names the view');
+    assert.deepEqual([holdsOf(w), publishesItem(run)], [[[ITEM, [id]]], 0]);
+    assert.equal(run.sent.filter((r) => savesDefaultView(w)(r)).length, 1, 'sent once');
+    const again = await build(w, next());
+    assert.equal(publishesItem(again), 0, 'what nobody has looked at stays unpublished');
+    assert.equal(again.sent.filter((r) => savesDefaultView(w)(r)).length, 0);
+    assert.deepEqual(holdsOf(w), [[ITEM, [id]]]);
+  });
+}
+
+test('a save of a default view that was surely not made, for it was refused, holds nothing, and the next run makes it', async () => {
+  // No view or form of the spec on the table: the stopped run would publish it for them, and a publish moves the view's version, at which the next run stops, here as in 2.32.0.
+  const ordered = (names) => specOf((spec, item) => { [spec.views, spec.forms] = [[], []]; item.columns = names.map((name) => column(name)); });
+  const w = world();
+  ok(await build(w, ordered(['a', 'b', 'c', 'd', 'e', 'f', 'g'])));
+  const refused = () => ({ statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvWriteQuery privilege' } }) });
+  const failed = await build(w, ordered(['g', 'a', 'b', 'c', 'd', 'e', 'f']), { stop: { when: savesDefaultView(w), how: refused, times: 50 } });
+  assert.ok(failed.halt);
+  assert.deepEqual(holdsOf(w), []);
+  ok(await build(w, ordered(['g', 'a', 'b', 'c', 'd', 'e', 'f'])));
+  for (const view of Object.values(shown(w, 'published'))) assert.equal(view.at(-1), 'contoso_g 150');
+});
+
+// Measured live: with a filter a maker had added, neither view is one of the pair any more, by this rule and by the SDK's; the step ended with a tick and added nothing.
+test('default views nobody can recognise any more, one with a filter a maker added: that no column was added is said in one line', async () => {
+  const w = await fresh();
+  const view = viewOf(w, 'Active Items');
+  await send(w, 'PATCH', `/savedqueries(${view.id})`, { fetchxml: view.data.fetchxml.replace('</filter>', '<condition attribute="contoso_code" operator="not-null" /></filter>') });
+  await publishTable(w);
+  const run = ok(await build(w, withColumn('colour')));
+  const lines = said(run);
+  assert.equal(lines.length, 1, lines.join('\n'));
+  assert.match(lines[0], /^no column was added to the default views of contoso_item: .*filter.* To show contoso_colour there, add it in Power Apps\.$/);
+  assert.deepEqual(shown(w), BUILT);
+  assert.equal(ofDefaultViews(w, run).filter((r) => !r.startsWith('GET /savedqueries/Microsoft')).length, 0, 'no request for it');
+  assert.deepEqual(said(ok(await build(w, withColumn('colour')))), [], 'an unchanged spec says nothing');
+});
+
 // The record 2.28.0 left of this app; 2.31.1 left the same, byte for byte (each built it once, and this version then rebuilt it).
 test('the workspace record of 2.28.0 and 2.31.1 says the same: an unchanged spec leaves the views, a new column is added', async () => {
   const w = await fresh();
