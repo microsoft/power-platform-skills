@@ -133,3 +133,23 @@ test('its name is short whatever the test file is called: under a long temp fold
   assert.ok(name.startsWith(ownTempStart(LONGEST_FILE)), `named for ${LONGEST_FILE}: ${name}`);
   assert.deepStrictEqual(fs.readdirSync(root), [], 'and neither run left anything');
 });
+
+// On Windows a build that will make an app has its private folder made by a thread beside it (host/private-account-folder.js), and the process waits for that thread as it exits. A test that ends first has
+// its configuration folder removed before the thread makes that folder in it: it came back, and stayed.
+test('a configuration folder of a test is gone when the process ends, also when the plugin makes its private folder in it as the process exits', async (t) => {
+  const dir = makeTempDir('otf-late-');
+  const temp = makeTempDir('otf-late-temp-');
+  const file = path.join(dir, 'late.test.js');
+  fs.writeFileSync(file, [
+    "'use strict';",
+    `require(${JSON.stringify(path.join(SORTED_TESTS_DIR, 'helpers', 'temp-dirs.js'))}).ownConfigDir();`,
+    `require(${JSON.stringify(path.join(PLUGIN_ROOT, 'scripts', 'host', 'private-account-folder.js'))}).prepare();`,
+    "require('node:test')('a build that ends before it notes anything', () => {});",
+    '',
+  ].join('\n'));
+  const env = withTempDir(process.env, temp);
+  for (const key of Object.keys(env)) if (/^NODE_TEST_CONTEXT$/i.test(key)) delete env[key];
+  const run = await runNestedTestRun(t, [file], { env, label: 'late folder' });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.deepEqual(fs.readdirSync(temp), []);
+});

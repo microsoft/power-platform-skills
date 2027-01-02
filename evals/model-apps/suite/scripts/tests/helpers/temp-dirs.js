@@ -24,6 +24,9 @@ test.after(async () => {
   await Promise.allSettled(usingFolders);
   // A folder a child process just used can refuse its removal for a moment on Windows (helpers/remove-tree.js).
   for (const dir of made.splice(0)) removeTreeSync(dir);
+  // On Windows the plugin may still be making its private folder in the configuration folder, in a thread a build started and did not need; its own exit handler, registered by then, waits for
+  // that thread (host/private-account-folder.js). So that folder is removed once more, after it.
+  if (configDir) process.once('exit', () => removeTreeSync(configDir));
 });
 
 function beforeTempCleanup(work) {
