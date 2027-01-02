@@ -533,4 +533,42 @@ function collectOwedPublishes(byTarget, owed) {
   return byTarget;
 }
 
-module.exports = { collectOwedPublishes, createTablePublication, publishTargets, reconciledPublishHalt, settleOwedPublishes };
+// What a build says at its end of a table whose publish Dataverse refused (publish.js: the envelope and the table's own publish, both). The build goes on after such a refusal, and a later publish can have made the changes
+// live all the same - the app's publish ships the forms it holds - so what is live is read, once for all such tables and only then: a build whose publishes went through asks nothing.
+const MAX_NAMED = 10;
+const named = (rows) => `${rows.slice(0, MAX_NAMED).map((row) => `${row.kind} '${row.name}'`).join(', ')}${rows.length > MAX_NAMED ? ` and ${rows.length - MAX_NAMED} more` : ''}`;
+
+/**
+ * Whether a refusal is one to look behind: the service answered the publish and refused it. Not one the customization lock refused, which leaves the build unfinished already (publish.js TABLE_PUBLISH_LOCKED), nor a sign-in
+ * that lapsed (401) or a publish with no answer: the read would fail the same way, and the line printed when the publish failed says what is known.
+ */
+const isRefusal = (error) => { const status = answerOf().answeredStatusOf(error); return status >= 400 && status < 600 && status !== 401 && !require('../../transport/retry-policy.js').lockRefusalText(error); };
+
+/** The saved rows of one table that are this build's: those its publish was to make live, by the names it carried (`form Project`, `default views of contoso_project`), or all of them where it carried none. */
+function ownRows(rows, names) {
+  if (!names.length) return rows;
+  const views = names.some((name) => name.startsWith('default views of '));
+  return rows.filter((row) => names.includes(`${row.kind} ${row.name}`) || (views && row.kind === 'view'));
+}
+
+/**
+ * @param {Map<string, { names: string[], error: unknown }>} refused by table
+ * @param {{ client: object, warn?: Function, markIncomplete: Function, checked: boolean }} port `checked`: a build with commandStates prints no text of the service
+ */
+async function settleRefusedPublishes(refused, { client, warn, markIncomplete, checked }) {
+  const tables = [...refused].filter(([, { error }]) => isRefusal(error));
+  if (!tables.length) return;
+  const read = await readSavedNotPublished(client, tables.map(([table]) => table));
+  const say = (line) => { if (typeof warn === 'function') warn(line); };
+  for (const [table, { names, error }] of tables) {
+    if (!read.ok) {
+      say(`table ${table}: its publish was refused above, and whether what this build saved there is live could not be read${checked ? '' : ` (${read.reason})`}. Look at it in the app, or run the same command again.`);
+      continue;
+    }
+    const rows = ownRows(read.byTable.get(table) || [], names);
+    if (rows.length) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_REFUSED', message: `table ${table}: its publish was refused (HTTP ${answerOf().answeredStatusOf(error)}), so these changes of this build are saved but not live: ${named(rows)}. ${require('../../support/publication-withheld-text.js').RUN_AGAIN}.` });
+    else say(`table ${table}: its publish was refused above, but everything this build saved there is live now.`);
+  }
+}
+
+module.exports = { collectOwedPublishes, createTablePublication, publishTargets, reconciledPublishHalt, settleOwedPublishes, settleRefusedPublishes };

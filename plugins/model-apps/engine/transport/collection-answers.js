@@ -106,4 +106,97 @@ function guardTableLists(client, makeError = (code, message) => Object.assign(ne
   });
 }
 
-module.exports = { requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE, TABLE_LIST_READ, tablesUnreadableMessage };
+// --- the table of a form, view or chart ------------------------------------------------------------------------------------------------------------------------------------------------------------
+// Where the service does not say it, at the same client.
+//
+// Each of these rows names its table in one column. Read moments after the table was made, from a server that has not got the table in its metadata cache yet, the row comes back without it (seen live, a first build):
+//   GET systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,...   ->  { "formid": "<id>", "objecttypecode": "none", "name": "Project", "type": 2, ... }
+// "none" is no error to the SDK: its copy of the form then names `none`, publishes by it
+//   POST PublishXml { "ParameterXml": "<importexportxml><entities><entity>none</entity>..." }   ->  400 0x80041102 "The entity with a name = 'none' ... was not found in the MetadataCache"
+// and a save of a view or a chart sends it back as the row's table. The bundle is vendored and is not edited, so the row is completed here, on the one answer, before the SDK takes it.
+//
+// What the table is, the run knows: from its own create of the row, from having found the row by its table and name, or from an answer that did name it. Nothing is asked for it. A row it knows nothing of stays as it was
+// answered: a dashboard is a systemform of no table, and `none` is right for it. The default views of a table are listed by the table alone and have a rule of their own in the SDK, which stops and reads them again
+// (build/writer/view-defs.js defaultViewStop), so such a list teaches nothing.
+const ROWS = Object.freeze({
+  systemforms: ['formid', 'objecttypecode'],
+  savedqueries: ['savedqueryid', 'returnedtypecode'],
+  savedqueryvisualizations: ['savedqueryvisualizationid', 'primaryentitytypecode'],
+});
+const ROW_PATH = /\/(systemforms|savedqueries|savedqueryvisualizations)(?=[(/?]|$)/;
+const PUBLISH_PATH = /\/PublishXml(?:\?|$)/;
+const ENTITY = /<entity>([^<]*)<\/entity>/gi;
+const GUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+
+const isRow = (value) => value !== null && typeof value === 'object';
+// No table is called `none`: the name of every table a maker makes starts with a publisher's prefix.
+const namesNone = (value) => value === null || (typeof value === 'string' && ['', 'none'].includes(value.trim().toLowerCase()));
+const idOf = (value) => (GUID.exec(String(value)) || [''])[0].toLowerCase();
+const ok = (response) => Boolean(response) && response.status >= 200 && response.status < 300;
+const rowsIn = (body) => (!isRow(body) ? [] : Array.isArray(body.value) ? body.value.filter(isRow) : [body]);
+// The table a lookup by table and name asks for. An apostrophe in a literal is written twice: `objecttypecode eq 'contoso_task' and name eq 'Maker''s view' and type eq 2`.
+function askedTable(url, column) {
+  let text;
+  try { text = decodeURIComponent(String(url).replace(/\+/g, ' ')); } catch { return undefined; }
+  const at = text.indexOf('$filter=');
+  const found = at < 0 ? null : new RegExp(`^\\$filter=${column} eq '([a-z0-9_]+)' and name eq '`, 'i').exec(text.slice(at));
+  return found ? found[1].toLowerCase() : undefined;
+}
+// Answered in the service's place, as the service answers it, so whoever publishes treats it as the refusal it is: nothing was published, and nothing is unknown.
+const NOT_SENT = () => ({ status: 400, headers: {}, body: { error: { code: '0x80041102', message: 'Dataverse did not say which table a form, view or chart is on, so its publish names no table and was not sent. Run the same command again: the table is known then' } } });
+
+/**
+ * `client` with two additions: the table of a form, view or chart that an answer leaves out is filled in where the run knows it, and a PublishXml that would name no table is not sent. Every other request and answer is
+ * the client's own, untouched. `known`, a WeakMap of the caller's, keeps what was learned per client, so the sessions a build opens over one client share it.
+ * @param {object} client - the SDK's HttpClient
+ * @param {WeakMap<object, Map<string, string>>} known
+ * @param {object} [of] - whose client it is where `client` is already a layer over the caller's
+ */
+function nameRowTables(client, known, of = client) {
+  if (!client || typeof client.get !== 'function' || typeof client.post !== 'function') return client;
+  if (!known.has(of)) known.set(of, new Map());
+  const tables = known.get(of);
+  const learn = (id, table) => { if (idOf(id) && typeof table === 'string' && !namesNone(table)) tables.set(idOf(id), table.trim().toLowerCase()); };
+  const named = (row, [key, column]) => {
+    if (!Object.hasOwn(row, column)) return row;
+    if (!namesNone(row[column])) { learn(row[key], row[column]); return row; }
+    const table = tables.get(idOf(row[key]));
+    return table ? { ...row, [column]: table } : row;
+  };
+  const get = async (url, ...rest) => {
+    const response = await client.get(url, ...rest);
+    const [, set] = ROW_PATH.exec(String(url).split('?')[0]) || [];
+    if (!set || !ok(response) || !isRow(response.body)) return response;
+    const columns = ROWS[set];
+    const asked = askedTable(url, columns[1]);
+    const rows = rowsIn(response.body);
+    if (asked) for (const row of rows) learn(row[columns[0]], asked);
+    const filled = rows.map((row) => named(row, columns));
+    if (filled.every((row, i) => row === rows[i])) return response;
+    return { ...response, body: Array.isArray(response.body.value) ? { ...response.body, value: response.body.value.map((row) => { const i = rows.indexOf(row); return i < 0 ? row : filled[i]; }) } : filled[0] };
+  };
+  const post = async (url, body, ...rest) => {
+    const path = String(url).split('?')[0];
+    if (PUBLISH_PATH.test(path) && isRow(body) && [...String(body.ParameterXml).matchAll(ENTITY)].some(([, name]) => namesNone(name))) return NOT_SENT();
+    const response = await client.post(url, body, ...rest);
+    const [, set] = ROW_PATH.exec(path) || [];
+    if (set && !path.includes('(') && isRow(body) && ok(response)) {
+      const [key, column] = ROWS[set];
+      learn((isRow(response.body) && response.body[key]) || body[key], body[column]);
+    }
+    return response;
+  };
+  // A delegating Proxy over an empty target, for the reasons requireCollectionAnswers gives: every other member is the client's own at the moment it is read, and runs with the client as its receiver.
+  return new Proxy({}, {
+    get: (_, member) => {
+      if (member === 'get') return get;
+      if (member === 'post') return post;
+      const value = client[member];
+      return typeof value === 'function' ? value.bind(client) : value;
+    },
+    has: (_, member) => member in client,
+    getPrototypeOf: () => Object.getPrototypeOf(client),
+  });
+}
+
+module.exports = { nameRowTables, requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE, TABLE_LIST_READ, tablesUnreadableMessage };
