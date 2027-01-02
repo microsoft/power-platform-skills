@@ -4,7 +4,7 @@
 // name when the functions are made, and a native run composed with the maker an embedding host's engine is given (engine/index.js
 // passes sdkHostFunctions to the internal factory; engine/native-views.js hands them to the SDK) reaches the host's ports through
 // them, not through a global of its host — while one composed without it, as the command line's is, hands the SDK nothing. The
-// command line's own routes are held to that in a process of their own (scripts/tests/cli-sdk-defaults.test.js); the golden oracles
+// command line's own routes are held to that in a process of their own (scripts/tests/hosts/cli-sdk-defaults.test.js); the golden oracles
 // over its builds and downloads hold it to the SDK's own.
 
 const test = require('node:test');
@@ -167,7 +167,7 @@ test('a read composed without the maker, as the command line\'s is, hands the SD
 // loads the parser and the UTF-8 support it reads, and no operation's file and not the adapter; and an embedding host's teardown plan
 // (app.teardown.plan, admitted under the LOCAL profile: the hosting profile keeps its cell closed) loads the adapter, hands each SDK
 // connection all four host functions, and still does not load the engine's parser. The command line's routes load neither
-// (scripts/tests/cli-sdk-defaults.test.js).
+// (scripts/tests/hosts/cli-sdk-defaults.test.js).
 const LOADS = `
 const path = require('node:path');
 const fs = require('node:fs');

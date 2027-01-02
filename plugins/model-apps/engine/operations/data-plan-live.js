@@ -1,0 +1,103 @@
+'use strict';
+// data.plan on a hosted engine: what adding the spec's sample rows would do in the environment NOW, by the sample-data step alone, as data.add
+// runs it: no table, column or status reason is made first. The command line's data.plan
+// (data-plan.js) counts the rows of a spec and asks the environment nothing; a hosted engine runs this file under the same id instead
+// (catalog/data.plan.json `hostedModule`), so the command line's operation, its description and what it loads stay as they were.
+//
+// A NATIVE operation: it runs over the host's invocation ports (native-views.js) and is handed one view, a read session - no write, no
+// publish, no record. The plan itself is build/live-data-plan.js, which calls the sample-data step's own matching and value resolution.
+//
+// The rows are IN the request here, unlike data-plan.js: the request policy (contract/request-policy.js judgeSpec) decides on the spec it is
+// handed, and rows read from anywhere else would pass by its rules for sample data (keyed, at most 200 a table) and the server's
+// `enabledKinds`. Those same rules keep the request small.
+//
+// WHAT AN APPROVAL IS BOUND TO is `approval`, whole: the environment, the app and its solution, and for each table its id, key and owner, the
+// option values used with their live labels, the rows to add as they would be sent, and the ids of those already there. It is in the
+// answer only when `status` is 'ready', so an answer with anything undecided has nothing to approve. The engine signs nothing: the host
+// binds its own receipt to it, and plans again before it writes.
+
+const { R } = require('../contract/result-schema.js');
+const { lazyFunctions } = require('../support/lazy-functions.js');
+const { appUniqueName } = require('../contract/app-unique-name.js');
+const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
+const { planSampleData } = lazyFunctions(() => require('../build/live-data-plan.js'));
+
+const ROW_STATES = Object.freeze(['present', 'missing', 'undecided']);
+const OWNERS = Object.freeze(['app', 'other']);
+const REASONS = Object.freeze(['forbidden', 'failed', 'partial', 'limit', 'ambiguous', 'no-key', 'value', 'refused']);
+
+module.exports = {
+  id: 'data.plan',
+  summary: 'Preview what adding the spec\'s sample data would do in the environment now: each table, how its rows are found, and which are there, missing or not decided. Reads only.',
+  mutates: false,
+  native: true,
+  views: ['session.read'],
+  capabilities: [],
+  conditionalCapabilities: [],
+  // The App Spec contract's URL rules need the host's parser, and validation the running plugin's version (services.js).
+  services: ['url', 'facts'],
+  conditionalServices: [],
+  uses: ['failure'],
+  features: 'spec',
+  input: {
+    type: 'object',
+    required: ['spec'],
+    properties: {
+      spec: { type: 'object', description: 'the App Spec, with its sampleData' },
+    },
+  },
+  async run({ input, ports, facts, failure, CODES, copy }) {
+    const spec = migrateAppSpec(input.spec);
+    const validation = validateAppSpec(spec, { profile: 'deploy' }, facts);
+    if (!validation.ok) return failure(CODES.SPEC_INVALID, 'the App Spec is not valid, so its sample data was not planned', { details: { errors: validation.errors } });
+    const app = appUniqueName(spec);
+    const nothing = (message) => failure(CODES.OPERATION_FAILED, message, { outcome: 'nothing' });
+    const outcome = await ports.session.read(async (sessions, themes, bindApp, origin) => {
+      if (!bindApp({ uniqueName: app })) return { refusal: nothing(`app '${app}' is not the app the host opened this plan for, so nothing was read`) };
+      return { origin, plan: await planSampleData(spec, sessions.app.dataverse) };
+    });
+    for (const owner of outcome.retained) owner.release();
+    if (outcome.status !== 'ok' || outcome.leaks.length || outcome.retained.length || outcome.quarantined.length) {
+      if (outcome.status === 'failed' && outcome.error) throw outcome.error;
+      return nothing(outcome.status !== 'ok' ? `the read session ended ${outcome.status}` : 'the read session did not close clean, so the plan is not answered');
+    }
+    if (outcome.value.refusal) return outcome.value.refusal;
+    const { origin, plan: { status, tables, bound } } = outcome.value;
+    return copy.owned({ status, tables, ...(bound ? { approval: { environment: origin, app, solution: spec.solution.uniqueName, tables: bound } } : {}) });
+  },
+  // The answer (result-schema.js). Names, row numbers and values of the spec are the caller's own; what the environment said is the ids,
+  // the entity set and the option labels in `approval`, which the caller asked for. A failed read is a reason of the closed list, never its text.
+  result: R.object({
+    status: R.engine(['ready', 'nothing', 'stops', 'undecided']),
+    tables: R.list(R.object({
+      table: R.authored,
+      exists: R.boolean,
+      owner: R.engine(OWNERS),
+      key: R.authored,
+      stops: R.list(R.engine(['table-missing', 'rows-refused', 'column-not-secured', 'status-reason'])),
+      undecided: R.list(R.object({ what: R.engine(['table', 'owner', 'key', 'columns', 'rows', 'values']), why: R.engine(REASONS) })),
+      rows: R.list(R.object({ row: R.count, state: R.engine(ROW_STATES), why: R.engine(REASONS) })),
+    })),
+    approval: R.object({
+      environment: R.requested,
+      app: R.authored,
+      solution: R.authored,
+      tables: R.list(R.object({
+        table: R.authored,
+        tableId: R.requested,
+        entitySet: R.requested,
+        owner: R.engine(OWNERS),
+        key: R.authored,
+        options: R.list(R.object({ column: R.authored, value: R.scalar, label: R.requested })), // a value may be negative
+        rows: R.list(R.object({
+          row: R.count,
+          state: R.engine(ROW_STATES),
+          key: R.authored,
+          id: R.requested,
+          send: R.requested,
+          parents: R.list(R.object({ lookup: R.authored, table: R.authored, row: R.count })),
+        })),
+      })),
+    }),
+  }),
+};
