@@ -83,15 +83,16 @@ test('an unchanged rebuild needs no key and sends no privilege request; the memb
 });
 
 // The platform keeps four privileges in every role, at organization depth, whatever a replacement names (helpers/fake-lifecycle-org.js
-// SERVICE_ROLE_PRIVILEGES). Only exactly those, told by their names, are passed over when a role is compared with its persona's set.
+// SERVICE_ROLE_PRIVILEGES). Only exactly those, told by their names, are passed over when a role is compared with its persona's set. Admission asks for the names, to see whether a right would be
+// taken out of the role (build/role-takeover.js), and the last check before the write asks again only for those it did not get.
 const NAMES = /\/privileges\?/;
 const seedHeld = (org, name, mask) => org.seedRow('roleprivilegescollection', { roleid: dispatcherId(org), privilegeid: SERVICE_ROLE_PRIVILEGES.find((p) => p.name === name).id, privilegedepthmask: mask });
 for (const [what, before, answer, asked] of [
   ['holds one more that the platform does not keep', (org) => { org.rowsOf('roleprivilegescollection').delete(serviceRow(org, 'prvReadSharePointData')[0]); seedHeld(org, 'prvReadPluginType', 8); }, undefined, 1],
-  ['holds five beside its set', (org) => seedHeld(org, 'prvReadPluginType', 8), undefined, 0],
+  ['holds five beside its set', (org) => seedHeld(org, 'prvReadPluginType', 8), undefined, 1],
   ['holds one of the four at another depth', (org) => { serviceRow(org, 'prvReadSharePointData')[1].data.privilegedepthmask = 1; }, undefined, 0],
-  ['has names that cannot be read', () => {}, (req, res) => ({ ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }), 1],
-  ['has a name left out of the answer', () => {}, (req, res) => rowsOf(res, (rows) => rows.slice(1)), 1],
+  ['has names that cannot be read', () => {}, (req, res) => ({ ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }), 2],
+  ['has a name left out of the answer', () => {}, (req, res) => rowsOf(res, (rows) => rows.slice(1)), 2],
 ]) {
   test(`a role that ${what} is replaced, as any role that holds something else`, async () => {
     const { org, run, state } = await built();
@@ -110,11 +111,11 @@ test('the names not read for one role are asked for once more for the next: only
   const two = appSpec((s) => s.personas.push({ persona: 'Planner', jobs: [{ name: 'Plan', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] }));
   const { org, run, state } = await built(two);
   let names = 0;
-  state.answer = (req, res) => (NAMES.test(req.url) && (names += 1) === 1 ? { ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) } : undefined);
+  state.answer = (req, res) => (NAMES.test(req.url) && (names += 1) <= 3 ? { ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) } : undefined);
   const again = await run(two);
   succeeded(again);
   assert.deepEqual(privilegeWrites(again).map((w) => w.path), [`/roles(${dispatcherId(org)})/Microsoft.Dynamics.CRM.ReplacePrivilegesRole`]);
-  assert.equal(names, 2);
+  assert.equal(names, 4, 'for each of the two at admission, and for each right before its request');
 });
 
 test('what the platform keeps in a role is compared as anything else once the set names it, and is never asked for of a role read in part', async () => {

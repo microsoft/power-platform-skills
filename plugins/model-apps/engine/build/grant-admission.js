@@ -117,8 +117,7 @@ async function readGrantFacts(spec, { read, callerId, alone, keyed = true, rows 
     }
     const kinds = rows.map((r) => classifyPersonaRow(r, facts.caller));
     const refused = isBelow(p) && rows.every((r) => isCopy(r)) ? 'copy' : ['foreign', 'otherCreator', 'otherModifier', 'unreadable'].find((k) => kinds.includes(k));
-    if (refused === 'copy') return { name, state: 'refused', reason: copyRefusal(name, rows.length === 1 ? await require('./role-owner.js').ownOriginalUnit(read, rows[0], facts.caller, spec) : null), businessUnitId: bu };
-    if (refused) return { name, state: 'refused', reason: PERSONA_REFUSAL[refused](name), businessUnitId: bu };
+    if (refused) return { name, state: 'refused', reason: refused === 'copy' ? copyRefusal(name, rows.length === 1 ? await require('./role-owner.js').ownOriginalUnit(read, rows[0], facts.caller, spec) : null) : PERSONA_REFUSAL[refused](name), businessUnitId: bu };
     if (rows.length > 1) return { name, state: 'refused', reason: PERSONA_REFUSAL.several(name, rows.length), businessUnitId: bu };
     return { name, state: 'reuse', roleId: lower(rows[0].roleid), businessUnitId: bu };
   };
@@ -172,10 +171,10 @@ async function readFactsAlone(facts, read, { tablesToCheck, rolesToCheck } = {})
 /**
  * The decision over facts already read. A shared read only saves requests: before anything is refused on facts that rest on one, each
  * table and role is asked for alone, and when one of them says otherwise the facts are read again over those answers and decided anew.
- * @returns {Promise<{ facts: object, verdict?: object, refusal?: object }>}
- */
+ * A role this build would take rights out of, though it is not this app's, comes before the approvals of its grants (role-takeover.js).
+ * @returns {Promise<{ facts: object, verdict?: object, refusal?: object }>} */
 async function settleGrantDecision(spec, facts, ports, given) {
-  const decided = decideGrantAdmission(spec, facts, given);
+  const decide = async (f) => (f.personas.some((p) => p.state === 'reuse') ? require('./role-takeover.js').decideWithRoles(spec, f, ports.read, given, { decide: decideGrantAdmission, refuse: (lines) => refusalOf(ROLE_GRANT_UNAUTHORIZED, [GUARD_HEADLINE, ...lines], given.brand), headline: GUARD_HEADLINE }) : decideGrantAdmission(spec, f, given)), decided = await decide(facts);
   // A shared definition can omit a malformed ID from an individual answer. Never waive an approval on that
   // evidence alone: verify the table and any shared persona match for every grant that relies on held access.
   const held = decided.verdict?.grants.filter((g) => ![decided.verdict.approved, decided.verdict.conditional, decided.verdict.firstBuild].some((keys) => keys.has(g.key))) || [];
@@ -185,7 +184,7 @@ async function settleGrantDecision(spec, facts, ports, given) {
   }) : null;
   if (!alone) return { facts, ...decided };
   const again = await readGrantFacts(spec, { ...ports, alone });
-  return { facts: again, ...decideGrantAdmission(spec, again, given) };
+  return { facts: again, ...await decide(again) };
 }
 
 // A verdict is authentic only when this module's class made it: its private field cannot be added to any other object, so a caller cannot
@@ -331,7 +330,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     // A table's facts as admission read them, with the privilege -> tables mapping as frozen arrays (`[[id, [table, ...] | null], ...]`), so
     // nothing in the decision is a collection that can be added to.
     tables: readOnlyMap(new Map([...facts.tables].map(([t, f]) => [t, deepFreeze({ ...f, ...(f.privilegeTables ? { privilegeTables: [...f.privilegeTables].map(([id, set]) => [id, set ? [...set].sort() : null]) } : {}) })]))),
-    readByName: readOnlySet(new Set([...facts.tables.keys()].filter((t) => !facts.tables.shared.has(t)))), // no shared read's word
+    serviceKept: Object.freeze([...(facts.serviceKept || [])].map((entry) => Object.freeze(entry))), readByName: readOnlySet(new Set([...facts.tables.keys()].filter((t) => !facts.tables.shared.has(t)))), // no shared read's word
     grants: Object.freeze(grants.map((g) => Object.freeze({ ...g, target: deepFreeze({ ...g.target }), accesses: readOnlyMap(new Map(g.accesses)) }))),
     calls,
   });

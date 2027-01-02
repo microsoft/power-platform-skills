@@ -93,7 +93,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   const calls = verdict.calls;
   const tablesEnd = tableCheck({ recordWithheld, incomplete: () => records.length > 0 }); // every settled call, and the last look at its tables
   const admittedDefinition = (table) => { const f = verdict.tables.get(table); return f && f.presence === 'present' && verdict.readByName.has(table) ? definitionOf(table, f.privileges) : undefined; };
-  const serviceKept = new Map(); // the ids answered as what the service keeps in every role (grant-standing.js holdsExactly)
+  const serviceKept = new Map(verdict.serviceKept); // the ids answered as what the service keeps in every role (grant-standing.js holdsExactly), admission's answers first
   const prepare = preparationReads((url) => canonicalEnvironment(url) === verdict.environment);
   // A member whose table admission did not read there. An approval counts only for a table this build checked or made, so, with its key or
   // without, its table must be the one this invocation's own create was answered with, or the one read back right after this invocation made

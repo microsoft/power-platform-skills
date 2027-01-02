@@ -52,6 +52,8 @@
       "engine/build/plan-run.js": 0,
       "engine/build/privilege-map.js": 0,
       "engine/build/push-preview.js": 0,
+      "engine/build/role-owner.js": 0,
+      "engine/build/role-takeover.js": 0,
       "engine/build/root-bootstrap.js": 0,
       "engine/build/root-settle.js": 0,
       "engine/build/row-proof.js": 0,

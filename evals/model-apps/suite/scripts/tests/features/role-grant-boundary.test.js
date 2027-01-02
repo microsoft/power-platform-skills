@@ -949,9 +949,9 @@ test('reused persona roles: individual reads confirm held access at admission, w
   const run = await (await rolesBuilt(names)).apply(personasSpec(names), { phases: ['security'], ...quiet });
   assert.equal(run.result && run.result.ok, true, messageOf(run));
   // Every table was read by its name at admission, so the SDK works out each role from those answers, and a role that holds just what they
-  // say is not compared with the tables once more. What the platform keeps in every role is told by name, once for both.
-  assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher+Planner', 'definition new_ticket', 'definition appmodule', 'holds', 'holds', ...names.map((name) => `roles ${name}`),
-    'caller', 'roles Dispatcher', 'holds', 'names', 'caller', 'roles Planner', 'holds', 'ids new_ticket']);
+  // say is not compared with the tables once more. What the platform keeps in every role is told by name, once for both, at admission (build/role-takeover.js).
+  assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher+Planner', 'definition new_ticket', 'definition appmodule', 'holds', 'holds', 'names', ...names.map((name) => `roles ${name}`),
+    'caller', 'roles Dispatcher', 'holds', 'caller', 'roles Planner', 'holds', 'ids new_ticket']);
 });
 
 test('reused persona roles that lost it: the caller is asked again before each, and the rest is shared as for new ones', async () => {
@@ -960,7 +960,7 @@ test('reused persona roles that lost it: the caller is asked again before each, 
   for (const name of names) await setRoleAccess(r.org, name);
   const run = await r.apply(personasSpec(names), { phases: ['security'], authorize: keysOf(names), ...quiet });
   assert.equal(run.result && run.result.ok, true, messageOf(run));
-  assert.deepEqual(grantRequests(run.sent), [...REUSED, 'map', ...PREPARED, ...names.flatMap((name) => ['caller', `roles ${name}`, `definitions ${TABLES}`, 'holds', 'map', 'replace']), 'ids new_ticket']);
+  assert.deepEqual(grantRequests(run.sent), [...REUSED, 'map', 'names', ...PREPARED, ...names.flatMap((name) => ['caller', `roles ${name}`, `definitions ${TABLES}`, 'holds', 'map', 'replace']), 'ids new_ticket']);
 });
 
 test('a token that becomes another account\'s after admission: a reused role is not changed', async () => {

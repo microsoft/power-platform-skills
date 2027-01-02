@@ -436,7 +436,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 811 with engine/features/tables/keyed-sample-rows.js, the ids of sample rows with a key below rows without one: a lazy edge, taken only when such rows are
 // added - no stable-identity module.
 // 812 with engine/features/tables/sample-row-reads.js, the reads it shares with unkeyed-sample-rows.js (already on the route), moved out of that - no stable-identity module.
-const TODAYS_ROUTE = { modules: 812, sha256: '5da543153a13c897a88c98b0035a847657a12a31fb726089266cef4d310bf71a' };
+// 814 with engine/build/role-takeover.js and role-owner.js, which keep a build from taking rights out of another app's role: lazy edges of admission, taken only for a persona whose role is there
+// already, and for a unit's copy of one - no stable-identity module.
+const TODAYS_ROUTE = { modules: 814, sha256: '72973aaa50382e49a1ccb1768eb6f25b72b733596172f2976d2ac87559fb0ab3' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

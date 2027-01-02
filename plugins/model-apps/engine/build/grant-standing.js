@@ -191,7 +191,7 @@ function grantStanding(spec, facts, grants = declaredGrants(spec)) {
 /** The names (lower case) of the personas whose role holds exactly the persona's complete set, so replacing it would change nothing. */
 async function wholePersonas(spec, facts, read, grants = declaredGrants(spec)) {
   const whole = new Set();
-  const known = new Map();
+  const known = new Map(facts.serviceKept);
   for (const p of namedPersonas(spec)) {
     const name = lower(p.persona);
     const mine = grants.filter((g) => g.source === 'persona' && lower(g.target.name) === name);

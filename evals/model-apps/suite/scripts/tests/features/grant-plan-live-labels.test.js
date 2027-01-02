@@ -11,6 +11,7 @@ const assert = require('node:assert');
 const { inOwnFolder } = require('../helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { SDK_ROLE_MARKER } = require('../../../../../../plugins/model-apps/engine/build/grant-admission.js');
+const { appUniqueName } = require('../../../../../../plugins/model-apps/engine/contract/app-unique-name.js');
 const { declarationProblems, INLINE_ROUTES } = require('../helpers/fake-routes.js');
 
 const { SERVICE_ROLE_PRIVILEGES } = require('../helpers/fake-lifecycle-org.js');
@@ -85,6 +86,8 @@ function environment(env = {}) {
     if (/^roles\?/.test(apiPath)) return { status: 200, body: { value: /'Dispatcher'/.test(apiPath) ? persona : salesManager } };
     const held = /^roleprivilegescollection\?.*roleid eq ([0-9a-f-]{36})$/.exec(apiPath);
     if (held) return { status: 200, body: { value: (holds[held[1]] || []).map(([t, type, privilegedepthmask]) => ({ roleid: held[1], privilegeid: type ? privilegeId(t, type) : t.id, privilegedepthmask })) } };
+    // Whose the persona's role is, where a build would take something out of it (build/role-owner.js): this app uses it.
+    if (/^appmodules\?.*appmoduleroles_association/.test(apiPath)) return { status: 200, body: { value: [{ appmoduleid: ROLE, uniquename: appUniqueName(spec()), name: 'Contoso' }] } };
     if (/^privileges\?/.test(apiPath)) return { status: 200, body: { value: SERVICE_ROLE_PRIVILEGES.filter((p) => apiPath.includes(p.id)).map((p) => ({ privilegeid: p.id, name: p.name })) } };
     const table = /^EntityDefinitions\(LogicalName='([^']+)'\)/.exec(apiPath);
     if (table) {
