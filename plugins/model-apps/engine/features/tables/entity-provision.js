@@ -80,7 +80,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, taken, lookupsMade, columnsMade, waitsFor, notReadyOf, RUN_AGAIN } = require('../../transport/write-outcome.js');
+const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, taken, lookupsMade, columnsMade, waitsFor, noteCreation, notReadyOf, RUN_AGAIN } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
@@ -2424,7 +2424,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           createdTable = t;
           if (persistedLengths.has(logical)) { lengthReceipts.clear(logical, persistedLengths.get(logical)); persistedLengths.delete(logical); owed.delete(logical); carriedIn.delete(logical); }
           // Recorded the moment the create is acknowledged, before anything later in the phase can halt: the caller's set outlives this attempt, and a later attempt of the same build finds the table and reuses it.
-          if (createdTables instanceof Set) { createdTables.add(logical); columnsMade(createdTables).add(`${logical}|${e.primaryAttribute.schemaName.toLowerCase()}`); }
+          if (createdTables instanceof Set) { createdTables.add(logical); noteCreation(createdTables, 'table', t.metadataId, logical); columnsMade(createdTables).add(`${logical}|${e.primaryAttribute.schemaName.toLowerCase()}`); }
           // And its identity, kept only for a spec that grants (writer/grant-boundary.js, its one reader: only this invocation's acknowledged create of that same table exempts a grant on it from a key), so a build that grants nothing loads exactly the modules it did. The workspace keeps it too (`firstBuildTables`), for the next invocation of the same first build (build/grant-first-build.js).
           if (createdTables instanceof Set && t.metadataId && require('../../support/stages.js').declaresGrants(spec)) { require('./created-table-identities.js').createdTableIdentities(createdTables).set(logical, String(t.metadataId).toLowerCase()); if (firstBuildTables) firstBuildTables().note(logical, { id: t.metadataId, rows: t.entitySetName }); }
         } catch (err) {
@@ -2906,7 +2906,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       const send = () => acknowledgedCreate(sdk, { family: 'relationship', target: `relationship ${schema}`, intent: `relationship:${schema}`, claims }, (...tap) => sdk.createRelationship(createOpts, ...tap));
       try {
         const res = await send().catch((error) => { if (serviceCodeOf(error) !== '0x80041102') throw error; return require('./new-metadata-lag.js').createRelationshipLater(error, { send, createOpts, result, createdTables, claims, lag, rules: LAG_RULES }); });
-        created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined); if (rel.type === 'OneToMany') for (const [made, name] of [[lookupsMade, createOpts.lookupSchemaName], [columnsMade, createOpts.lookupSchemaName.toLowerCase()]]) made(createdTables instanceof Set ? createdTables : result).add(`${createOpts.referencingEntity}|${name}`);
+        noteCreation(createdTables, ...(rel.type === 'OneToMany' ? ['lookup', res.metadataId, res.schemaName || schema, { table: createOpts.referencingEntity, column: res.lookupLogicalName }] : ['many-to-many', res.metadataId, res.schemaName || schema])); created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined); if (rel.type === 'OneToMany') for (const [made, name] of [[lookupsMade, createOpts.lookupSchemaName], [columnsMade, createOpts.lookupSchemaName.toLowerCase()]]) made(createdTables instanceof Set ? createdTables : result).add(`${createOpts.referencingEntity}|${name}`);
       } catch (err) {
         if (ownSettled(err)) throw err;
         // An answer that says nothing of whether the create ran. Read the existing relationship; this answer does not establish who created

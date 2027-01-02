@@ -20,6 +20,7 @@ const { measure, COMMANDS } = require('../helpers/memory-budget.js');
 const { setRoleAccess } = require('../helpers/role-access.js');
 // Loaded at the top of the file, so its removal of the temp folders is the file's root hook, not the hook of one of the cases below.
 require('../helpers/temp-dirs.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 
 const EXPECTED = JSON.parse(fs.readFileSync(path.join(SORTED_TESTS_DIR, 'fixtures', 'stock-cli-persona-apply-requests.json'), 'utf8')).requests;
 const VARIANT = path.join(SORTED_TESTS_DIR, 'helpers', 'engine-entry-variant.js');
@@ -33,8 +34,9 @@ const GRANT = /PrivilegesRole$/;
 // What reached the fake during the measured run, in order: method, path with query (each GUID <id>) and, for a write, its body.
 function recorder() {
   const seen = [];
-  return { seen, observe: (a) => { if (!a.foreign && a.complete) seen.push({ line: `${a.method} ${a.url.replace(GUID, '<id>')}`, method: a.method, path: a.url.split('?')[0], body: a.body.toString('utf8') }); } };
+  return { seen, observe: (a) => { if (!a.foreign && a.complete) seen.push({ line: `${a.method} ${a.url.replace(GUID, '<id>')}`, method: a.method, url: a.url, path: a.url.split('?')[0], body: a.body.toString('utf8') }); } };
 }
+const ownLines = (seen) => withoutCreationRecord(seen, (r) => ({ url: r.url, body: r.body })).map((r) => r.line);
 const grantsOf = (seen) => seen.filter((r) => r.method !== 'GET' && GRANT.test(r.path));
 
 // The reads of the cold apply that are in flight together, so they reach the fake in either order (indexes into EXPECTED). Each chain
@@ -137,7 +139,7 @@ test('the stock command line\'s cold apply of a persona sends the accepted reque
   const { seen, observe } = recorder();
   const result = await measure({ command: 'cold', input: 'persona', traceGc: false, observe });
   assert.equal(result.status, 0, result.stderr.slice(-2000));
-  assert.deepEqual(inDeclaredOrder(seen.map((r) => r.line)), EXPECTED);
+  assert.deepEqual(inDeclaredOrder(ownLines(seen)), EXPECTED);
   const grants = grantsOf(seen);
   assert.deepEqual(grants.map((r) => r.line), ['POST /api/data/v9.0/roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole']);
   assert.match(grants[0].body, /"Depth":"Local"/, 'the persona\'s business-unit read is granted at that depth');
@@ -161,7 +163,7 @@ test('the stock command line\'s cold apply of a persona sends the accepted reque
   };
   const result = await measure({ command: 'cold', input: 'persona', traceGc: false, observe: watch, answer });
   assert.equal(result.status, 0, result.stderr.slice(-2000));
-  const lines = seen.map((r) => r.line);
+  const lines = ownLines(seen);
   assert.equal(together, true, 'the app was looked up while the solution\'s answer was held');
   assert.deepEqual(inDeclaredOrder(lines), EXPECTED);
 });

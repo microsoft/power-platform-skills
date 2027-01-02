@@ -1,4 +1,4 @@
-# 407 requests, 12 publishes
+# 410 requests, 12 publishes
 ## up to publish 1: importexportxml(webresources(webresource=#id))
   2x GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName -> 200
   3x GET /EntityDefinitions(<id>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute -> 200
@@ -298,6 +298,7 @@
   1x GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId -> 404
   1x GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity -> 200
   1x GET /WhoAmI -> 200
+  1x GET /WhoAmI() -> 200
   1x GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 1 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62&$top=1 -> 200
@@ -328,9 +329,11 @@
   1x GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=250 -> 200
   1x GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' -> 200
   1x GET /uxagentprojects?$select=uxagentprojectid,name -> 200
+  1x GET /webresourceset(<id>)?$select=webresourceid,name,webresourcetype,content,ismanaged -> 404
   1x GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 -> 200
+  1x POST /webresourceset #c04eead3 -> 204
 # shapes
 #0207ffd9 {@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},Format:string,MaxValue:number,MinValue:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}
 #02a1c789 {ContextEntity@odata.bind:string,appactionid:string,buttonlabeltext:string,context:number,contextvalue:string,location:number,name:string,sequence:number,type:number,uniquename:string}
@@ -377,6 +380,7 @@
 #a48e6542 {sitemapname:string,sitemapxml:string}
 #b3f86741 {appmoduleid:string,clienttype:number,description:string,formfactor:number,name:string,navigationtype:number,uniquename:string,webresourceid:string}
 #bb920f89 {description:string,formxml:string,name:string,objecttypecode:string,type:number}
+#c04eead3 {content:string,description:string,displayname:string,name:string,webresourceid:string,webresourcetype:number}
 #c1ba6652 {AddRequiredComponents:boolean,ComponentId:string,ComponentType:number,SolutionUniqueName:string}
 #c4c362c9 {sitemapid:string,sitemapname:string,sitemapnameunique:string,sitemapxml:string}
 #d13e24c0 {businessunitid@odata.bind:string,description:string,name:string}

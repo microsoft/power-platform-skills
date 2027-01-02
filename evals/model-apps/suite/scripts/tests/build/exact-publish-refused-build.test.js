@@ -4,11 +4,14 @@
 // and its last step publishes the app. Off (the part's 500 read as one of a publish sent alone): the build stops at a publish that did not happen, where 2.30.0 finished.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { answer, cut } = require('../helpers/publish-once-env.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec } = require('../helpers/lifecycle-harness.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { ofCreationRecord } = require('../helpers/creation-record-requests.js');
 
 // The answer to a refused change set: a 200 around the one part that failed, here the second, PublishXml.
 function refusedPart(status, code, message) {
@@ -43,7 +46,7 @@ async function build(fault, times) {
   spec.app.mainForms = { contoso_project: ['Project'] };
   spec.app.mainFormsOnUpdate = 'exact';
   const halt = await harness.build(spec, { sleep: async () => {} }).then(({ result }) => { assert.equal(result.ok, true); return null; }, (error) => error);
-  return { halt, published: published.filter((what) => what !== 'other') };
+  return { halt, published: published.filter((what) => what !== 'other'), org, harness, again: () => { times = 0; return harness.build(spec, { sleep: async () => {}, allowDestructive: true }); } };
 }
 
 for (const [what, fault] of [['a 500', PART_500], ['a 429', PART_429]]) {
@@ -62,6 +65,22 @@ for (const [what, fault] of [['a 500', PART_500], ['a 429', PART_429]]) {
   });
 }
 
+// The solution's creation record (engine/build/writer/creation-record.js) is sent once nothing can stop the build any more, and this stop comes after the last step.
+test('a build that ends with its app publish owed sends nothing of the creation record: the workspace holds the entries, and the next build writes them', async () => {
+  const { halt, org, harness, again } = await build(PART_500, Infinity);
+  assert.match(halt.message, /^the build ran every phase but did not finish/);
+  assert.deepEqual([org.requests.filter((r) => ofCreationRecord({ url: r.path, body: r.body })), org.creationRecords()], [[], []]);
+  const kept = () => fs.readdirSync(harness.workspaceDir).filter((f) => f.startsWith('creation-record')).map((f) => path.join(harness.workspaceDir, f));
+  const held = JSON.parse(fs.readFileSync(kept()[0], 'utf8'));
+  assert.equal(held.owed, true);
+  for (const name of ['contoso_project', 'contoso_task', 'contoso_kitchensink']) assert.ok(held.entries.some((e) => e.name === name), name);
+
+  const { result } = await again();
+  assert.equal(result.ok, true, JSON.stringify(result.error || result.errors));
+  const { entries } = JSON.parse(Buffer.from(org.creationRecords()[0].content, 'base64').toString('utf8'));
+  const ids = (list) => list.map((e) => e.id).sort();
+  assert.deepEqual([ids(entries), entries.every((e) => e.app !== null), kept()], [ids(held.entries), true, []]);
+});
 for (const [what, fault, words] of [
   ['answered with a 500 around the change set', OUTER_500, /got no usable answer/],
   ['not answered', () => { throw cut(); }, /got no usable answer/],

@@ -228,6 +228,14 @@ function nodeWriterPorts() {
       }
       return require('../../engine/state/unavailable-rules.js').openUnavailableRules(node, opts);
     } }),
+    // One file per environment, solution and app, found with one look at the disk: a build that made nothing and finds none loads nothing for it.
+    creationRecordFile: Object.freeze({ open: ({ workspaceDir, environment, solution, app, create }) => {
+      const name = `creation-record.${node.hash.sha256Hex(JSON.stringify([new URL(environment).origin, solution, app].map((part) => String(part).toLowerCase())))}.json`;
+      if (!create) {
+        try { files.lstat(files.join(workspaceDir, name)); } catch { return undefined; }
+      }
+      return require('../../engine/state/creation-record-file.js').openCreationRecordFile(node, { workspaceDir, name });
+    } }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),

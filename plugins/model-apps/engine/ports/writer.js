@@ -110,6 +110,9 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   // open({ workspaceDir, environment, solution, app, clear? }) -> { clear(), keep(rules), read() }, or undefined where `clear` finds no record to empty: the business rules this environment cannot host, for a later verify
   // (engine/state/unavailable-rules.js). A host without it keeps none.
   unavailableRules: Object.freeze(['open']),
+  // open({ workspaceDir, environment, solution, app, create? }) -> { read(), write(held), drop() }, or undefined where there is none and `create` does not ask for one: what
+  // this workspace's builds of the app owe the solution's creation record (engine/state/creation-record-file.js). A host without it keeps none.
+  creationRecordFile: Object.freeze(['open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the

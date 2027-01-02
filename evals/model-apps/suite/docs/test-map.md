@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1353 stamped files.
+1355 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 56 | 4 | 0 | 62 |
-| build | 316 | 63 | 10 | 39 | 1 | 429 |
+| build | 318 | 63 | 10 | 39 | 1 | 431 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 120 | 11 | 8 | 5 | 0 | 144 |
@@ -109,6 +109,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
+    - `engine/tests/creation-record.test.js`
     - `engine/tests/keep-primary.test.js`
     - `scripts/tests/build/app-components.test.js`
     - `scripts/tests/build/app-header-bare.test.js`
@@ -351,6 +352,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/configuration-create-guard.test.js`
     - `scripts/tests/build/configuration-protected.test.js`
     - `scripts/tests/build/configuration-recovery-cli.test.js`
+    - `scripts/tests/build/creation-record-real-bundle.test.js`
     - `scripts/tests/build/data-plan-live.test.js`
     - `scripts/tests/build/data-stage-root.test.js`
     - `scripts/tests/build/default-view-copy-real-bundle.test.js`

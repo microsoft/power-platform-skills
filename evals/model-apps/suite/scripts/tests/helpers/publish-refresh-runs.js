@@ -44,6 +44,7 @@ if (typeof hooks.armPreflight === 'function') {
 }
 const { environment, publishesSince, scopes, build, ORDER } = require('./publish-once-env.js');
 const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('./lifecycle-harness.js');
+const { withoutCreationRecord } = require('./creation-record-requests.js');
 const { createApp } = require('../../../../../../plugins/model-apps/scripts/apps.js');
 
 // A 401 in each form its body may take: an OData error, nothing, plain text, a JSON string, JSON null.
@@ -107,15 +108,26 @@ const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description
 // builds the recordings were made on did not: that one read is left out, and a second would be compared.
 const TABLE_IDS = /^\/EntityDefinitions\?\$select=LogicalName,MetadataId&\$filter=/;
 const isTableIdsLine = (line) => { const m = /^\w+ GET (.*)$/.exec(line); return !!m && TABLE_IDS.test(m[1]); }; // the same read in a trace: `wire GET <where>`
-function sinceRecorded(sent) {
+// A build that made something ends with the requests of the solution's creation record, which has tests of its own: they are left out by their address.
+function sinceRecorded(wire, bodies) {
+  const sent = withoutCreationRecord(wire, (r) => ({ url: r.where, body: bodies.get(r) }));
   const at = sent.findIndex((r) => r.method === 'GET' && TABLE_IDS.test(r.where));
   return at < 0 ? sent : sent.filter((_, i) => i !== at);
 }
+// A build that ends well with its sign-in lapsed has no credential for the creation record's first request either: that one is asked for last, nothing is sent, and
+// one line says so. The line and its credential are left out, and nothing else.
+const RECORD_LINE = /^The app builder's list of what it created in solution /;
+function isUnsentRecord(state, text) {
+  if (!RECORD_LINE.test(text)) return false;
+  if (state.unsentRecord || state.calls.at(-1) !== 'plain') throw new Error(`the creation record's line is not a build's last word on its credential: ${text}`);
+  state.unsentRecord = state.calls.length;
+  return true;
+}
 function observed(env, mark, state) {
   return {
-    requests: sinceRecorded(env.wire.slice(mark)).map((r) => elide(`${r.method} ${asRecorded(r.where)}`)).sort(),
+    requests: sinceRecorded(env.wire.slice(mark), env.bodies).map((r) => elide(`${r.method} ${asRecorded(r.where)}`)).sort(),
     published: publishesSince(env, mark).map((r) => `${r.faulted ? '!' : ''}${scopes(r.xml)}`),
-    credential: state.calls.join(' '),
+    credential: state.calls.filter((_, i) => i + 1 !== state.unsentRecord).join(' '),
     clientWaits: state.waits,
   };
 }
@@ -162,7 +174,7 @@ function formsApart({ siblingInside = false } = {}) {
 // A kitchen-sink build whose publish at `which` is answered `answer` at every send of its body (by default refused 401 with `body`).
 async function refusedBuild(which, body, signIn, { createMakerSdk, answer = refusal(body) } = {}) {
   const { state, clientDeps } = clientOf(signIn);
-  const env = environment({ ...(createMakerSdk ? { createMakerSdk } : {}), observer: { clientDeps, transport: formsApart().transport } });
+  const env = environment({ ...(createMakerSdk ? { createMakerSdk } : {}), observer: { clientDeps, transport: formsApart().transport, line: (kind, text) => { isUnsentRecord(state, text); } } });
   const mark = env.arm({ at: ORDER[which], every: true, answer });
   const run = await build(env);
   return {
@@ -368,7 +380,7 @@ function tracedEnv(signIn, { sdk = 'stock', transport, armed = true } = {}) {
   const forms = formsApart({ siblingInside: SDKS[sdk] === createOrderedRejectingSdk });
   formOrder = forms.session;
   const observer = {
-    clientDeps, line: (kind, text) => { if (kind === 'warn' || kind === 'stderr') warnings.push(elide(text)); },
+    clientDeps, line: (kind, text) => { if ((kind === 'warn' || kind === 'stderr') && !isUnsentRecord(state, text)) warnings.push(elide(text)); },
     transport: (forward) => forms.transport(transport ? transport(forward) : forward),
   };
   const env = environment({ ...(SDKS[sdk] ? { createMakerSdk: SDKS[sdk] } : {}), observer });

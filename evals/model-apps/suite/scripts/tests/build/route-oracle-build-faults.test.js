@@ -267,12 +267,13 @@ const BUDGET = 'contoso_budget';
 const DUE = 'contoso_due';
 // A set read back short stops, and none of its columns is counted as created: `ok` counts the steps before it.
 const UNKNOWN_BATCH_ROWS = [
-  { what: 'both applied, the first read shows both', state: {}, requests: 19, writes: 5, reads: 2, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  // Two requests, one of them a write, are the solution's creation record's, once the stage is done: what a stopped stage sends holds none.
+  { what: 'both applied, the first read shows both', state: {}, requests: 21, writes: 6, reads: 2, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
   { what: 'neither applied', state: { unapplied: [BUDGET, DUE] }, requests: 18, writes: 4, reads: 6, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
   { what: 'only budget applied', state: { unapplied: [DUE] }, requests: 17, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
-  { what: 'both applied, due not found on its first read', state: { reads: [{ hide: [DUE] }, {}] }, requests: 20, writes: 5, reads: 3, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'both applied, due not found on its first read', state: { reads: [{ hide: [DUE] }, {}] }, requests: 22, writes: 6, reads: 3, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
   { what: 'both applied, due not found on any read', state: { reads: [{ hide: [DUE] }] }, requests: 17, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
-  { what: 'both applied, the first read of each 404, then found', state: { reads: [{ status: 404 }, {}] }, requests: 21, writes: 5, reads: 4, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'both applied, the first read of each 404, then found', state: { reads: [{ status: 404 }, {}] }, requests: 23, writes: 6, reads: 4, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
   { what: 'both applied, the first read 403', state: { reads: [{ status: 403 }, {}] }, requests: 13, writes: 4, reads: 1, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
 ];
 const DATA_SCENARIOS = path.join(SORTED_TESTS_DIR, 'fixtures', 'route-oracle', 'data', 'scenarios.js');

@@ -17,6 +17,7 @@ const { recordingsSkip } = require('../helpers/recordings-dir.js');
 const recorder = require('../helpers/route-oracle-recorder.js');
 const kit = require('../helpers/route-oracle-kit.js');
 const ws = require('../helpers/old-workspaces.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 
 const NOTICE = /^\u26a0 the app folder\u2019s workspace is in an older format[^\n]*\n {2}\S+\n[^\n]*\n/m;
 // The commands that write the folder upgrade it; a plan, a verify and this teardown (whose folder holds bindings alone) do not.
@@ -39,7 +40,8 @@ const printed = (lines, stream) => lines.filter((l) => l.ev === stream).map((l) 
 function seen(text) {
   const lines = linesOf(text);
   return {
-    sends: lines.filter((l) => l.ev === 'send').map((l) => `${l.op} ${JSON.stringify(l.body ?? null)}`),
+    // The solution's creation record also lists what the stopped build before made, where its folder kept that: an earlier version's has no such file.
+    sends: withoutCreationRecord(lines.filter((l) => l.ev === 'send')).map((l) => `${l.op} ${JSON.stringify(l.body ?? null)}`),
     end: lines.find((l) => l.ev === 'end'),
     stdout: printed(lines, 'stdout'),
     stderr: printed(lines, 'stderr'),

@@ -14,6 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
 
@@ -68,7 +69,7 @@ const formsNamed = (org, name) => org.find('systemforms', (r) => r.objecttypecod
 // unique suffix a build gives a web resource read as placeholders: what the build asked for, and in what words.
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 function writesOf(org, step) {
-  return org.requests.slice(step.mark, step.end).filter((r) => r.method !== 'GET').map((r) => {
+  return withoutCreationRecord(org.requests.slice(step.mark, step.end), (r) => ({ url: r.path, body: r.body })).filter((r) => r.method !== 'GET').map((r) => {
     const body = r.body === undefined ? '' : JSON.stringify(r.body).replace(GUID, '<id>');
     return `${r.method} ${String(r.path).replace(GUID, '<id>')} ${crypto.createHash('sha256').update(body).digest('hex').slice(0, 16)}`;
   }).sort();

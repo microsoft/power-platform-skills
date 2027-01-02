@@ -26,6 +26,7 @@ const { makeSimpleMockSdk } = require('../helpers/mock-sdk.js');
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { openManagedContext } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { ofCreationRecord } = require('../helpers/creation-record-requests.js');
 
 const SCENARIOS = path.join(SORTED_TESTS_DIR, 'fixtures', 'route-oracle', 'build', 'scenarios.js');
 const PRELOAD = path.join(SORTED_TESTS_DIR, 'helpers', 'engine-route-preload.js');
@@ -140,6 +141,7 @@ function writesOf(run) {
   return run.events.filter((e) => e.ev === 'send' && e.method !== 'GET').map((e) => {
     const where = e.url.split('?')[0].replace(/^.*\/api\/data\/v9\.\d\//, '');
     const failed = unexpected.has(`${e.op}#${e.call}#${e.attempt}`);
+    if (ofCreationRecord(e)) return { write: 'the creation record', failed };
     if (!/^PublishXml/.test(where)) return { write: `${e.method} ${where}`, failed };
     const offer = offers.get(e.offer);
     const body = offer && offer.body ? offer.body.json || offer.body.text || '' : '';
@@ -233,7 +235,10 @@ for (const [routeName, route] of ROUTES) {
       assert.ok(calls.some((c) => c.withheld && c.path === pair), `the coalesced ask was withheld\n${JSON.stringify(calls)}`);
       assert.deepEqual(calls.filter((c) => !c.withheld).map((c) => c.path), ['managed publication'], 'it is still wanted at the build\u2019s last publish, which sends it once');
       const project = publishesOf(writes, 'contoso_project');
-      assert.deepEqual(project, [writes.length - 1], `the table's only publish is the last write\n${show(writes)}`);
+      assert.equal(project.length, 1, `the table is published once\n${show(writes)}`);
+      // That publish comes after every other write, but for the solution's creation record (engine/build/writer/creation-record.js) of a build that made something: it
+      // is written once nothing can stop the build any more, is no part of the app or of a table, and is published by its own create.
+      assert.deepEqual(writes.slice(project[0] + 1).map((w) => w.write || `publish ${w.tables}`), scenario === 'form-declared-published' ? ['the creation record'] : [], show(writes));
       assert.equal(writes[project[0]].xml, PROJECT_XML);
       // The app: every write of it before that publish, and published twice (its write's publish, then the publish phase's).
       assert.ok(writes.slice(0, project[0]).some(isAppWrite) && !writes.slice(project[0]).some(isAppWrite), show(writes));

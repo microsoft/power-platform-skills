@@ -31,6 +31,7 @@ for (const [file, name] of BARE) {
   };
 }
 const { mainRun, ok } = require('../helpers/engine-entry-route.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 const { spec: orgSpec } = require('../helpers/route-oracle-org.js');
 
 const FORM = orgSpec({ forms: [{ entity: 'contoso_project', name: 'Declared Project', formType: 'Main', reconcile: 'declared',
@@ -64,7 +65,8 @@ for (const c of CASES) {
       ok(run);
       assert.equal(called, 0);
       assert.equal(binding[c.method] === real, false, 'the export was replaced');
-      assert.deepEqual([run.route.wire.length, run.route.wire.filter((w) => w.method === 'POST').length], [c.sends, c.posts]);
+      const wire = withoutCreationRecord(run.route.wire);
+      assert.deepEqual([wire.length, wire.filter((w) => w.method === 'POST').length], [c.sends, c.posts]);
     });
   }
 }
@@ -76,7 +78,8 @@ test('the settlements taken when the writer loads are called bare, as their part
     const before = bareCalls[c.method] || 0;
     const run = await mainRun(t, c.app, { answer });
     ok(run);
-    assert.deepEqual([run.route.wire.length, run.route.wire.filter((w) => w.method === 'POST').length], [c.sends, c.posts], c.name);
+    const wire = withoutCreationRecord(run.route.wire);
+    assert.deepEqual([wire.length, wire.filter((w) => w.method === 'POST').length], [c.sends, c.posts], c.name);
     assert.ok((bareCalls[c.method] || 0) > before, `${c.method} was called`);
   }
   assert.ok(bareCalls.publishDeclaredDashboard > 0 && bareCalls.withDashboardWorkspaceScope > 0, JSON.stringify(bareCalls));
