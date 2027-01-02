@@ -124,7 +124,7 @@ async function classifyRun({ flags, base, turnId }) {
   // the same code and remedy as a turn store that cannot be read.
   try {
     const completing = completionMarker(resumedPageId ? { ...flags, 'page-id': resumedPageId } : flags, base, { strict: resumesCreate });
-    return { resumesCreate, updating, completing };
+    return { resumesCreate, updating, completing, turnHeld: Boolean(turnRecord) };
   } catch (e) {
     return {
       refusal: {

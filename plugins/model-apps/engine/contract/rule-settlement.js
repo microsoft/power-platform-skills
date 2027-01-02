@@ -37,6 +37,15 @@ function ruleKey(rule) {
 }
 
 /**
+ * A rule as the build's record of rules it left out names it (engine/state/unavailable-rules.js), one text: its table and name, and for a declared rule its
+ * managed key too, since another key - or none - is another rule that may share both.
+ *   ["contoso_order","Lock closed orders"]   ["contoso_order","Lock closed orders","lock-closed"]
+ */
+function ruleIdentity(rule) {
+  return JSON.stringify([lc(rule.entity), String(rule.name || ''), ...(isDeclaredRule(rule) ? [ruleKey(rule)] : [])]);
+}
+
+/**
  * Shape errors of one rule that the general spec gate does not cover: the declared opt-in, conditionLogic, node
  * keys, the closed key sets and payloads of every action shape (the three newer shapes always, the legacy ones
  * in declared mode), literal-only values and recommendation apply-actions. `checkField(field, what)`, when given,
@@ -132,6 +141,7 @@ module.exports = {
   lc,
   isDeclaredRule,
   ruleKey,
+  ruleIdentity,
   ruleShapeErrors,
   validateDeclaredRule,
 };

@@ -37,6 +37,10 @@ function describeWithheld(entry) {
   return p ? `${line}; ${p.owners} also still ${p.has}, so finish or recover ${p.that} too` : line;
 }
 
+// What is said of a table whose publish waits for a row somebody changed (apply-body.js withheldText): nothing of it failed, and nothing is to be repaired.
+const waitsForLook = (label, id) => (entry) => (entry.table && !(entry.pending || []).length && (entry.blockedBy || []).every((by) => String(by).includes(id))
+  ? `table ${entry.table} was not published: its publish would also put live what is saved of ${label}. Everything saved stays saved, and the same command, run again, publishes it.` : describeWithheld(entry));
+
 /** The message of the halt a build raises for an app write checkAppWrite refused (a verdict with ok: false). */
 function describeWithheldApp(verdict) {
   if (Array.isArray(verdict.pending) && verdict.pending.length) return describePendingApp(verdict);
@@ -80,4 +84,4 @@ function unfinished(pending) {
   return { owners: pending.map((o) => `managed ${o.family} '${o.key}'`).join(', '), has: single ? 'has an unfinished change' : 'have unfinished changes', that: single ? 'that change' : 'those changes' };
 }
 
-module.exports = { RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };
+module.exports = { RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, waitsForLook, describeWithheldApp, withPendingOwner };

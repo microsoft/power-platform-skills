@@ -479,6 +479,7 @@ function setupArtifacts(run) {
     // (`pendingPublish`) is then in force, and only needs proving (8b), not writing again.
     appPublishedByPublishPhase: false,
     unkeyedSampleRows: run.unkeyedSampleRows,
+    settledInactiveRows: run.settledInactiveRows,
     createdTables: undefined,
     retryFreshRead: undefined,
     entitySetFor: null,

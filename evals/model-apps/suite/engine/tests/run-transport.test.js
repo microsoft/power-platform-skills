@@ -588,6 +588,17 @@ test('a cancelled run ends a wait at once, and the next send is refused before t
   host.assertDone();
 });
 
+test('a wait the build itself takes out of the run\'s budget ends with the run too; without a run it lasts as long as it was asked to', async () => {
+  const host = createMemoryHost({ credentials: 'engine' });
+  const throttle = makeThrottleBudget({});
+  assert.equal(await throttle.wait({ sleep: async () => {} }, 1000), false);
+  transportOver(host, { throttle });
+  const waiting = throttle.wait(host.ports.clock, 60_000);
+  host.cancel();
+  assert.equal(await waiting, true);
+  assert.equal(await throttle.wait(host.ports.clock, 60_000), true, 'a cancelled run waits no more');
+});
+
 // A cancel signal that counts the subscriptions still live on it.
 function countingCancel(inner) {
   let live = 0;

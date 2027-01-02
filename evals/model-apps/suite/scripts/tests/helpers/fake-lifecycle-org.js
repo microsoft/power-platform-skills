@@ -838,6 +838,10 @@ function createLifecycleOrg(options = {}) {
       delete own[name];
     }
     const data = { ...(CREATE_DEFAULTS[set] ? CREATE_DEFAULTS[set]() : {}), ...coerce(bindLookups(set, own)) };
+    // A Main form created through the Web API returns ClassicForm (0) when
+    // presentation is omitted; the platform-generated Information form is AirForm (1).
+    // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform#BKMK_FormPresentation
+    if (set === 'systemforms' && data.type === 2 && data.formpresentation === undefined) data.formpresentation = 0;
     // A dashboard is a form of no table: the platform stores `objecttypecode` "none" for it.
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
@@ -1251,6 +1255,11 @@ function createLifecycleOrg(options = {}) {
     // 404 as "business-rule authoring is not enabled here" (WFOM_API_UNAVAILABLE) and the build skips the rules with a warning
     // (references/app-spec-schema-advanced.md, businessRules[]). The success path of that preview is not modelled.
     const wfom = /^\/workflows\([^)]+\)\/Microsoft\.Dynamics\.CRM\.(CreateProcessWithWfomJson|RetrieveProcessWithWfomJson|UpdateProcessWithWfomJson)$/.exec(p);
+    // `hostsRules`: one that does. A create keeps the rule as a draft at the id the request gives it, and answers that id; switching it on is the PATCH of its state.
+    if (wfom && options.hostsRules && wfom[1] === 'CreateProcessWithWfomJson') {
+      const { id } = insertRow('workflows', { ...body.Entity, category: 2, type: 1, statecode: 0, statuscode: 1 });
+      return json(200, { workflowid: id });
+    }
     if (wfom) return failure(404, '0x8006088a', `Resource not found for the segment 'Microsoft.Dynamics.CRM.${wfom[1]}'.`);
     // RetrieveFilteredForms: the forms of one type a user may open, first to last — answered with ids only:
     //   { "value": [ { "@odata.type": "#Microsoft.Dynamics.CRM.systemform", "formid": "<guid>" }, … ] }

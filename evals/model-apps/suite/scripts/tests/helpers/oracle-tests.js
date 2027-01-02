@@ -17,17 +17,17 @@ const path = require('node:path');
 const ORACLE_VARIABLES = ['TYPESCRIPT_ORACLE_PATH', 'BABEL_ORACLE_PATH', 'BASE_LIB_PATH', 'MODEL_APPS_RELEASED_SCRIPTS'];
 
 const ORACLE_TESTS = [
-  'scripts/tests/ambiguity-sweep.test.js',
-  'scripts/tests/griffel-styles.test.js',
-  'scripts/tests/jsx-element-reading.test.js',
-  'scripts/tests/oracle-loaders.test.js',
-  'scripts/tests/pageref-resolver.test.js',
-  'scripts/tests/parser-check.test.js',
-  'scripts/tests/production-scripts-helper.test.js',
-  'scripts/tests/source-literals.test.js',
-  'scripts/tests/table-columns-in-create.test.js',
-  'scripts/tests/type-parameter-heads.test.js',
-  'scripts/tests/valid-page-differential.test.js',
+  'scripts/tests/build/table-columns-in-create.test.js',
+  'scripts/tests/genpage/ambiguity-sweep.test.js',
+  'scripts/tests/genpage/griffel-styles.test.js',
+  'scripts/tests/genpage/jsx-element-reading.test.js',
+  'scripts/tests/genpage/pageref-resolver.test.js',
+  'scripts/tests/genpage/parser-check.test.js',
+  'scripts/tests/genpage/source-literals.test.js',
+  'scripts/tests/genpage/type-parameter-heads.test.js',
+  'scripts/tests/genpage/valid-page-differential.test.js',
+  'scripts/tests/support/oracle-loaders.test.js',
+  'scripts/tests/support/production-scripts-helper.test.js',
 ];
 
 // Only the test-side folders are followed: product code reads none of these variables (oracle-tests.test.js checks that), and a
