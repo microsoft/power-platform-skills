@@ -1213,7 +1213,7 @@ function createGenpageBackend(host) {
         const specBindings = args.specBindings === true, planFor = (page) => planEdits(fields, page, { specBindings });
         let edits = planFor(baseline);
         const retried = Boolean(turnReq && turnReq.held), applied = retried && turnHeldIn(baseline.conversation, turn) && (!edits.length || await finishingPage().turnOnRecord(sdk, id, turn)); // by its words alone while there is nothing to write: no answer changes then
-        if (known && !applied) finishingPage().heldToKnown(known, planEdits(fields, baseline), baseline, id, sha256Of, { ordinary: true, turnOpen: retried });
+        if (known && !applied) { finishingPage().heldToCompared(known, edits, baseline, id, sha256Of); finishingPage().heldToKnown(known, planEdits(fields, baseline), baseline, id, sha256Of, { ordinary: true, turnOpen: retried }); }
         // A caller's turn id is bound here - before the shortcuts below, so a retry of the same request that finds the page already holding its content answers with the same turn.
         const turnOut = turnReq ? { turn: (await turnReq.bind(id, turn)).turn } : {};
         const warnings = [];

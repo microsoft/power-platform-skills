@@ -195,6 +195,21 @@ async function deploy(context) {
   // So is the run that publishes an update again whose publish failed or may have been applied (the marker's `publishOwed`): over every field while it has nothing new to write,
   // and over the fields it writes when it has.
   let finishingWrite = {}, sending = null; // sending: the marks of what that run is about to send, for the marker when nobody learns whether it was applied
+  // The stop over a deployed source that is not the one this file was made over: `page` as it was read, its source copied beside the file.
+  const sourceChanged = (page) => {
+    const lines = base.lineDelta(checkedText, page.source);
+    let deployedCopy, copyError;
+    try {
+      const copyPath = base.deployedCopyPath(flags['code-file']);
+      base.writeText(copyPath, page.source);
+      deployedCopy = copyPath;
+    } catch (e) { copyError = e.message; }
+    return {
+      ok: false, code: 'deployed-changed', pageId: flags['page-id'], appId: flags['app-id'], deployedCopy, lines,
+      error: changedSource({ flags, lines, same: base.pageHash(checkedText) === base.pageHash(page.source), deployedCopy, copyError, held: turnHeld,
+        differing: Object.entries(settingsMarks(contentFieldsOf({ source: checkedText, name: pageName.value || undefined, dataSources: clearDataSources ? [] : flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings }))).filter(([key, mark]) => mark !== settingsMarks(page, [key])[key]).map(([key]) => key) }),
+    };
+  };
   if (typeof flags.solution === 'string' && flags.solution.trim()) {
     try {
       solutionTarget = await genpage.solutionTarget(flags.solution);
@@ -253,9 +268,9 @@ async function deploy(context) {
     }
 
     // The deployed page is read on EVERY update: the base-marker check needs its source, and so does the Griffel comparison. An unreadable
-    // page is `deployed-unreadable`. `--overwrite-deployed` is the only bypass, and it is never the default. The read and the write are
-    // separate calls; a save that lands between them (seconds) is not detected here - the write itself refuses a page whose version
-    // moved after it was read.
+    // page is `deployed-unreadable`. `--overwrite-deployed` is the only bypass, and it is never the default. The update reads the page again: a source
+    // saved between the two reads makes the same stop (finishing-page.js heldToCompared), and the write itself refuses a page whose version
+    // moved after that.
     // An update that names no data sources, model, name or bindings leaves them as they are (the SDK writes only what differs), so nothing
     // of the page's own is read back and re-sent; `--clear-data-sources` unbinds on purpose.
     deployed = probe.page;
@@ -313,24 +328,7 @@ async function deploy(context) {
       }
       const own = ((completing || owedMarker || {}).later || []).some((marks) => marks.source === base.pageHash(probe.deployedText)); // of this maker's write whose answer was lost
       if (cmp.deployed === 'changed' && !own) {
-        const lines = base.lineDelta(checkedText, probe.deployedText);
-        let deployedCopy, copyError;
-        try {
-          const copyPath = base.deployedCopyPath(flags['code-file']);
-          base.writeText(copyPath, probe.deployedText);
-          deployedCopy = copyPath;
-        } catch (e) {
-          copyError = e.message;
-        }
-        return done(false, {
-          ok: false,
-          code: 'deployed-changed',
-          pageId: flags['page-id'],
-          appId: flags['app-id'],
-          deployedCopy, lines,
-          error: changedSource({ flags, lines, same: base.pageHash(checkedText) === base.pageHash(probe.deployedText), deployedCopy, copyError, held: turnHeld,
-            differing: Object.entries(settingsMarks(contentFieldsOf({ source: checkedText, name: pageName.value || undefined, dataSources: clearDataSources ? [] : flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings }))).filter(([key, mark]) => mark !== settingsMarks(deployed, [key])[key]).map(([key]) => key) }),
-        });
+        return done(false, sourceChanged(deployed));
       }
     }
   }
@@ -568,6 +566,7 @@ async function deploy(context) {
   } catch (e) {
     // Everything the backend knows about a failed write goes out with it: the page's id (an unknown outcome has one to look for), whether anything was written, and the SDK's own code; a rerun's refusal adds the one fact it names (recoveryRefusal). The page's id is the one known BEFORE the try or learned in it - a failure after the write cannot drop it.
     const id = (e && e.pageId) || knownPageId;
+    if (e && e.sourceSaved) return done(false, { ...sourceChanged(e.sourceSaved), outcome: e.outcome, ...(turnId ? { turnId } : {}) });
     let unrecorded = '';
     if (known.pageId && e && e.outcome === 'unknown') try {
       base.writeMarker(flags['code-file'], { ...known, recordedAt: undefined, ...(sending ? { later: withOne(known.later, sending) } : {}), settingsSent: withOne(known.settingsSent, { source: base.pageHash(checkedText), settings }) });

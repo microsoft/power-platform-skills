@@ -14,6 +14,7 @@ const { decodeBase64 } = require('../../support/base64.js');
 const { genpageError } = require('../pages/content.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { odataGuid } = require('../../contract/odata-guid.js');
+const { goesOn } = require('../../support/query-completeness.js');
 
 // The mark of a field that held someone else's value when a write left it alone: no SHA-256 is it, so no page is ever taken to hold it.
 const SOMEONE_ELSES = NO_PAGES_VALUE;
@@ -52,7 +53,7 @@ function nearestState({ states, now }, writes) {
 // Whether the page's history holds the two messages of this very turn. Its entries are read without their ids, and an earlier edit may have said the same, so the SDK is asked which ids it
 // gives this turn's messages (nothing is sent), and the rows are looked up by them, as the SDK does before it sends a turn again:
 //   GET /agentconversationmessages?$select=agentconversationmessageid&$filter=agentconversationmessageid eq <id> or agentconversationmessageid eq <id>
-// What cannot be told is taken for a turn that was applied: that run stops over what differs, and writes nothing.
+// What cannot be told - a read that fails, or an answer that is not the whole list - is taken for a turn that was applied: that run stops over what differs, and writes nothing.
 async function turnOnRecord(sdk, pageId, turn) {
   try {
     await sdk.addElement('genPage', pageId, '', { newTurn: turn });
@@ -60,7 +61,7 @@ async function turnOnRecord(sdk, pageId, turn) {
     await sdk.removeElement('genPage', pageId, '/newTurn');
     const [asked, answered] = payload.messages;
     const found = await requestClientOf(sdk).get(`/agentconversationmessages?$select=agentconversationmessageid&$filter=agentconversationmessageid eq ${odataGuid(asked.id)} or agentconversationmessageid eq ${odataGuid(answered.id)}`, { headers: { 'MSCRM.IncludeUnpublished': 'true' } });
-    return !(found.status === 200 && Array.isArray(found.body.value) && found.body.value.length === 0);
+    return !(found.status === 200 && Array.isArray(found.body.value) && found.body.value.length === 0 && !goesOn(found.body));
   } catch (error) {
     if (error && error.name === 'AbortError') throw error;
     return true;
@@ -113,6 +114,15 @@ function changedUnderEdits(held, page, pageId, known, writes) {
   const left = writes.filter((key) => !conflicts.includes(key));
   const leaves = conflicts.every((key) => writes.includes(key) && key !== 'source' && key !== 'runtime') && left.some((key) => key !== 'runtime');
   throw changed(held, page, pageId, nearest, known, { edits: true, leaveOut: leaves && !nearestState(known, left).conflicts.length ? conflicts : [] });
+}
+
+// The upload compared the page's source with its base marker and left the page to the update, which reads it again: a source that is not the one compared (the marker's `deployedSha256`), and that this
+// update would write over, was saved in between. `page` is that page; the upload makes the stop it makes over a source that was changed before it looked. From this read on the SDK's version check holds.
+function heldToCompared({ deployedSha256 }, edits, page, pageId, hash) {
+  const mark = (source) => hash(normalizePageText(source));
+  const given = edits.find(({ key }) => key === 'source');
+  if (!given || [deployedSha256, mark(given.value)].includes(mark(page.source))) return;
+  throw genpageError(`the source of page ${pageId} was changed while this upload ran. Nothing was changed.`, { code: 'deployed-changed', outcome: 'nothing', pageId, sourceSaved: page });
 }
 
 // The settings an update would write (`edits`) are held to what this maker knows of them (the base marker's `settings`): one that is not as they last gave or downloaded it was changed since.
@@ -218,4 +228,4 @@ function removalPublishFailure(published, saved, { appId, pageId }) {
   { code: owed ? 'publish-owed' : 'GENPAGE_APP_PUBLISH_FAILED', ...(owed ? { cause: published.cause } : {}), saved: true, appId, pageId });
 }
 
-module.exports = { turnOnRecord, contentMarks, heldToKnown, heldBy, changedSinceSent, remakes, beforeSend, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };
+module.exports = { turnOnRecord, contentMarks, heldToCompared, heldToKnown, heldBy, changedSinceSent, remakes, beforeSend, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };

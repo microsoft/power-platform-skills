@@ -58,6 +58,7 @@ test('every publish of the page code is on the list', () => {
 // The app, its pages and the tables. `fault`: { at: 'page' | 'app', applied }, the publish answered 504, carried out or not. `unread`: a test of (route, plain) for the
 // reads answered 403; `plain` is a read of the published layer (no MSCRM.IncludeUnpublished). `reads`: every GET, `sent`: every other request.
 // A fault's `status` is another answer than 504, `then` runs once it is answered, and one that is `strand`ed arrives when `env.land()` is called. `onRead(route)` runs just before a GET is answered.
+// `instead(url)`: the body a GET is answered with in place of the server's own, or nothing.
 function world() {
   const server = new FakeGenPageServer();
   server.serveTable(ACCOUNT_TABLE);
@@ -73,6 +74,8 @@ function world() {
         if (env.onRead) env.onRead(route);
         const plain = !Object.keys((rest[0] && rest[0].headers) || {}).some((name) => name.toLowerCase() === 'mscrm.includeunpublished');
         env.reads.push(`${plain ? 'published' : 'saved'} ${decodeURIComponent(url)}`);
+        const instead = env.instead && env.instead(decodeURIComponent(url));
+        if (instead) return { status: 200, headers: {}, body: instead };
         if (env.absent && env.absent(route)) return { status: 404, headers: {}, body: { error: { message: 'not found' } } };
         return env.unread && env.unread(route, plain, decodeURIComponent(url)) ? { status: 403, headers: {}, body: { error: { message: 'read denied' } } } : send(url, ...rest);
       }
@@ -1810,3 +1813,56 @@ test('a compiled output someone replaced is still a change of its own: without c
   // Giving the tables is something to write, so their tables are the one change; left out, nothing is left to write, and that way is not offered.
   assert.doesNotMatch(stopsOver(again, failed(await again.again(...TABLE)), 'data sources'), /run this same command again without/);
 });
+
+// Off (the source the upload compared not handed on to the update): their code, saved between the two reads, is written over and published without --overwrite-deployed.
+for (const [what, before] of Object.entries({
+  'an ordinary update': null,
+  'the retry of a turn that was refused, with the words of an earlier edit': { at: '/$batch', refused: true },
+  'the retry of a turn that was lost and did not arrive, with the words of an earlier edit': { at: '/$batch', strand: true },
+})) {
+  test(`a source someone saved between the upload's comparison and the update's own read stops ${what}`, async () => {
+    for (const their of ['Theirs', null]) {
+      const env = world();
+      ok(await env.upload(...PLACED, ...TABLE));
+      const page = env.page();
+      const run = () => env.edit().upload('--page-id', page, ...TABLE, ...(before ? ['--turn-id', TURN] : []));
+      if (before) { env.fault = before; failed(await run()); }
+      const theirs = their ? SOURCE.replace('Stock', their) : SOURCE.replace(/\n/g, '\r\n'); // line endings alone are no change
+      let reads = 0;
+      env.onRead = (route) => { if (route.toLowerCase() === `/uxagentprojects(${page})` && ++reads === 2) env.server.otherWorkspaceDraft(page, 'src/pages/page.tsx', theirs); };
+      env.sent = [];
+      const out = await run();
+      assert.ok(reads >= 2);
+      if (!their) { ok(out); continue; }
+      failed(out);
+      assert.deepStrictEqual([out.code, out.outcome, out.turnId, env.sent, sourceOf(env)], ['deployed-changed', 'nothing', before ? TURN : undefined, [], theirs], JSON.stringify(out));
+      assert.match(out.error, /has changed since the base marker was recorded .* this upload would discard those edits/);
+      assert.strictEqual(fs.readFileSync(out.deployedCopy, 'utf8'), theirs);
+      assert.doesNotMatch(layersOf(env, page)[1]['src/pages/page.tsx'], /Theirs|edited/);
+      // The run after it finds the change before anything else, and says the same.
+      const { outcome, turnId, ...stop } = out;
+      const { turnId: again, ...next } = failed(await run());
+      assert.deepStrictEqual(next, stop);
+      ok(await env.upload('--page-id', page, ...TABLE, '--overwrite-deployed'));
+      assert.match(sourceOf(env), /Stock, edited/);
+    }
+  });
+}
+
+// A page of a list can be empty and lead to another. Off (no rows taken for none): the turn counts as never applied, and the code someone put back after it is written over.
+for (const [what, more] of Object.entries({ 'a next link': { '@odata.nextLink': `${INSTANCE}/api/data/v9.2/agentconversationmessages?$skiptoken=1` }, 'more records': { '@Microsoft.Dynamics.CRM.morerecords': true } })) {
+  test(`an empty answer with ${what} does not prove that a turn is not in the history`, async () => {
+    const env = world();
+    ok(await env.upload(...PLACED, ...TABLE));
+    const marker = readMarker(env.file);
+    const run = () => env.edit().upload('--page-id', env.page(), ...TABLE, '--turn-id', TURN);
+    ok(await run());
+    writeMarker(env.file, marker); // as if that run had ended before it could record its write
+    env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE);
+    let asked = 0;
+    env.instead = (url) => (/agentconversationmessages\?\$select=agentconversationmessageid&/.test(url) ? (asked += 1, { value: [], ...more }) : undefined);
+    env.sent = [];
+    const out = failed(await run());
+    assert.deepStrictEqual([asked, out.code, env.sent, sourceOf(env)], [1, 'deployed-changed', [], SOURCE], JSON.stringify(out));
+  });
+}

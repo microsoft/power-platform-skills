@@ -3,6 +3,7 @@
 // does not say is, in words, and which refusal of an insert is a duplicate's. It decides nothing of what is added.
 const { sampleRowsResolved } = require('../../contract/app-spec.js');
 const { sampleRowKeyToDeclare } = require('../../contract/sample-row-key.js');
+const { goesOn } = require('../../support/query-completeness.js');
 const { odataLit } = require('../../contract/odata.js');
 const { requestClientOf, failureChain, answerFailure } = require('../../transport/dataverse-requests.js');
 const { BuildHalt } = require('../../transport/halt.js');
@@ -17,8 +18,6 @@ const keyOf = (spec, logical) => Object.keys(spec.sampleData).find((k) => lower(
 const CANCEL_CODES = ['ABORT_ERR', 'CANCELLED', 'task-cancelled', 'lease-cancelled'];
 const runEnded = (thrown) => failureChain(thrown).some((l) => CANCEL_CODES.includes(l.code) || (typeof l.message === 'string' && /The request was cancel+ed$/.test(l.message)));
 
-// Dataverse says that a page is not the last by its link, and in the FetchXML paging annotation, @Microsoft.Dynamics.CRM.morerecords.
-const goesOn = (body) => body['@odata.nextLink'] !== undefined || ['@Microsoft.Dynamics.CRM.morerecords', 'morerecords'].some((k) => body[k] !== undefined && body[k] !== false);
 const ok = (res) => res && res.status >= 200 && res.status < 300 && res.body && typeof res.body === 'object';
 // The table's set and id column: null when there is no such table, `{ unread }` for an answer that does not say.
 // `also`: the other columns of its definition a caller wants, answered with it as `definition`.
