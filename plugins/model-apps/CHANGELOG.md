@@ -5,6 +5,10 @@ All notable changes to the **model-apps** plugin.
 Entries are deliberately short: what changed and why it matters to you. The reasoning,
 evidence and trade-offs behind a change live in its PR, in `docs/`, or in the linked issue.
 
+## [Unreleased]
+
+- **New generative pages warn if their recovery record cannot be saved,** naming the page to look for before you rerun an interrupted upload.
+
 ## [2.32.0]
 
 - **Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.

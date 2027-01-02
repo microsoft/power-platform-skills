@@ -163,7 +163,10 @@ function assertNothingSent(m, second, what, before) {
   assert.equal(second.log.app.publishAttempts, 0, `${what}: nothing published`);
   // The way the refusal gives finishes the page with the base marker (`finishes`: the page's id), which it makes say so; nothing else touches the marker.
   const marker = readMarker(path.join(m.work, 'page.tsx'));
-  if (before.finishes) assert.deepEqual([marker.pageId, marker.appId, marker.unfinished], [before.finishes, APP_ID.toLowerCase(), 'place'], `${what}: the base marker says the page is unfinished`);
+  if (before.finishes) {
+    assert.ok(marker, `${what}: missing or unreadable base marker: ${second.stdout}${second.stderr}`);
+    assert.deepEqual([marker.pageId, marker.appId, marker.unfinished], [before.finishes, APP_ID.toLowerCase(), 'place'], `${what}: the base marker says the page is unfinished`);
+  }
   else assert.deepEqual(marker, before.marker, `${what}: the base marker is as it was`);
   assert.equal(records(m).length, 1, `${what}: the record is kept`);
 }
@@ -183,13 +186,14 @@ for (const route of ['script', 'dispatch']) {
       const marker = readMarker(path.join(m.work, 'page.tsx'));
       const second = await run(m, route, rerun);
       const drafted = first.includes(draftFlag) || rerun.includes(draftFlag);
-      assertNothingSent(m, second, what, { xml: NAVIGATION, marker, finishes: drafted ? null : page.id.toLowerCase() });
       assertRecordedAtDispatch(m, m.firstRun.first, m.firstRun.batch, page.id, first);
+      assert.ok(second.result, `${what}: no CLI result: ${second.stdout}${second.stderr}`);
       assert.equal(second.result.code, 'page-create-pending', `${what}: ${second.stdout}`);
       assert.equal(second.result.outcome, 'nothing', what);
       assert.equal(second.result.existingPageId, page.id.toLowerCase(), `${what}: the first run's page, by its id`);
       assert.equal(page.name, 'Accounts', 'under the name it was given');
       assert.ok(second.result.error.includes(page.id.toLowerCase()) && second.result.error.includes('"Accounts"'), `${what}: ${second.result.error}`);
+      assertNothingSent(m, second, what, { xml: NAVIGATION, marker, finishes: drafted ? null : page.id.toLowerCase() });
       // A placement it suggests is a draft when either run asked for one.
       assert.equal(/--page-id [0-9a-f-]+ --draft\./.test(second.result.error), drafted, `${what}: ${second.result.error}`);
     });
@@ -328,6 +332,59 @@ const RECORD_STOPS = [
     (text) => assert.equal(JSON.parse(text).name, 'Accounts')],
 ];
 for (const route of ['script', 'dispatch']) {
+  for (const [fault, code] of [['unavailable', 'EACCES'], ['unflushed', 'EIO']]) {
+    test(`${route}: a placed create warns before sending without a durable record (${code})`, async () => {
+      for (const killed of [true, false]) {
+        const m = machine();
+        const first = await run(m, route, PLACED, { ...(killed ? { killAfterWrite: 1 } : {}), execArgv: ['--require', RECORD_FAULT], extraEnv: { PAGE_RECORD_FAULT: fault } });
+        const made = first.log.pages.filter((p) => !SEEDED.some((s) => s.id === p.id));
+        assert.equal(made.length, 1, 'the placed create was sent and committed');
+        const [{ id, name }] = made;
+        assert.equal(name, 'Accounts');
+        assert.deepEqual(first.log.recordsAtFirstBatch, []);
+        assert.deepEqual(records(m), []);
+        const [warning] = first.stderr.split('\n').filter((line) => line.startsWith('WARNING: the recovery record could not be saved '));
+        assert.equal(first.stderr.split('WARNING: the recovery record could not be saved ').length, 2, 'one warning');
+        assert.ok(warning.includes(`(${code}) at ${recordsDir(m)}${path.sep}`), warning);
+        assert.ok(warning.includes(`${id} ("Accounts")`), warning);
+        assert.match(warning, /If interrupted, look for that page before running the command again/);
+        assert.equal(first.log.warningAtFirstBatch, `${warning}\n`, 'the warning completed writing before the first send');
+        if (killed) {
+          assert.ok(first.signal === 'SIGKILL' || (process.platform === 'win32' && first.code === 1), 'the child was killed after committing its batch');
+          assert.deepEqual(writesOf(first), ['POST /$batch']);
+          assert.equal(first.log.app.xml, NAVIGATION);
+        } else {
+          assert.equal(first.code, 0, `${first.stdout}${first.stderr}`);
+          assert.equal(first.result.pageId, id);
+          assert.equal(first.result.warnings.filter((item) => `WARNING: ${item}` === warning).length, 1);
+        }
+      }
+    });
+  }
+
+  for (const fault of ['unreadable', 'marker']) {
+    test(`${route}: a killed placed create rerun reports a ${fault === 'marker' ? 'failed marker rename' : 'record read failure'} without writing`, async () => {
+      const m = machine();
+      const page = await killedAfterBatch(m, route, PLACED);
+      fs.writeFileSync(path.join(m.work, 'page.tsx'), EDITED);
+      const file = path.join(recordsDir(m), records(m)[0]);
+      const kept = fs.readFileSync(file, 'utf8');
+      const second = await run(m, route, PLACED, { execArgv: ['--require', RECORD_FAULT], extraEnv: { PAGE_RECORD_FAULT: fault } });
+      assertNothingSent(m, second, fault, { xml: NAVIGATION, marker: null });
+      assert.equal(fs.readFileSync(file, 'utf8'), kept);
+      if (fault === 'marker') {
+        assert.equal(second.result.code, 'page-create-pending');
+        assert.equal(second.result.existingPageId, page.id);
+        assert.match(second.result.error, /copy .* to a file of its own first .*base marker.*could not be written.*EPERM/);
+        assert.doesNotMatch(second.result.error, /run the same command again with --page-id/);
+      } else {
+        assert.equal(second.result.code, 'page-create-unresolved');
+        assert.equal(second.result.record, file);
+        assert.match(second.result.error, /record .* could not be read \(EACCES\)/);
+      }
+    });
+  }
+
   for (const [fault, what, words, holds] of RECORD_STOPS) {
     test(`${route}: a placed create that finds, as it makes its record, that ${what}, sends nothing and leaves that file`, async () => {
       const m = machine();
