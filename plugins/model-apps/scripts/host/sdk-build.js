@@ -224,6 +224,7 @@ function nodeWriterPorts() {
     // One stat of the folder each time a save could meet a conflict; the module is loaded for a build that does.
     saveConflicts: Object.freeze({
       any: (workspaceDir) => require('../../engine/features/app/save-conflict-note.js').hasFolder(files, workspaceDir),
+      unsaved: (workspaceDir) => require('../../engine/features/app/save-conflict-note.js').unsavedCopies({ join: files.join, list: files.readdir, read: files.readText }, workspaceDir),
       open: (...args) => require('./save-conflicts.js').openSaveConflicts(...args),
     }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).

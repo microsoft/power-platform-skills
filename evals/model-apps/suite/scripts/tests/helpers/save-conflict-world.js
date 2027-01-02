@@ -11,9 +11,9 @@ const { makeTempDir } = require('./temp-dirs.js');
 /** An environment and an app folder. `meet(which, change)` has another writer save right before the build's next conditional save of that kind
  * (or before a read, where `which` names one). */
 function world() {
-  const org = createLifecycleOrg({ baseLanguage: 1033 });
-  let [waiting, said, watch, losing] = [null, [], null, null];
-  const observer = { transport: (request) => async (sent) => {
+  const org = createLifecycleOrg({ baseLanguage: 1033, asMeasured: true });
+  let [waiting, said, warned, watch, losing] = [null, [], [], null, null];
+  const observer = { line: (kind, text) => { if (kind === 'warn') warned.push(String(text)); }, transport: (request) => async (sent) => {
     if (watch) await watch(`${sent.method} ${decodeURIComponent(sent.url)}`);
     const ifMatch = Object.keys(sent.headers || {}).some((name) => name.toLowerCase() === 'if-match');
     if (waiting && (ifMatch || sent.method === 'GET') && waiting.which.test(`${sent.method} ${sent.url}`)) {
@@ -37,7 +37,7 @@ function world() {
   const only = (set) => [...org.rowsOf(set).values()][0];
   const build = async (what, options = {}) => {
     try {
-      said = [];
+      [said, warned] = [[], []];
       const { result, warnings } = await harness.build(what, { verify: false, sampleData: false, ...options });
       said = warnings.filter((text) => /could not be saved/.test(text));
       return result.ok === false ? { code: 'refused', message: (result.errors || []).join(' ') } : null;
@@ -45,7 +45,7 @@ function world() {
   };
   const publish = async (table) => assert.equal((await org.request({ method: 'POST', url: `${org.API}/PublishXml`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ParameterXml: `<importexportxml><entities><entity>${table}</entity></entities></importexportxml>` }) })).statusCode, 204);
   return {
-    org, build, publish, dropped: () => said, folder: harness.workspaceDir, other, app: () => only('appmodules').data, map: () => only('sitemaps').data.sitemapxml,
+    org, build, publish, dropped: () => said, warned: () => warned, folder: harness.workspaceDir, other, app: () => only('appmodules').data, map: () => only('sitemaps').data.sitemapxml,
     /** `fn(request)` is asked before every request, and waited for. */
     watch(fn) { watch = fn; },
     /** The next conditional save of that kind is carried out, and its answer is lost; `then` has somebody else save right after it. */

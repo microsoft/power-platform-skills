@@ -120,6 +120,8 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
         managed: isRouted(logical) ? () => tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' }) : null,
       }));
     }
+    conflicts.areDone('view');
+    if (owed.heldBack.size) await tablePublication.sendHeldBack();
   }
 }
 

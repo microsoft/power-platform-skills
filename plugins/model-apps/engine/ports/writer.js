@@ -108,8 +108,8 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   // keeps none and neither `create` nor `end` asks for one: the tables this app's first build made (engine/state/first-build-tables.js). A host without it asks.
   firstBuildTables: Object.freeze(['open']),
   // any(workspaceDir) -> whether a save the service refused is written down there, thrown when that cannot be told; open({ workspaceDir, environment, approved, warn, flags }) -> { guard, takeCopy, settleDisplaced, waiting }
-  // (engine/features/app/save-conflict.js). A host without it leaves the workspace copy of a refused save as it is, and the next run stops at it.
-  saveConflicts: Object.freeze(['any', 'open']),
+  // (engine/features/app/save-conflict.js); unsaved(workspaceDir) -> the copies with an edit that was never confirmed. A host without it leaves the workspace copy of a refused save as it is, and the next run stops at it.
+  saveConflicts: Object.freeze(['any', 'unsaved', 'open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the

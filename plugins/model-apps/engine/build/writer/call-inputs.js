@@ -279,6 +279,17 @@ function heldViewsOf(spec, opts, ports) {
   };
 }
 
+// The tables one of whose views or forms waits to be settled (run-save-conflicts.js tablesWaiting), asked when a build has stopped; none, with nothing more loaded,
+// when the folder holds no conflict.
+function tablesWaitingOf(opts, ports, passed) {
+  const port = opts.apply && opts.env ? ports.saveConflicts : undefined;
+  if (!port) return [];
+  try {
+    const workspaceDir = ports.leases.workspaceOf(opts);
+    return workspaceDir && port.any(workspaceDir) ? require('./run-save-conflicts.js').tablesWaiting(port, workspaceDir, opts, passed) : [];
+  } catch { return []; } // a folder that can not be read is the build's own stop
+}
+
 // One attempt; the phases run in runSdkBuildPhases. This wrapper only carries what an attempt
 // still owes out of a halt, for the caller that retries:
 //  - the deferred publishes (default-view enrichment, reconciled views and forms): `owedPublishes`, and
@@ -296,8 +307,8 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
   // (oweTablePublish). lengths: table logical -> { table, column, asked, tried, tableId, columnId? } of a name column whose
   // length is owed.
   const owed = { tables: new Map(), paid: false, lengths: new Map(), barrier: opts.publicationBarrier || defaults.publicationBarrier(), buildLease, debtsSettled: false };
-  // passedForms: the forms this attempt checked against a change somebody made; formsWaiting: the tables a form of which still waits to be (run-save-conflicts.js).
-  Object.assign(owed, { passedForms: new Set(), formsWaiting: () => require('./run-save-conflicts.js').formsWaiting(opts, ports, owed.passedForms) });
+  // heldBack: the tables whose publish waits for a view or a form of theirs (publication.js). passed: the views and forms this attempt checked against a change somebody made; tablesWaiting: the tables one of which still waits to be (run-save-conflicts.js).
+  Object.assign(owed, { heldBack: new Map(), passed: new Set(), tablesWaiting: () => tablesWaitingOf(opts, ports, owed.passed) });
   // commandStates (host/command-state-run.js): whether this invocation's table publication covered each table a command row was written on is
   // recorded by one observer for the whole invocation - build-model-app.js hands every attempt the same one; a direct caller's attempt has one made by the composition's maker.
   owed.commandStateObserver = commandStateModeOf(spec, opts).mode === 'apply' ? (opts.commandStateObserver || defaults.commandStateObserver()) : null;

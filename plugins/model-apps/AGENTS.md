@@ -1057,19 +1057,25 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   - `baseOf` takes the SDK's differences back by the index each has in its own list (the SDK compares lists place by place, ascending).
   - **A form is not judged by its parts.** Nearly every real form has tabs, sections or cells that nothing tells apart, and a mistake there undoes or publishes somebody's work without a
     word. With a record waiting, a build goes on unasked only when the WHOLE form there (canonical JSON, nothing left out) is the one the earlier save had read or the edited one, or the saved row is, in every
-    column, what that save sent (`isExact`: the save arrived and its answer was lost; the version of the row and of the copy must be the same). In every other case it asks once, also where
+    column, what that save sent (`isExact`: the save arrived and its answer was lost; the version of the row and of the copy must be the same). Dataverse stores a form's XML in another spelling than it was
+    sent: white space between elements is dropped, `<x></x>` becomes `<x />`, `&apos;` comes back as `'` (live-verified). So XML is compared as it is stored (`saved-row.js` `isSame`), never as text. In every other case it asks once, also where
     nothing would be undone and where the build has nothing to save: a build PUBLISHES the form, and the stop says so. The parts are told apart for the words only
     (`save-conflict-form.js`), and whatever it has no name for is listed by its place, so a stop never has an empty list. Do not let that file decide anything.
+    Every sentence of the stop is a promise that the approved build has to keep. So a part is told by its id and not by its label (somebody may have renamed the tab around it), "keeps it so" is said only
+    where the copy to be saved has the very same change, what a later save of the run may still write (events, pages) is said as that, and a change the unconfirmed edit has as well is not laid to anybody
+    else. The test compares each sentence with the body that is sent.
   - The approval of a form or a view is bound to the environment, the version there, the complete base, unsaved copy and server state, and the complete definition in the spec (never to what this
     run would save: the ids in it are drawn anew). Another spec is another approval. A form is checked once, before the first of its up to four saves (layout, events, quick views,
     pages: `checkForm`), and has then passed for the run; a record another build adds meanwhile is checked at the next save.
   - A form's save whose answer was lost is written down at once with what it sent (`sent`, heard at the client: `sdk-session.js` REFUSED_WRITES `heard`), for the ids in it are drawn at the
     push and are nowhere else. Without it (an older version's folder, a killed process) the build asks. The SDK's copy of a form read back is never the copy that was pushed: the SDK fills in ids and defaults.
   - Where nobody has changed the form, what the unsaved edit had and the spec does not have is no stop: it is said after the form's last save (`endForm`), and the records go then.
-  - A build that stops publishes what its attempts had saved on a table, and with the table every form of it as it is saved. Not while a form of it waits (`formsWaiting`): the last settle
-    (`apply-body.js`) withholds the table on the barrier and names it (`halt-debts.js` `holdWaitingForms`), also where an earlier, retried attempt owes it. Never sooner: the barrier
-    outlives an attempt, and the next one may settle the form. Without `--publish` a view or a chart publishes its table at once; with a form of the table still to come it leaves that to the
-    form's own publish (`formPending`). A form this attempt has checked counts as settled.
+  - A build that stops publishes what its attempts had saved on a table, and with the table every view and form of it as it is saved. Not while one of them waits (`tablesWaiting`): the last settle
+    (`apply-body.js`) withholds the table on the barrier and names it (`halt-debts.js` `holdWaitingTables`), also where an earlier, retried attempt owes it. Never sooner: the barrier
+    outlives an attempt, and the next one may settle it. A publish of the table before the build has come to that view or form (without `--publish` a view, a chart and the default views each publish
+    their table at once) is held back in ONE place, whoever asks for it: `createTablePublication` `one` and `managed`, by `waits` (`isPending`). A later publish then covers it, and what none
+    covered goes out at the end of the views and of the forms (`sendHeldBack`). One this attempt has checked counts as settled. A build that was ended leaves an edited copy and no record, so a build without
+    the publish phase looks for such copies as it starts (`unsaved`). Add no publish of a table that goes around it.
   - Nothing of this takes a turn in an ordinary build: `opens`, `waits`, `checkForm` and `endForm` answer at once, without a promise. One more `await` there changes the order in which
     forms that are built side by side send their requests (the replay tests see it).
   - A form's edited copy is put aside before its unsent description is taken back: after that, the fetch would no longer say that there was an edit. Not where that description is all of the
@@ -1086,11 +1092,12 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   **A default view whose save was sent and never answered** (or that the workspace did not record) is held in `<workspace>/default-view-holds.json`, with what that save
   carried. The next build settles it before its first phase (`default-view-release.js`), also for a table its spec does not have. Keep these:
   - The hold goes only when the saved row (`RetrieveUnpublished`, never the published one) equals what was sent in every column of that save, or when the service says the
-    view does not exist. A read that fails, or lacks a column, keeps it and stops the build (`default-view-held`).
+    view does not exist. A read that fails, or lacks the columns of the view, keeps it and stops the build (`default-view-held`). Any other column that is not in the answer holds nothing:
+    `RetrieveUnpublished` leaves it out, where a plain read answers null (live-verified: a description saved as ""). Never take its absence for a bad read.
   - Anything else stops before anything is written, shows both sides and takes `--authorize "overwrite:held-view:<table>/<view id>@<12 hex>"`, bound to the row shown. A
     hold of an earlier version does not say what was sent, so it always needs that.
-  - What was decided is good for one version of the row. The server's copy that is taken next must be of that version, after a match and after an approval; else nothing is let
-    go. And the save of the same build that follows is held to that copy (`save-conflict.js` `hold`), because the SDK's own call for the default views reads them once more: a
+  - What was decided is good for one version of the row: the saved row must still have it after the server's copy was taken, after a match and after an approval; else nothing is let
+    go. The copy itself carries the version of the PUBLISHED row, which is another one while a saved change is not published (of a view one below the saved row's), so it is held to a plain read. And the save of the same build that follows is held to that copy (`save-conflict.js` `hold`), because the SDK's own call for the default views reads them once more: a
     change made in between is asked about, never overwritten. A view that arrived is not sent again, only published.
   - Nobody is told to edit the file. A teardown still stops at a hold before its first step, and names a build as what settles it.
 

@@ -57,8 +57,9 @@ function lostEditOf(s, deps) {
   // A tile's record is named 'board/mine': the dashboard's key and the tile's own.
   const keyOf = new Map(expected.children.map(({ key, id }) => [bare(id), key.startsWith(`${s.key}/`) ? key.slice(s.key.length + 1) : key]));
   const tileName = (one) => say(keyOf.get(bare(one.id)) || one.name || one.label || one.title || one.type);
-  // With the tiles of the spec by the key they have there, and each language's caption as a line of its own.
-  const named = (state) => ({ ...state, components: (state.components || []).map((one) => ({ ...one, name: JSON.parse(tileName(one)) })) });
+  // With the tiles of the spec by the key they have there, and each language's caption as a line of its own. The name a tile has is kept beside the key: an edit that was never sent
+  // changed that one alone in the copy, for the captions are written from it as it is sent.
+  const named = (state) => ({ ...state, components: (state.components || []).map((one) => ({ ...one, name: JSON.parse(tileName(one)), caption: one.name })) });
   // On one line: the stop of a declared item is printed as one. An id with and without its braces is one.
   const places = (copy, row) => differences(named(copy), named(row), 'the dashboard').filter(({ kind, from, to }) => kind !== 'value' || bare(from) !== bare(to)).map(({ what, kind, from, to }) => `${what}: ${{ value: `${say(from)} in the copy, ${say(to)} there`, added: 'only there', removed: 'only in the copy', order: 'in another order' }[kind]}`).join('; ');
 
@@ -94,11 +95,12 @@ function lostEditOf(s, deps) {
       const how = isSent(now.row) ? 'the dashboard holds what was sent, as far as that was written down. But it is not certain that the copy in the workspace is just that edit, and this build replaces the copy'
         : untouched ? 'the dashboard is as it was before, so the edit has not arrived' : 'what is there is not what was sent: someone changed it since, or only a part of it is there';
       const then = isSent(now.row) ? 'this build then publishes it' : 'this build then makes the changes of the spec there, and asks before it replaces a tile somebody changed';
+      const different = now.copy ? places(now.copy, now.row) : '';
       const words = `Run the same command with --authorize "overwrite:${now.approval}" to go on from the dashboard as it stands now; ${then}. `
         + `An earlier build sent an edit of it and could not confirm it, and ${how}. Nothing was written. `
         + `Sent: the tiles ${tiles.map((tile) => say(tile.key)).join(', ')}${pending.declaration && typeof pending.declaration.description === 'string' ? `, the description ${say(pending.declaration.description)}` : ''}. `
         + `There now: the tiles ${(now.row.components || []).map(tileName).join(', ') || 'none'}, the description ${say(now.row.description || '')}. `
-        + (now.copy ? `The copy in the workspace and the dashboard differ here (a new tile always does, for the service fills in values of its own): ${places(now.copy, now.row)}.` : `The check: ${cause.message}.`);
+        + (!now.copy ? `The check: ${cause.message}.` : different ? `The copy in the workspace and the dashboard differ here (a new tile always does, for the service fills in values of its own): ${different}.` : 'No difference was found between the copy in the workspace and the dashboard.');
       return halt('dashboards', label, cause.code, { cause: Object.assign(new Error(words), { code: cause.code, cause, ...(ofCopy ? { category: EDITED_COPY, id: rootId } : {}) }) });
     },
   });

@@ -33,7 +33,7 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 async function formsPhase(callInputs, attemptState) {
   const { spec, opts, provision, concurrency } = callInputs;
   const { reconcileDeclaredForm } = callInputs.defaults.formSettlement;
-  const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, managedTables, ensureInSolution, publishReconciled, readFresh, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, orderSpec, applyMainFormOrder, buildArtifact, saveConflicts: conflicts } = attemptState;
+  const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, managedTables, ensureInSolution, publishReconciled, readFresh, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, orderSpec, applyMainFormOrder, buildArtifact, saveConflicts: conflicts, tablePublication } = attemptState;
 
   // 6. Forms (independent -> parallel; sub-grids reference the child view ids built above).
   //    A form with `events[]` then gets its JS handlers wired: fetch the pushed form (to
@@ -396,6 +396,8 @@ async function formsPhase(callInputs, attemptState) {
       // A routed table's publishReconciled never reads the id: the table stands for it.
       for (const t of due) await publishReconciled('form', t, t, `declared forms of ${t}`);
     }
+    conflicts.areDone('form');
+    if (owed.heldBack.size) await tablePublication.sendHeldBack();
   }
 }
 

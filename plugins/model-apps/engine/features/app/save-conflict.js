@@ -128,7 +128,8 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
       const { changedThere, leftOfEdit } = require('./save-conflict-form.js');
       const rest = (now) => once(records.flatMap(({ base, local }) => leftOfEdit(base, local, server, now)));
       if (await isExact(sdk, id, records, server, header)) return { ...verdict, lost: [], rest };
-      return { ...verdict, lost: once([...records.flatMap(({ base }) => changedThere(base, server, wanted)), ...rest(wanted)]), approval: seal(...whole) };
+      const there = records.flatMap(({ base, local }) => changedThere(base, local, server, wanted));
+      return { ...verdict, lost: once([...there.map(({ line: one }) => one), ...rest(wanted)]), others: there.some(({ own }) => !own), changes: there.some(({ kept }) => !kept), approval: seal(...whole) };
     }
     const lost = [];
     for (const { base, local } of records) for (const one of lostChanges(type, { base, local, server, wanted })) if (!lost.some((other) => canonical(other.full) === canonical(one.full) && other.side === one.side)) lost.push(one);
@@ -175,7 +176,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     return new BuildHalt(`${keep}; to save the spec as it is, run it with ${flags}--authorize "overwrite:${approval}". ${label} was not saved: an earlier save met a change made by someone else or by another build, and this one would undo a part of it, or of what could not be saved then.${lost.map((one) => `\n  - ${line(one)}`).join('')}`,
       { phase: 'push', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
   }
-  const formHalt = (label, { lost, approval }) => new BuildHalt(`To go on from the form as it is there now, run the same command with ${flags}--authorize "overwrite:${approval}": this build then saves the spec into it and PUBLISHES it, with what someone else saved there and may not have published yet. To keep something this build would change, put it into the spec first, run the same command again and approve what it shows then. ${label} was not saved: an earlier save of it was refused or never answered, and the form there is neither the one that save had read nor the one it sent.${lost.map((one) => `\n  - ${one}`).join('')}`,
+  const formHalt = (label, { lost, approval, others, changes }) => new BuildHalt(`To go on from the form as it is there now, run the same command with ${flags}--authorize "overwrite:${approval}": this build then saves the spec into it and PUBLISHES it${others ? `, with what someone else saved there and may not have published yet${changes ? ', but for what the list says it changes' : ''}` : '. No change of anybody else is seen there, but it is not known for certain what the earlier save sent'}. ${changes ? 'To keep something this build would change, put it into the spec first, run the same command again and approve what it shows then. ' : ''}${label} was not saved: an earlier save of it was refused or never answered, and the form there is not the one that save had read, nor for certain the one it sent.${lost.map((one) => `\n  - ${one}`).join('')}`,
     { phase: 'push', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
 
   /**

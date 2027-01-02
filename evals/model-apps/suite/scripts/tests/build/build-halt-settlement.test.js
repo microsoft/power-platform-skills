@@ -169,12 +169,12 @@ test('a table one of whose forms waits for an answer is not published by the hal
       seed: async (orgOf, folder) => { await seeded(orgOf, folder); return orgOf.find('savedqueries', (r) => r.name === 'Active Projects')[0].savedqueryid; },
       body: async (s, o, n, viewId) => {
         const view = ['view', viewId, ['view Active Projects']];
-        if (n > 1) throw finalHalt(waiting ? { formsWaiting: [TABLE] } : {});
+        if (n > 1) throw finalHalt(waiting ? { tablesWaiting: () => [{ type: 'form', table: TABLE }] } : {});
         await o.provisionSdk.fetchArtifact('view', viewId);
         o.publicationBarrier.noteTarget(TABLE, view);
         throw carrying(new Error(TRANSIENT), { owedPublishes: [view] });
       },
-      said: waiting ? [`table ${TABLE} was not published: a form of ${TABLE} waits for an answer (see the stop), and a publish of the table would also put live what somebody else saved in that form.`] : [],
+      said: waiting ? [`table ${TABLE} was not published: a form of ${TABLE} waits to be settled (see the stop), and a publish of the table, by hand too, would also put live what somebody else may have saved there.`] : [],
     });
     assert.strictEqual(out.today.sent.filter((l) => /^POST \/PublishXml/.test(l)).length, waiting ? 0 : 1, JSON.stringify(out.today.sent));
   }

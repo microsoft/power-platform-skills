@@ -90,6 +90,17 @@ test('an edit that never arrived: the stop says so, and the approval lets the bu
   assert.deepEqual(await wrote(at, () => at.build(AFTER)), [null, []]);
 });
 
+test('a new name of a tile that never arrived is listed as what the copy and the dashboard differ in', async () => {
+  const named = spec(['Mine']);
+  named.dashboards[0].tiles[0].name = 'Renamed';
+  const at = await lost({ arrives: false, after: named });
+  const [stop, sent] = await wrote(at, () => at.build(named));
+  held(stop, sent);
+  assert.match(stop.message, /as it was before, so the edit has not arrived/);
+  assert.match(stop.message, /differ here \([^)]*\): the tile "mine": its caption: "Renamed" in the copy, "Mine" there/);
+  assert.equal(await at.build(named, { authorizedOverwrite: new Set([keyOf(stop)]) }), null);
+});
+
 test('a dashboard that cannot be read after a lost edit stays as it is, with no approval offered, and the run after that finishes', async () => {
   const at = await lost();
   const id = board(at).id;
@@ -112,7 +123,7 @@ test('a copy somebody edited after the lost edit stays, whatever they edited, an
     [(copy) => { copy.enabledForMobile = !copy.enabledForMobile; }, /[:;] the dashboard: its enabledForMobile: true in the copy, false there/],
     [(copy) => { copy.components[0].position.rowIndex = 7; }, /[:;] the tile "mine": its position\.rowIndex: 7 in the copy, 0 there/],
     [(copy) => { copy.components[0].bag.c[0].node.c[0].a[0][1] = 'Theirs'; }, /[:;] the tile "mine": its labels\.label 1033\.description: "Theirs" in the copy, "Mine" there/],
-    [(copy) => { copy.components[1].name = 'Ours'; }, null],
+    [(copy) => { copy.components[1].name = 'Ours'; }, /[:;] the tile "yours": its caption: "Ours" in the copy, "Yours" there/],
     [(copy) => { copy.more = 'by hand'; }, /[:;] the dashboard: its more: "by hand" in the copy, nothing there/],
   ]) {
     const copy = JSON.parse(whole);
@@ -121,7 +132,7 @@ test('a copy somebody edited after the lost edit stays, whatever they edited, an
     fs.writeFileSync(file, edited);
     const [stop, sent] = await wrote(at, () => at.build(AFTER, { authorizedOverwrite: new Set([before]) }));
     held(stop, sent);
-    if (line) assert.match(stop.message, line);
+    assert.match(stop.message, line);
     assert.notEqual(keyOf(stop), before, String(edit));
     assert.equal(fs.readFileSync(file, 'utf8'), edited);
   }

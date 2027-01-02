@@ -24,9 +24,26 @@ test('a held view goes when every column that was sent is there as it was sent; 
   for (const description of ['', null]) {
     const { asked, released, taken, stop } = await held(ok({ ...SENT, description }));
     assert.deepEqual([stop, released, taken], [null, [['a_loan', ID]], [ID]]);
-    assert.equal(asked.length, 2, 'judged once, and its version once more after the copy was taken');
+    assert.equal(asked.length, 3, 'judged once, and after the copy was taken its version once more, in the saved and in the published row');
     assert.match(asked[0], /\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=savedqueryid,name,description,fetchxml,layoutxml,returnedtypecode,versionnumber$/, 'the saved layer, and all that was sent');
   }
+});
+
+test('a column that holds nothing is not in the answer at all, and that is as good as an empty text; a view without its columns is no whole answer', async () => {
+  const { description: _, ...rest } = SENT;
+  for (const sent of [SENT, { ...SENT, description: null }]) assert.deepEqual((await held(ok(rest), { sent })).released, [['a_loan', ID]]);
+  const { released, stop } = await held(ok(rest), { sent: { ...SENT, description: 'Ours.' } });
+  assert.deepEqual([released, stop.code], [[], 'default-view-held']);
+  assert.match(stop.message, /sent: .*description "Ours\."/);
+});
+
+test('XML counts as what was sent in the spelling the service stores it in, and in no other', async () => {
+  const sent = { formxml: '<form><labels><label description="Kim&apos;s &amp; &lt;x&gt;" languagecode="1033"></label></labels>\n  <data  />text</form>' };
+  const { isAsSent } = require('../../../../../../plugins/model-apps/engine/transport/saved-row.js');
+  assert.ok(isAsSent({ formxml: '<form><labels><label description="Kim\'s &amp; &lt;x&gt;" languagecode="1033" /></labels><data />text</form>' }, sent));
+  for (const other of ['<form><labels><label description="Kims &amp; &lt;x&gt;" languagecode="1033" /></labels><data />text</form>', '<form><labels><label description="Kim\'s &amp; &lt;x&gt;" languagecode="1033" /></labels><data /> text</form>', '<form><labels><label languagecode="1033" description="Kim\'s &amp; &lt;x&gt;" /></labels><data />text</form>', null]) assert.ok(!isAsSent({ formxml: other }, sent), String(other));
+  assert.ok(isAsSent({ formxml: '<a b="1 > 2"/><!-- "odd -->' }, { formxml: '<a b="1 > 2"/><!-- "odd -->' }));
+  assert.ok(!isAsSent({ name: "Kim's" }, { name: 'Kim&apos;s' }), 'a text is not XML');
 });
 
 test('the copy that is taken has to be of the version the row had when it was judged, after an exact match and after an approval', async () => {

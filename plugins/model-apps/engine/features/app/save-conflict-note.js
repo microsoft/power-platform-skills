@@ -25,6 +25,23 @@ function hasFolder({ join, lstat }, workspaceDir) {
 }
 
 /**
+ * The copies that are not, character for character, the one the server gave: [{ type, id, copy }]. A folder an older version left has them, and one of a build that was ended after it had sent
+ * an edit, or before. Throws what the disk answers, but for "not there".
+ * @param {{ join: Function, list: (folder: string) => string[], read: (file: string) => string }} files
+ */
+function unsavedCopies({ join, list, read }, workspaceDir) {
+  const found = [];
+  for (const [type, folder] of Object.entries(COPIES)) {
+    for (const name of orNothing(() => list(join(workspaceDir, folder)), []).filter((one) => one.endsWith('.json'))) {
+      const given = orNothing(() => read(join(workspaceDir, '.metadata', folder, name.replace(/\.json$/, '.baseline.json'))), null);
+      const now = given === null ? null : read(join(workspaceDir, folder, name));
+      if (given !== now) found.push({ type, id: name.replace(/\.json$/, ''), copy: JSON.parse(now) });
+    }
+  }
+  return found;
+}
+
+/**
  * What a dry run says of a save an earlier build could not make, or null. It reads the folder only: the records, and - for a folder an older version
  * left - whether an app's, a view's or a form's copy is still the one the server gave, character for character. A folder that cannot be read says nothing here;
  * the build says it.
@@ -43,15 +60,9 @@ function waitingNote({ join, list, read }, workspaceDir) {
       if (unpublished) continue; // no edit: only what the save of a build that was stopped is held to (save-conflict.js hold)
       waiting.add(called(type, local, about.table));
     }
-    for (const [type, folder] of Object.entries(COPIES)) {
-      for (const name of namesIn(folder).filter((one) => one.endsWith('.json'))) {
-        const given = orNothing(() => read(join(workspaceDir, '.metadata', folder, name.replace(/\.json$/, '.baseline.json'))), null);
-        const now = given === null ? null : read(join(workspaceDir, folder, name));
-        if (given !== now) waiting.add(called(type, JSON.parse(now)));
-      }
-    }
+    for (const { type, copy } of unsavedCopies({ join, list, read }, workspaceDir)) waiting.add(called(type, copy));
     return waiting.size ? `An earlier build has an edit of ${[...waiting].join(' and ')} that it could not save. The next --apply looks first at what was changed in the environment since, and stops before it saves if it would undo any of it.` : null;
   } catch { return null; }
 }
 
-module.exports = { FOLDER, COPIES, RECORD, DISPLACED, hasFolder, waitingNote };
+module.exports = { FOLDER, COPIES, RECORD, DISPLACED, hasFolder, unsavedCopies, waitingNote };

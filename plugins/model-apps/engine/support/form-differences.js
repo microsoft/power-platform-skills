@@ -50,23 +50,29 @@ function namesOf(from, to) {
   return lists.every((list) => list.every((one) => one.key) && new Set(list.map((one) => one.key)).size === list.length) ? lists : null;
 }
 
-/** [{ text, what, kind: 'value' | 'added' | 'removed' | 'order', from, to }]: `what` in words, `text` the same place in any comparison of this form. */
+/**
+ * [{ text, place, part, what, kind: 'value' | 'added' | 'removed' | 'order', from, to }]: `what` in words, `text` the same place in any comparison of this form, and `place` the same by what tells its parts
+ * apart: a tab that was given another label is still that tab. In a list whose entries nothing tells apart a step of it is "place 3", which says little once the list has grown. `part` is that of the innermost part with a name.
+ */
 function differences(before, after, whole = 'the form') {
   const found = [];
   // `at`: { label, outer, members }: the innermost part with a name, the one around it, and the steps below it.
   const note = (at, kind, from, to) => {
     const members = at.members.filter((name) => !['bag', 'a', 'c', 'node', 'n', 'i'].includes(name));
     const part = `${at.label}${at.outer ? ` in ${at.outer}` : ''}`;
-    found.push({ text: canonical([...at.trail, ...members]), what: kind === 'order' ? `the order in ${part}${members.length ? ` (${members.join('.')})` : ''}` : `${part}${members.length ? `: its ${members.join('.')}` : ''}`, kind, from, to });
+    found.push({ text: canonical([...at.trail, ...members]), place: canonical([...at.place, ...members]), part: canonical(at.part), what: kind === 'order' ? `the order in ${part}${members.length ? ` (${members.join('.')})` : ''}` : `${part}${members.length ? `: its ${members.join('.')}` : ''}`, kind, from, to });
   };
-  const into = (at, one, step) => {
+  const into = (at, one, step, apart = true) => {
     const trail = one.row ? at.trail : [...at.trail, one.label || one.member || step]; // the cells of a row are what differs, and name it
-    if (one.label && !one.row) return { trail, label: one.label, outer: at.label === whole ? null : at.label, members: [] };
-    return { ...at, trail, members: one.row ? at.members.filter((name) => name !== 'rows') : [...at.members, one.member || String(step)] };
+    const place = !apart ? [...at.place, step] : one.row ? at.place : [...at.place, one.key || step];
+    if (one.label && !one.row) return { trail, place, part: place, label: one.label, outer: at.label === whole ? null : at.label, members: [] };
+    return { ...at, trail, place, members: one.row ? at.members.filter((name) => name !== 'rows') : [...at.members, one.member || String(step)] };
   };
-  const entry = (at, one, kind, from, to) => {
-    if (!one.label) { note({ ...at, members: [...at.members, one.member || 'an entry'] }, kind, from, to); return; }
-    note({ trail: [...at.trail, one.label], label: one.label, outer: at.label === whole ? null : at.label, members: [] }, kind, from, to);
+  const entry = (at, one, kind, from, to, step) => {
+    if (!one.label) { note({ ...at, place: [...at.place, step || one.key || 'an entry'], members: [...at.members, one.member || 'an entry'] }, kind, from, to); return; }
+    // A row of one cell is that cell: it can be taken out of the form with its row or out of it.
+    const place = [...at.place, step || (one.row && one.row.length === 1 && one.row[0]) || one.key || one.label];
+    note({ trail: [...at.trail, one.label], place, part: place, label: one.label, outer: at.label === whole ? null : at.label, members: [] }, kind, from, to);
   };
   const visit = (from, to, at) => {
     if (canonical(from) === canonical(to)) return;
@@ -76,9 +82,9 @@ function differences(before, after, whole = 'the form') {
       if (!names) {
         for (let i = 0; i < Math.max(from.length, to.length); i += 1) {
           const one = named(i < from.length ? from[i] : to[i]);
-          if (i >= to.length) entry(at, one, 'removed', from[i], undefined);
-          else if (i >= from.length) entry(at, one, 'added', undefined, to[i]);
-          else visit(from[i], to[i], into(at, one, `place ${i + 1}`));
+          if (i >= to.length) entry(at, one, 'removed', from[i], undefined, `place ${i + 1}`);
+          else if (i >= from.length) entry(at, one, 'added', undefined, to[i], `place ${i + 1}`);
+          else visit(from[i], to[i], into(at, one, `place ${i + 1}`, false));
         }
         return;
       }
@@ -90,12 +96,12 @@ function differences(before, after, whole = 'the form') {
       return;
     }
     if (isObject(from) && isObject(to) && !Array.isArray(from) && !Array.isArray(to)) {
-      for (const name of new Set([...Object.keys(from), ...Object.keys(to)])) visit(from[name], to[name], name === 'tabs' || name === 'columns' || name === 'sections' || name === 'cells' ? { ...at, members: at.members } : { ...at, trail: [...at.trail, name], members: [...at.members, name] });
+      for (const name of new Set([...Object.keys(from), ...Object.keys(to)])) visit(from[name], to[name], name === 'tabs' || name === 'columns' || name === 'sections' || name === 'cells' ? { ...at, members: at.members } : { ...at, trail: [...at.trail, name], place: [...at.place, name], members: [...at.members, name] });
       return;
     }
     note(at, 'value', from, to);
   };
-  visit(before || {}, after || {}, { trail: [], label: whole, outer: null, members: [] });
+  visit(before || {}, after || {}, { trail: [], place: [], part: [], label: whole, outer: null, members: [] });
   return found;
 }
 

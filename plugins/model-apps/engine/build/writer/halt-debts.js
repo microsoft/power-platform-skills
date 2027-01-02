@@ -14,9 +14,8 @@
 function settleHaltDebts(err, owed) {
   if (!owed || !err || typeof err !== 'object' || owed.debtsSettled === true) return;
   Reflect.set(owed, 'debtsSettled', true);
-  // For the caller's last settle, which also pays what earlier attempts owed (holdWaitingForms).
-  const waiting = owed.formsWaiting ? owed.formsWaiting() : [];
-  if (waiting.length) try { Object.defineProperty(err, 'formsWaiting', { value: waiting, enumerable: false, configurable: true, writable: true }); } catch { /* as below */ }
+  // For the caller's last settle, which also pays what earlier attempts owed, and asks only then (holdWaitingTables).
+  if (owed.tablesWaiting) try { Object.defineProperty(err, 'tablesWaiting', { value: Object.assign(() => owed.tablesWaiting(), { heldBack: owed.heldBack.size > 0 }), enumerable: false, configurable: true, writable: true }); } catch { /* as below */ }
   if (owed.tables.size > 0 || owed.paid) {
     try {
       // Not enumerable: they ride along for the caller, never into a serialized error or the journal.
@@ -33,12 +32,13 @@ function settleHaltDebts(err, owed) {
 }
 
 /**
- * Before a build that stopped for good publishes what its attempts owed: a table one of whose forms waits for an answer is withheld, and named with everything else that was. Not
- * sooner: an attempt that is run again settles the form and publishes the table.
+ * Before a build that stopped for good publishes what its attempts owed: a table one of whose views or forms waits to be settled is withheld, and named with everything else that was. Not
+ * sooner: an attempt that is run again settles it and publishes the table. `owes`: whether an attempt owes a publish; with none owed and none held back there is nothing to withhold.
  */
-function holdWaitingForms(barrier, err) {
-  const { FORM_WAITS } = require('../../support/publication-withheld-text.js');
-  for (const table of (err && err.formsWaiting) || []) barrier.block(table, `a form of ${table} ${FORM_WAITS}`);
+function holdWaitingTables(barrier, { tablesWaiting }, owes) {
+  if (!owes && !tablesWaiting.heldBack) return;
+  const { WAITS } = require('../../support/publication-withheld-text.js');
+  for (const { type, table } of tablesWaiting()) barrier.block(table, `a ${type} of ${table} ${WAITS}`);
 }
 
-module.exports = { settleHaltDebts, holdWaitingForms };
+module.exports = { settleHaltDebts, holdWaitingTables };

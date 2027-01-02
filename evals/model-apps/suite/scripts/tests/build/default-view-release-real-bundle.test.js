@@ -100,6 +100,40 @@ test('somebody saves the view while this build takes it up: after the read that 
   }
 });
 
+test('somebody\'s unpublished change of a default view is not live before the question, and one approval is enough', async () => {
+  // The build saves a view of its own on the table before it comes to the default one, and owes its publish.
+  const withView = (base, description) => ({ ...base, views: [{ entity: 'hed_loan', name: 'Mine', columns: ['hed_name'], description }] });
+  const [before, after] = [withView(BEFORE, 'Old.'), withView(AFTER, 'New.')];
+  const published = (at, id) => widths(rowOf(at, id, 'published'));
+  for (const publish of [true, false]) {
+    for (const killed of [false, true]) {
+      const at = world();
+      assert.equal(await at.build(before), null);
+      const less = (view) => at.other(`/savedqueries(${view})`, { layoutxml: rowOf(at, view).layoutxml.replace(/(name="hed_note" width=")\d+/, '$1470').replace(/<cell name="hed_phone"[^>]*\/>/, '') });
+      const [id] = [...at.org.rowsOf('savedqueries')].find(([, row]) => row.data.name === 'Active Loans');
+      const save = new RegExp(`^PATCH .*/savedqueries\\(${id}\\)`);
+      if (killed) {
+        // Ended before the answer: the folder has the edited copy, and nothing that says it was sent.
+        at.lose(save, () => less(id));
+        assert.match((await at.build(after, { publish })).message, /may hold a write the workspace did not record/);
+        fs.unlinkSync(path.join(at.folder, 'default-view-holds.json'));
+      } else {
+        at.meet(save, less);
+        assert.equal((await at.build(after, { publish })).code, 'version-conflict');
+      }
+      const live = published(at, id);
+      assert.ok(!live.includes('note 470'), 'the run that stopped published nothing of it');
+      const stop = await at.build(after, { publish });
+      assert.equal(stop && stop.code, 'save-conflict', stop && stop.stack);
+      assert.match(stop.message, /hed_note: width: changed there from 150 to 470, this build would save 150/);
+      assert.deepEqual(published(at, id), live);
+      assert.match(at.warned().join('\n'), /^table hed_loan was not published: a view of hed_loan waits to be settled \(see the stop\)/m);
+      assert.equal(await at.build(after, { publish, authorizedOverwrite: new Set([keyOf(stop)]) }), null, `${publish} ${killed}`);
+      assert.deepEqual([published(at, id), at.records(), at.org.unpublished()], [['name 300', 'note 150', 'phone 150'], [], []]);
+    }
+  }
+});
+
 test('a view that was saved already is not sent once more, only published', async () => {
   const at = world();
   assert.equal(await at.build(BEFORE), null);

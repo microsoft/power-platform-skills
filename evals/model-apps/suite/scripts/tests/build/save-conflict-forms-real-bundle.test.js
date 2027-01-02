@@ -23,19 +23,19 @@ const ONSAVE = { event: 'onsave', library: 'cnf_/desk.js', function: 'keep' };
 const QUICK = { lookup: 'cnf_branchid', targetEntity: 'cnf_branch', form: 'Branch card' };
 
 const text = (name) => ({ schemaName: `cnf_${name}`, displayName: name, type: 'Text' });
-const spec = ({ fields = ['cnf_name', 'cnf_note'], more = {}, view = {}, app = {} } = {}) => ({
+const spec = ({ fields = ['cnf_name', 'cnf_note'], more = {}, view = {}, app = {}, label = 'Main', defaults = false } = {}) => ({
   schemaVersion: 1, solution: { uniqueName: 'FormDesk', displayName: 'Form Desk', publisherPrefix: 'cnf' },
   app: { name: 'Form Desk', ...app },
   webResources: [{ name: 'cnf_/desk.js', displayName: 'Desk', type: 'js', content: 'function open() {} function keep() {}' }],
   entities: [
     { schemaName: 'cnf_branch', displayName: 'Branch', pluralName: 'Branches', enrichDefaultViews: false, primaryAttribute: { schemaName: 'cnf_name', displayName: 'Name' }, columns: [text('city')] },
-    { schemaName: 'cnf_loan', displayName: 'Loan', pluralName: 'Loans', enrichDefaultViews: false, primaryAttribute: { schemaName: 'cnf_name', displayName: 'Name' }, columns: [text('note'), text('budget'), text('phone')] },
+    { schemaName: 'cnf_loan', displayName: 'Loan', pluralName: 'Loans', enrichDefaultViews: defaults, primaryAttribute: { schemaName: 'cnf_name', displayName: 'Name' }, columns: [text('note'), text('budget'), text('phone')] },
   ],
   relationships: [{ type: 'OneToMany', referenced: 'cnf_branch', referencing: 'cnf_loan', lookup: { schemaName: 'cnf_BranchId', displayName: 'Branch' } }],
   views: [{ entity: 'cnf_loan', name: 'Open loans', columns: ['cnf_name', 'cnf_note'], ...view }],
   forms: [
     { entity: 'cnf_branch', name: 'Branch card', formType: 'QuickView', fields: ['cnf_name', 'cnf_city'] },
-    { entity: 'cnf_loan', name: 'Loan desk', tabs: [{ name: 'general', label: 'General', sections: [{ name: 'main', label: 'Main', columns: 1, fields }] }], ...more },
+    { entity: 'cnf_loan', name: 'Loan desk', tabs: [{ name: 'general', label: 'General', sections: [{ name: 'main', label, columns: 1, fields }] }], ...more },
   ],
   appShell: { areas: [{ label: 'Desk', groups: [{ label: 'Work', subAreas: [{ entity: 'cnf_loan' }] }] }] },
 });
@@ -65,7 +65,7 @@ const COLUMNS = [VIEW, { view: { columns: ['cnf_name', 'cnf_note', 'cnf_phone'] 
 /** The stop of a form that waits for an approval: it says that the build publishes, lists something, and nothing was saved or published. */
 function asks(at, stop, ...lines) {
   assert.equal(stop && stop.code, 'save-conflict', stop && stop.stack);
-  assert.match(stop.message, /To go on from the form as it is there now, run the same command with --authorize "overwrite:spec-form:cnf_loan\/[0-9a-f-]{36}@[0-9a-f]{12}": this build then saves the spec into it and PUBLISHES it/);
+  assert.match(stop.message, /To go on from the form as it is there now, run the same command with (--allow-destructive )?--authorize "overwrite:spec-form:cnf_loan\/[0-9a-f-]{36}@[0-9a-f]{12}": this build then saves the spec into it and PUBLISHES it/);
   assert.match(stop.message, /\n {2}- /);
   for (const line of lines) assert.match(stop.message, line);
   return keyOf(stop);
@@ -147,6 +147,124 @@ test('without the publish phase a view does not publish its table before the bui
   assert.deepEqual([at.org.unpublished(), at.records()], [[], []]);
 });
 
+test('without the publish phase nobody publishes the table of a form that waits before the question, the default views neither', async () => {
+  const at = await desk(spec({ defaults: true }));
+  at.meet(BEFORE_SAVE, at.theirs.form(turned, { published: false }));
+  refused(await at.build(spec({ ...WIDER, defaults: true }), { publish: false }));
+  // Also where the spec is the one that was built last.
+  for (const next of [spec({ defaults: true }), spec({ ...WIDER, defaults: true, view: { description: 'Ours.' } })]) {
+    const from = at.org.requests.length;
+    const key = asks(at, await at.build(next, { publish: false }));
+    assert.deepEqual(at.org.requests.slice(from).filter((one) => /PublishXml/.test(one.path) && /cnf_loan/.test(JSON.stringify(one.body))), []);
+    assert.equal(at.org.unpublished().filter(isForm).length, 1);
+    if (next.views[0].description) assert.equal(await at.build(next, { publish: false, authorizedOverwrite: [key] }), null);
+  }
+  assert.deepEqual([at.view().description, at.org.unpublished(), at.records()], ['Ours.', [], []]);
+});
+
+test('the same where a build was ended and the folder says nothing of it: the copy it had edited is enough', async () => {
+  const at = await desk(spec({ defaults: true }));
+  at.lose(FORM, at.theirs.form(turned, { published: false }));
+  assert.ok(await at.build(spec({ ...WIDER, defaults: true }), { publish: false }));
+  for (const name of at.records()) fs.unlinkSync(path.join(at.folder, 'save-conflicts', name));
+  const next = spec({ ...WIDER, defaults: true, view: { description: 'Ours.' } });
+  const key = asks(at, await at.build(next, { publish: false }), /its header\.celllabelposition: changed there/);
+  assert.deepEqual([at.org.unpublished().filter(isForm).length, at.view().description], [1, 'Ours.']);
+  assert.equal(await at.build(next, { publish: false, authorizedOverwrite: [key] }), null);
+  assert.deepEqual([at.org.unpublished(), at.records()], [[], []]);
+});
+
+test('a table that is held for a form that waits is said once, and nothing tells the maker to publish it', async () => {
+  const at = await desk();
+  at.meet(FORM, at.theirs.form(turned));
+  refused(await at.build(spec(WIDER)));
+  asks(at, await at.build(spec({ ...WIDER, view: { description: 'Ours.' } })));
+  const told = at.warned().filter((line) => /cnf_loan/.test(line) && /publish/.test(line));
+  assert.equal(told.length, 1, told.join('\n'));
+  assert.match(told[0], /^table cnf_loan was not published: a form of cnf_loan waits to be settled \(see the stop\), and a publish of the table, by hand too, would also put live what somebody else may have saved there\./);
+});
+
+test('every sentence of the stop is what the approved build then does, with another maker\'s label, field, section and setting', async () => {
+  // The spec has the tabs and sections, and takes off the fields it does not name: with the approval of that, as any build asks for it.
+  const destructive = { allowDestructive: true };
+  const extra = '<section name="theirs" id="{11111111-1111-4111-8111-111111111111}" showlabel="true" columns="1"><labels><label description="Extra" languagecode="1033" /></labels><rows><row>CELL</row><row><cell id="{33333333-3333-4333-8333-333333333333}" showlabel="false"><labels><label description="Note to all" languagecode="1033" /></labels></cell></row></rows></section>';
+  const change = (data) => {
+    const cell = /<cell(?:(?!<\/cell>).)*datafieldname="cnf_note"(?:(?!<\/cell>).)*<\/cell>/.exec(data.formxml)[0];
+    const copyOf = (name, n) => cell.replaceAll('cnf_note', name).replace(/\{?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}?/i, `{2222222${n}-2222-4222-8222-222222222222}`);
+    return { formxml: turned(data).formxml.replace('description="General"', 'description="Theirs"').replace(cell, `${cell}</row><row>${copyOf('cnf_phone', 1)}`).replace('</sections>', `${extra.replace('CELL', () => copyOf('cnf_branchid', 2))}</sections>`) };
+  };
+  for (const killed of [false, true]) {
+    const at = await desk();
+    if (killed) {
+      // The build was ended before it learned that its save had arrived; then somebody else changed the form.
+      at.lose(FORM, at.theirs.form(change, { published: false }));
+      assert.ok(await at.build(spec(WIDER)));
+      for (const name of at.records()) fs.unlinkSync(path.join(at.folder, 'save-conflicts', name));
+      at.publish('cnf_loan');
+    } else {
+      at.meet(FORM, at.theirs.form(change));
+      refused(await at.build(spec(WIDER)));
+    }
+    const refusal = await at.build(spec(WIDER));
+    if (!/--authorize/.test(refusal.message)) assert.match(refusal.message, /cnf_phone/);
+    const before = at.xml();
+    const stop = await at.build(spec(WIDER), destructive);
+    const key = asks(at, stop, /with what someone else saved there and may not have published yet, but for what the list says it changes\. To keep something this build would change, put it into the spec first/);
+    assert.equal(at.xml(), before);
+    const lines = stop.message.split('\n  - ').slice(1);
+    const line = (what) => { const found = lines.filter((one) => one.startsWith(what)); assert.equal(found.length, 1, `${what}: ${stop.message}`); return found[0]; };
+    assert.match(line('the tab "General": its label: changed there from "General" to "Theirs"'), /, this build would save "General"$/);
+    assert.match(line('the field cnf_phone in the section "Main": added there'), /, this build would take it out$/);
+    assert.match(line('the form: its header.celllabelposition'), /, this build keeps it so$/);
+    assert.match(line('the section "Extra" in the tab "General": added there'), /, this build keeps it, but would change in it the field cnf_branchid in the section "Extra" \(taken out\)$/);
+    if (killed) assert.match(line('the field cnf_budget in the section "Main": added there'), /, as the earlier edit that was not confirmed has it, this build keeps it so$/);
+    assert.equal(lines.length, killed ? 5 : 4, stop.message);
+    const from = at.org.requests.length;
+    assert.equal(await at.build(spec(WIDER), { ...destructive, authorizedOverwrite: [key] }), null);
+    // The body that was sent, and what is live.
+    const body = at.org.requests.slice(from).filter((one) => one.method === 'PATCH' && /systemforms/.test(one.path) && one.body && one.body.formxml).at(-1).body.formxml;
+    for (const xml of [body, at.xml()]) assert.deepEqual(has(xml, 'description="Theirs"', 'description="General"', 'cnf_phone', 'celllabelposition="Left"', 'description="Extra"', 'description="Note to all"', 'cnf_branchid', 'cnf_budget'), [false, true, false, true, true, true, false, true]);
+    assert.deepEqual([at.records(), at.org.unpublished()], [[], []]);
+  }
+});
+
+test('a table held for a form that is not there any more is published once the forms are done', async () => {
+  const at = await desk();
+  at.meet(FORM, at.theirs.form(turned));
+  refused(await at.build(spec(WIDER)));
+  at.org.rowsOf('systemforms').delete(at.id('systemforms', 'Loan desk'));
+  assert.equal(await at.build(spec({ ...WIDER, view: { description: 'Ours.' } }), { publish: false }), null);
+  assert.deepEqual([at.view().description, at.org.unpublished().filter((one) => /savedquer/.test(JSON.stringify(one)))], ['Ours.', []]);
+});
+
+test('a table that waits is sent by no way of publishing, and by the next one that is asked once it waits no more', async () => {
+  const { createTablePublication } = require(path.join(PLUGIN_ROOT, 'engine', 'build', 'writer', 'publication.js'));
+  const [sent, waiting] = [[], new Set(['a_loan'])];
+  const publication = createTablePublication({ provision: { publishArtifact: async (type, id) => { sent.push(`${type} ${id}`); return { type, id, shipped: true, publish: { kind: 'submitted' } }; } }, runner: {}, warn: () => {},
+    managedTables: { flush: async (tables) => { sent.push(...tables); return { published: [...tables], withheld: [] }; } }, waits: (table) => waiting.has(table) });
+  assert.equal((await publication.one('view', '1', 'A_Loan', 'view One', {})).publish.error.code, 'publication-withheld');
+  assert.deepEqual(await publication.managed(['A_Loan'], {}), { published: [], withheld: ['a_loan'] });
+  assert.deepEqual(await publication.managed(['a_loan', 'a_branch'], {}), { published: ['a_branch'], withheld: ['a_loan'] });
+  assert.deepEqual(sent, ['a_branch']);
+  waiting.clear();
+  await publication.sendHeldBack();
+  assert.deepEqual(sent, ['a_branch', 'a_loan']);
+  await publication.sendHeldBack();
+  assert.deepEqual(sent.length, 2, 'and not once more');
+});
+
+test('a label somebody changed that the spec writes again is said so, not as kept', async () => {
+  const at = await desk();
+  const renamed = ({ formxml }) => { const next = formxml.replace('description="General"', 'description="Theirs"'); assert.notEqual(next, formxml); return { formxml: next }; };
+  at.meet(FORM, at.theirs.form(renamed));
+  refused(await at.build(spec(WIDER)));
+  const stop = await at.build(spec(WIDER));
+  const key = asks(at, stop, /\n {2}- the tab "General": its label: changed there from "General" to "Theirs", this build would save "General"/);
+  assert.doesNotMatch(stop.message, /"Theirs", this build keeps it so/);
+  assert.equal(await at.build(spec(WIDER), { authorizedOverwrite: [key] }), null);
+  assert.deepEqual(has(at.xml(), 'description="Theirs"', 'description="General"'), [false, true]);
+});
+
 test('a form nobody has changed after all is built without a question, and what the spec no longer has of the edit is said', async () => {
   const at = await desk();
   const before = at.xml();
@@ -181,6 +299,19 @@ test('a save that was made and whose answer was lost: the same command again tak
   }
 });
 
+test('a save whose XML the service stores in another spelling is known as this build\'s own all the same', async () => {
+  const at = await desk();
+  at.lose(FORM);
+  assert.ok(await at.build(spec({ ...WIDER, label: "Kim's <own> & \"all\"" })));
+  assert.match(at.xml(), /description="Kim's &lt;own/);
+  // The lost answer is said of the form and the wait of the table, each in its own words.
+  const [told, ...more] = at.warned().filter((line) => /^table cnf_loan was not published/.test(line));
+  assert.deepEqual(more, []);
+  assert.match(told, /^table cnf_loan was not published: a form of cnf_loan waits to be settled \(see the stop\), .*the build that settles it publishes the table\. Also refused or of unknown outcome there: form [0-9a-f-]{36} \(PUSH_OUTCOME_UNKNOWN/);
+  assert.equal(await at.build(spec({ ...WIDER, label: "Kim's <own> & \"all\"" })), null);
+  assert.deepEqual([at.records(), at.org.unpublished(), at.dropped()], [[], [], []]);
+});
+
 test('a folder that does not say what was sent: a save that only changed the description is known by the form itself, any other is asked about', async () => {
   for (const [more, asked] of [[{ more: { description: 'Ours.' } }, false], [WIDER, true]]) {
     const at = await desk();
@@ -188,7 +319,8 @@ test('a folder that does not say what was sent: a save that only changed the des
     assert.ok(await at.build(spec(more)));
     for (const name of at.records()) fs.unlinkSync(path.join(at.folder, 'save-conflicts', name));
     const stop = await at.build(spec(more));
-    if (asked) asks(at, stop); else assert.deepEqual([stop, at.form().description, at.records(), at.org.unpublished()], [null, 'Ours.', [], []]);
+    // Nobody else was there, and the stop does not say so: the field is the one the ended build had put in.
+    if (asked) { asks(at, stop, /\n {2}- the field cnf_budget in the section "Main": added there, as the earlier edit that was not confirmed has it, this build keeps it so/, /PUBLISHES it\. No change of anybody else is seen there, but it is not known for certain what the earlier save sent\./); assert.doesNotMatch(stop.message, /someone else/); } else assert.deepEqual([stop, at.form().description, at.records(), at.org.unpublished()], [null, 'Ours.', [], []]);
   }
 });
 

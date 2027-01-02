@@ -31,20 +31,27 @@ function setupSaveConflicts(run) {
     }
   };
 
-  // The forms this attempt has checked: a publish of their table puts nothing live that nobody was asked about (formsWaiting below).
-  const passed = (run.owed && run.owed.passedForms) || new Set();
+  // The views and forms this attempt has checked: a publish of their table puts nothing of them live that nobody was asked about (tablesWaiting below).
+  const passed = (run.owed && run.owed.passed) || new Set();
+  const done = new Set();
+  // A build that was ended, or an older one, left an edited copy and no record of it: what is there now may be somebody's. With the publish phase nothing of a table is published before the build
+  // has come to it. Without, a view publishes its table at once, so these copies are looked for first. One that cannot be read is the stop of the step that comes to it.
+  let left = [];
+  if (possible && !(opts.publish && (opts.phases || ['publish']).includes('publish'))) try {
+    left = port.unsaved(workspaceDir).map(({ type, id, copy }) => ({ type, id, about: { name: type === 'form' ? copy.name : undefined, table: String(copy.entityLogicalName || '').toLowerCase() } }));
+  } catch { /* see above */ }
   // One guard per save, whose three calls do nothing until there is a conflict.
   const guardOf = (type, id, about) => {
     let guard = null;
     const open = () => guard || (guard = conflicts().guard(provision, type, id, about));
     return Object.freeze({
       isRefused: (error) => possible && isRefused(error),
-      check: async () => { if (any()) await open().check(); },
+      check: async () => { if (any()) await open().check(); else if (!left.length) return; passed.add(String(id).toLowerCase()); },
       settled: (...words) => { if (guard) guard.settled(...words); },
       end: async () => { if (guard) await guard.end(); },
       unanswered: (row) => open().unanswered(row),
       gone: () => open().gone(),
-      refused: (...args) => open().refused(...args),
+      refused: (...args) => { passed.delete(String(id).toLowerCase()); return open().refused(...args); },
     });
   };
   const appGuard = (id, name) => guardOf('app', id, { key: `app:${appUniqueName(spec)}`, label: () => `The app "${name}"`, about: { name } });
@@ -90,8 +97,7 @@ function setupSaveConflicts(run) {
       kept: async (error) => isKept(error, type) && (await take(type, id, about)),
       /** Whether check() has anything to do. */
       waits: any,
-      async check() { await guard.check(); passed.add(String(id).toLowerCase()); },
-      settled: guard.settled, end: guard.end,
+      check: guard.check, settled: guard.settled, end: guard.end,
       /** What a save that failed with `error` stops the build with: a refused one, and a form's whose answer was lost, are written down. */
       async failed(error) {
         passed.delete(String(id).toLowerCase());
@@ -105,6 +111,10 @@ function setupSaveConflicts(run) {
       },
     });
   };
+  // Whether a step of this build settles it: the spec has the form or the view, or the table of a default view.
+  const comesTo = (type, id, { table, name }) => (type === 'form'
+    ? (spec.forms || []).some((form) => String(form.entity).toLowerCase() === table && (form.name === name || String(form.formId || '').replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()))
+    : name ? (spec.views || []).some((view) => String(view.entity).toLowerCase() === table && view.name === name) : [...(spec.entities || []).map((entity) => entity.schemaName), ...(spec.views || []).map((view) => view.entity)].some((one) => String(one).toLowerCase() === table));
   const forms = new Map();
   const formOf = (id) => forms.get(String(id).toLowerCase());
 
@@ -122,9 +132,11 @@ function setupSaveConflicts(run) {
       if (conflicts().waits('form', id)) throw new BuildHalt(`Run the same command again with the forms phase, or without --phases: the form ${id} has a change that an earlier save met, and that phase settles it or shows it. The form was not changed.`, { phase: 'pages', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
       return null;
     },
-    /** Whether a form of `table` that this build still comes to waits to be settled or asked about. Its own publish then sends the whole table, or the build stops before it. */
-    formPending: (table) => !!spec.forms && (opts.phases || ['forms']).includes('forms') && any() && conflicts().waiting('form').some(({ id, about }) => about.table === table && !passed.has(String(id).toLowerCase())
-      && spec.forms.some((form) => String(form.entity).toLowerCase() === table && (form.name === about.name || String(form.formId || '').replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()))),
+    /** Whether a view or a form of `table` that this build still comes to waits to be settled or asked about. What publishes the table after it then covers it, or the build stops before. */
+    isPending: (table) => (left.length > 0 || any()) && ['view', 'form'].some((type) => !done.has(type) && (opts.phases || [`${type}s`]).includes(`${type}s`)
+      && [...left.filter((one) => one.type === type), ...(any() ? conflicts().waiting(type) : [])].some(({ id, about }) => about.table === table && !passed.has(String(id).toLowerCase()) && comesTo(type, id, about))),
+    /** The views (the default ones too) or the forms of the spec have all been built: one that still waits is none of them any more. */
+    areDone(type) { done.add(type); },
     failedForm: async (id, error) => (formOf(id) ? formOf(id).failed(error) : error),
     /** After the last step that can save a form: what was dropped of an earlier edit is said. Null where there is nothing to wait for. */
     endForm: (id) => (formOf(id) && any() ? formOf(id).end() : null),
@@ -166,17 +178,13 @@ function setupSaveConflicts(run) {
 }
 
 /**
- * The tables one of whose forms waits to be settled or asked about, but for those in `passed`. Asked when a build has stopped (halt-debts.js), also one that stopped before the steps
- * above were made: publishing what it owes on such a table would put live, unasked, what somebody saved in that form.
+ * The tables one of whose views or forms waits to be settled or asked about, but for those in `passed`: [{ type, table }]. Asked when a build has stopped (halt-debts.js), also one that
+ * stopped before the steps above were made: publishing what it owes on such a table would put live, unasked, what somebody saved in that view or form.
  */
-function formsWaiting(opts, ports, passed) {
-  const port = opts.apply && opts.env ? ports.saveConflicts : undefined;
-  const workspaceDir = port ? ports.leases.workspaceOf(opts) : undefined;
-  try {
-    if (!workspaceDir || !port.any(workspaceDir)) return [];
-    const waiting = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite, warn: opts.warn }).waiting('form');
-    return [...new Set(waiting.filter(({ id, about }) => about.table && !passed.has(String(id).toLowerCase())).map(({ about }) => about.table))];
-  } catch { return []; } // a folder that can not be read is the build's own stop
+function tablesWaiting(port, workspaceDir, opts, passed) {
+  const conflicts = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite, warn: opts.warn });
+  const waiting = ['form', 'view'].flatMap((type) => conflicts.waiting(type).filter(({ id, about }) => about.table && !passed.has(String(id).toLowerCase())).map(({ about }) => ({ type, table: about.table })));
+  return waiting.filter((one, i) => waiting.findIndex((other) => other.type === one.type && other.table === one.table) === i);
 }
 
-module.exports = { setupSaveConflicts, formsWaiting };
+module.exports = { setupSaveConflicts, tablesWaiting };

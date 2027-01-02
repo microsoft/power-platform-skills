@@ -11,7 +11,7 @@
 // A hold of a table the spec does not have (another app's of this folder, or one taken out of the spec) is settled by the same build: a held table left every build of
 // the folder unfinished at its end, and a teardown waits for all of them. Nothing of this runs without a hold.
 const { familiesOf } = require('../../support/sdk-families.js');
-const { savedRow, isAsSent } = require('../../transport/saved-row.js');
+const { savedRow, isSame, isAsSent } = require('../../transport/saved-row.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('../../transport/halt.js');
 
@@ -20,8 +20,8 @@ const plain = (value) => (value === undefined || value === '' ? null : value);
 // <grid name="resultset" ...><row name="result" id="contoso_loanid"><cell name="contoso_name" width="300" />...: each column with its width, in order.
 const shownColumns = (layout) => [...String(layout).matchAll(/<cell\b([^>]*)>/g)].map(([, cell]) => ['name', 'width'].map((member) => (new RegExp(`\\b${member}="([^"]*)"`).exec(cell) || [])[1]).filter(Boolean).join(' ')).join(', ') || 'none';
 // What is said of one side: its columns, and every other value that differs, whole - an approval is asked for what is printed.
-const said = (row, other) => [`columns ${shownColumns(row.layoutxml)}`, ...Object.keys(row).filter((name) => name !== 'layoutxml' && name in other && plain(row[name]) !== plain(other[name])).map((name) => `${name} ${JSON.stringify(plain(row[name]))}`),
-  ...(shownColumns(row.layoutxml) === shownColumns(other.layoutxml) && row.layoutxml !== other.layoutxml ? [`layoutxml ${JSON.stringify(row.layoutxml)}`] : [])].join('; ');
+const said = (row, other) => [`columns ${shownColumns(row.layoutxml)}`, ...Object.keys(row).filter((name) => name !== 'layoutxml' && name in other && !isSame(name, row[name], other[name])).map((name) => `${name} ${JSON.stringify(plain(row[name]))}`),
+  ...(shownColumns(row.layoutxml) === shownColumns(other.layoutxml) && !isSame('layoutxml', row.layoutxml, other.layoutxml) ? [`layoutxml ${JSON.stringify(row.layoutxml)}`] : [])].join('; ');
 
 const heldHalt = (message) => new BuildHalt(message, { phase: 'views', code: 'default-view-held', recoverable: true, retry: RETRY.NEVER });
 const unreadable = ({ logical, id, why }) => heldHalt(`Run the same command again: the default view ${id} of ${logical} could not be read (${why}). An earlier build sent a save of it and never learned whether it arrived, so the build waits for that read. Nothing was written.`);
@@ -61,11 +61,12 @@ async function releaseHeldViews(sdk, views, { environment, approved = new Set(),
 async function takeServerCopy(sdk, { logical, id, version, saves }, conflicts, words) {
   try { await familiesOf(sdk).session.fetchArtifact('view', id); } catch (error) { if (!(await conflicts.takeView(error, logical))) throw error; }
   await conflicts.takeViewCopy(id, logical);
-  // The SDK reads a copy's version first and its content after that, so a save in between leaves new content under the old version. Only a row that still has the
-  // version after both says that the copy is what was judged.
+  // The SDK reads a copy's version first and its content after that, so a save in between leaves new content under the old version. Only a saved row that still has the
+  // version it was judged at says that the copy is what was judged. And the copy has to be the one of now: its version is the published row's, so that is the one it is held to.
   const after = await savedRow(sdk, 'savedqueries', id, []);
-  if (after.why) throw unreadable({ logical, id, why: after.why });
-  if (conflicts.viewVersion(id) !== version || after.version !== version) throw heldHalt(`Run the same command again: someone saved the default view ${id} of ${logical} at the very moment this build read it. Nothing was written.`);
+  const live = after.version === version ? await savedRow(sdk, 'savedqueries', id, [], { published: true }) : after;
+  if (after.why || live.why) throw unreadable({ logical, id, why: after.why || live.why });
+  if (after.version !== version || conflicts.viewVersion(id) !== live.version) throw heldHalt(`Run the same command again: someone saved the default view ${id} of ${logical} at the very moment this build read it. Nothing was written.`);
   const guard = conflicts.defaultView(id, logical);
   await guard.check();
   guard.settled(words);
