@@ -143,10 +143,10 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     columnVisualization: async (logical, columnLogical) => familiesOf(sdk).schema.getColumnVisualization(String(logical).toLowerCase(), String(columnLogical).toLowerCase()),
     // choiceAttributes(entity, { languageCode }): the table's choice columns with every option and every
     // language of its labels - what the build resolves a view filter's option LABEL against, so verify expects
-    // the value the build wrote (engine/features/tables/filter-labels.js). Raw client like the relationship reads below, for
-    // the reason that module gives. It never throws: a read that fails answers { state: 'error' }, which verify
-    // reports as a label it could not resolve.
+    // the value the build wrote (engine/features/tables/filter-labels.js). Raw client like the relationship reads below, for the reason
+    // that module gives. It never throws: a read that fails answers { state: 'error' }, reported as a label it could not resolve.
     choiceAttributes: (logical, o) => readChoiceAttributes(requestClientOf(sdk), logical, o || {}),
+    /* the typed values an undeclared business rule holds, as stored; throws when unread */ ruleValues: async (id) => require('../features/process-flows/rule-column-types.js').readStoredValues(requestClientOf(sdk), id),
     queryRecords: (set, o) => recordQuery(set, o),
     // entityRelationships(childLogical): detailed rows for the relationship check. ManyToOne is
     // the 1:N seen from the child; ManyToMany is read from entity1. A failed read throws so

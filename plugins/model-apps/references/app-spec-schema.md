@@ -608,6 +608,8 @@ required`.
 - **Column `type`:** `Text · Memo · Choice · MultiChoice · Boolean · Money · DateTime ·
   Integer · BigInt · Decimal · Double · File · Image · AutoNumber · Customer`.
   **Lookups are NOT columns** — declare a `OneToMany` relationship instead.
+  Left out, it is `Text`. In a table marked `existing`, a column that is there already may be listed without it:
+  the build keeps it as it is, and `verify` does not compare its type.
 - **Per-type options** (all optional except an AutoNumber column's `autoNumberFormat`): `required: true` /
   `"recommended"` / `false`; Text/Memo → `maxLength`; Text →
   `format` (`Text`/`Email`/`Url`/`Phone`); numeric → `minValue`/`maxValue`/`precision`;

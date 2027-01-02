@@ -7,7 +7,6 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 const { distinctRows } = require('../support/query-completeness.js');
 const { businessRuleFilter } = require('../features/process-flows/business-rule-filter.js');
 const { bpfFilter } = require('../features/process-flows/bpf-def.js');
-const { ruleIdentity } = require('../contract/rule-settlement.js');
 const { boundWorkflowOf } = require('./binding-identity.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
 
@@ -24,7 +23,7 @@ function incompleteDuplicateRead(n) {
 }
 // Presence and state of a bound declared workflow, by a fresh read of its own id (boundWorkflowOf). Fails closed without ever
 // reading by name: no id, a read that failed, or a reader that answered another row than the bound one is unverified, never a pass.
-// `words` = { draft, active } are the kind's own failure details.
+// `words` = { draft, active } are the kind's own failure details; `off(id)`, when given, is asked of a row that is off and wanted on, and answers true once it has said why.
 async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, unverified }, words) {
   if (bound.open) { unverified.push(`${kind}:${name} (${bound.open})`); return; }
   const pendingNote = bound.pending ? 'an earlier build\'s change of it is still waiting to be proved, and ' : '';
@@ -42,6 +41,7 @@ async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, un
   if (!row && list.length) { unverified.push(`${kind}:${name} (the read of its bound row ${bound.id} answered another row)`); return; }
   if (!row) { add(kind, name, false, `not deployed \u2014 its bound row ${bound.id} is not there${bound.pending ? ' (an earlier build\'s change of it is still waiting to be proved)' : ''}`); return; }
   const isActive = row.statecode === 1;
+  if (wantActive && !isActive && words.off && await words.off(bound.id)) return;
   add(kind, name, wantActive === isActive, wantActive === isActive ? '' : (wantActive ? words.draft : words.active));
 }
 
@@ -62,8 +62,9 @@ function registerProcessFlows(ctx) {
   //   existence   - the rule never built at all
   //   cardinality - more than one row for the same (entity, name) fires the logic repeatedly
   //   state       - deployed Draft when the spec asked for Active (or the reverse)
-  plan.each(spec.businessRules || [], async ({ add, environmentSkipped, phaseSkipped, unverified }, rules) => {
+  plan.each(spec.businessRules || [], async ({ add, checks, environmentSkipped, phaseSkipped, unverified }, rules) => {
   for (const rule of rules) {
+    const { toldWhy, notCreatedWhy, checkRuleValues } = require('./rule-value-checks.js').ruleValueChecks(ctx); // loaded only for an app with rules
     const entityLogical = String(rule.entity).toLowerCase();
     const name = `${entityLogical}.${rule.name}`;
     // A rule the BUILD skipped because this environment cannot host business rules at all is not a
@@ -96,6 +97,9 @@ function registerProcessFlows(ctx) {
       phaseSkipped.push(`business-rule:${name}`);
       continue;
     }
+    // A rule the build that just ended left out on purpose is neither missing nor wrong: it is named with the build's reason.
+    const told = toldWhy(rule);
+    if (told) { unverified.push(`business-rule:${name} (${told})`); continue; }
     // A declared rule bound in this workspace's store, or one whose attempt is still pending, is checked by its own row id first
     // (boundWorkflowOf), never by name: a namesake must not pass for it. One the store cannot settle (its record not usable, or the
     // store unreadable) is unverified. Its key is the helper's (host/rule-settlement.js ruleKey).
@@ -103,6 +107,7 @@ function registerProcessFlows(ctx) {
     if (boundRule) {
       await checkBoundWorkflow(read, 'business-rule', name, boundRule, (rule.status || 'Active') === 'Active', { add, unverified }, {
         draft: 'deployed but DRAFT \u2014 the rule does not run', active: 'deployed ACTIVE but the spec asks for Draft \u2014 the rule is running',
+        off: (id) => checkRuleValues({ rule, id, kind: 'business-rule', name, isActive: false, wantActive: true }, { checks, unverified }),
       });
       continue;
     }
@@ -132,10 +137,14 @@ function registerProcessFlows(ctx) {
     if (!list.length) {
       // Missing, and this workspace's last build left it out because the environment cannot host business rules (engine/state/unavailable-rules.js). Its own
       // outcome, as in the build's verify above.
-      if (((opts.managedManifest && opts.managedManifest.unavailableRules) || []).includes(ruleIdentity(rule))) {
+      const notHere = (opts.managedManifest && opts.managedManifest.unavailableRules) || [];
+      if (notHere.length && notHere.includes(require('../state/unavailable-rules.js').ruleIdentity(rule))) {
         environmentSkipped.push(`business-rule:${name}`);
         continue;
       }
+      // A rule no build creates: whether one left it out or somebody deleted it is not known here, so it is named, neither passed nor failed.
+      const why = await notCreatedWhy(rule);
+      if (why) { unverified.push(`business-rule:${name} (${why})`); continue; }
       // Name the most likely cause instead of the bare fact. The SDK writes rules ONLY through the
       // bound `CreateProcessWithWfomJson` member and no longer compiles a workflow-XAML fallback, so
       // an environment that does not declare that member cannot host business rules at all - and
@@ -152,6 +161,7 @@ function registerProcessFlows(ctx) {
     }
     const wantActive = (rule.status || 'Active') === 'Active';
     const isActive = list[0].statecode === 1;
+    if (await checkRuleValues({ rule, id: list[0].workflowid, kind: 'business-rule', name, isActive, wantActive, fail: (why) => add('business-rule', name, false, why) }, { checks, unverified })) continue;
     add('business-rule', name, wantActive === isActive,
       wantActive === isActive ? '' : (wantActive ? 'deployed but DRAFT \u2014 the rule does not run' : 'deployed ACTIVE but the spec asks for Draft \u2014 the rule is running'));
   }

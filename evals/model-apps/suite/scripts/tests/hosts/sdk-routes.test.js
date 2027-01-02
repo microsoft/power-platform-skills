@@ -1230,7 +1230,8 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // 372 with the saves that met a change made meanwhile: the unsaved copy, its differences and the server's (engine/features/app/save-conflict.js, five), and the
 // same of a default view saved again (default-view-enrich-step.js, three).
 // 373 with the saved copy of an unfinished app that is published again (engine/features/app/unfinished-app.js).
-const ROUTED_SITES = 373;
+// 374 with the look for what is left of a rule whose refused create is let go (engine/build/writer/workflow-row-gone.js).
+const ROUTED_SITES = 374;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();

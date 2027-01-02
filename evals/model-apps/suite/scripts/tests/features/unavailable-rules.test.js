@@ -24,6 +24,7 @@ const specOf = (...names) => ({
   entities: [{ schemaName: 'new_ticket', displayName: 'Ticket', primaryAttribute: { schemaName: 'new_name' }, columns: [] }],
   businessRules: names.map(rule),
 });
+const COLUMNS = [{ LogicalName: 'new_owner', AttributeType: 'String' }, { LogicalName: 'new_status', AttributeType: 'Picklist' }];
 const REFUSED = Object.assign(new Error('This environment does not expose CreateProcessWithWfomJson'), { code: 'BUSINESS_RULE_API_UNAVAILABLE' });
 
 // One workspace and one environment that holds the rules in `rows`. `create`: what the create of a rule is answered.
@@ -35,6 +36,8 @@ function workspace() {
   const build = async (spec, create = () => { throw REFUSED; }, options = {}) => {
     let made = null;
     const provision = {
+      // the types of the columns of its rules: no rule is made without them (engine/features/process-flows/rule-column-types.js)
+      dataverse: { get: async (url) => ({ status: 200, body: { value: COLUMNS.filter((c) => decodeURIComponent(url).includes(`'${c.LogicalName}'`)) } }) },
       queryRecords: async (entity, query) => (entity === 'workflow' ? named(query.filter) : entity === 'solution' ? [] : [{ publisherid: 'pub-1' }]),
       updateRecord: async () => undefined, deleteRecord: async () => undefined, addSolutionComponent: async () => undefined, updateElement: async () => undefined,
       createArtifact: (kind, def) => { made = def; return { id: 'br-new' }; },
@@ -46,13 +49,13 @@ function workspace() {
   // As the command does it: its own reader of the workspace, the comparison, and what it prints.
   const verify = async (spec, { environment = ENV, app = appUniqueName(spec), dir = workspaceDir, more = {} } = {}) => {
     const managedManifest = commandVerifyEnvironment(command).readVerifyManifest({ workspaceDir: dir, environment, appUniqueName: app, solutionUniqueName: 'Contoso' });
-    const report = await verifySpec(spec, { queryRecords: async (entity, query) => (entity === 'workflow' ? named(query.filter) : []), findTable: async () => ({ logicalName: 'new_ticket' }), findColumns: async () => [], sitemapXml: async () => '' }, { managedManifest, ...more });
+    const report = await verifySpec(spec, { queryRecords: async (entity, query) => (entity === 'workflow' ? named(query.filter) : []), findTable: async () => ({ logicalName: 'new_ticket' }), findColumns: async () => COLUMNS, sitemapXml: async () => '' }, { managedManifest, ...more });
     let printed = '';
     // The rules alone: the reader has nothing else of the app.
     const checks = report.checks.filter((c) => c.kind === 'business-rule');
     const missing = report.missing.filter((c) => c.kind === 'business-rule');
     const { ok, result } = renderVerification({ report: { ...report, ok: !missing.length, checks, missing, unverified: [] }, warnings: [] }, (line) => { printed += line(); });
-    return { ok, result, printed, notHere: report.environmentSkipped || [], red: missing.map((c) => c.name), why: missing.map((c) => c.detail) };
+    return { ok, result, printed, notHere: report.environmentSkipped || [], open: report.unverified || [], red: missing.map((c) => c.name), why: missing.map((c) => c.detail) };
   };
   return { workspaceDir, rows, warnings, build, verify, records: () => (fs.existsSync(path.join(workspaceDir, DIRECTORY)) ? fs.readdirSync(path.join(workspaceDir, DIRECTORY)) : []) };
 }
@@ -74,6 +77,19 @@ test('a rule the record does not name is missing, whatever else it names', async
   await w.build(specOf('Lock A'));
   const v = await w.verify(specOf('Lock A', 'Lock B'));
   assert.deepEqual([v.ok, v.red, v.notHere], [false, ['new_ticket.Lock B'], ['business-rule:new_ticket.Lock A']]);
+});
+
+test('a rule whose value no build can write is left out for that reason, whichever comes first, and is not listed as not available here', async () => {
+  const bad = { ...rule('Too late'), conditions: [{ field: 'new_status', operator: 'IsGreaterThan', value: '100000000' }] };
+  for (const order of [['Lock A', bad], [bad, 'Lock A']]) {
+    const w = workspace();
+    const spec = { ...specOf(), entities: [{ ...specOf().entities[0], columns: [{ schemaName: 'new_status', displayName: 'Status', type: 'Choice', options: [{ label: 'Open', value: 100000000 }] }] }], businessRules: order.map((one) => (typeof one === 'string' ? rule(one) : one)) };
+    const { result } = await w.build(spec);
+    assert.deepEqual([result.skipped.businessRules, (result.skipped.rulesLeftOut || []).map((x) => x.rule)], [['new_ticket|Lock A'], ['new_ticket|Too late']]);
+    const v = await w.verify(spec);
+    assert.deepEqual([v.red, v.notHere], [[], ['business-rule:new_ticket.Lock A']], v.printed);
+    assert.deepEqual(v.open.filter((line) => line.startsWith('business-rule:')).map((line) => /^business-rule:new_ticket\.Too late \(is not there, and this version leaves such a rule out because .*does not work on a choice/.test(line)), [true], JSON.stringify(v.open));
+  }
 });
 
 test('without a record of its own environment, app and workspace a missing rule stays red, with the reason', async () => {

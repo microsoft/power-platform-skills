@@ -458,8 +458,15 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 2 more with the verify command's wider reads and what it says of them: engine/verify/setting-reads.js and engine/verify/setting-checks.js, lazy edges of
 // that command which a build never takes - no stable-identity module.
 // 1 more with engine/contract/verify-counts.js, the totals the verify command and a build's own verify say - no stable-identity module.
-// 833 with all of these together: 825, 3 for the creation record, 2 for the tables and rows looked at before the first write, 2 for the verify command's wider reads, and 1 for the totals it says.
-const TODAYS_ROUTE = { modules: 833, sha256: '820c84eda874abefe64958017f1e6587189de7e09b54c5a4ecace2305da488df' };
+// 4 more with engine/features/process-flows/rule-column-types.js, which reads the column types a business rule's values need and the spec does
+// not say, engine/contract/rule-settlement.js, the pure contract that types those values, engine/build/writer/business-rule-values.js, which
+// leaves out a rule whose values cannot be written right, and engine/features/process-flows/declared-rule-io.js, its read of one that is
+// there - no stable-identity module.
+// 1 of them is engine/build/writer/workflow-row-gone.js, which lets go of what the store holds of a rule or flow whose row is gone, moved out of run-artifacts.js:
+// a lazy edge there - no stable-identity module.
+// 837 with all of these together: 825, 3 for the creation record, 2 for the tables and rows looked at before the first write, 2 for the verify command's wider reads,
+// 1 for the totals it says, and 4 for what a business rule's values may be.
+const TODAYS_ROUTE = { modules: 837, sha256: '9831292634886290667c3bb78975664f3a2f6e974bce4ebea21d6495d9f717f7' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

@@ -111,6 +111,8 @@ function columnTypeMismatches(entity, deployed) {
   const unknown = [];
   for (const c of (entity && entity.columns) || []) {
     if (!c || !c.schemaName) continue;
+    // In a table that was there before the app, a column listed without a type says nothing of it: no type means text only for a column the app makes.
+    if (!c.type && entity.existing === true) continue;
     const row = byName.get(lower(c.schemaName));
     if (!row) continue; // absent is the existence check's finding, not a type mismatch
     if (typeof row !== 'object' || !('AttributeTypeName' in row || 'AttributeType' in row || 'attributeType' in row)) continue;

@@ -20,36 +20,6 @@ const { takePorts } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
-// One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
-//   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
-//   200 { "@odata.etag": "W/\"1234567\"", "workflowid": "11111111-1111-4111-8111-111111111111" }
-//   404 { "error": { "code": "0x80040217", "message": "workflow With Id = 11111111-... Does Not Exist" } }
-// A workflow has one layer (no saved and published pair, as a systemform has), so this answer is the whole word on whether the row
-// exists. The client answers a non-2xx as a response ({ status, headers, body }, the body text or parsed JSON) and throws only when
-// no answer came. Only the documented "Does Not Exist" proves the row absent; a 404 without that code, a 401 or 403, a throttle, a
-// body that names another row, or a thrown error proves nothing either way.
-// Answers { state: 'present', id } | { state: 'absent', id } | { state: 'unreadable', id, why, status? }.
-// See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/workflow
-async function readWorkflowRowPresence(provision, instanceUrl, id) {
-  const client = provision && requestClientOf(provision) && requestClientOf(provision).httpClient;
-  if (!client || typeof client.get !== 'function' || !instanceUrl) return { state: 'unreadable', id, why: 'no client to read the workflow row by its id' };
-  let response;
-  try {
-    response = await client.get(`${String(instanceUrl).replace(/\/+$/, '')}/api/data/v9.2/workflows(${id})?$select=workflowid`);
-  } catch (error) {
-    return { state: 'unreadable', id, why: (error && error.message) || String(error) };
-  }
-  const status = response && response.status;
-  let body = response && response.body;
-  if (typeof body === 'string') {
-    try { body = body ? JSON.parse(body) : null; } catch { body = null; }
-  }
-  const answered = body && typeof body === 'object' && body.error && typeof body.error === 'object' ? body.error : undefined;
-  if (status === 404 && answered && answered.code === '0x80040217') return { state: 'absent', id };
-  if (status >= 200 && status < 300 && body && typeof body === 'object' && String(body.workflowid || '').replace(/[{}]/g, '').toLowerCase() === id) return { state: 'present', id };
-  return { state: 'unreadable', id, status, why: `HTTP ${status}${answered && typeof answered.message === 'string' ? `: ${answered.message}` : ' with no row the build can read'}` };
-}
-
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
 function setupArtifacts(run) {
@@ -288,7 +258,7 @@ function setupArtifacts(run) {
   //
   // A removed declaration whose row is GONE has a way out, since putting the entry back cannot settle a row that no longer exists:
   // the group is retired (managed-bindings.js retireAbsentGroup), with a notice, when a fresh read by the row's exact id, made in
-  // this run, answers not found (readWorkflowRowPresence). Two shapes reach it:
+  // this run, answers not found (workflow-row-gone.js). Two shapes reach it:
   //   - a removed attempt whose every effect is settled (confirmed, fulfilled, or definitely-unsent with no dispatch token), for
   //     example a confirmed create whose activation was never sent: retired with its attempt (attemptToken), at the generation of
   //     the committed group it is based on, or null when nothing was ever committed. The store also needs a record that nothing
@@ -314,36 +284,11 @@ function setupArtifacts(run) {
     const rows = new Map();
     const names = new Map();
     let all = null;
-    // The one place a removed declared workflow is retired. The order is the store's contract (managed-bindings.js
-    // observeRetirement, then retireAbsentGroup): observe the group, THEN read its row fresh by its exact id, THEN retire against
-    // that observation. The proof that the row is gone holds only for the group as it was when the read began: another run that
-    // settles, re-sends or re-creates it while the read is on the wire (an effect dispatched or confirmed, a send counted) may put
-    // the row back after the 404, so the store rereads its file under its lease and refuses (managed-binding-generation-conflict,
-    // nothing written) any group, attempt or effect that moved since the observation. An observation taken after the read would
-    // prove nothing, so a refusal is never retried here with a fresh one: the key is held for the rest of this run (holdUnconfirmed)
-    // and a later run observes and reads again. The generation is the one this sweep decided on (`unit`), so a group committed
-    // again since is refused as well.
+    // The one place a removed declared workflow is retired (workflow-row-gone.js). A refusal is never retried here with a fresh observation: the
+    // key is held for the rest of this run (holdUnconfirmed) and a later run observes and reads again.
     const retire = async (unit, rootId, attemptToken) => {
-      let observation;
-      try {
-        ({ observation } = bindingGroups.store.observeRetirement({ family, key: unit.key }));
-      } catch (err) {
-        return { kept: `the binding store could not be observed before its row was read (${(err && err.code) || 'error'}: ${(err && err.message) || String(err)})`, unconfirmed: true };
-      }
-      const read = await readWorkflowRowPresence(provision, opts.env, rootId);
-      if (read.state !== 'absent') return { kept: read.state === 'present' ? 'its row is still there' : `its row could not be read (${read.why})` };
-      try {
-        bindingGroups.store.retireAbsentGroup({
-          family, key: unit.key, generation: unit.group ? unit.group.generation : null, rootId,
-          evidence: { kind: 'root-absent', rootId, row: 'not-found' },
-          observation,
-          ...(attemptToken ? { attemptToken } : {}),
-        });
-      } catch (err) {
-        // Refused (the group moved since the observation) or failed after the file was replaced: either way this run does not
-        // know the durable result, so the caller holds the key (`unconfirmed`) instead of reading the cached store again.
-        return { kept: `the binding store did not confirm the retirement (${(err && err.code) || 'error'}: ${(err && err.message) || String(err)})`, unconfirmed: true };
-      }
+      const outcome = await require('./workflow-row-gone.js').retireGoneWorkflow({ store: bindingGroups.store, provision, env: opts.env, family, key: unit.key, generation: unit.group ? unit.group.generation : null, rootId, attemptToken });
+      if (!outcome.retired) return outcome;
       if (typeof opts.warn === 'function') {
         opts.warn(`managed-root-retired: declared ${noun} "${unit.key}": its row ${rootId} is gone (a read by its exact id answered not found) and the spec no longer declares it, so the build no longer manages it. This run sent nothing for it; the notice says only that the row is gone, not that any change of it was made.`);
       }

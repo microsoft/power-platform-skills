@@ -10,9 +10,18 @@
 const { sha256Of } = require('./hashing.js');
 const { createPageOwnershipRecords } = require('./page-ownership-records.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
-const { ruleIdentity } = require('../contract/rule-settlement.js');
+const { lc, isDeclaredRule, ruleKey } = require('../contract/rule-settlement.js');
 
 const DIRECTORY = 'unavailable-business-rules';
+
+/**
+ * A rule as the build's record of rules it left out names it, one text: its table and name, and for a declared rule its
+ * managed key too, since another key - or none - is another rule that may share both.
+ *   ["contoso_order","Lock closed orders"]   ["contoso_order","Lock closed orders","lock-closed"]
+ */
+function ruleIdentity(rule) {
+  return JSON.stringify([lc(rule.entity), String(rule.name || ''), ...(isDeclaredRule(rule) ? [ruleKey(rule)] : [])]);
+}
 
 function openUnavailableRules(ports, { workspaceDir, environment, solution, app }) {
   const { files } = ports;
@@ -77,4 +86,4 @@ function keepLeftOut(ports, { spec, opts, sol, skipped }) {
   };
 }
 
-module.exports = { DIRECTORY, openUnavailableRules, keepLeftOut };
+module.exports = { DIRECTORY, ruleIdentity, openUnavailableRules, keepLeftOut };

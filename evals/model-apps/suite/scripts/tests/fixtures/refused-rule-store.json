@@ -1,0 +1,196 @@
+{
+ "what": "The binding store an earlier build left where the create of a declared rule was refused because business rules were not available, and its App Spec. Its two random tokens and the fingerprint of its environment are replaced; its ids are the ones the names derive.",
+ "spec": {
+  "minimumPluginVersion": "2.21.0",
+  "solution": {
+   "uniqueName": "zrwsolsh",
+   "displayName": "zrw sh sol",
+   "publisherPrefix": "zrw"
+  },
+  "app": {
+   "name": "zrw sh",
+   "uniqueName": "zrw_zrwsh",
+   "description": ""
+  },
+  "entities": [
+   {
+    "schemaName": "zrw_tsh",
+    "displayName": "zrw_tsh",
+    "pluralName": "zrw_tshs",
+    "primaryAttribute": {
+     "schemaName": "zrw_name",
+     "displayName": "Name"
+    },
+    "columns": [
+     {
+      "schemaName": "zrw_text",
+      "displayName": "zrw text",
+      "type": "Text"
+     },
+     {
+      "schemaName": "zrw_note",
+      "displayName": "zrw note",
+      "type": "Text"
+     },
+     {
+      "schemaName": "zrw_count",
+      "displayName": "zrw count",
+      "type": "Integer"
+     }
+    ]
+   }
+  ],
+  "appShell": {
+   "areas": [
+    {
+     "label": "zrw",
+     "groups": [
+      {
+       "label": "zrw",
+       "subAreas": [
+        {
+         "entity": "zrw_tsh",
+         "title": "zrw_tshs"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "businessRules": [
+   {
+    "entity": "zrw_tsh",
+    "name": "zrw d int",
+    "key": "int",
+    "reconcile": "declared",
+    "conditions": [
+     {
+      "key": "c",
+      "field": "zrw_count",
+      "operator": "Equals",
+      "value": "5"
+     }
+    ],
+    "actions": [
+     {
+      "key": "a",
+      "type": "SetFieldValue",
+      "field": "zrw_note",
+      "value": "int"
+     }
+    ]
+   },
+   {
+    "entity": "zrw_tsh",
+    "name": "zrw d text",
+    "key": "text",
+    "reconcile": "declared",
+    "conditions": [
+     {
+      "key": "c",
+      "field": "zrw_text",
+      "operator": "Equals",
+      "value": "a"
+     }
+    ],
+    "actions": [
+     {
+      "key": "a",
+      "type": "SetFieldValue",
+      "field": "zrw_note",
+      "value": "text"
+     }
+    ]
+   }
+  ]
+ },
+ "store": {
+  "schemaVersion": 1,
+  "environmentFingerprint": "the environment of the test",
+  "appUniqueName": "zrw_zrwsh",
+  "solutionUniqueName": "zrwsolsh",
+  "revision": 13,
+  "groups": [],
+  "attempts": [
+   {
+    "family": "rule",
+    "key": "int",
+    "token": "11111111-1111-4111-8111-111111111111",
+    "baseGeneration": null,
+    "phase": "sending",
+    "root": {
+     "kind": "business-rule",
+     "key": "int",
+     "id": "289ceed9-1686-5cff-8691-07859a85b9d7"
+    },
+    "knownScopes": [],
+    "declarationSha256": "e75b67b3d77bc418b13c13608d2db6d8e2638f1399f249428a186bd8123081a5",
+    "declaration": {
+     "entity": "zrw_tsh",
+     "name": "zrw d int",
+     "key": "int",
+     "reconcile": "declared",
+     "conditions": [
+      {
+       "key": "c",
+       "field": "zrw_count",
+       "operator": "Equals",
+       "value": "5"
+      }
+     ],
+     "actions": [
+      {
+       "key": "a",
+       "type": "SetFieldValue",
+       "field": "zrw_note",
+       "value": "int"
+      }
+     ]
+    },
+    "expected": {
+     "proofVersion": 1,
+     "proofSchema": "business-rule/declared-1",
+     "rootId": "289ceed9-1686-5cff-8691-07859a85b9d7",
+     "baseProofSha256": null,
+     "sentProjectionSha256": "1679fbebf7cd274c41ec2e301fa6658db97bf300bf78f9a8d7febfb728ca5782",
+     "preservationSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+     "baseObservation": null,
+     "children": []
+    },
+    "acknowledgedRoot": false,
+    "savedObservation": null,
+    "publication": null,
+    "completionReserve": {
+     "bytes": 262844,
+     "used": 1143
+    },
+    "sendWindow": {
+     "possible": 5,
+     "notStarted": 1,
+     "epoch": 1
+    }
+   }
+  ],
+  "workflowEffects": [
+   {
+    "token": "22222222-2222-4222-8222-222222222222",
+    "attemptToken": "11111111-1111-4111-8111-111111111111",
+    "baseGeneration": null,
+    "family": "rule",
+    "key": "int",
+    "rowId": "289ceed9-1686-5cff-8691-07859a85b9d7",
+    "effect": "create",
+    "request": {
+     "method": "POST",
+     "shape": "rule-create"
+    },
+    "desiredSha256": "1e66c368c13b89b720ec59ae75d91785c942f4cfba62152fd73c2b25a6bd8ca2",
+    "desiredState": null,
+    "expectedVersion": null,
+    "state": "definitely-unsent",
+    "dispatchToken": null
+   }
+  ]
+ }
+}

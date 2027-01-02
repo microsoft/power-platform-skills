@@ -145,7 +145,7 @@ test('with the build path on, a declared rule validates with its keys and every 
       actions: [
         { key: 'default-owner', type: 'SetDefaultValue', field: 'new_owner', value: 'ops' },
         { key: 'say', type: 'ShowErrorMessage', field: 'new_notes', errorMessage: 'Closed tickets need notes' },
-        { key: 'rec', type: 'Recommendation', field: 'new_owner', recommendationTitle: 'Assign', messageText: 'Assign to ops', applyActions: [{ key: 'to-ops', field: 'new_owner', value: 'ops' }] },
+        { key: 'rec', type: 'Recommendation', field: 'new_owner', recommendationTitle: 'Assign', messageText: 'Assign to ops', acceptanceText: 'Assign', applyActions: [{ key: 'to-ops', field: 'new_owner', value: 'ops' }] },
       ],
     };
     assert.deepEqual(validateAppSpec(specWith([rich]), { profile: 'deploy' }).errors, []);
@@ -736,7 +736,7 @@ test('a rule of every action shape the platform stores under renamed steps is bu
         { key: 'need-subject', type: 'SetBusinessRequired', field: 'new_subject', required: true },
         { key: 'default-owner', type: 'SetDefaultValue', field: 'new_owner', value: 'ops' },
         { key: 'say', type: 'ShowErrorMessage', field: 'new_notes', errorMessage: 'Closed tickets need notes' },
-        { key: 'rec', type: 'Recommendation', field: 'new_owner', recommendationTitle: 'Assign', messageText: 'Assign to ops', applyActions: [{ key: 'to-ops', field: 'new_owner', value: 'ops' }] },
+        { key: 'rec', type: 'Recommendation', field: 'new_owner', recommendationTitle: 'Assign', messageText: 'Assign to ops', acceptanceText: 'Assign', applyActions: [{ key: 'to-ops', field: 'new_owner', value: 'ops' }] },
       ],
     };
     const key = `new_ticket/${rich.name}`;

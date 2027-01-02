@@ -190,7 +190,14 @@
             },
             "declaration": {
               "name": "Hide"
-            }
+            },
+            "consumerState": {
+              "declaration": {
+                "name": "Hide"
+              },
+              "slots": {}
+            },
+            "publication": null
           },
           {
             "family": "bpf",
@@ -804,7 +811,14 @@
             },
             "declaration": {
               "name": "Hide"
-            }
+            },
+            "consumerState": {
+              "declaration": {
+                "name": "Hide"
+              },
+              "slots": {}
+            },
+            "publication": null
           },
           {
             "family": "bpf",

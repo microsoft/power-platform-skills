@@ -23,7 +23,7 @@
 const { portsOnUse } = require('../support/required-ports.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { PHASES, STAGES } = require('../support/stages.js');
-const { cliEmit, printDryRunSummary, printCommandStateResult, reportCommandStatesOfHalt } = require('./build-console.js');
+const { cliEmit, printDryRunSummary, printCommandStateResult, printRulesLeftOut, reportCommandStatesOfHalt } = require('./build-console.js');
 const { BuildHalt } = require('../transport/halt.js');
 const { sayRunAgainAfterLock, offerPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, nameWhatRerunNeeds, isTransientHalt, backoffMs, lockWaitMs } = require('./build-halts.js');
 const { RETRY, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain, runStopped } = require('../transport/retry-policy.js');
@@ -439,6 +439,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   if (opts.apply && r && r.ok && !r.dryRun) {
     log(`\n\u2713 build complete \u2014 ${counts.ok} created, ${counts.skip} skipped, ${counts.error} failed (${counts.ok + counts.skip + counts.error} steps)`);
     if (r.commandStates) printCommandStateResult(r.commandStates, log);
+    printRulesLeftOut(r.skipped, log);
     // Auto-verify: reconcile the spec against what actually deployed so a silent partial build
     // (an artifact created but not wired, or a phase that quietly produced nothing) surfaces now
     // instead of only when the user opens the app. Read-only; injected (deps.verify) so tests drive it.
