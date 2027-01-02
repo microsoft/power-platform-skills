@@ -44,8 +44,8 @@
       "page.tsx"
     ],
     "exit": 1,
-    "stdout": "{\"error\":\"--env is required\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
-    "stderr": "--env is required\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "stdout": "{\"error\":\"--env is required\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}\n",
+    "stderr": "--env is required\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\n",
     "files": {}
   },
   "contract/help": {
@@ -53,15 +53,15 @@
       "--help"
     ],
     "exit": 1,
-    "stdout": "{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
-    "stderr": "expected 'record' or 'check'\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "stdout": "{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}\n",
+    "stderr": "expected 'record' or 'check'\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\n",
     "files": {}
   },
   "contract/no-args": {
     "argv": [],
     "exit": 1,
-    "stdout": "{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
-    "stderr": "expected 'record' or 'check'\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "stdout": "{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}\n",
+    "stderr": "expected 'record' or 'check'\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\n",
     "files": {}
   },
   "contract/record-bad-deployed-sha256": {
@@ -115,8 +115,8 @@
       "--page-id"
     ],
     "exit": 1,
-    "stdout": "{\"error\":\"--page-id requires a value\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
-    "stderr": "--page-id requires a value\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "stdout": "{\"error\":\"--page-id requires a value\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}\n",
+    "stderr": "--page-id requires a value\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\n",
     "files": {}
   },
   "contract/record-unknown-flag": {
@@ -130,8 +130,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"error\":\"unknown flag(s): --env\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
-    "stderr": "unknown flag(s): --env\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "stdout": "{\"error\":\"unknown flag(s): --env\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}\n",
+    "stderr": "unknown flag(s): --env\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\n",
     "files": {}
   },
   "contract/record-without-file": {
@@ -141,8 +141,8 @@
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
     ],
     "exit": 1,
-    "stdout": "{\"error\":\"--file is required\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
-    "stderr": "--file is required\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "stdout": "{\"error\":\"--file is required\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}\n",
+    "stderr": "--file is required\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\n",
     "files": {}
   },
   "contract/record-without-page-id": {
@@ -152,8 +152,8 @@
       "page.tsx"
     ],
     "exit": 1,
-    "stdout": "{\"error\":\"--page-id is required\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
-    "stderr": "--page-id is required\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "stdout": "{\"error\":\"--page-id is required\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}\n",
+    "stderr": "--page-id is required\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\n",
     "files": {}
   },
   "contract/unknown-command": {
@@ -161,8 +161,8 @@
       "verify"
     ],
     "exit": 1,
-    "stdout": "{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
-    "stderr": "expected 'record' or 'check'\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "stdout": "{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}\n",
+    "stderr": "expected 'record' or 'check'\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\n",
     "files": {}
   },
   "fake/check-changed": {

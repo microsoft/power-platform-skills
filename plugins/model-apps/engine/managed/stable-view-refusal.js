@@ -12,7 +12,10 @@
 // No spec or row payload, no credential. It never authorizes a send by itself: the next build reads it only for a pending view attempt
 // of the same token and epoch that the store still proves unsent, and resends only the same draft, pinned to the same body, at the same
 // id, after both layers read that id absent. Any other companion is inert; the attempt's commit retires it.
-// It also holds the stable create's advice and resume reader (moved here from creates-stable-build.js, which loads this module lazily).
+// It also holds the stable create's advice and resume reader (moved here from creates-stable-build.js, which loads this module lazily), and the rule for
+// a view create that stopped before it was sent for any other reason (acceptUnsent): the read of its table that the push needs failed, say, or the run
+// was ended. There is no companion then and none is needed: what the store proves unsent is sent again when the kept draft still makes exactly the
+// create request the unchanged declaration makes.
 // The companion's file is the host's (createStableViewRefusal below: the writer's `stores.refusedViewCreates` port); every rule here only
 // decides what is written, read and said.
 const { sha256 } = require('../support/hash.js');
@@ -20,6 +23,7 @@ const { normalizeGuid } = require('../contract/canonical.js');
 const { portsOnUse, takePorts } = require('../support/required-ports.js');
 const { authorizeFlag } = require('../contract/cli-failure.js');
 const { attemptProvenUnsent } = require('./binding-facts.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 const PREFIX = 'stable-view-refused.';
 const SCHEMA_VERSION = 1;
@@ -51,11 +55,19 @@ const unreadableNote = (kind, unreadable) => (unreadable
 
 // The kept draft of a create the store proved unsent but whose refusal could not be recorded (refusedStop's unrecorded stop) is no
 // create in doubt: it is said to have been refused before it ran, never to have maybe reached the server.
-const keptDraft = (kind, key, id, stop = null) => ({
+const keptDraft = (kind, key, id, stop = null) => (stop && stop.unsent ? keptUnsent(kind, id) : {
   key: `${kind}:${id}`,
   code: 'create-local-draft-kept',
   orderedSteps: true,
   message: `the local draft of the ${kind} ${id} was kept exactly as it is: the build never removes a local draft (the SDK has no discard that holds only while the draft is unchanged, and a second local process may have edited it). ${keptLead(stop)}, so its attempt stays pending and nothing is sent for it again in this run; until the local copy is discarded every build stops at this ${kind} with create-completion-required. ${pendingAdvice(kind, key)}`,
+});
+
+// The same draft when the store proves that nothing of its create was sent: the next build takes it up by itself (acceptRefusal).
+const keptUnsent = (kind, id) => ({
+  key: `${kind}:${id}`,
+  code: 'create-local-draft-kept',
+  unsent: true,
+  message: `nothing of the create of the ${kind} ${id} was sent, and its local draft was kept. Run the same command again: it sends the create from that draft, as long as the draft and the declaration are unchanged`,
 });
 
 const keptLead = (stop) => (stop && stop.code === 'view-create-rate-limited-unrecorded'
@@ -64,19 +76,21 @@ const keptLead = (stop) => (stop && stop.code === 'view-create-rate-limited-unre
 
 // A rate-limited create refusedStop did not prove refused (a sibling's write shared its window, or a send of it is in doubt) is
 // worded as the 429 it is, never "no attempt created the row": the kept draft beside it says the create may have reached the server.
-const unproved = (unknown, key, id) => unknown.map(({ rateLimited, ...u }) => (rateLimited !== true ? u : {
+// `unsent`: the store proves that nothing of it was sent (keptUnsent says what to do), so the row cannot exist by this create.
+const unproved = (unknown, key, id, unsent = false) => unknown.map((entry) => { const { rateLimited, ...u } = entry; return unsent ? { ...u, message: `the create of view '${key}' stopped before it was sent${entry.why || ''}` } : rateLimited !== true ? u : {
   ...u,
   message: `The create of view '${key}' returned HTTP 429 (Too Many Requests). That answer does not confirm whether the row at ${normalizeGuid(id)} was created. The build stopped rather than sending the create again. Check the table's views`,
-}));
+}; });
 
 // A stop the managed contract raised itself after this build accepted a refused create to send again (`held`): its plan no longer
 // matched the attempt (managed-feature-contract.js sendAgain, "declared differently since its change was prepared"). Those words name
 // no way on, so the steps are added, in order, and the halt's footer sends the maker through them (sdk-build.js managedStop).
-function heldStop(cause) {
+// `held`: the accepted entry; one with `unsent` (acceptUnsent) was not rate-limited.
+function heldStop(cause, held = null) {
   if (!cause || cause.code !== 'create-completion-required' || cause.orderedSteps === true || (cause.findings && cause.findings.length) || typeof cause.message !== 'string') return cause;
   const steps = [
     'To go on: 1. keep your edit of its declaration somewhere apart;',
-    '2. put the declaration back exactly as it was when its create was rate-limited;',
+    `2. put the declaration back exactly as it was when its create was ${held && held.unsent ? 'prepared' : 'rate-limited'};`,
     '3. run the build again, which sends that create once;',
     '4. only then make your edit again and run the build again',
   ];
@@ -87,15 +101,16 @@ function heldStop(cause) {
 // name, and finds one this build did not create at another id (made by hand meanwhile); the managed contract would call that plan
 // "declared differently", so it is said as what it is, with steps that lead on. Adopting that view does not finish the create, so no approval is offered.
 // Two or more of that name leave no id in the plan (the planner refuses the name as ambiguous), so they are read by name to be named.
+// For one that was never sent (acceptUnsent) the kept draft has to be what this plan would make: its `same(source)` throws when not.
 function heldPlan(heldByKey, kind, key, label, source, client, next) {
   const held = heldByKey.get(`${kind}\0${key}`);
   if (!held || !source) return next(source);
   if (!source.viewId && (source.refused || []).some((f) => f && f.code === 'view-name-ambiguous')) {
-    return namesakes(client, source.intent).then((ids) => { throw sameName(label, ids.filter((id) => id !== held.viewId), held.viewId); });
+    return namesakes(client, source.intent).then((ids) => { throw sameName(label, ids.filter((id) => id !== held.viewId), held); });
   }
   const other = source.viewId ? normalizeGuid(source.viewId) : null;
-  if (!other || other === held.viewId) return next(source);
-  throw sameName(label, [other], held.viewId);
+  if (other && other !== held.viewId) throw sameName(label, [other], held);
+  return held.unsent && source.action === 'create' ? held.same(source).then(() => next(source)) : next(source);
 }
 
 // The ids of the views named like `intent` on its table, the planner's own lookup by name (GET only):
@@ -114,11 +129,11 @@ async function namesakes(client, intent) {
 }
 
 // The stop for views of this name at `ids` (none when they could not be read): the first three are named, and how many more there are.
-function sameName(label, ids, id) {
+function sameName(label, ids, { viewId: id, unsent }) {
   const at = ids.length ? ` at ${ids.slice(0, 3).join(', ')}${ids.length > 3 ? ` and ${ids.length - 3} more` : ''}` : '';
   const what = ids.length === 1 ? `a view with this name now exists on its table${at}, which this build did not create` : `several views with this name now exist on its table${at}, none of which this build created`;
   const step = ids.length === 1 ? `the view${at}` : 'those views';
-  return Object.assign(new Error(`${label}: ${what}; nothing was sent. To go on: 1. rename or delete ${step}; 2. run the build again, which sends the rate-limited create once at ${id}`), { code: 'create-completion-required', orderedSteps: true });
+  return Object.assign(new Error(`${label}: ${what}; nothing was sent. To go on: 1. rename or delete ${step}; 2. run the build again, which sends the ${unsent ? 'unsent' : 'rate-limited'} create once at ${id}`), { code: 'create-completion-required', orderedSteps: true });
 }
 
 // The pending create's root by its stable id, in both layers: 'absent' only when each answers 404 with the Dataverse
@@ -149,7 +164,7 @@ function keptRefusedDraft(sdk, heldByKey, kind, id) {
 async function rereadKept(sdk, held, kind, id) {
   const local = await require('./creates-local.js').readLocalCreateState(sdk, kind, id);
   if (local.state !== 'pending' || require('../contract/declared-reconcile.js').intentSha256(local.draft) !== held.draftSha256) {
-    throw Object.assign(new Error(`${kind} ${id}: the local draft changed since its rate-limited create was checked, so it was not sent; the local copy was kept as it is`), { code: 'create-local-draft-changed' });
+    throw Object.assign(new Error(`${kind} ${id}: the local draft changed since its ${held.unsent ? 'unsent' : 'rate-limited'} create was checked, so it was not sent; the local copy was kept as it is`), { code: 'create-local-draft-changed' });
   }
   return local.draft;
 }
@@ -252,7 +267,7 @@ function createStableViewRefusal(host) {
   /**
    * The preflight of an unchanged rerun (creates-stable-build.js): the companion held for attempt `pending`, set in `into` by kind and key, once the local
    * draft at its id is still the one hashed (whole), the create request it makes is still the pinned body and both layers read the id
-   * absent (`resume`); null when no companion applies, so today's kept-draft path answers. Anything else stops (`stop(message)`), with
+   * absent (`resume`). With no companion, a create that was never sent is asked for (acceptUnsent), else null: the kept-draft path answers. Anything else stops (`stop(message)`), with
    * nothing sent: a draft or request that differs is said, and so is a row now at the id.
    */
   async function acceptRefusal({ store, sdk, kind, key, label, fam, committed, pending, effects, resume, stop, into }) {
@@ -286,7 +301,7 @@ function createStableViewRefusal(host) {
     } catch (error) {
       return unreadable(error);
     }
-    if (!held) return null;
+    if (!held) return acceptUnsent({ sdk, kind, key, label, fam, pending, resume, stop, into });
     const { intentSha256 } = require('../contract/declared-reconcile.js');
     const local = await require('./creates-local.js').readLocalCreateState(sdk, kind, held.viewId);
     const draft = local.state === 'pending' && intentSha256(local.draft) === held.draftSha256;
@@ -314,6 +329,44 @@ function createStableViewRefusal(host) {
     return held;
   }
 
+  /**
+   * A create with no such companion that stopped before it was sent. It needs the store's proof that nothing was sent, a local draft at the reserved id, and both
+   * layers to read that id absent. It is then held in `into` as `unsent`. Null where one of these does not hold: the stop at the local draft answers, as ever.
+   */
+  async function acceptUnsent({ sdk, kind, key, label, fam, pending, resume, stop, into }) {
+    // A create that was refused is sent again only by its own record (above), which is missing or of another build then.
+    if (pending.sendWindow.notStarted > 0) return null;
+    const viewId = normalizeGuid(pending.root.id);
+    const local = await require('./creates-local.js').readLocalCreateState(sdk, kind, viewId).catch(() => null);
+    if (!local || local.state !== 'pending') return null;
+    let seen;
+    try { seen = await resume({ pending }); } catch (error) {
+      throw stop(`${(error && error.message) || error}; nothing was sent. An earlier build stopped before it sent this create, and it is sent only once both reads answer: run the same command again`);
+    }
+    if (seen.root !== 'absent') return null;
+    const held = { viewId, token: pending.token, draftSha256: require('../contract/declared-reconcile.js').intentSha256(local.draft), unsent: true };
+    held.same = (source) => sameDraft({ sdk, kind, key, label, fam, held, source, stop });
+    into.set(`${kind}\0${key}`, held);
+    return held;
+  }
+
+  // Whether the kept draft of `held` makes exactly the create request the plan `source` would: nobody changed the draft or the declaration since. Compared as the
+  // two requests, which is all of a draft that is ever sent; the kept draft itself is then the one pushed (keptRefusedDraft). Different: the stop at it, with its steps.
+  async function sameDraft({ sdk, kind, key, label, fam, held, source, stop }) {
+    const { intentSha256 } = require('../contract/declared-reconcile.js');
+    const { readLocalCreateState, assertCleanContinuation } = require('./creates-local.js');
+    const { expectedCreateBody } = take('expectedCreateBody');
+    const bodyOf = (draft) => expectedCreateBody(sdk, { kind, collection: fam.collection, idField: fam.idField, load: 'create' }, held.viewId, draft);
+    const local = await readLocalCreateState(sdk, kind, held.viewId);
+    let bodies;
+    try {
+      bodies = [await bodyOf(local.draft), await bodyOf({ ...source.createArtifact, id: held.viewId })].map(intentSha256);
+    } catch (error) {
+      throw stop(`${label}: whether the local draft an earlier build kept is still the declaration's could not be worked out (${diagnosticText((error && error.message) || error).replace(/\s+/g, ' ').slice(0, 300)}); nothing was sent. Run the same command again`);
+    }
+    if (bodies[0] === bodies[1] && intentSha256(local.draft) === held.draftSha256) { held.bodySha256 = bodies[0]; return; }
+    try { await assertCleanContinuation(sdk, kind, held.viewId, { advice: pendingAdvice(kind, key) }); } catch (error) { throw Object.assign(error, { orderedSteps: true }); }
+  }
   // The accepted refusal of `kind` `key` sent again and committed: it leaves `heldByKey`, so the build checks the copy as any other from
   // here on, and its companion is removed. A stale one is inert anyway, so a removal that fails is left as it is.
   function retireRefusal(heldByKey, store, kind, key) {

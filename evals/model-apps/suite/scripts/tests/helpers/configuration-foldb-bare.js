@@ -29,7 +29,7 @@ const SUITE_GROUPS = Object.freeze({
 // The pin files of the protected configuration write modules that are in scripts/tests now, by the names the groups use: every one of
 // them must be in exactly one group, so a pin file added (or a split one) is run bare too, and a group naming a file that is gone fails.
 const PIN_FILE = /^configuration-foldb-(?:pins|host-ports|faults(?:-[\w-]+)?|recovery(?:-[\w-]+)?)\.test\.js$/;
-const pinFiles = () => fs.readdirSync(path.join(__dirname, '..')).filter((name) => PIN_FILE.test(name)).map((name) => name.replace(/\.test\.js$/, ''));
+const pinFiles = () => fs.readdirSync(path.join(__dirname, '..'), { recursive: true }).map((name) => path.basename(name)).filter((name) => PIN_FILE.test(name)).map((name) => name.replace(/\.test\.js$/, ''));
 
 // One bare proof: the pin files of group `name` pass over MODULES with every Node global shadowed, compared against the answers
 // recorded from the code before it moved. With `coverage`, also the check that the groups together name every pin file once.
