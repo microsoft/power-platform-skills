@@ -24,8 +24,9 @@ function incompleteDuplicateRead(n) {
 }
 // Presence and state of a bound declared workflow, by a fresh read of its own id (boundWorkflowOf). Fails closed without ever
 // reading by name: no id, a read that failed, or a reader that answered another row than the bound one is unverified, never a pass.
-// `words` = { draft, active } are the kind's own failure details.
-async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, unverified }, words) {
+// `words` = { draft, active } are the kind's own failure details. `notHere`, when given, is asked where an attempt is pending and its row is read
+// as not there: it answers true, and reports it, where the build that left the attempt found that the environment cannot host it.
+async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, unverified }, words, notHere = null) {
   if (bound.open) { unverified.push(`${kind}:${name} (${bound.open})`); return; }
   const pendingNote = bound.pending ? 'an earlier build\'s change of it is still waiting to be proved, and ' : '';
   if (!bound.id) { unverified.push(`${kind}:${name} (${pendingNote}the store does not name its row, so it is not looked up by name)`); return; }
@@ -40,6 +41,7 @@ async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, un
   const list = Array.from(rows || []);
   const row = list.find((w) => w && String(w.workflowid || '').toLowerCase().replace(/^\{|\}$/g, '') === want);
   if (!row && list.length) { unverified.push(`${kind}:${name} (the read of its bound row ${bound.id} answered another row)`); return; }
+  if (!row && bound.pending && notHere && notHere()) return;
   if (!row) { add(kind, name, false, `not deployed \u2014 its bound row ${bound.id} is not there${bound.pending ? ' (an earlier build\'s change of it is still waiting to be proved)' : ''}`); return; }
   const isActive = row.statecode === 1;
   add(kind, name, wantActive === isActive, wantActive === isActive ? '' : (wantActive ? words.draft : words.active));
@@ -96,6 +98,14 @@ function registerProcessFlows(ctx) {
       phaseSkipped.push(`business-rule:${name}`);
       continue;
     }
+    // Missing, and this workspace's last build left it out because the environment cannot host business rules (engine/state/unavailable-rules.js). Its own
+    // outcome, as in the build's verify above. A declared rule left out so keeps its create in the store for a later build, so it is asked here too:
+    // the build names it in that record only where its create is proved to have made nothing.
+    const notHere = () => {
+      const named = ((opts.managedManifest && opts.managedManifest.unavailableRules) || []).includes(ruleIdentity(rule));
+      if (named) environmentSkipped.push(`business-rule:${name}`);
+      return named;
+    };
     // A declared rule bound in this workspace's store, or one whose attempt is still pending, is checked by its own row id first
     // (boundWorkflowOf), never by name: a namesake must not pass for it. One the store cannot settle (its record not usable, or the
     // store unreadable) is unverified. Its key is the helper's (host/rule-settlement.js ruleKey).
@@ -103,7 +113,7 @@ function registerProcessFlows(ctx) {
     if (boundRule) {
       await checkBoundWorkflow(read, 'business-rule', name, boundRule, (rule.status || 'Active') === 'Active', { add, unverified }, {
         draft: 'deployed but DRAFT \u2014 the rule does not run', active: 'deployed ACTIVE but the spec asks for Draft \u2014 the rule is running',
-      });
+      }, notHere);
       continue;
     }
     let rows;
@@ -130,12 +140,7 @@ function registerProcessFlows(ctx) {
     }
     if (more) { unverified.push(`business-rule:${name} (${incompleteDuplicateRead(list.length)})`); continue; }
     if (!list.length) {
-      // Missing, and this workspace's last build left it out because the environment cannot host business rules (engine/state/unavailable-rules.js). Its own
-      // outcome, as in the build's verify above.
-      if (((opts.managedManifest && opts.managedManifest.unavailableRules) || []).includes(ruleIdentity(rule))) {
-        environmentSkipped.push(`business-rule:${name}`);
-        continue;
-      }
+      if (notHere()) continue;
       // Name the most likely cause instead of the bare fact. The SDK writes rules ONLY through the
       // bound `CreateProcessWithWfomJson` member and no longer compiles a workflow-XAML fallback, so
       // an environment that does not declare that member cannot host business rules at all - and

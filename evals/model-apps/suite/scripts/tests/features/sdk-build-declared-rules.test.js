@@ -661,6 +661,57 @@ test('verify reads a pending declared rule by its own id before any name lookup,
   });
 });
 
+// A rule left out because the environment cannot host rules keeps its create in the store, so its attempt is pending; the build's own verify and the command right after it
+// say the same of it. `inBuild`: as the build verifies what it has just done; else as verify-model-app.js reads the workspace.
+async function verdictOf(wire, dir, spec, inBuild = null) {
+  const { commandVerifyEnvironment } = require('../../../../../../plugins/model-apps/scripts/host/verify-node.js');
+  const managedManifest = commandVerifyEnvironment(require('../../../../../../plugins/model-apps/scripts/verify-model-app.js')).readVerifyManifest({ workspaceDir: dir, environment: ORIGIN, appUniqueName: APP, solutionUniqueName: SOLUTION });
+  const { sdk } = await sdkOver(wire);
+  const { read } = await verifyReader(wire);
+  const asked = [];
+  read.queryRecords = async (table, o) => { if (table === 'workflow') asked.push(String(o.filter)); return table === 'workflow' ? sdk.queryRecords(table, o) : []; };
+  const r = await verifySpec(spec, read, { managedManifest, ...(inBuild ? { environmentSkipped: inBuild.out.skipped, insideBuild: true } : {}) });
+  return { red: r.missing.filter((c) => c.kind === 'business-rule').map((c) => c.detail), notHere: r.environmentSkipped || [], pending: r.unverified.filter((u) => /rule/.test(u)), asked };
+}
+
+test('a declared rule the environment cannot host is "not available here" for the build and for a verify right after it', async () => {
+  await withRules(true, async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('declared-rule-');
+    const spec = specWith([RULE, LOCK]);
+    wire.script((e) => /CreateProcess/.test(e.path), { statusCode: 400, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, unapplied: true });
+    const b = await build(wire, dir, spec);
+    assert.equal(b.err, undefined, chainText(b.err));
+    const [inBuild, alone] = [await verdictOf(wire, dir, spec, b), await verdictOf(wire, dir, spec)];
+    assert.deepEqual(inBuild.notHere, [`business-rule:new_ticket.${RULE.name}`, `business-rule:new_ticket.${LOCK.name}`]);
+    assert.deepEqual([alone.notHere, alone.red, alone.pending], [inBuild.notHere, [], inBuild.pending]);
+
+    // Its row is there after all: judged as it is, by its own id.
+    const id = storeOf(dir).readGroup('rule', KEY).pending.root.id;
+    await build(wire, makeTempDir('declared-rule-'), specWith([RULE]));
+    assert.equal(wire.row(id).statecode, 1);
+    wire.row(id).statecode = 0;
+    const there = await verdictOf(wire, dir, spec);
+    assert.deepEqual([there.red, there.notHere], [['deployed but DRAFT \u2014 the rule does not run'], [`business-rule:new_ticket.${LOCK.name}`]]);
+  });
+});
+
+test('a declared rule whose create may have been carried out stays missing for a verify, whatever an earlier build found', async () => {
+  await withRules(true, async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('declared-rule-');
+    const spec = specWith([RULE]);
+    const create = (e) => /CreateProcess/.test(e.path);
+    wire.script(create, { statusCode: 400, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, unapplied: true });
+    assert.equal((await build(wire, dir, spec)).err, undefined);
+    wire.script(create, { error: 'socket hang up', code: 'ECONNRESET', unapplied: true });
+    assert.ok((await build(wire, dir, spec)).err);
+    const v = await verdictOf(wire, dir, spec);
+    assert.match(v.red.join(), /^not deployed \u2014 its bound row [0-9a-f-]{36} is not there \(an earlier build's change of it is still waiting to be proved\)$/);
+    assert.deepEqual(v.notHere, []);
+  });
+});
+
 // --- the explicit managed download -------------------------------------------------------------------------------------------
 
 // The command line's download (download-model-app.js main) over the wire (helpers/managed-download.js): the app's read answers the spec
