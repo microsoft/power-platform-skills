@@ -510,7 +510,7 @@ function isRefusedAvailability(err, url) {
  * @returns {{ committed?: true, recovered?: boolean, noop?: true, skipped?: 'unavailable', id?: string, cause?: Error }}
  */
 async function settleRule(hands, input, runFeature = null) {
-  const { rule, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-rules', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, workflowEffect = null } = input || {};
+  const { rule, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-rules', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, holdCreate = null, workflowEffect = null } = input || {};
   const ensureMembership = (input && input.ensureMembership) || (async () => {});
   if (!isDeclaredRule(rule)) throw coded(CODES.notSettled, 'settleDeclaredRule takes a rule with reconcile: "declared"');
   if (!store || typeof store.snapshot !== 'function') throw coded(CODES.notSettled, 'settleDeclaredRule needs the managed binding store');
@@ -805,6 +805,8 @@ async function settleRule(hands, input, runFeature = null) {
       if (live.missing) throw coded('create-identity-unverified', `${label}: the rule ${ids[0]} could not be read back`);
       return adoption(ids[0], live);
     }
+    // Asked only here, where a create is next and nothing of it is written down yet: a run that must not create the rule (the caller says why) leaves it as it is.
+    const held = holdCreate && holdCreate(); if (held) throw Object.assign(new Error(`${label}: ${held}`), { [SKIP]: true });
     return { mode: 'create', id };
   }
 

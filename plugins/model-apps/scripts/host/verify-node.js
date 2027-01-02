@@ -195,7 +195,15 @@ function nodeVerifyEnvironment(entry, captured) {
     openPageBackend: (env, options) => makeGenpageSdk(env, options),
     environmentOrigin: (env) => dataverseOrigin(env),
     readBaseline: (workspaceDir, key) => readBaseline(workspaceDir, key),
-    readVerifyManifest: (key) => readVerifyManifest(key),
+    // With the business rules this workspace's last build found that the environment cannot host (`unavailableRules`), where its record names any.
+    readVerifyManifest: (key) => {
+      const manifest = readVerifyManifest(key);
+      const { workspaceDir, environment: origin, appUniqueName: app, solutionUniqueName: solution } = key;
+      const { DIRECTORY, openUnavailableRules } = require('../../engine/state/unavailable-rules.js');
+      if (!workspaceDir || !require('node:fs').existsSync(require('node:path').join(workspaceDir, DIRECTORY))) return manifest;
+      const unavailableRules = openUnavailableRules(require('./node/ports.js').nodePorts(), { workspaceDir, environment: origin, solution, app }).read();
+      return unavailableRules.length ? { ...manifest, unavailableRules } : manifest;
+    },
     // The command's own path module, its dirname read at the call.
     specFolder: (specPath) => path.dirname(specPath),
     isolatedReader: throwawayReaderFor,

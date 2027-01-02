@@ -1,5 +1,5 @@
 'use strict';
-// The inputs of the push-outcome golden (scripts/tests/push-outcome-golden.test.js): what a push answered, and what came back for a
+// The inputs of the push-outcome golden (scripts/tests/build/push-outcome-golden.test.js): what a push answered, and what came back for a
 // create whose answer was lost, built by plain functions with no require, so the same inputs are built on Node and inside a hosted
 // realm (helpers/hosted-realm.js). Every URL the readers parse is here, including the spellings a WHATWG parse rewrites (backslashes,
 // dot segments, tabs, surrounding spaces), because whether a failed request was the create's own POST decides whether it is sent again.

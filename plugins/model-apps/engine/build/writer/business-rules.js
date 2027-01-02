@@ -174,7 +174,7 @@ function businessRuleDef(rule) {
 
 // The business-rules phase.
 async function businessRulesPhase(callInputs, attemptState) {
-  const { spec, opts, provision, bound, ports: { url: { parse: parseUrl } }, defaults: { workflowSettlement: { settleDeclaredRule } } } = callInputs;
+  const { spec, opts, provision, bound, ports, ports: { url: { parse: parseUrl } }, defaults: { workflowSettlement: { settleDeclaredRule } } } = callInputs;
   const { workflow, sol, createdTables, retryFreshRead, owed, runner, result, featureCtx, bindingGroups, ensureInSolution, declaredWorkflowStop, readFresh, holdRemovedWorkflowAttempts } = attemptState;
 
   // 6b. Commands (modern command-bar buttons). One command artifact per entity; a button with a
@@ -208,8 +208,8 @@ async function businessRulesPhase(callInputs, attemptState) {
     // answer to the first create. After a rule was created the environment plainly hosts them, and the same answer is a failure to halt on.
     // A rule that already existed is not a create - it proves nothing about what the member does now. Nor is a declared rule this run
     // adopted, or one an earlier run created that this run only proved: only a create this invocation sent and saw answered counts.
-    let businessRulesCreated = 0;
-    let businessRulesSwitchedOff = false;
+    let businessRulesCreated = 0, businessRulesSwitchedOff = false;
+    const leftOut = !(spec.businessRules || []).length && !(ports.unavailableRules && ports.unavailableRules.open({ workspaceDir: ports.leases.workspaceOf(opts), clear: true })) ? null : require('../../state/unavailable-rules.js').keepLeftOut(ports, { spec, opts, sol, skipped: result.skipped.businessRules }); // also kept for a later verify, which cannot ask
     // A rule is skipped only for this ONE reason; anything else still halts. Matching is on the
     // SDK's documented `code`, never on `err.name` - the bundle is minified, so the class name is a
     // rebuild-unstable string (`Xe`, which is really the base SdkError), and matching it would
@@ -301,11 +301,11 @@ async function businessRulesPhase(callInputs, attemptState) {
           });
           return;
         }
-        result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
-        runner.skip('business-rules', `${label} (unsupported in this environment)`);
-        return;
+        if (leftOut.holds(rule, attemptState)) return;
+        leftOut(rule);
+        runner.skip('business-rules', `${label} (unsupported in this environment)`); return;
       }
-      let unavailable = null;
+      let unavailable = null, held = '';
       await runner.run('business-rules', label, async () => {
         const store = bindingGroups && bindingGroups.store;
         // Every write of the rule is screened by the gate of THIS store (its effect record is what makes the write send-once); on the engine route the workflow port binds it, to the store the owner latched.
@@ -350,7 +350,7 @@ async function businessRulesPhase(callInputs, attemptState) {
             // #796: the rule's table when this invocation created it, so an identity read that meets the table's metadata-cache lag
             // is read again in place within the build's one retry allowance (`retryFreshRead`) rather than stopping it.
             freshTable: createdTables.has(String(rule.entity).toLowerCase()) ? String(rule.entity).toLowerCase() : null,
-            retryFreshRead,
+            retryFreshRead, holdCreate: () => (held = leftOut.holds(rule, attemptState, true)),
           }, bound ? boundRunner(bound, 'provision') : undefined);
         } catch (err) {
           // Every stop of a declared rule is final for this run - a refusal (workflow-edit-refused, rule-drift, ...) or a held
@@ -362,7 +362,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         if (out && out.skipped === 'unavailable') {
           // The documented "this environment cannot host rules" answer to a create that wrote nothing. It means that only for the
           // first create of this build: once a rule was created here, the environment plainly hosts them and the answer is a failure.
-          if (businessRulesCreated > 0) {
+          if (businessRulesCreated > 0 && !held) {
             throw halt('business-rules', label, 'business-rule-unavailable-after-create', {
               cause: refusal(`${label}: the create was refused as if this environment could not host business rules, but this build already created ${businessRulesCreated === 1 ? 'a rule' : `${businessRulesCreated} rules`} here, so the refusal is a failure, not a platform limit: ${diagnosticText((out.cause && out.cause.message) || out.cause || '').replace(/\s+/g, ' ').slice(0, 300)}`, { code: 'business-rule-unavailable-after-create' }),
             });
@@ -377,9 +377,9 @@ async function businessRulesPhase(callInputs, attemptState) {
         if (out && out.id) result.created.businessRules[`${entityLogical}|${rule.name}`] = out.id;
       }, {
         skipIf: (err) => {
-          if (!unavailable || err !== unavailable) return false;
+          if (!unavailable || err !== unavailable || held) return held;
           businessRulesSwitchedOff = true;
-          result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+          leftOut(rule);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
             opts.warn(`business rules were NOT created: this environment refused the first rule's create with the answer that means business-rule creation is not available on it, and a fresh read showed nothing was created. Everything else in the app was built normally. Use an environment where business-rule creation is available, or drop businessRules[] from the spec. Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
@@ -486,14 +486,14 @@ async function businessRulesPhase(callInputs, attemptState) {
         }
         continue;
       }
+      if (leftOut.holds(rule, attemptState)) continue;
       if (businessRulesSwitchedOff) {
         // The first create showed this environment does not host rules: the rest are not sent (each would be refused the same way).
-        result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+        leftOut(rule);
         runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (unsupported in this environment)`);
         continue;
       }
-      // Set by the create step when the switched-off answer was checked against a fresh read of this rule's definitions and nothing
-      // was created (refusedCreateWroteNothing); read by the step's skipIf, which is synchronous and cannot read the service itself.
+      // Set by the create step once a fresh read showed that the switched-off answer created nothing (refusedCreateWroteNothing); skipIf is synchronous and cannot read.
       let refusedRuleWroteNothing = false;
       await runner.run('business-rules', `business rule "${rule.name}" on ${rule.entity}`, async () => {
         const def = businessRuleDef(rule);
@@ -585,7 +585,7 @@ async function businessRulesPhase(callInputs, attemptState) {
             remedy = 'Use an environment where business-rule creation is available, or drop businessRules[] from the spec.';
           }
           if (!reason) return false;
-          result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+          leftOut(rule);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
             opts.warn(`business rules were NOT created: ${notCreated} Everything else in the app was built normally. ${remedy} Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
