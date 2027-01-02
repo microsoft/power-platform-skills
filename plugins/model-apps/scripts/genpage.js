@@ -12,7 +12,7 @@
 //   list             [--app-id <guid>] [--include-unpublished]
 //   download         --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]
 //   types            --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]
-//   add-to-app       --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>]
+//   add-to-app       --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>] [--code-file <page.tsx>]
 //   remove-from-app  --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]
 //   delete           --page-id <guid> [--allow-destructive]
 //   prepare-compiler-refresh --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]
@@ -99,7 +99,7 @@
 // the published navigation. A page the navigation already names is left alone - its entry is not touched - with two exceptions, which are the one app edit and the one publish this makes: a view of a table the page
 // reads that the app lacks is pinned, and a placement that was saved and never published is published (the rule genpage-upload.js follows for a page it created and could not finish: the page is shown, in the
 // app that runs, or the placement is not done). Nothing at all is written when both layers name the page and no view is missing. Publishing publishes everything the app has saved, a draft app included. The
-// navigation's titles are written in the environment's base language, as apps.js writes them: a title in a language the environment has not provisioned does not show. --views-only pins those views and leaves the navigation as it is, for a page its maker keeps out of it: no entry, no --title, `viewsOnly: true` in the answer; run again it publishes a pin that was saved and not published. It writes the app's components alone, never the navigation. When none of the views gets in and no earlier one is waiting to be published it fails, with nothing published: `GENPAGE_VIEWS_NOT_ADDED` (refused, `outcome` "nothing") or `GENPAGE_VIEWS_UNCONFIRMED` ("unknown": the answer was lost, or the app does not show them); when some do, it publishes and a warning names the others. It publishes the app for them, so everything else saved in that app goes live too, as with every publish of an app.
+// navigation's titles are written in the environment's base language, as apps.js writes them: a title in a language the environment has not provisioned does not show. --views-only pins those views and leaves the navigation as it is, for a page its maker keeps out of it: no entry, no --title, `viewsOnly: true` in the answer; run again it publishes a pin that was saved and not published. It writes the app's components alone, never the navigation. When none of the views gets in and no earlier one is waiting to be published it fails, with nothing published: `GENPAGE_VIEWS_NOT_ADDED` (refused, `outcome` "nothing") or `GENPAGE_VIEWS_UNCONFIRMED` ("unknown": the answer was lost, or the app does not show them); when some do, it publishes and a warning names the others. It publishes the app for them, so everything else saved in that app goes live too, as with every publish of an app. --code-file names the file an upload created the page from and did not finish it: once the app that runs shows the page and the published page is what is saved, the base marker beside that file says that the page is finished (host/finished-page.js), `finished: true` in the answer, and `kept` names what someone changed on it since. It goes with neither --draft nor --views-only: they finish no page.
 //
 // remove-from-app. Takes the page's sub-area out of the app's navigation; the page itself stays, and so do the views add-to-app pinned (another page or table of the app may need them). The app is published
 // and the page proven gone from the published navigation. The publish is not optional: the app's users see the page until it is published, and the platform keeps an app's reference to a page until a sitemap
@@ -186,9 +186,9 @@ const VERBS = {
     required: ['env', 'data-sources', 'output-file'],
   },
   'add-to-app': {
-    usage: 'add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>]',
-    known: ['env', 'app-id', 'page-id', 'title', 'views-only', 'draft', 'app-dir'],
-    needValue: ['env', 'app-id', 'page-id', 'title', 'app-dir'],
+    usage: 'add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>] [--code-file <page.tsx>]',
+    known: ['env', 'app-id', 'page-id', 'title', 'views-only', 'draft', 'app-dir', 'code-file'],
+    needValue: ['env', 'app-id', 'page-id', 'title', 'app-dir', 'code-file'],
     switches: ['views-only', 'draft'],
     required: ['env', 'app-id', 'page-id'],
   },
@@ -319,7 +319,7 @@ function parseCommand(argv) {
         args.outputFile = flags['output-file'];
       }
     }
-    return { verb, env, args };
+    return { verb, env, args, ...(flags['code-file'] === undefined ? {} : { codeFile: require('./host/finished-page.js').codeFileOf(flags, fail) }) };
   } catch (error) {
     if (error instanceof UsageError && error.verb === undefined) error.verb = verb;
     throw error;
@@ -384,7 +384,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   try {
     const ports = require('./host/page-command-node.js').pageCommandPorts(genpage, CAPTURED, command.env, () => require('./host/page-create-record.js'), (warning) => stderr(`\u26a0 ${warning}\n`));
     const args = command.verb === 'types' ? { ...command.args, detailLevel: DETAILS[command.args.detail] } : command.args;
-    const run = () => pageCommands().runPageCommand(command.verb, args, ports);
+    const run = () => (command.codeFile === undefined ? pageCommands().runPageCommand(command.verb, args, ports) : require('./host/finished-page.js').andFinish(genpage, command, pageCommands().runPageCommand(command.verb, args, ports)));
     const leased = ({ appUniqueName } = {}) => {
       fence.underLease({ appUniqueName });
       return run();
