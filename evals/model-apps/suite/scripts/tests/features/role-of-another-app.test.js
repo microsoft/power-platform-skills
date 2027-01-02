@@ -21,8 +21,8 @@ const OTHER = { app: 'Visits', solution: 'visits', table: 'contoso_visit' };
 const pathOf = (r) => decodeURIComponent(r.url).replace(/^.*\/api\/data\/v9\.\d/, '');
 const OWNER_READS = /appmoduleroles_association\/any|^GET \/solutioncomponents\?\$select=objectid,_solutionid_value/;
 
-function world() {
-  const org = createLifecycleOrg();
+function world(options) {
+  const org = createLifecycleOrg(options);
   let on = () => null, sent = [];
   const request = async (req) => { sent.push(req); return (await on(req)) || org.request(req); };
   // Each app is built from a folder of its own; `maker()` is a folder nothing was built from yet.
@@ -140,6 +140,85 @@ test('a role of the root unit that no app uses and no solution holds is what an 
   assert.deepEqual([r.ok, r.writes], [false, []], r.message);
   assert.match(r.message, /and nothing here shows that it is this app's: no app uses it, and it is in no solution\. This build would replace its rights, and whoever holds it would lose: share on contoso_log \(organization\)\./);
   assert.ok(r.message.includes(`replace:role:clerk@${BELOW}/${roleid}`), r.message);
+});
+
+// Who holds a role is linked as the platform links it. `who`: 'systemusers' or 'teams'.
+const hold = async (w, who, id, roleid) => {
+  const answer = await w.org.request({ method: 'POST', url: `${w.org.origin}/api/data/v9.2/${who}(${id})/${who === 'teams' ? 'teamroles' : 'systemuserroles'}_association/$ref`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ '@odata.id': `${w.org.origin}/api/data/v9.2/roles(${roleid})` }) });
+  assert.equal(answer.statusCode, 204, answer.body);
+};
+const PERSON = '33333333-0000-4000-8000-00000000000a', TEAM = '44444444-0000-4000-8000-00000000000b';
+const people = (w) => { w.org.seedRow('systemusers', { systemuserid: PERSON, fullname: 'Ada', domainname: 'ada@contoso.onmicrosoft.com', _businessunitid_value: ROOT }); w.org.seedRow('teams', { teamid: TEAM, name: 'Field', _businessunitid_value: ROOT }); };
+const HOLDER_READS = /^GET \/(?:systemusers|teams)\?\$select=/;
+const said = (r) => r.log.join('\n').split('\n').filter((line) => /was there before this run/.test(line));
+
+test('a role that somebody holds is not what an unfinished build left: it asks, also where a team holds it, or a person in a business unit below holds its copy', LIMIT, async () => {
+  for (const who of ['systemusers', 'teams', 'a copy below']) {
+    const w = await leftBehind();
+    people(w);
+    let held = w.roleid;
+    if (who === 'a copy below') w.org.seedRow('roles', { roleid: held = '55555555-0000-4000-8000-00000000000c', name: 'Clerk', description: MARKER, _businessunitid_value: BELOW, _parentrootroleid_value: w.roleid, _createdby_value: w.role()._createdby_value, _modifiedby_value: w.role()._modifiedby_value, ismanaged: false });
+    await hold(w, who === 'teams' ? 'teams' : 'systemusers', who === 'teams' ? TEAM : PERSON, held);
+    const before = w.rights();
+    const r = await w.build(spec(), { authorize: [grantKey('root')] });
+    assert.deepEqual([r.ok, r.writes, w.rights()], [false, [], before], r.message);
+    assert.ok(r.message.includes(`and nothing here shows that it is this app's: no app uses it, it is in no solution, and at least one ${who === 'teams' ? 'team' : 'person'} holds it. This build would replace its rights, and whoever holds it would lose: share on contoso_log (organization).`), r.message);
+    const approved = await w.build(spec(), { authorize: [grantKey('root'), key(w.roleid)] });
+    assert.equal(approved.ok, true, approved.message);
+  }
+});
+
+test('a build that takes rights from a role that was there says so once, before it writes: which role, which rights, and whether anybody holds it; the dry run says the same', LIMIT, async () => {
+  // Two apps in one solution, the first persona without app access: nothing tells whose the role is, and what goes is told.
+  const w = world();
+  assert.equal((await w.maker()(spec({ access: ['read', 'create', 'write', 'delete'], more: { appAccess: false } }))).ok, true);
+  people(w);
+  const second = w.maker(), want = spec({ ...OTHER, solution: 'contoso' });
+  const line = (held) => `\u26a0 Persona role 'Clerk' in the root business unit was there before this run, and this build takes rights from it: read, create, write, delete on contoso_log (organization). ${held}`;
+  const sorted = (text) => text.replace(/it: (.*?) on/, (_, rights) => `it: ${rights.split(', ').sort().join(', ')} on`);
+  const dry = await second(want, { apply: false });
+  assert.deepEqual([dry.ok, dry.writes], [true, []], dry.message);
+  assert.match(dry.log.join('') + JSON.stringify(dry.result), /was there before this run, and this build takes rights from it: .* on contoso_log \(organization\)\. Nobody your account can see holds it\./);
+  await hold(w, 'systemusers', PERSON, w.role().roleid);
+  await hold(w, 'teams', TEAM, w.role().roleid);
+  const built = await second(want);
+  assert.equal(built.ok, true, built.message);
+  assert.deepEqual(said(built).map(sorted), [sorted(line('At least one person and at least one team hold it.'))]);
+  // It has what this app gives now, so the next build takes nothing and says nothing.
+  const again = await second(want);
+  assert.deepEqual([again.ok, said(again), again.sent.filter((l) => HOLDER_READS.test(l) || OWNER_READS.test(l))], [true, [], []], again.message);
+});
+
+test('also of its own role, and of one that was approved, a build says what it takes; who holds it is two looks, and one that fails stops nothing', LIMIT, async () => {
+  const w = world();
+  const first = w.maker();
+  assert.equal((await first(spec())).ok, true);
+  const no = { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no' } }) };
+  const fewer = await first(spec({ access: ['read'] }), { answer: (req) => (HOLDER_READS.test(`${req.method} ${pathOf(req)}`) ? no : null) });
+  assert.equal(fewer.ok, true, fewer.message);
+  assert.deepEqual(said(fewer), ['\u26a0 Persona role \'Clerk\' in the root business unit was there before this run, and this build takes rights from it: write on contoso_log (organization). Who holds it could not be read.']);
+  assert.equal(fewer.sent.filter((l) => HOLDER_READS.test(l)).length, 2);
+  // The names of the rights cannot be read: what goes may be only what Dataverse keeps anyway.
+  const unnamed = await first(spec({ access: ['read'] }), { answer: (req) => (/^GET \/privileges\?/.test(`${req.method} ${pathOf(req)}`) ? no : null) });
+  assert.match(said(unnamed).join('\n'), /and this build may take rights from it: \d whose names could not be read\. Nobody your account can see holds it\.$/);
+  const approved = await w.maker()(spec(OTHER), { authorize: [key(w.role().roleid)] });
+  assert.equal(approved.ok, true, approved.message);
+  assert.match(said(approved).join('\n'), /takes rights from it: read on contoso_log \(organization\)\. Nobody your account can see holds it\.$/);
+});
+
+test('the access a process flow gives the persona stays, so it is not said to go and nobody is asked about it; taken out of the flow, it goes and is said', LIMIT, async () => {
+  const flow = { name: 'Log Handling', entity: 'contoso_log', status: 'Active', stages: [{ name: 'Triage', steps: [{ name: 'Name', field: 'contoso_name' }] }] };
+  const withFlow = (more = {}) => ({ ...spec(), businessProcessFlows: [{ ...flow, ...more }] });
+  const w = world({ processFlowTables: true });
+  const build = w.maker();
+  const made = await build(withFlow({ securityRoles: { personas: ['Clerk'] } }));
+  assert.equal(made.ok, true, made.message);
+  const before = w.rights();
+  const same = await build(withFlow({ securityRoles: { personas: ['Clerk'] } }));
+  assert.deepEqual([same.ok, said(same), same.sent.filter((l) => HOLDER_READS.test(l) || OWNER_READS.test(l)), w.rights()], [true, [], [], before], same.message);
+  const without = await build(withFlow());
+  assert.equal(without.ok, true, without.message);
+  assert.match(said(without).join('\n'), /takes rights from it: (?:(?:create|read|write|delete)(?:, )?){4} on new_loghandling \(organization\)\./);
 });
 
 test('where grants need an approval as well, the stop names every key the same command needs, and that another name changes them; with all of them it goes through', LIMIT, async () => {

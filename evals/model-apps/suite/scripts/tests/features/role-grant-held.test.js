@@ -90,7 +90,7 @@ const seedHeld = (org, name, mask) => org.seedRow('roleprivilegescollection', { 
 for (const [what, before, answer, asked] of [
   ['holds one more that the platform does not keep', (org) => { org.rowsOf('roleprivilegescollection').delete(serviceRow(org, 'prvReadSharePointData')[0]); seedHeld(org, 'prvReadPluginType', 8); }, undefined, 1],
   ['holds five beside its set', (org) => seedHeld(org, 'prvReadPluginType', 8), undefined, 1],
-  ['holds one of the four at another depth', (org) => { serviceRow(org, 'prvReadSharePointData')[1].data.privilegedepthmask = 1; }, undefined, 0],
+  ['holds one of the four at another depth', (org) => { serviceRow(org, 'prvReadSharePointData')[1].data.privilegedepthmask = 1; }, undefined, 1],
   ['has names that cannot be read', () => {}, (req, res) => ({ ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }), 2],
   ['has a name left out of the answer', () => {}, (req, res) => rowsOf(res, (rows) => rows.slice(1)), 2],
 ]) {

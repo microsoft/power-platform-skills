@@ -703,9 +703,9 @@ test('an unchanged rebuild of a persona with a process flow sends no privilege w
   assert.ok(again.result.created.bpfRoleGrants[FLOW.name], 'the flow is still reported as given to the persona');
   // The tables read by name at admission, and the flow's read back by its id, are what the SDK works its requests out from, and are not read
   // once more for a role that holds it all: with two tables, as many reads as 2.30.0 made of the same rebuild, and the one of the tables' ids
-  // when the grants end. The flow's access is none of the persona's own list, so admission looks whose the role is before the first write: one read where the app uses it, and the two of its solutions
-  // more here, where no app is built (build/role-owner.js).
-  assert.strictEqual(again.sent.filter((r) => r.method === 'GET').length, 28, again.sent.map((r) => `${r.method} ${r.path}`).join('\n'));
+  // when the grants end. The flow's access is none of the persona's own list. Admission tells it by the name of the flow's table; this flow's is not named after the flow, as where it was made under another name, so that is asked once
+  // (build/role-takeover.js). Whose the role is, and who holds it, is not.
+  assert.strictEqual(again.sent.filter((r) => r.method === 'GET').length, 26, again.sent.map((r) => `${r.method} ${r.path}`).join('\n'));
 });
 
 test('a role that holds the persona\'s set but not its flow\'s access is only given that access, with no key', async () => {

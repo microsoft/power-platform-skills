@@ -511,15 +511,15 @@ function accessOfPrivilege(id, requests, privilegesOf) {
  * Admission, end to end: read the facts over the GET-only `read`, then decide. Never throws for a refusal; a read that throws is
  * answered as the refusal of an unknown fact (nothing was sent but reads, and nothing trusted was written). `firstBuild` answers this
  * workspace's record of the tables its first build of the app made (grant-first-build.js), where the caller has one.
- * @returns {Promise<{ verdict: object } | { refusal: object }>}
+ * @returns {Promise<{ verdict: object, takes: string[] } | { refusal: object }>} `takes`: what this build takes from roles that were there (role-takeover.js), to be said before it writes
  */
 async function admitSecurity(spec, { read, callerId, approved, brand, environment, firstBuild }) {
   const ports = { read: (apiPath, options) => read(apiPath, options), callerId };
   try {
     const recorded = firstBuild ? firstBuild() : null; // read first: the facts then hold where these tables' rows are
     const facts = await readGrantFacts(spec, { ...ports, keyed: !!(approved && approved.size), rows: !!recorded });
-    const { verdict, refusal } = await settleGrantDecision(spec, facts, ports, { approved, brand, environment, made: recorded ? await firstBuildTables(spec, facts, { read: ports.read, approved, recorded }) : undefined });
-    return refusal ? { refusal } : { verdict };
+    const { verdict, refusal, facts: settled } = await settleGrantDecision(spec, facts, ports, { approved, brand, environment, made: recorded ? await firstBuildTables(spec, facts, { read: ports.read, approved, recorded }) : undefined });
+    return refusal ? { refusal } : { verdict, takes: settled.takes || [] };
   } catch (e) {
     return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, [GUARD_HEADLINE, `The roles and tables this build grants on could not be read: ${e && e.message ? e.message : e}`], brand) };
   }

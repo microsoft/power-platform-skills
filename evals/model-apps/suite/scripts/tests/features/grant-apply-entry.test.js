@@ -314,3 +314,17 @@ test('a live plan whose role cannot be read shows the refusal the apply would ma
   assert.deepEqual(writesOn(route.wire), []);
   assert.match(started.run.cli.stderrText(), /The apply refuses: The role 'Dispatcher' could not be read completely, so no approval can be applied to it\./);
 });
+
+test('rights a build takes from a role that was there are said on the command line before its first write; a rebuild that takes none prints nothing of it', async (t) => {
+  const app = await firstBuild(t, personaSpec({ withTask: true }));
+  const SAID = /\u26a0 Persona role 'Dispatcher' in the root business unit was there before this run, and this build takes rights from it: read on contoso_task \(user\)\. /;
+  const same = await measured(t, app);
+  assert.equal(same.settled.exitCode, 0, same.text);
+  assert.doesNotMatch(same.text, /was there before this run/);
+  const fewer = { ...app, spec: { ...app.spec, personas: personaSpec().personas } };
+  fs.writeFileSync(app.folder.specPath, JSON.stringify(fewer.spec));
+  const run = await measured(t, fewer);
+  assert.equal(run.settled.exitCode, 0, run.text);
+  assert.match(run.text, SAID);
+  assert.ok(run.text.search(SAID) < run.text.search(/\[1\/\d+\]/), 'before the first step');
+});

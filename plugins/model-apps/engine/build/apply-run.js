@@ -219,6 +219,7 @@ async function runApplyCommand(input, ports) {
     const answer = await engineEntry.admit(spec, { brand: input.admissionBrand });
     if (!answer.handle) return accountStop() || admissionRefused(answer.refusal);
     opts.grantAdmission = answer.handle;
+    for (const line of answer.takes || []) report(() => `\u26a0 ${line}\n`);
   }
   if (accountStop()) return accountStop();
   const built = await environment.make(engineIn);
