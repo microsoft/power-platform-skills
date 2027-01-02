@@ -90,7 +90,9 @@ async function verifyDeployment(args, context, environment) {
     // `appDir`: a web resource's `contentPath` is read relative to the spec's folder, as the build reads it, to compare its content.
     // The reader is admitted as this run's own (engine/features/app/app-roles.js roleMembership): a spec with one persona then asks
     // whether that persona's role is on the app's role list, which keeps one id where the whole list kept every one.
-    r = await host.verifySpec(spec, roleMembership.admit(verifyReader.createVerifyReader(session.sdk, appUniqueName(spec), { genpage, workspaceDir, commandStateClient: httpClient, isolatedReader: host.isolatedReader(env, { httpClient }) }, readerHost)), { baselineSpec, languageCode, appDir: host.specFolder(specPath), managedManifest });
+    // `seen`: what the reader keeps of its wider reads for the warnings about settings (setting-reads.js). Only this command reads wider.
+    const { reader, seen } = require('./setting-reads.js').withSettings(verifyReader.createVerifyReader(session.sdk, appUniqueName(spec), { genpage, workspaceDir, commandStateClient: httpClient, isolatedReader: host.isolatedReader(env, { httpClient }) }, readerHost), session.sdk, spec);
+    r = await host.verifySpec(spec, roleMembership.admit(reader), { seen, baselineSpec, languageCode, appDir: host.specFolder(specPath), managedManifest });
     // Only when asked, and before the SDK's workspace is disposed below.
     if (inspect === true) components = await inspectComponents(session.sdk, spec);
   } finally {

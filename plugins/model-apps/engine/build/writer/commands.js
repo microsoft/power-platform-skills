@@ -5,10 +5,11 @@ const { requireSuccessfulPush } = require('../../managed/push-outcome.js');
 const { RETRY, refusal } = require('../../transport/retry-policy.js');
 const { isManagedEntity, planCommandReconcile, applyCommandReconcile } = require('../../features/commands/reconcile.js');
 const { CODES: COMMAND_STATE_CODES, REMEDY: COMMAND_STATE_REMEDY } = require('../../features/commands/command-state-run.js');
-const { commandsByEntity } = require('../../features/commands/commands-by-entity.js');
+const { commandsByEntity, callsScript, childrenMade } = require('../../features/commands/commands-by-entity.js');
 const { BuildHalt } = require('./common.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { unconfirmedWork } = require('../../support/unsynced-edits.js');
 
 // Command-bar locations (CommandBarJson.location). MainTab = the entity's form/grid command bar.
 const COMMAND_LOCATIONS = new Set(['MainTab', 'HomeTab', 'ContextualTab']);
@@ -53,7 +54,7 @@ function buildCommandControl(c, webResources, location, uuid) {
   const type = c.type || 'Button';
   const control = { id, type, label: c.label, command: id };
   if (c.icon) control.icon = c.icon;
-  if (c.library && c.function) {
+  if (callsScript(c)) {
     const wrId = webResources[c.library];
     if (!wrId) throw refusal(`command "${c.label}" references web resource '${c.library}' which wasn't created \u2014 declare it in webResources[] and don't skip the web-resources phase`);
     control.action = { type: 'javascript', webResourceId: wrId, functionName: c.function };
@@ -66,7 +67,7 @@ function buildCommandControl(c, webResources, location, uuid) {
   }
   if (c.hidden) control.hidden = true;
   if (c.disabled) control.disabled = true;
-  if ((type === 'FlyoutAnchor' || type === 'SplitButton') && Array.isArray(c.children)) {
+  if (childrenMade(c)) {
     // Children live on the same command bar as their anchor, so they inherit its location.
     control.children = c.children.map((ch) => buildCommandControl(ch, webResources, location, uuid));
   }
@@ -96,6 +97,17 @@ function commandDef(entityLogical, cmds, webResources, ports) {
     groups: [{ id: '', title: '', controls }],
   }));
   return { entityLogicalName: entityLogical, commandBars };
+}
+
+// The table has no button, but the workspace still holds the command bar an earlier build made there: its buttons were deleted outside the build. The new bar
+// written over that copy would be pushed as an edit that deletes the old rows, which are gone, and the SDK refuses that (COMMAND_ROW_NOT_IN_BAR). Without the
+// copy the push is a first create: it knows no row it could delete, so a button somebody adds meanwhile stays too. A local change only, and no edit of a
+// maker is lost by it: the new bar always took the place of the copy. A create that was never confirmed (`draft`) is no such bar.
+async function forgetGoneBar(provision, table, warn) {
+  const held = (await familiesOf(provision).session.listArtifacts?.('command') || []).some((c) => c && String(c.id).toLowerCase() === table.toLowerCase());
+  if (!held || (await unconfirmedWork(provision, 'command', table)).draft) return;
+  await provision.deleteArtifact('command', table);
+  if (typeof warn === 'function') warn(`the command bar that an earlier build made for ${table} is gone: its buttons were deleted outside the build. It is made again as the App Spec has it. If you do not want it: 1. take its entries out of commands[]; 2. then delete its buttons in Power Apps, because a build removes none.`);
 }
 
 // The commands phase.
@@ -141,6 +153,7 @@ async function commandsPhase(callInputs, attemptState) {
       }
       await runner.run('commands', `command bar for ${entityLogical} (${cmds.length} button(s))`, async () => {
         const def = commandDef(entityLogical, cmds, result.created.webResources, entropyPorts);
+        await forgetGoneBar(provision, entityLogical, opts.warn);
         const art = await provision.createArtifact('command', def);
         const pushed = requireSuccessfulPush(await provision.pushArtifact('command', art.id), `command ${entityLogical}`, opts.warn);
         result.created.commands[entityLogical] = pushed.id;

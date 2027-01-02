@@ -275,12 +275,13 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   }
 
   // verify-model-app.js: a throwaway SDK workspace, the page backend's own; the app folder is only read, for the build's baseline.
-  async function verify(spec, { workspace = workspaceDir } = {}) {
+  // `options`: what else the verify pass is handed, as a build hands it what it sent.
+  async function verify(spec, { workspace = workspaceDir, options = {} } = {}) {
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(throwaway('verify-')), instanceUrl: org.origin, httpClient: client });
     await sdk.initWorkspace();
     const genpage = makeGenpageSdk(org.origin, { httpClient: client });
     try {
-      return await verifySpec(spec, readerFor(sdk, appUniqueName(spec), { genpage, workspaceDir: workspace }), { languageCode: 1033 });
+      return await verifySpec(spec, readerFor(sdk, appUniqueName(spec), { genpage, workspaceDir: workspace }), { languageCode: 1033, ...options });
     } finally {
       await genpage.dispose();
     }

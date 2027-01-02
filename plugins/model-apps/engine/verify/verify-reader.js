@@ -120,7 +120,6 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     return catalogP;
   };
 
-
   const base = {
     // findTables scans the whole EntityDefinitions catalog and filters client-side, so one
     // unfiltered read serves every findTable in this verify run. Caching a filtered page would
@@ -236,15 +235,15 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // reader: the same reader is reused across verifies, and the row can change between them.
     // verifySpec memoizes the promise for a single pass. The dashboard published/draft bracket
     // stays its own read.
-    formRow: async (_entity, formId) => {
+    formRow: async (_entity, formId, more = []) => {
       const rows = await recordQuery('systemform', {
-        select: ['formid', 'isdefault', 'formxml'],
+        select: ['formid', 'isdefault', 'formxml', ...more],
         filter: `formid eq ${odataGuid(formId)}`,
         top: 1,
       });
       const row = rows && rows[0];
-      if (!row) return null;
-      return { isDefault: row.isdefault === true, formxml: row.formxml || null };
+      if (more.length && rows && rows.hasMore === true) return undefined; if (!row) return null; // `more`: the columns of a wider read (setting-reads.js), which takes no list cut short
+      const ofAnother = String(row.formid).toLowerCase() !== odataGuid(formId).toLowerCase(); return { isDefault: row.isdefault === true, formxml: row.formxml || null, ...(more.length ? { active: row.formactivationstate } : {}), ...(ofAnother ? { ofAnother } : {}) };
     },
     // formDefaultState(entity, formId): a Main form's actual default flag. Kept for a reader that
     // is asked for the flag alone. Errors propagate as a fail-closed finding.
@@ -271,6 +270,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       const row = rows && rows[0];
       return (row && row.formxml) || null;
     },
+    formLayer: (formId, layer, afterMs) => require('./form-content-checks.js').readFormLayer(requestClientOf(sdk), formId, layer, afterMs, taken.setTimer), // one layer of exactly this form, past every cache
     // translationLabels(solutionUniqueName): the captions of the solution's forms in EVERY provisioned language, from ONE translation export of the solution
     // (host/translation-labels.js) - what a tab's or a section's caption is compared with in a language the form's own read does not carry. Answers
     // { ok: true, languages, lookup } or { ok: false, reason } and never throws. verifySpec asks for it at most once a pass, and only when a caption needs it; it is not cached
@@ -444,9 +444,9 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     sitemapXml: async () => { const r = await memoSitemap(); return r.ok ? r.xml : ''; },
     // The app's TABLE components, so verify can tell "the sitemap shows this table" from
     // "the app module actually contains it". Memoized per wanted-set - one live read per verify run.
-    appEntityComponents: (wanted) => {
+    appEntityComponents: (wanted, readTable) => {
       const key = (wanted || []).join(',');
-      if (!appComponentsP.has(key)) appComponentsP.set(key, appEntityComponentsFor(sdk, appUnique, wanted, scheduled));
+      if (!appComponentsP.has(key)) appComponentsP.set(key, appEntityComponentsFor(sdk, appUnique, wanted, scheduled, readTable));
       return appComponentsP.get(key);
     },
     appMainForms: (unique, tables, { strict = false } = {}) => {

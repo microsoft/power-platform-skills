@@ -6,8 +6,8 @@
 // completionFor, haltDisplay and assertSnapshotInvalidated take nothing but their arguments. The rest are made over a host
 // (createApplyRules); the text below is the entry's as it was, kept at its indent inside the factory. Each takes the members it
 // calls first, before it reads its arguments (portsOnUse): protectedConfigurationInPlay(spec, options) and openerPorts (the writer
-// ports a binding-group opener reads), validateAppSpec(spec, options), normalizeLanguageCode(value) and writeBaseline(workspaceDir,
-// spec, options), each the Node entry's own binding.
+// ports a binding-group opener reads), validateAppSpec(spec, options), appSourceFileErrors(spec, appDir), normalizeLanguageCode(value) and
+// writeBaseline(workspaceDir, spec, options), each the Node entry's own binding.
 
 const { portsOnUse, HELD } = require('../support/required-ports.js');
 const { PHASES, buildValidationOptions, languageReaderOver } = require('../support/stages.js');
@@ -15,7 +15,7 @@ const { declaredFeatureOn } = require('../contract/declared-features.js');
 require('../managed/form-caption-sharing.js'); // loaded here for its place in the load order alone: the note it leaves on a stop is read by haltDisplay
 const { outcomeWords: { haltDisplay } } = require('../contract/reconcile-common.js');
 
-const HOST = Object.freeze({ protectedConfigurationInPlay: null, openerPorts: HELD, validateAppSpec: null, normalizeLanguageCode: null, writeBaseline: null });
+const HOST = Object.freeze({ protectedConfigurationInPlay: null, openerPorts: HELD, validateAppSpec: null, appSourceFileErrors: null, normalizeLanguageCode: null, writeBaseline: null });
 
 // The baseline's context, read as persistAppliedBaseline's parameter list read it: the same members in the same order, and the same
 // TypeError for a context that is not an object.
@@ -45,6 +45,16 @@ function validateForBuild(spec, opts, deciding) {
     return { ok: false, errors: ["a build that applies cannot validate under the 'structural' profile, which reads a spec to tear it down or preview it and lets findings through that a build must refuse: use 'plan' or 'deploy'"] };
   }
   return validateAppSpec(spec, buildValidationOptions(opts, deciding));
+}
+
+// All that a build refuses of its spec before it starts, in the order the build asks it: the validation above, then the source files the spec names.
+// An apply asks it ahead of the build (apply-run.js), so that such a refusal leaves the workspace's records as they were.
+function checkForBuild(spec, opts, deciding) {
+  const { appSourceFileErrors } = take('appSourceFileErrors');
+  const checked = validateForBuild(spec, opts, deciding);
+  if (!checked.ok) return checked;
+  const errors = appSourceFileErrors(spec, opts.appDir);
+  return errors.length ? { ...checked, ok: false, errors } : checked;
 }
 
 const parseLanguageCode = languageReaderOver(take);
@@ -83,7 +93,7 @@ function persistAppliedBaseline(r, context, ...rest) {
   }
 }
 
-return Object.freeze({ gatePredicates, validateForBuild, parseLanguageCode, persistAppliedBaseline });
+return Object.freeze({ gatePredicates, validateForBuild, checkForBuild, parseLanguageCode, persistAppliedBaseline });
 }
 
 // Refuse to mutate unless the changed-only snapshot was demonstrably invalidated (#587 item 3).

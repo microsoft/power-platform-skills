@@ -319,6 +319,13 @@
           "webresourceset"
         ],
         "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple"
+      },
+      "RetrieveUserSetOfPrivilegesByNames": {
+        "binding": "entity",
+        "sets": [
+          "systemusers"
+        ],
+        "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveusersetofprivilegesbynames"
       }
     },
     "environmentGated": {

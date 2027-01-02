@@ -1,5 +1,5 @@
 'use strict';
-// A corpus of ZIP archives for the characterization of the archive reader (scripts/tests/zip-read-corpus.test.js): what each
+// A corpus of ZIP archives for the characterization of the archive reader (scripts/tests/engine-core/zip-read-corpus.test.js): what each
 // entry inflates to, or the words each archive is refused with, must stay what scripts/host/zip-read.js answered before the
 // reader took a codec — with Node's zlib, with the pure inflate of engine/codec, and in a bare JavaScript context.
 //
