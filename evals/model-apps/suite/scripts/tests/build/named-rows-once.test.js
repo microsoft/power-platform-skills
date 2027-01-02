@@ -195,6 +195,116 @@ test('an id the spec states is the spec\'s word: a row under it with another nam
   assert.deepEqual([r.ok, names(org), links(org), r.inserts.length, r.inserts[0][0].contoso_logid], [false, ['Theirs'], {}, 1, id], r.message);
 });
 
+// A 412 is an answer: nothing was written. The stop says so, and names only ways that end green when they are followed.
+const NO_ANSWER = /no answer|may already be in|A re-run/, NONE_ADDED = / None of these 2 was added\. /;
+const OWN_ID = 'cccccccc-0000-4000-8000-000000000003';
+const stating = (name = 'A') => spec([{ contoso_name: name, contoso_note: 'a', contoso_logid: OWN_ID }, ...named('B')], { entries: [under(name, 'a1')] });
+// A build added both rows; the one that states its id was renamed since, and the other removed.
+async function renamedOwnId() {
+  const w = await world(stating());
+  await rename(w.org, 'A', 'Mine');
+  assert.equal((await call(w.org, 'DELETE', `contoso_logs(${rowNamed(w.org, 'B').contoso_logid})`)).statusCode, 204);
+  return w;
+}
+test('a row that states its own id and was renamed: the stop says that Dataverse refused the rows and none was added, each time the command is run', LIMIT, async () => {
+  const { org, build } = await renamedOwnId();
+  for (let again = 0; again < 2; again += 1) {
+    const r = await build(stating());
+    assert.deepEqual([r.ok, r.code, r.inserts.length, names(org)], [false, 'SAMPLE_DATA_OUTCOME_UNKNOWN', 1, ['Mine']]);
+    assert.equal(r.message, "sample-data failed: Dataverse refused the 2 sample rows this build sent for contoso_log (HTTP 412, 0x80040237): a row that is there has the id or a key of one of them. None of these 2 was added. "
+      + "The App Spec states an id for 'A', so the row in the way may be the one with that id. A build looks for rows by their contoso_name only. If this account does not read every row of contoso_log, run the same command with one that does. "
+      + "If the row has another contoso_name, give it the one in the App Spec. Or write the one it has now into the App Spec, unless another sample row has that: in its sample row, and in every $parent.match and $parents match that names it. Then run the same command again, with an account that reads every row. "
+      + 'Until then it stops here again. Or run it without --sample-data.');
+  }
+});
+for (const [way, follow, after] of [
+  ['the row is given its name back', async ({ org, build }) => { await rename(org, 'Mine', 'A'); return build(stating()); }, { rows: ['A', 'B'], links: { a1: 'A' } }],
+  ['without --sample-data', ({ build }) => build(stating(), () => null, { sampleData: false }), { rows: ['Mine'], links: { a1: 'Mine' } }],
+]) {
+  test(`the ways out of that stop end green when they are followed: ${way}`, LIMIT, async () => {
+    const w = await renamedOwnId();
+    assert.equal((await w.build(stating())).ok, false);
+    const r = await follow(w);
+    assert.deepEqual([r.ok, names(w.org), links(w.org)], [true, after.rows, after.links], r.message);
+  });
+}
+test('the App Spec takes the name the row has now, in every place the stop names: the build ends green, and with the sample row alone it is refused before it asks anything', LIMIT, async () => {
+  const { org, build } = await world({ ...stating(), sampleData: { ...stating().sampleData, contoso_entry: [under('A', 'a1'), { contoso_name: 'a2', $parents: [under('A').$parent] }] } });
+  await rename(org, 'A', 'Mine');
+  const s = { ...stating(), sampleData: { contoso_log: [...stating().sampleData.contoso_log, ...named('C')], contoso_entry: [under('A', 'a1'), { contoso_name: 'a2', $parents: [under('A').$parent] }] } };
+  const stop = await build(s);
+  const [, name] = /states an id for '([^']+)'/.exec(stop.message), now = rows(org).find((row) => row.contoso_logid === OWN_ID).contoso_name;
+  s.sampleData.contoso_log.find((row) => row.contoso_name === name).contoso_name = now;
+  const half = await build(s);
+  assert.deepEqual([half.ok, half.writes, names(org)], [false, [], ['B', 'Mine']]);
+  const places = /App Spec, unless another sample row has that: in its sample row, and in every (\S+)\.match and (\S+) match that names it\. /.exec(stop.message).slice(1);
+  for (const child of s.sampleData.contoso_entry) for (const place of places) for (const bind of [].concat(child[place] || [])) if (bind.match.contoso_name === name) bind.match.contoso_name = now;
+  const r = await build(s);
+  assert.deepEqual([r.ok, names(org), links(org)], [true, ['B', 'C', 'Mine'], { a1: 'Mine', a2: 'Mine' }], r.message);
+});
+test('the stop counts only the rows the refused request held, and names of these only the ones that state an id: rows that were found are said to be there', LIMIT, async () => {
+  const own = (n, name) => ({ contoso_name: name, contoso_logid: `cccccccc-0000-4000-8000-00000000000${n}` });
+  const { org, build } = await world(spec([own(3, 'A'), own(4, 'Kept'), ...named('B')]));
+  await rename(org, 'A', 'Mine');
+  const one = await build(spec([own(3, 'A'), own(4, 'Kept'), ...named('B')]));
+  assert.match(one.message, /refused the sample row this build sent for contoso_log \(HTTP 412, 0x80040237\): a row that is there has the id or a key of it\. It was not added\. 2 other sample rows are there already\. The App Spec states an id for 'A', so the row in the way may be the one with that id\. /);
+  const r = await build(spec([own(3, 'A'), own(4, 'Kept'), own(5, 'New'), ...named('C')]));
+  assert.match(r.message, /refused the 3 sample rows this build sent for contoso_log .* None of these 3 was added\. 1 other sample row is there already\. The App Spec states ids for 'A', 'New', so the row in the way may be one with such an id\. /);
+  assert.deepEqual([one.inserts.map((sent) => sent.length), r.inserts.map((sent) => sent.length), names(org)], [[1], [3], ['B', 'Kept', 'Mine']]);
+});
+test('rows another build added in between are not counted as refused: the insert went out again without them', LIMIT, async () => {
+  const { org, build } = await renamedOwnId();
+  let raced = null;
+  const r = await build(stating(), async (req) => { if (isInsert(req) && !raced) raced = await maker(org)(spec(named('B'))); return null; });
+  assert.deepEqual([raced.ok, r.ok, r.inserts.map((sent) => sent.map((row) => row.contoso_name)), names(org)], [true, false, [['A', 'B'], ['A']], ['B', 'Mine']], r.message);
+  assert.match(r.message, /refused the sample row this build sent for contoso_log .* It was not added\. 1 other sample row is there already\. The App Spec states an id for 'A', /);
+});
+test('an account that is not shown the row stops each time although no name is wrong, and is told so by itself: nothing has to be changed, and one that reads every row goes through', LIMIT, async () => {
+  const { org, build } = await world(stating());
+  assert.equal((await call(org, 'DELETE', `contoso_logs(${rowNamed(org, 'B').contoso_logid})`)).statusCode, 204);
+  for (let again = 0; again < 2; again += 1) {
+    const stop = await build(stating(), hiding(org, () => rows(org).filter((row) => row.contoso_logid === OWN_ID)));
+    assert.deepEqual([stop.ok, names(org)], [false, ['A']]);
+    assert.match(stop.message, / If this account does not read every row of contoso_log, run the same command with one that does\. If the row has another contoso_name, /);
+  }
+  const r = await build(stating());
+  assert.deepEqual([r.ok, names(org), links(org)], [true, ['A', 'B'], { a1: 'A' }], r.message);
+});
+test('a refusal after a send of the same rows that was not answered is an unknown outcome still', LIMIT, async () => {
+  const { org, build } = await renamedOwnId();
+  let sends = 0;
+  const r = await build(stating(), (req) => (isInsert(req) ? ((sends += 1) === 1 ? refusal(503, '0x80044151') : refusal(412, '0x80040237')) : null));
+  assert.deepEqual([r.ok, r.code, names(org)], [false, 'SAMPLE_DATA_OUTCOME_UNKNOWN', ['Mine']]);
+  assert.match(r.message, /got no answer that says whether it ran/);
+});
+for (const [what, rowsOf, set] of [['rows with a name in an elastic table', named('A', 'B'), { TableType: 'Elastic' }], ['rows without a name', named('A', 'B').map(({ contoso_name: _name, ...row }) => row), {}]]) {
+  test(`a refusal that no row explains says that none was added, and both of its ways end green: ${what}`, LIMIT, async () => {
+    for (const other of [true, false]) {
+      const { org, build } = await world(EMPTY);
+      Object.assign(org.metadata.tables.get('contoso_log'), set);
+      const s = spec(rowsOf), r = await build(s, (req) => (isInsert(req) ? refusal(412, '0x80040237') : null));
+      assert.deepEqual([r.ok, r.code, r.inserts.length, rows(org).length], [false, 'SAMPLE_DATA_OUTCOME_UNKNOWN', 1, 0]);
+      assert.match(r.message, NONE_ADDED);
+      assert.doesNotMatch(r.message, NO_ANSWER);
+      assert.ok(r.message.endsWith(' Nothing shows which row that is. If another build is adding the same rows, let it finish, then run the same command again. If it stops here again, run it without --sample-data.'), r.message);
+      if (other) assert.equal((await maker(org)(s)).ok, true); // the other build
+      const then = await build(s, () => null, other ? {} : { sampleData: false });
+      assert.deepEqual([then.ok, rows(org).length], [true, other ? 2 : 0], then.message);
+    }
+  });
+}
+test('the smaller commands say the same of a row that states its own id and was renamed', LIMIT, async () => {
+  for (const entry of ['data.add', 'provision-entities']) {
+    const { org } = await renamedOwnId();
+    const r = await through(entry, org, stating(), () => null);
+    const text = `${r.ok} ${r.message} ${r.said}`;
+    assert.deepEqual([r.ok === true, r.inserts.length, names(org)], [false, 1, ['Mine']], `${entry}: ${text}`);
+    assert.match(text, NONE_ADDED, entry);
+    assert.match(text, /The App Spec states an id for 'A', so /, entry);
+    assert.doesNotMatch(text, NO_ANSWER, entry);
+  }
+});
+
 test('only rows of a standard table that is no activity table get ids; a fact that cannot be read leaves them as they were', LIMIT, async () => {
   const ids = (r) => r.inserts.flat().map((row) => 'contoso_logid' in row);
   const who = (req) => req.method === 'GET' && /^\/WhoAmI/.test(pathOf(req));
