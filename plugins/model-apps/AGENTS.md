@@ -189,13 +189,13 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   edit so an interrupted split cannot persist duplicated cells. Anchors run in dependency order
   after new-field insertion; remaining unsatisfied requests are warned in `skipped.layout`.
   Existing fields are not list-reordered. **Verify also checks what is on a form** (`engine/verify/form-content-checks.js`, kind `form-content`,
-  reported only where something is missing): the sub-grids and quick views `forms[]` names fail when neither layer of exactly that
-  form has them; an event handler and a field of an automatic layout only warn. A handler warns because 2.32.0 and older could leave one out and end well, and an app must
-  not fail by an update of the plugin; only the build that sent it fails without it. One the published form has switched off warns too, unless the spec says so. Both layers must answer for the form, and the published one is read again before a
-  failure, so an unreadable or foreign answer, and two answers of one layer that differ, are "not compared"; inside a build a part it sent is looked for three times, in both layers, before it fails. **Alone, verify judges the spec as it is now**,
-  so it may fail an app whose earlier build left a named part out. **The verify a build ends with judges only the forms whose XML that build sent and the
+  reported only where something is missing): the sub-grids, quick views and event handlers `forms[]` names, and the fields of an automatic layout, when neither layer of exactly
+  that form has them. **Alone, verify only warns about them**: 2.32.0 and older said nothing of them and could leave one out and end well, and an app must not
+  fail by an update of the plugin. What those releases failed for keeps failing by its own check (a sub-grid with a stated place, the fields of `tabs`, a declared form).
+  A handler the published form has switched off warns too, unless the spec says so. Both layers must answer for the form, and the published one is read again before anything
+  is said, so an unreadable or foreign answer, and two answers of one layer that differ, are "not compared"; inside a build a part it sent is looked for three times, in both layers, before it fails. **The verify a build ends with judges only the forms whose XML that build sent and the
   service saved**: where a verify follows, the session hands each write, as it leaves, to `features/forms/form-writes.js` (`build/apply-body.js` makes
-  it, `build/writer/steps.js` puts it on the attempt's own sessions; nothing is read for it, and it can fail without touching the write). A part one of those requests carried fails when it is gone; it only warns
+  it, `build/writer/steps.js` puts it on the attempt's own sessions; nothing is read for it, and it can fail without touching the write). A named part one of those requests carried fails when it is gone; it only warns
   when a later one no longer carried it or got no clear answer. A part the build left out never fails. `form-parts.js` reads both the requests and the
   form, so a part has one key. **What is there and is otherwise than the spec states only warns** (`engine/verify/setting-checks.js`): a button missing by
   the function it calls, a view or form switched off, a form's roles, a link's address, quick create, a column's required level and permissions. Only the

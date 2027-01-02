@@ -2,20 +2,19 @@
 // What is on a form: its sub-grids, quick views, event handlers and, on an automatic layout, its fields (features/forms/form-parts.js). That a form
 // is there says nothing of them, and the topology check (form-label-checks.js) holds only the fields of a declared layout.
 //
-// A part that is missing FAILS only where the spec names it itself and both layers of exactly this form answered without it. Everything less certain
-// is a warning or is said as not compared:
-//   - an event handler, where verify runs alone: a warning. 2.32.0 and older could leave a second `onchange` handler out and end well, and an app that
-//     passed before an update of the plugin must not fail after it. A full build adds it;
-//   - a field of an automatic layout, or a sub-grid only `autoSubgrids` adds: a warning, because the build chose it, not the author;
-//   - in the saved form and not in the published one: saved, not published yet;
-//   - an answer that is not this form's, is incomplete or cannot be read as one XML document, or two answers of one layer that differ: not compared.
+// Verify ALONE only warns here, whatever is missing: 2.32.0 and older said nothing of these parts and could leave one out and still end well (a sub-grid
+// whose table had no view yet, a second `onchange` handler), and an app that passed before an update of the plugin must not fail after it. A full
+// build adds the part, and the warning says so. What those releases did fail for has checks of its own, which still fail: a sub-grid with a stated place
+// (subgrid-checks.js), the fields of a layout with `tabs` (form-topology), a declared form (managed-checks.js).
+//
+// The verify a BUILD ends with judges only the forms whose XML that build sent and the service saved, and of them only the parts one of those requests
+// carried (form-writes.js). There a part that is missing FAILS, where the spec names it itself and both layers of exactly this form answered without it.
+// A field of an automatic layout, or a sub-grid only `autoSubgrids` adds, is a warning there too: the build chose it, not the author.
+//
+// In both, a part in the saved form and not in the published one is a warning: saved, not published yet. An answer that is not this form's, is incomplete
+// or cannot be read as one XML document, and two answers of one layer that differ, decide nothing: not compared.
 // What is on a form beside what the spec asks for is never mentioned, and neither is a part that is moved or shows another view. A handler the spec has
 // running and the published form has switched off is a warning, in verify alone: no build sets that back, so only the maker can.
-//
-// Verify ALONE compares with the spec as it is now. So it also fails an app whose earlier build left a named part out and still ended well (a
-// sub-grid whose child had no view yet): users do not have it, and the next build adds it.
-// The verify a BUILD ends with judges only the forms whose XML that build sent and the service saved, and of them only the parts one of those requests
-// carried (form-writes.js).
 
 const { odataGuid } = require('../contract/odata-guid.js');
 const { partsOfSpec, readFormParts } = require('../features/forms/form-parts.js');
@@ -146,9 +145,9 @@ async function settleMissing({ out, wanted, published, missing, showsAnother, ta
   const lacking = [];
   const unwired = [];
   for (const part of absent) {
-    if (!part.named) { lacking.push(part); continue; }
     if (inline) {
-      if (!ofThisRun.keys.has(part.key)) out.warned.push(`${part.what} was sent and is not on the form: when this build wrote the form again later, it was no longer there \u2014 build again`);
+      if (!part.named) lacking.push(part);
+      else if (!ofThisRun.keys.has(part.key)) out.warned.push(`${part.what} was sent and is not on the form: when this build wrote the form again later, it was no longer there \u2014 build again`);
       else if (ofThisRun.uncertain) out.warned.push(`${part.what} was sent and is not on the form; a later write of the form got no clear answer and may have replaced it \u2014 build again`);
       else out.failed.push(part);
       continue;
@@ -157,14 +156,12 @@ async function settleMissing({ out, wanted, published, missing, showsAnother, ta
     const why = await stillLeftOut(part, { tabs, viewOf });
     if (why === null) out.unverified.push(`not compared: ${part.what} (whether a build can add it now could not be read)`);
     else if (why) out.warned.push(`${part.what} is not on the form, and a build would leave it out: ${why}`);
-    else out.failed.push(part);
+    else lacking.push(part);
   }
   if (unwired.length) out.warned.push(`not on the form, so ${unwired.length === 1 ? 'it does' : 'they do'} not run: ${listOf(unwired)} \u2014 a full build adds ${unwired.length === 1 ? 'it' : 'them'}`);
-  if (lacking.length) out.warned.push(`not on the form: ${listOf(lacking)} \u2014 the next build that runs the forms step adds ${lacking.length === 1 ? 'it' : 'them'}`);
+  if (lacking.length) out.warned.push(`not on the form: ${listOf(lacking)} \u2014 a full build adds ${lacking.length === 1 ? 'it' : 'them'}`);
   if (out.failed.length) {
-    out.failed = [inline
-      ? `missing although this build sent it: ${listOf(out.failed)} \u2014 neither the saved nor the published form has it; run verify again, and if it still says so, build again`
-      : `missing: ${listOf(out.failed)} \u2014 neither the saved nor the published form has it, so users do not. The App Spec names it and the next build adds it; an earlier build may have left it out and ended well`];
+    out.failed = [`missing although this build sent it: ${listOf(out.failed)} \u2014 neither the saved nor the published form has it; run verify again, and if it still says so, build again`];
   }
   return out;
 }

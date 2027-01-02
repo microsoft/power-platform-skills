@@ -80,28 +80,26 @@ test('verify by itself: each part alone, in each layer, with an automatic layout
     const { org, harness } = world();
     const { result } = await harness.build(spec);
     assert.equal(result.verify.ok, true, `${mode}: ${JSON.stringify(result.verify.missing)}`);
-    for (const [what, form, pattern, names, warns] of [
-      ['a sub-grid', 'Project', GRID, /missing: the sub-grid of contoso_task/], ['a quick view', 'Task', QUICK_VIEW, /missing: the quick view on contoso_projectid/],
-      ['one of two onchange handlers', 'Project', ONCHANGE('contoso_budget'), null, /not on the form, so it does not run: the onchange handler Project\.sum \(contoso_project\.js\) for contoso_budget \u2014 a full build adds it/],
-      ...(mode === 'automatic' ? [['a field', 'Project', cellWith('datafieldname="contoso_budget"'), null, /not on the form: the field contoso_budget/]] : []),
+    let mark = org.mark();
+    const asked = () => { const n = org.requests.length - mark; mark = org.mark(); return n; };
+    await harness.verify(spec);
+    const healthy = asked();
+    for (const [what, form, pattern, warns] of [
+      ['a sub-grid', 'Project', GRID, /^not on the form: the sub-grid of contoso_task \u2014 a full build adds it$/], ['a quick view', 'Task', QUICK_VIEW, /^not on the form: the quick view on contoso_projectid \u2014 a full build adds it$/],
+      ['one of two onchange handlers', 'Project', ONCHANGE('contoso_budget'), /not on the form, so it does not run: the onchange handler Project\.sum \(contoso_project\.js\) for contoso_budget \u2014 a full build adds it/],
+      ...(mode === 'automatic' ? [['a field', 'Project', cellWith('datafieldname="contoso_budget"'), /not on the form: the field contoso_budget/]] : []),
     ]) {
       const row = formRow(org, form);
       const kept = { data: row.data.formxml, published: row.published.formxml };
       const restore = () => { for (const layer of ['data', 'published']) row[layer].formxml = kept[layer]; };
 
       takeOut(row, pattern);
+      mark = org.mark();
       let report = await harness.verify(spec);
-      if (names) {
-        assert.equal(report.ok, false, `${mode}, ${what}`);
-        assert.equal(said(report).failed.length, 1);
-        assert.match(said(report).failed[0], names);
-        assert.deepEqual({ ...said(report), failed: [] }, NOTHING);
-        assert.deepEqual([...new Set(report.missing.map((c) => c.kind))].filter((kind) => kind !== 'job-surface'), ['form-content'], 'one verdict');
-      } else {
-        assert.equal(report.ok, true);
-        assert.match(said(report).warned.join('|'), warns);
-        assert.deepEqual({ ...said(report), warned: [] }, NOTHING);
-      }
+      assert.equal(asked() - healthy, pattern === GRID ? 3 : 2, `${mode}, ${what}: both layers once more, and the view a build would give a sub-grid`);
+      assert.deepEqual([report.ok, report.missing], [true, []], `${mode}, ${what}`);
+      assert.match(said(report).warned.join('|'), warns);
+      assert.deepEqual({ ...said(report), warned: [] }, NOTHING);
       restore();
 
       takeOut(row, pattern, ['published']);
@@ -117,7 +115,7 @@ test('verify by itself: each part alone, in each layer, with an automatic layout
   }
 });
 
-test('a sub-grid left out for want of a view: the build ends well; verify by itself fails once there is a view, and the next build adds it', { timeout: 120000 }, async () => {
+test('a sub-grid left out for want of a view: the build ends well; verify by itself warns and passes, and once there is a view the next build adds it', { timeout: 120000 }, async () => {
   let hidden = true;
   // The child's public views are not there yet: what a build asks for a sub-grid whose table has no view in the spec.
   const observer = { transport: (request) => async (...args) => {
@@ -138,11 +136,27 @@ test('a sub-grid left out for want of a view: the build ends well; verify by its
 
   hidden = false;
   const alone = await harness.verify(spec);
-  assert.equal(alone.ok, false);
-  assert.match(said(alone).failed.join(), /missing: the sub-grid of contoso_tag .*an earlier build may have left it out/);
+  assert.deepEqual([alone.ok, alone.missing], [true, []]);
+  assert.match(said(alone).warned.join('|'), /^not on the form: the sub-grid of contoso_tag \u2014 a full build adds it$/);
   assert.equal((await harness.build(spec)).result.verify.ok, true);
   assert.deepEqual(said(await harness.verify(spec)), NOTHING);
   assert.match(formRow(org, 'Task').published.formxml, /<TargetEntityType>contoso_tag</);
+});
+
+test('what 2.32.0 failed for keeps failing: a sub-grid with a stated place that is not on the form', { timeout: 120000 }, async () => {
+  const { org, harness } = world();
+  const spec = appSpec();
+  const project = spec.forms.find((form) => form.name === 'Project');
+  project.tabs = [{ name: 'general', label: 'General', sections: [{ name: 'main', label: 'Main', columns: 1, fields: ['contoso_name', 'contoso_budget'] }] }];
+  project.subgrids = project.subgrids.map((grid) => ({ ...grid, after: 'main' }));
+  await harness.build(spec, { verify: false });
+  assert.equal((await harness.verify(spec)).ok, true);
+  takeOut(formRow(org, 'Project'), GRID);
+  const report = await harness.verify(spec);
+  assert.deepEqual([report.ok, report.missing.map(({ kind, name, detail }) => [kind, name, detail])], [false, [['form-subgrid', 'contoso_project.Project: sub-grid contoso_task', 'the grid for relationship contoso_project_contoso_task is not on the deployed form']]]);
+  assert.match(said(report).warned.join('|'), /^not on the form: the sub-grid of contoso_task \u2014 a full build adds it$/, 'and what cures it');
+  await harness.build(spec, { verify: false });
+  assert.deepEqual([(await harness.verify(spec)).ok, said(await harness.verify(spec))], [true, NOTHING]);
 });
 
 test('a second onchange handler an older release never added: verify by itself warns and passes, and the next build adds it', { timeout: 120000 }, async () => {
@@ -478,7 +492,7 @@ test('a declared form has a check of its own: this one says nothing of it', { ti
   const spec = appSpec();
   await harness.build(spec, { verify: false });
   takeOut(formRow(org, 'Project'), GRID);
-  assert.equal(said(await harness.verify(spec)).failed.length, 1);
+  assert.equal(said(await harness.verify(spec)).warned.length, 1);
   Object.assign(spec.forms.find((form) => form.name === 'Project'), { reconcile: 'declared' });
   assert.deepEqual(said(await harness.verify(spec)), NOTHING);
 });
@@ -500,7 +514,7 @@ test('two pinned main forms of one name, and one the spec does not list: each is
   assert.deepEqual(said(healthy), NOTHING);
   takeOut(two, GRID);
   const report = await harness.verify(spec);
-  assert.equal(said(report).failed.length, 1);
+  assert.equal(said(report).warned.length, 1);
   assert.equal(layerReads(org, 0) , 2, 'both layers of the one form');
   assert.ok(org.requests.some((r) => decodeURIComponent(r.path || r.url).includes(`systemforms(${two.id})`)));
 });

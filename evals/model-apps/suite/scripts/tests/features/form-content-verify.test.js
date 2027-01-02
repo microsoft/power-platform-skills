@@ -73,13 +73,14 @@ test('a form that has all of it: nothing is said and nothing more is asked', asy
 });
 
 for (const [part, xml] of Object.entries(without)) {
-  const kind = part === 'field' || part === 'handler' ? 'warned' : 'failed';
-  test(`${part}: in neither layer it is ${kind}; in one of them it never fails`, async () => {
+  test(`${part}: in neither layer it is a warning that says what adds it; only a build that sent it fails`, async () => {
     const gone = await judge({ first: xml });
-    only(gone, kind, NAMES[part]);
+    only(gone, 'warned', NAMES[part]);
+    assert.match(gone.warned[0], /^not on the form(?:, so it does not run)?: [^;]* \u2014 a full build adds it$/);
     assert.deepEqual(gone.asked, ['saved', 'published'], 'the saved form, and the published one once more');
     only(await judge({ first: xml, saved: WHOLE }), 'warned', /saved, not published yet: /);
     silent(await judge({ first: WHOLE, saved: xml }));
+    only(await judge({ first: xml, inline: true, writes: writesFor() }), part === 'field' ? 'warned' : 'failed', NAMES[part]);
   });
 }
 
@@ -143,7 +144,7 @@ test('a part is what it is by its own structure, wherever it stands', async () =
   only(await judge({ first: xmlOf({ fields: FIELDS.replace(field('new_count'), ''), header: field('new_count').replace('id="new_count"', 'id="header_process_new_count"') }) }), 'warned', /the field new_count/);
   silent(await judge({ first: WHOLE.replace('<rows>', '<rows><!-- </section></rows> -->') }));
   silent(await judge({ first: xmlOf({ fields: FIELDS.replace(field('new_price'), field('new_price', 'label="a > b" ')) }) }));
-  only(await judge({ first: `${without.grid.replace('<rows>', `<rows><!-- ${GRID} -->`)}` }), 'failed', NAMES.grid);
+  only(await judge({ first: `${without.grid.replace('<rows>', `<rows><!-- ${GRID} -->`)}` }), 'warned', NAMES.grid);
 });
 
 test('a handler belongs to the event it stands in, not to the one beside it', () => {
@@ -153,12 +154,12 @@ test('a handler belongs to the event it stands in, not to the one beside it', ()
   assert.deepEqual(keys(`${event('onload', null)}<Handler functionName="App.lost" libraryName="${LIB}" />`), [], 'one that stands in no event is none');
 });
 
-test('a handler no form has is a warning for verify alone, and fails the build that sent it', async () => {
-  only(await judge({ first: without.handler }), 'warned', /^not on the form, so it does not run: the onchange handler App\.sum \(new_lib\.js\) for new_count \u2014 a full build adds it$/);
-  only(await judge({ first: without.handler, inline: true, writes: writesFor() }), 'failed', NAMES.handler);
+test('several parts that no form has: one warning for what does not run, one for what is not there', async () => {
   const both = await judge({ first: xmlOf({ grid: '', events: '' }) });
-  assert.match(both.failed.join('|'), /^missing: the sub-grid of new_task \u2014[^|]*$/);
-  assert.match(both.warned.join('|'), /^not on the form, so they do not run: [^|]*for new_price; [^|]*for new_count[^|]*$/);
+  assert.deepEqual([both.failed, both.unverified], [[], []]);
+  assert.match(both.warned.join('|'), /^not on the form, so they do not run: [^|]*for new_price; [^|]*for new_count[^|]*\|not on the form: the sub-grid of new_task \u2014 a full build adds it$/);
+  const two = await judge({ first: xmlOf({ grid: '', card: '' }) });
+  only(two, 'warned', /^not on the form: the sub-grid of new_task; the quick view on new_ownerid \u2014 a full build adds them$/);
 });
 
 test('a handler the spec has running and the form has switched off is said by verify alone, from the answer it has', async () => {
@@ -193,15 +194,16 @@ test('alone: a part a build would leave out today is a warning; whether it would
   only(await judge({ first: without.grid, view: { unverified: 'HTTP 503' } }), 'unverified', /the sub-grid of new_task/);
   only(await judge({ first: without.grid, tabs: [] }), 'warned', /no tab to put it in/);
   only(await judge({ first: without.card, tabs: [{ columns: [{ sections: [] }] }] }), 'warned', /no section to put it in/);
-  only(await judge({ first: without.grid, view: { missing: 'its own view is not there yet' } }), 'failed', NAMES.grid); // the next build makes that view first
+  only(await judge({ first: without.grid, view: { missing: 'its own view is not there yet' } }), 'warned', /^not on the form: .* a full build adds it$/); // the next build makes that view first
 });
 
 test('a sub-grid only autoSubgrids adds is a warning, and the fields of a layout with tabs are left to their own check', async () => {
   const auto = { subgrids: undefined, autoSubgrids: true };
-  only(await judge({ first: without.grid, form: auto }), 'warned', NAMES.grid);
+  only(await judge({ first: without.grid, form: auto }), 'warned', /^not on the form: the sub-grid of new_task \u2014 a full build adds it$/);
+  only(await judge({ first: without.grid, form: auto, view: { unverified: 'none', none: true } }), 'warned', /a build would leave it out: its table has no view to show/);
   const tabs = [{ name: 't', sections: [{ name: 's', fields: ['new_name', 'new_count'] }] }];
   silent(await judge({ first: without.field, form: { tabs } }));
-  only(await judge({ first: without.grid, form: { tabs } }), 'failed', NAMES.grid);
+  only(await judge({ first: without.grid, form: { tabs } }), 'warned', NAMES.grid);
   silent(await judge({ first: without.field, judged: new Set(['new_count']) })); // a read-only field that is not there has failed already
 });
 
@@ -311,7 +313,7 @@ test('in a build: a part it sent is looked for three times in both layers before
   for (const [saved, published] of [[[without.grid], [WHOLE]], [[without.grid, xmlOf({ grid: '', card: '' })], [without.grid]], [[without.grid, WHOLE], [without.grid]]]) only(await look(saved, published), 'unverified', /not compared: the sub-grid of new_task \(the form was not the same each time/);
   only(await look([without.grid, { ok: false, why: 'HTTP 503' }], [without.grid]), 'unverified', /HTTP 503/);
   const alone = await judge({ first: without.grid });
-  only(alone, 'failed', NAMES.grid);
+  only(alone, 'warned', NAMES.grid);
   assert.deepEqual(alone.asked, ['saved', 'published'], 'by itself, verify follows no write');
 });
 
