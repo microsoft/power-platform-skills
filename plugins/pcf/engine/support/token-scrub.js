@@ -71,4 +71,15 @@ function scrubBearer(text, headers) {
   return bearer && bearer[1].length >= MIN_SCRUBBED_TOKEN_LENGTH ? scrub(text, bearer[1]) : String(text);
 }
 
-module.exports = { scrub, scrubAnswer, scrubOwnKeys, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, needlesOf, TOKEN_MARKER, MIN_TOKEN_PART_LENGTH };
+// A drawn value: one a generator makes, which changes between small letters, capitals and digits all the time - 8 characters or more, all three, two runs of digits or more, short pieces (`q` `7` `Rt` `2`) - or
+// 32 hexadecimal digits or more. A name, a label and a word with a number in it (`contoso_item2`, `Phase2Review`, `Level3Tier2Admin`) are none: their pieces are words. Random Base64 has pieces of 1.9 characters
+// on average, and of 99 values in 100 no more than 3.2 at 16 characters and 2.7 at 32, so a longer value may have longer pieces, unless it has a sign no such value has, as the `.` of a file's name. (`+`, `/` and `=` are in no piece, and are not counted.)
+function drawn(value) {
+  if (/^[0-9A-Fa-f]{32,}$/.test(value)) return true;
+  const pieces = value.match(/[A-Z]?[a-z]+|[A-Z]+|[0-9]+/g) || [];
+  const [average, longest] = value.length < 16 || /[^A-Za-z0-9+/_~=-]/.test(value) ? [2, 5] : value.length < 24 ? [2.5, 8] : [2.7, 16];
+  return value.length >= 8 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9][^0-9]+[0-9]/.test(value)
+    && pieces.length * average >= value.replace(/[+/=]/g, '').length && pieces.every((piece) => piece.length <= longest || /[0-9]/.test(piece));
+}
+
+module.exports = { drawn, scrub, scrubAnswer, scrubOwnKeys, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, needlesOf, TOKEN_MARKER, MIN_TOKEN_PART_LENGTH };

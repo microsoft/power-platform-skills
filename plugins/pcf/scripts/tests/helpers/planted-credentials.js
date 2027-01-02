@@ -233,6 +233,10 @@ const NAMED_VALUES = [
   ['api_key: q7Rt2LmZ9w_x', 'api_key: <redacted>'],
   ['Endpoint=sb://contoso.servicebus.windows.net/;ApiKey=q7Rt2LmZ9wKd;Version=1.0', 'Endpoint=sb://contoso.servicebus.windows.net/;ApiKey=<redacted>;Version=1.0'],
   ['GET /api/controls?subscription-key=q7Rt2LmZ9wKd&user=maker', 'GET /api/controls?subscription-key=<redacted>&user=maker'],
+  // A header's list of parameters, and what is left of a value a service masked in part: a row can be a maker's own text.
+  ['Authorization: Digest username="maker", response="q7Rt2LmZ9w"', 'Authorization: Digest <redacted>'],
+  ['Authorization: Digest username = "maker", response = "q7Rt2LmZ9w"', 'Authorization: Digest <redacted>'],
+  ['Authorization: Bearer <token>q7Rt2LmZ9w', 'Authorization: Bearer <redacted>'],
 ].map(([line, shown]) => ({ line, shown }));
 const ORDINARY = [
   'password: must be provided',
@@ -387,8 +391,6 @@ const LIMITS_AND_SHARED_KEY = [
   form('a DPoP header', 12, 'B1', (s) => `Authorization: DPoP ${s}`, 'Authorization: DPoP <redacted>'),
   form('a Kerberos header', 13, 'B1', (s) => `Authorization: Kerberos ${s}`, 'Authorization: Kerberos <redacted>'),
   form('a SharedKeyLite header', 14, 'B1', (s) => `Authorization: SharedKeyLite contoso:${s}`, 'Authorization: SharedKeyLite <redacted>'),
-  form('a Digest header', 15, 'B1', (s) => `Authorization: Digest username="maker", realm="contoso", response="${s}"`, 'Authorization: Digest <redacted>'),
-  form('a Digest header with spaces around each `=`', 16, 'B1', (s) => `Authorization: Digest username = "maker", response = "${s}"`, 'Authorization: Digest <redacted>'),
   sharedKeyForm('a quoted SharedKey header', 17, 'Authorization: "SharedKey ', '"'),
   limit(18, (s) => `Authorization="SharedKey contoso:\\"${s}"`, NEEDS.sharedKey, (s) => `Authorization="SharedKey <redacted>:\\"${s}"`),
   sharedKeyForm('a SharedKey header in parentheses', 19, '(the proxy sent Authorization: SharedKey ', ')'),

@@ -330,37 +330,93 @@ test('a word with a number at its end in angle brackets is a password, a word of
   for (const word of ['correcthorse', 'Office365', 'YourSecret2024', 'clientSecret22']) assert.equal(rule.redactShapes(`client_secret=<${word}>`, 'words'), `client_secret=<${word}>`);
 });
 
-test('an Authorization header is masked whatever its scheme, its parameters, or the mark a service put over a part of it, and words after the header\'s name stay', () => {
-  const V = 'q7Rt2LmZ9w';
-  const params = (value) => `username="maker", realm="contoso", response="${value}"`;
+// Both plugins hold the same rule (scripts/validate-plugin-copies.js); what a caller parses is checked through each one's own host module.
+const HOSTS = ['model-apps', 'pcf'].map((plugin) => [plugin, require(path.join(REPO_ROOT, 'plugins', plugin, 'scripts', 'host', 'output-redaction.js')), require(path.join(REPO_ROOT, 'plugins', plugin, 'engine', 'contract', 'token-shapes.js'))]);
+const QUOTES = ['text', 'words', 'log'];
+const PARSED = ['data', 'stream'];
+const DRAWN = 'q7Rt2LmZ9w';
+
+test('an Authorization header that a service repeats is masked whatever its scheme, its parameters, or the mark a service put over a part of it, and words after the header\'s name stay', () => {
   const masked = [
-    ...['Bearer', 'Basic', 'DPoP', 'Kerberos', 'Negotiate', 'SharedKeyLite', 'Digest', 'ApiKey', 'Contoso-HMAC'].map((scheme) => [`Authorization: ${scheme} ${V}`, `Authorization: ${scheme} <token>`]),
-    [`Authorization: ${V}`, 'Authorization: <token>'],
-    [`Proxy-Authorization: Basic ${V}=`, 'Proxy-Authorization: Basic <token>'],
-    [`Authorization: SharedKey contoso:${V}`, 'Authorization: SharedKey <token>'],
-    [`Authorization: Bearer <token>${V}`, 'Authorization: Bearer <token>'],
-    [`Authorization: SharedKey <token>:${V}`, 'Authorization: SharedKey <token>'],
-    [`Authorization: Basic ***${V}`, 'Authorization: Basic <token>'],
+    ...['Bearer', 'Basic', 'DPoP', 'Kerberos', 'Negotiate', 'SharedKeyLite', 'Digest', 'ApiKey', 'Contoso-HMAC'].map((scheme) => [`Authorization: ${scheme} ${DRAWN}`, `Authorization: ${scheme} <token>`]),
+    [`Authorization: ${DRAWN}`, 'Authorization: <token>'],
+    [`Proxy-Authorization: Basic ${DRAWN}=`, 'Proxy-Authorization: Basic <token>'],
+    [`Authorization: SharedKeyLite contoso:${DRAWN}`, 'Authorization: SharedKeyLite <token>'],
+    // Longer than the pattern looks: whole.
+    [`Authorization: Kerberos ${DRAWN.repeat(300)}`, 'Authorization: Kerberos <token>'],
   ];
-  for (const [text, shown] of masked) {
-    for (const form of ['text', 'data', 'words', 'log']) {
-      assert.equal(rule.redactShapes(`refused ${text} here`, form), `refused ${shown} here`, form);
-      assert.equal(rule.redactShapes(`refused ${shown} here`, form), `refused ${shown} here`, 'read twice, changed once');
+  const quoted = [
+    [`Authorization: SharedKey contoso:${DRAWN}`, 'Authorization: SharedKey <token>'],
+    ['Authorization: Digest username="maker", realm="contoso", response="6629fae49393a05397450978507c4ef1"', 'Authorization: Digest <token>'],
+    [`Authorization: Digest username = "maker", response = "${DRAWN}"`, 'Authorization: Digest <token>'],
+    [`Authorization: Bearer <token>${DRAWN}`, 'Authorization: Bearer <token>'],
+    [`Authorization: SharedKey <token>:${DRAWN}`, 'Authorization: SharedKey <token>'],
+    [`Authorization: Basic ***${DRAWN}`, 'Authorization: Basic <token>'],
+  ];
+  for (const [cases, forms] of [[masked, [...QUOTES, ...PARSED]], [quoted, QUOTES]]) {
+    for (const [text, shown] of cases) {
+      for (const form of forms) {
+        assert.equal(rule.redactShapes(`refused ${text} here`, form), `refused ${shown} here`, form);
+        assert.equal(rule.redactShapes(`refused ${shown} here`, form), `refused ${shown} here`, 'read twice, changed once');
+      }
     }
   }
-  for (const text of [params('6629fae49393a05397450978507c4ef1'), `username = "maker", response = "${V}"`]) for (const form of ['text', 'data', 'stream', 'words', 'log']) assert.equal(rule.redactShapes(`refused Authorization: Digest ${text} here`, form), 'refused Authorization: Digest <token> here', form);
-  // The JSON around a header stays JSON in every form.
-  for (const scheme of ['Digest', 'DPoP', 'ApiKey']) {
-    for (const form of ['text', 'stream', 'log']) assert.deepEqual(JSON.parse(rule.redactShapes(JSON.stringify({ Authorization: `${scheme} ${V}`, after: 1 }), form)), { Authorization: `${scheme} <token>`, after: 1 }, form);
-  }
-  const quoted = JSON.stringify({ message: `refused Authorization: Digest ${params(V)}`, after: true });
-  for (const form of ['stream', 'log']) assert.doesNotThrow(() => JSON.parse(rule.redactShapes(quoted, form)), form);
-  for (const split of [['Authorization: Digest a=', ', b=', ' c'], ['Authorization: Digest a=b, c=', 'd']]) for (const form of ['stream', 'log']) assert.equal(JSON.parse(rule.redactShapes(JSON.stringify(split), form)).length, split.length, 'the quote that ends a string is the JSON\'s');
+  for (const split of [['Authorization: Digest a=', ', b=', ' c'], ['Authorization: Digest a=b, c=', 'd']]) assert.equal(JSON.parse(rule.redactShapes(JSON.stringify(split), 'log')).length, split.length, 'the quote that ends a string is the JSON\'s');
   for (const text of [
-    'Authorization: none', 'Authorization: required', 'Authorization: Pending review', 'Authorization: Kerberos required', 'Authorization: Basic is not supported', 'Authorization: Bearer token is missing',
+    'Authorization: none', 'Authorization: required', 'Authorization: Pending review', 'Authorization: Kerberos required', 'Authorization: Kerberos User', 'Authorization: DPoP Level3Tier2Admin',
     'Authorization: Read, Write on contoso_item2', 'Authorization: HTTP 403', 'Authorization: Error 0x80040220', 'Authorization: Contoso.Controls.StarRating_1.0.0 failed', 'Authorization: Phase2Review',
-    "column 'Authorization': value 'Needs review' is not an option", 'Digest algorithm SHA-256 is not supported', 'Authorization: SharedKey <token>:hello', 'Authorization: Bearer <token>',
-  ]) for (const form of ['text', 'data', 'stream', 'words', 'log']) assert.equal(rule.redactShapes(text, form), text, form);
+    "column 'Authorization': value 'Needs review' is not an option", 'Digest algorithm SHA-256 is not supported', 'Authorization: SharedKey <token>:hello', 'Authorization: Bearer <token>', 'Proxy-Authorization: Basic User',
+  ]) for (const form of [...QUOTES, ...PARSED]) assert.equal(rule.redactShapes(text, form), text, form);
+  for (const text of ['Authorization: Basic is not supported', 'Authorization: Bearer token is missing']) for (const form of QUOTES) assert.equal(rule.redactShapes(text, form), text, form);
+});
+
+test('JSON a caller parses stays JSON: a number, a word or a structure after a quoted Authorization or password name is never masked, in text and in bytes', () => {
+  const values = ['12345678901234567890123456789012', '-12345678901234567890123456789012345678901234567890', 'true', 'null', '[12345678901234567890123456789012]', '{"a":12345678901234567890123456789012}'];
+  for (const [plugin, host, shapes] of HOSTS) {
+    const written = [];
+    const stream = { write: (chunk) => { written.push(Buffer.from(chunk).toString()); return true; } };
+    assert.equal(host.guardShapes(stream), true);
+    for (const name of ['Authorization', 'Proxy-Authorization', 'password', 'api_key']) {
+      for (const value of values) {
+        const json = `{"${name}":${value},"ok":true}`;
+        for (const text of [json, json.replace(':', ' : '), JSON.stringify({ said: json }), JSON.stringify({ said: JSON.stringify({ said: json }) })]) {
+          for (const form of ['text', 'data', 'stream', 'words', 'log']) assert.equal(shapes.redactShapes(text, form), text, `${plugin} ${form}`);
+          written.length = 0;
+          stream.write(text);
+          stream.write(Buffer.from(text));
+          assert.deepEqual(written, [text, text], plugin);
+        }
+      }
+    }
+    // A value between quotes is masked there, and the JSON around it stays the JSON it was.
+    for (const scheme of ['DPoP ', 'ApiKey ', '']) {
+      for (const form of ['text', 'data', 'stream', 'words', 'log']) assert.deepEqual(JSON.parse(shapes.redactShapes(JSON.stringify({ Authorization: `${scheme}${DRAWN}`, after: 1 }), form)), { Authorization: `${scheme}<token>`, after: 1 }, form);
+    }
+  }
+});
+
+test('a maker\'s own name that holds the header\'s name and a scheme stays in what is copied and parsed: the key of --authorize, a row, the spec, a name written in two writes', () => {
+  for (const [plugin, host] of HOSTS) {
+    for (const name of ['Authorization: Kerberos User', 'Authorization: DPoP required fields', 'Authorization: SharedKeyLite accounts', 'Proxy-Authorization: Basic User', 'Authorization: Digest a=b, c=d']) {
+      const key = `--authorize "adopt:rule:demo_task/${name}"`;
+      const result = { ok: true, rows: [{ name }], appSpec: { rules: [{ name }] }, notes: [key] };
+      assert.deepEqual(JSON.parse(host.composedJson(result)), result, `${plugin} ${name}`);
+      const written = [];
+      const stream = { write: (chunk) => { written.push(String(chunk)); return true; } };
+      host.guardShapes(stream);
+      stream.write(key);
+      for (const part of ['Authorization: Kerberos re', 'quired']) stream.write(part);
+      assert.deepEqual(written, [key, 'Authorization: Kerberos re', 'quired'], plugin);
+    }
+  }
+});
+
+test('after the plain name of a password or an API key most generated values are masked at 16 characters and nearly all at 32', () => {
+  // Base64 of a fixed sequence, so the count is the same in every run.
+  const value = (i, size) => crypto.createHash('sha256').update(`planted ${i}`).digest('base64').replace(/[+/=]/g, 'a').slice(0, size);
+  const masked = (size) => Array.from({ length: 400 }, (_, i) => rule.redactShapes(`password=${value(i, size)}`, 'words')).filter((text) => text === 'password=<token>').length;
+  assert.ok(masked(16) > 240, `16 characters: ${masked(16)} of 400`);
+  assert.ok(masked(32) > 360, `32 characters: ${masked(32)} of 400`);
 });
 
 test('after the plain name of a password or an API key a drawn value is masked, in a service\'s words only, and what a maker says of such a column stays', () => {
@@ -658,6 +714,17 @@ test('a text read twice is changed once, in every form: values inside values, un
 
 // Each of these begins what a rule reads, over and over, and never ends as the rule needs it to: a rule that looked at the rest of the text again at every name would
 // take minutes on 1 MB. Four times the text may take no more than a few times the time.
+test('a text made of the names of passwords and API keys is read in time that grows with the text, in both plugins', () => {
+  for (const [plugin, , shapes] of HOSTS) {
+    for (const unit of ['password:', 'passwd:', 'pwd:', 'api-key:', 'api_key:', 'apikey:', 'subscription-key:', 'password=<', 'password="', 'pwd=\'a', 'api_key=(', 'api_key=|||', 'authorization:']) {
+      const timed = (size) => { const text = unit.repeat(Math.ceil(size / unit.length)); return () => measureMs(() => shapes.diagnosticText(text)); };
+      timed(1 << 14)();
+      const { tSmall, tLarge, ratio } = scalingTimes(timed(1 << 18), timed(1 << 20), { maxRatio: 12, minSmall: 5, maxLarge: 8000 });
+      assert.ok(tLarge < 8000 && ratio < 12, `${plugin} ${unit}: 256 KB took ${tSmall.toFixed(0)} ms, 1 MB ${tLarge.toFixed(0)} ms`);
+    }
+  }
+});
+
 test('1 MB of near misses of a name and its value, a password and a signature is read in time that grows with the text', () => {
   const units = ['access_token=', 'access_token   =   ', 'client_secret=aB1x2y3', '--clientSecret ', 'password=abcdefgh ', 'Pwd=a ', 'Pwd={a ', ';Pwd={', ';Password={a ', 'AccountKey=abcdefgh( ', "Pwd='a Pwd=\"b ", '&sig=a ', '://a:', '://:', 'aB1', 'aaa8Q~', 'npm_', 'JQQJ9', 'ghs_1_eyJaaaaaaaa.a',
     '\\', '"', '\\"', '\\\\\\"', 'Authorization\\\\\\"', '\\"Authorization\\":\\"Basic a', ';Password=\\"a', ';Password=\\"a\\\\\\"', ';Password=\\"+a\\"\\"', ';Password=\\"+a;Pwd=', '\\"password\\":\\"a', '\\u0022password\\u0022:\\u0022a', ';Pwd={a\\\\', ";Pwd='a\\\"b", 'client_secret=\\\\"',

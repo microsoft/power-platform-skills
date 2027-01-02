@@ -36,6 +36,7 @@ function urlWithoutQuery(url) {
 // (`'a: b'`, with `''` for a quote - https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_URLComponents), and white space is
 // read as the filter's when an operator is next to it (`name eq 'x' and statecode eq 0`). The punctuation a sentence puts after a URL - `.,;:!?`, and a `)` or
 // `]` the query did not open - is the sentence's and stays. Every character is visited a bounded number of times, so the time grows with the text.
+const { drawn } = require('./token-scrub.js');
 const FILTER_OPS = new Set(['eq', 'ne', 'gt', 'ge', 'lt', 'le', 'has', 'in']);
 const FILTER_JOINS = new Set(['and', 'or', 'not']);
 const SCHEME = /\bhttps?:\/\//gi;
@@ -413,8 +414,8 @@ function endsString(text, at) {
 
 // Where the value between `quote` (quoteAt) and the next quote of the same spelling ends, or -1. One with fewer backslashes ends the string around it; an even number of escapes
 // before one of the same spelling is backslashes of the value (`\\"` between plain quotes), an odd number makes it the value's own (`\"`).
-function quotedEnd(text, [from, slashes, character]) {
-  const limit = Math.min(text.length, from + QUOTED_REACH);
+function quotedEnd(text, [from, slashes, character], reach) {
+  const limit = Math.min(text.length, from + reach);
   for (let i = from; i < limit;) {
     const c = text[i];
     if (c === '\n' || c === '\r') return -1;
@@ -435,12 +436,12 @@ const ENDS_VALUE = new Set([' ', '\t', '\n', '\r', '\v', '\f', '"', "'", '`', '<
 const SEPARATES = new Set([',', ';', '&', ')', '}', ']', '|']);
 // Where an unquoted value that begins at `from` ends: at white space, a quote, an angle bracket or a backslash; or at a sign that separates (`,` `;` `&` `)`...) when what follows it ends
 // the value or is the next pair (`client_secret=abc,client_id=7; retry`) - `ab;c1` is one value. The punctuation of the sentence after it is not its own.
-function plainEnd(text, from) {
+function plainEnd(text, from, reach = Infinity) {
   let end = from;
-  while (end < text.length && !ENDS_VALUE.has(text[end])) {
+  while (end < text.length && end < from + reach && !ENDS_VALUE.has(text[end])) {
     if (SEPARATES.has(text[end])) {
       let i = end + 1;
-      while (i < text.length && SEPARATES.has(text[i])) i += 1;
+      while (i < text.length && i < from + reach && SEPARATES.has(text[i])) i += 1;
       const word = i;
       while (i < word + 64 && /[\w.$-]/.test(text[i] || '')) i += 1;
       if (word >= text.length || ENDS_VALUE.has(text[word]) || (i > word && /[=:]/.test(text[i] || ''))) break;
@@ -507,13 +508,8 @@ function valueInAngles(text) {
   return pieces.length * 2 > word[1].length && pieces.every((piece) => piece.length <= 5 || /[0-9]/.test(piece));
 }
 
-// A drawn value: one a generator makes, which changes between small letters, capitals and digits all the time - 8 characters or more, all three, two runs of digits or more, pieces (`q` `7` `Rt` `2`) shorter
-// than two characters on average - or 32 hexadecimal digits or more. A name, a label and a word with a number in it (`contoso_item2`, `Phase2Review`, `Office365Admin`) are none.
-function drawn(value) {
-  if (/^[0-9A-Fa-f]{32,}$/.test(value)) return true;
-  const pieces = value.match(/[A-Z]?[a-z]+|[A-Z]+|[0-9]+/g) || [];
-  return value.length >= 8 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9][^0-9]+[0-9]/.test(value) && pieces.length * 2 >= value.length && pieces.every((piece) => piece.length <= 5 || /[0-9]/.test(piece));
-}
+// How much of a value after a plain name is judged. Each such name is followed by a value that is mostly none, so a look to its end for every one of them would read a text of names again and again.
+const DRAWN_REACH = 160;
 
 const NOT_CONFIGURED = /^(?:not|no|non|un)[-_/][A-Za-z_-]+$/i;
 const LOCATION = /^(?:[A-Za-z][A-Za-z0-9+.-]*:\/\/|[A-Za-z]:\\|\.{1,2}\/|[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$|[A-Za-z_][\w-]*(?:[./][A-Za-z_][\w-]*)*\/[A-Za-z_][\w-]*(?:\.[\w-]+)*\.[A-Za-z]{2,5}$)/;
@@ -564,12 +560,14 @@ function namedValueSpans(text) {
       plainly = equals && !spaced && at === value;
       at = pastCodes(text, at);
     } else if (!spaced || around !== null || !/--[A-Za-z_-]{0,40}$/.test(text.slice(Math.max(0, match.index - 42), match.index)) || text[at] === '-') continue;
+    const plain = match.groups.plain !== undefined;
     const quote = quoteAt(text, at);
+    if (plain && around !== null && quote === null) continue; // a number of JSON, or code
     let from = at;
     let to = -1;
     if (quote !== null) {
       from = quote[0];
-      to = quotedEnd(text, quote);
+      to = quotedEnd(text, quote, plain ? DRAWN_REACH : QUOTED_REACH);
       const inside = to < 0 ? '' : text.slice(from, to);
       // White space makes it a sentence (`"client_secret": "The secret has expired"`); a sign at both ends, what stands between two strings of code or JSON (`"client_secret=","ok"`, `'client_secret='+value+'&x'`).
       if (/\s/.test(inside) || /^[+,:;)}\]](?:.*[+,:(=[{&])?$/s.test(inside)) continue;
@@ -588,12 +586,15 @@ function namedValueSpans(text) {
     const limit = to < 0 ? text.length : to;
     from = pastBrackets(text, from, to);
     if (from < 0) continue;
-    if (to < 0) to = plainEnd(text, text[from] === '<' ? from + 1 : from);
-    if (to <= from || (match.groups.plain === undefined ? isNoValue(text, from, to, limit, plainly) : !drawn(text.slice(from, to)))) continue;
+    const begins = text[from] === '<' ? from + 1 : from;
+    if (to < 0) to = plainEnd(text, begins, plain ? DRAWN_REACH : Infinity);
+    if (to <= from || (plain ? !drawn(text.slice(from, to)) : isNoValue(text, from, to, limit, plainly))) continue;
+    // A longer value is read to its end once its beginning is known for one: it goes whole.
+    if (plain && to - begins >= DRAWN_REACH - 64) to = Math.max(to, plainEnd(text, begins));
     spans.push([from, to]);
     NAME.lastIndex = to;
   }
   return spans;
 }
 
-module.exports = { OAUTH_NAMES, PLAIN_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, drawn, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { OAUTH_NAMES, PLAIN_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, urlWithoutQuery, withoutQueryStrings, requestErrorText };

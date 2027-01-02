@@ -27,7 +27,10 @@ const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.
 const { takeStaging } = require('../../../../../../plugins/model-apps/engine/ports/staging.js');
 const { openStagingPublish } = require('../../../../../../plugins/model-apps/engine/read/staging-publish.js');
 const { stagingPageSink } = require('../../../../../../plugins/model-apps/engine/read/page-tree.js');
-const BEFORE = require('../fixtures/download-before-split.json');
+// The recording stands as it was made. One thing reads differently since: a request a refusal repeats WITHOUT its host (the stand-in service here writes it so; a real one names the address, whose
+// query was never printed) loses its query too, unless it holds names of columns alone. The table, the read and its path stay. Recorded: `... metadata read: /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_item'); no app.mainForms ...`.
+const withoutQuery = (line) => line.replace(/(unexpected fixture metadata read: \/[^?\s]*)\?(?!\$select=[A-Za-z,]+\)\))\$.*?(?=; alternate keys|\)\)\. |\); no app\.)/g, '$1');
+const BEFORE = Object.fromEntries(Object.entries(require('../fixtures/download-before-split.json')).map(([name, run]) => [name, { ...run, ...(run.lines && { lines: run.lines.map(withoutQuery) }), ...(run.trace && { trace: run.trace.map((step) => (typeof step === 'string' ? withoutQuery(step) : step)) }) }]));
 
 const COLD = path.join(SORTED_TESTS_DIR, 'helpers', 'read-model-app-cold.js');
 // The output folder a caller with no disk names: only what the warnings and refusals say uses it (a word no warning holds otherwise).

@@ -4,7 +4,7 @@
 // that rule as its own responsibility; like it, nothing of Node: UTF-8 and base64 come from engine/support, which give Buffer's exact bytes.
 // Also how an Authorization header is spelled (AUTH_HEADER and what follows it).
 // And how a text spells ONE escape, whole (readEscape) or cut between two writes (unfinishedEscape, readOver).
-const { MIN_TOKEN_PART_LENGTH, needlesOf } = require('../support/token-scrub.js');
+const { MIN_TOKEN_PART_LENGTH, needlesOf, drawn } = require('../support/token-scrub.js');
 // The UTF-8 encoder loads at the first spelling, not with this module: the shape rule (contract/token-shapes.js) requires this module, an
 // operation's descriptor quotes a diagnostic through that rule, and creating the engine must load no module of an operation's
 // implementation, which engine/support/utf8.js is (scripts/tests/engine-lazy-operations.test.js). The require stays a literal.
@@ -216,7 +216,8 @@ function readOver(open, unitAt, length) {
 // ---- How an Authorization header is spelled: the parts of the pattern contract/token-shapes.js reads one by. Plain strings; nothing is read here. ----
 // A case-insensitive spelling of `word` without the `i` flag, which would also make `eyJ` match `eyj` (Node 20 has no inline `(?i:...)`).
 const ci = (word) => word.replace(/[A-Za-z]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
-const SCHEMES = ['Bearer', 'Basic', 'Negotiate', 'NTLM', 'PoP', 'DPoP', 'Kerberos', 'SharedAccessSignature', 'SharedKey', 'SharedKeyLite'].map(ci).join('|');
+// After one of these any value is masked. After every other scheme, and in `Proxy-Authorization`, only a drawn one: `Authorization: Kerberos User` is a name too.
+const SCHEMES = ['Bearer', 'Basic', 'Negotiate', 'NTLM', 'PoP', 'SharedAccessSignature', 'SharedKey'].map(ci).join('|');
 const AUTH_GAP = String.raw`[ \t]+["']?(?!\$\{)`;
 const AUTH_VALUE = '[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*';
 // Azure Storage puts `SharedKey account:<signature ending in =>` in the header. Its HMAC-SHA256 is 32 bytes, not a short word or the `/` in `account:/* note */`.
@@ -224,7 +225,7 @@ const AUTH_VALUE = '[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*';
 // Canonical Base64 uses 43 characters plus one `=` here, with the low two bits of the final character zero (https://www.rfc-editor.org/rfc/rfc4648#section-3.5).
 // Do not take just the first part of a longer or otherwise differently spelled run.
 const SHARED_KEY_SIGNATURE = String.raw`[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![A-Za-z0-9+/=_~%-]|\.+[A-Za-z0-9])`;
-// What else the header says, beside a scheme of SCHEMES and its value:
+// What else the header says, beside a scheme of SCHEMES and its value, in text that quotes a service (`quotes`). What a caller parses or copies - data, a stream - is read for the drawn value alone:
 //   - a mark a service put over a part of it, and the rest: `Bearer <token>q7Rt2...`, `SharedKey <token>:q7Rt2...`, `Basic ***q7Rt2...` (AUTH_MARK);
 //   - a list of parameters, whatever the scheme (https://www.rfc-editor.org/rfc/rfc9110#section-11.4): `Digest username="maker", response="6629fae4..."` - two or more, whole;
 //   - after any other scheme, or none, a drawn value (support/url-query.js drawn): `Contoso q7Rt2LmZ9w`. `Authorization: Pending review` and `Authorization: Read, Write on contoso_item2` are words.
@@ -234,12 +235,32 @@ const MIXED = String.raw`(?=[A-Za-z0-9+/]{0,1024}[0-9])(?=[A-Za-z0-9+/]{0,1024}[
 const AUTH_MARK = String.raw`(?:(?:<[a-z-]{2,16}>|\*{2,64}):?${MIXED})`;
 const AUTH_PROSE = String.raw`(?!(?:is|are|was|were|auth|authentication|authorization|schemes?|headers?|tokens?|required|not|and|or|with|for|must|needs|only)[ \t]+[A-Za-z]|(?:required|missing|expected|expired|invalid|denied|refused|rejected|failed|disabled|unsupported)(?![A-Za-z0-9._~+/%&=-]))`;
 const AUTH_WORD = String.raw`[A-Za-z][A-Za-z0-9-]{0,31}[ \t]+`;
-// In a write that may be serialised JSON a quote of the text is known by what follows it: after the quote that ends a JSON string stands `,`, `:`, `}`, `]`, white space or nothing.
+// In a write to stderr, which may be serialised JSON, a quote of the text is known by what follows it: after the quote that ends a JSON string stands `,`, `:`, `}`, `]`, white space or nothing.
 const AUTH_PARAM = (stream) => String.raw`[A-Za-z][A-Za-z0-9-]{0,31}[ \t]{0,4}=[ \t]{0,4}(?:"${stream ? '(?=[A-Za-z0-9+/._-])' : ''}[^"\\\x00-\x1f]{0,1024}"|[^\s"',;<>\\\x00-\x1f]{1,1024})`;
 const AUTH_PARAMS = (stream) => `(?:${AUTH_PARAM(stream)}(?:[ \\t]*,[ \\t]*${AUTH_PARAM(stream)}){1,31})`;
-const AUTH_DRAWN = `${AUTH_MARK}?[A-Za-z0-9+/._~:=-]{8,1024}`;
+const AUTH_DRAWN = '[A-Za-z0-9+/._~:=-]{8,1024}';
 // A signature that is not written out to the length above (`SharedKey account:q7Rt2LmZ9w`).
 const SHORT_SIGNATURE = String.raw`${MIXED}[A-Za-z0-9+/]{8,1024}={0,2}(?![A-Za-z0-9+/=_~%-]|\.+[A-Za-z0-9])`;
 
+// Where the drawn value (support/token-scrub.js) that AUTH_DRAWN found in [from, to) ends, or -1 when it is none. It is judged without the mark a service put over its beginning and without the account before a
+// signature, and a value longer than the pattern looks goes whole.
+function drawnEnd(text, from, to) {
+  while (to > from && '.:'.includes(text[to - 1])) to -= 1;
+  if (!drawn(text.slice(from, to).replace(/^(?:<[a-z-]+>|\*+):?/, '').replace(/^[a-z0-9]{3,24}:/, ''))) return -1;
+  while (/[A-Za-z0-9+/_~=-]/.test(text[to] || '')) to += 1;
+  return to;
+}
+
+// The patterns of the header, from `start`: after a scheme of SCHEMES, and after any other. A quoted name takes a drawn value only between quotes: `{"Authorization":12345678901234567890123456789012}` is a number of JSON, and a marker in its
+// place would be none. `quotes`: the text quotes a service; `stream`: it may be serialised JSON.
+function headerPattern(start, quotes, stream) {
+  const name = ci('Authorization');
+  const signature = quotes ? `(?:${SHARED_KEY_SIGNATURE}|${SHORT_SIGNATURE})` : SHARED_KEY_SIGNATURE;
+  const known = String.raw`${name}["']?[ \t]*[:=][ \t]*["']?(?:${ci('SharedKey')}${AUTH_GAP}(?<sharedKey>${AUTH_VALUE}:${signature})|(?:${SCHEMES})${AUTH_GAP}${quotes ? AUTH_PROSE : ''}(?<auth>${quotes ? AUTH_MARK + '?' : ''}${AUTH_VALUE}))`;
+  const params = quotes ? `|${AUTH_WORD}(?<params>${AUTH_PARAMS(stream)})` : '';
+  const other = String.raw`${AUTH_HEADER}(?:[ \t]*[:=][ \t]*["']?|["'][ \t]*[:=][ \t]*["'])(?:${ci('SharedKey')}(?:${ci('Lite')})?${AUTH_GAP}(?<lite>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})${params}|(?:${AUTH_WORD})?["']?(?<drawn>${quotes ? AUTH_MARK + '?' : ''}${AUTH_DRAWN}))`;
+  return [start + known, start + other];
+}
+
 module.exports = {
-  ci, SCHEMES, AUTH_GAP, AUTH_VALUE, SHARED_KEY_SIGNATURE, AUTH_HEADER, AUTH_MARK, AUTH_PROSE, AUTH_WORD, AUTH_PARAMS, AUTH_DRAWN, SHORT_SIGNATURE, MIN_TOKEN_LENGTH, spellingsOf, isSpace, DUAL, WIDTH, PRIMARY, LITERAL_FROM, register, readEscape, unfinishedEscape, readOver };
+  ci, AUTH_VALUE, headerPattern, drawnEnd, SCHEMES, SHARED_KEY_SIGNATURE, AUTH_HEADER, AUTH_MARK, AUTH_WORD, AUTH_DRAWN, MIN_TOKEN_LENGTH, spellingsOf, isSpace, DUAL, WIDTH, PRIMARY, LITERAL_FROM, register, readEscape, unfinishedEscape, readOver };
