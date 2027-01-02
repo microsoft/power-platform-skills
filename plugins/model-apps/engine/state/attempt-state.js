@@ -77,7 +77,7 @@
  * @property {boolean} appWasExisting whether the app step found the app; written by app-shell, read by pages
  * @property {object|null} createAppWithPages the create app-shell left to pages; written by app-shell, read by pages
  * @property {boolean} appPublishedByPublishPhase whether the publish phase published the app; written by it, read after the steps
- * @property {Map<string, object>|null} refusedPublishes the tables whose publish the service refused, with what it was to make live; written by the publish phase, read after the steps
+ * @property {Map<string, object>|null} refusedPublishes the tables whose publish the service refused, with the refusal; written by the publish phase, read after the steps
  * @property {Map<string, object>|null} unkeyedSampleRows what the preflight decided for the sample rows without a key, for the sample data phase
  * @property {Set<string>|undefined} createdTables the tables the build created: the caller's (opts.createdTables), else a set of this
  *   call; set by the fresh-table-reads step

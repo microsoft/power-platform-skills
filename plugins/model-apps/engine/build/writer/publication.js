@@ -544,29 +544,28 @@ const named = (rows) => `${rows.slice(0, MAX_NAMED).map((row) => `${row.kind} '$
  */
 const isRefusal = (error) => { const status = answerOf().answeredStatusOf(error); return status >= 400 && status < 600 && status !== 401 && !require('../../transport/retry-policy.js').lockRefusalText(error); };
 
-/** The saved rows of one table that are this build's: those its publish was to make live, by the names it carried (`form Project`, `default views of contoso_project`), or all of them where it carried none. */
-function ownRows(rows, names) {
-  if (!names.length) return rows;
-  const views = names.some((name) => name.startsWith('default views of '));
-  return rows.filter((row) => names.includes(`${row.kind} ${row.name}`) || (views && row.kind === 'view'));
-}
-
 /**
- * @param {Map<string, { names: string[], error: unknown }>} refused by table
+ * Only what this run wrote counts as its own, by collection and id (transport/collection-answers.js WRITTEN_ROWS): a colleague's draft on the same table is not the build's to fail for, and a name can have changed since. What
+ * else is saved and not live there is named, and not claimed to be this run's: an earlier run of the same spec that was refused too may have saved it.
+ * @param {Map<string, { error: unknown }>} refused by table
  * @param {{ client: object, warn?: Function, markIncomplete: Function, checked: boolean }} port `checked`: a build with commandStates prints no text of the service
  */
 async function settleRefusedPublishes(refused, { client, warn, markIncomplete, checked }) {
   const tables = [...refused].filter(([, { error }]) => isRefusal(error));
   if (!tables.length) return;
-  const read = await readSavedNotPublished(client, tables.map(([table]) => table));
+  const { WRITTEN_ROWS } = require('../../transport/collection-answers.js');
+  const written = client && client.httpClient ? client.httpClient[WRITTEN_ROWS] : undefined;
+  const read = written ? await readSavedNotPublished(client, tables.map(([table]) => table), { ids: true }) : { ok: false, reason: 'the client does not say what this run saved' };
   const say = (line) => { if (typeof warn === 'function') warn(line); };
-  for (const [table, { names, error }] of tables) {
+  for (const [table, { error }] of tables) {
     if (!read.ok) {
       say(`table ${table}: its publish was refused above, and whether what this build saved there is live could not be read${checked ? '' : ` (${read.reason})`}. Look at it in the app, or run the same command again.`);
       continue;
     }
-    const rows = ownRows(read.byTable.get(table) || [], names);
-    if (rows.length) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_REFUSED', message: `table ${table}: its publish was refused (HTTP ${answerOf().answeredStatusOf(error)}), so these changes of this build are saved but not live: ${named(rows)}. ${require('../../support/publication-withheld-text.js').RUN_AGAIN}.` });
+    const pending = read.byTable.get(table) || [];
+    const own = pending.filter(({ row }) => written.has(row));
+    if (own.length) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_REFUSED', message: `table ${table}: its publish was refused (HTTP ${answerOf().answeredStatusOf(error)}), so these changes of this build are saved but not live: ${named(own)}. ${require('../../support/publication-withheld-text.js').RUN_AGAIN}.` });
+    else if (pending.length) say(`table ${table}: its publish was refused above. What this run saved there is live, but not ${named(pending)}: an earlier run or somebody else saved that. The next publish of the table makes it live.`);
     else say(`table ${table}: its publish was refused above, but everything this build saved there is live now.`);
   }
 }

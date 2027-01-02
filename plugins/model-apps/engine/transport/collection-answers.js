@@ -134,33 +134,45 @@ const namesNone = (value) => value === null || (typeof value === 'string' && [''
 const idOf = (value) => (GUID.exec(String(value)) || [''])[0].toLowerCase();
 const ok = (response) => Boolean(response) && response.status >= 200 && response.status < 300;
 const rowsIn = (body) => (!isRow(body) ? [] : Array.isArray(body.value) ? body.value.filter(isRow) : [body]);
-// The table a lookup by table and name asks for. An apostrophe in a literal is written twice: `objecttypecode eq 'contoso_task' and name eq 'Maker''s view' and type eq 2`.
+// The table a lookup by table and name asks for, or undefined where its filter does not say one table for every row it answers: only a filter that is wholly understood says it, a list of `<column> eq <value>` terms joined by
+// `and`, one of them the name and no other the table. An apostrophe in a literal is written twice: `objecttypecode eq 'contoso_task' and name eq 'Maker''s view' and type eq 2`.
+const TERM = String.raw`(\w+) eq (?:'((?:[^']|'')*)'|[\w-]+)`;
+const WHOLE_FILTER = new RegExp(`^${TERM}(?: and ${TERM})*$`);
 function askedTable(url, column) {
-  let text;
-  try { text = decodeURIComponent(String(url).replace(/\+/g, ' ')); } catch { return undefined; }
-  const at = text.indexOf('$filter=');
-  const found = at < 0 ? null : new RegExp(`^\\$filter=${column} eq '([a-z0-9_]+)' and name eq '`, 'i').exec(text.slice(at));
-  return found ? found[1].toLowerCase() : undefined;
+  const option = String(url).split(/[?&]/).find((part) => /^(?:\$|%24)filter=/i.test(part));
+  let filter;
+  try { filter = option && decodeURIComponent(option.slice(option.indexOf('=') + 1).replace(/\+/g, ' ')); } catch { return undefined; }
+  if (!filter || !WHOLE_FILTER.test(filter)) return undefined;
+  const terms = [...filter.matchAll(new RegExp(`(?:^| and )${TERM}(?= and |$)`, 'g'))];
+  const table = terms.filter(([, name]) => name === column);
+  return table.length === 1 && table[0][2] && terms.some(([, name]) => name === 'name') ? table[0][2].toLowerCase() : undefined;
 }
 // Answered in the service's place, as the service answers it, so whoever publishes treats it as the refusal it is: nothing was published, and nothing is unknown.
 const NOT_SENT = () => ({ status: 400, headers: {}, body: { error: { code: '0x80041102', message: 'Dataverse did not say which table a form, view or chart is on, so its publish names no table and was not sent. Run the same command again: the table is known then' } } });
 
 /**
+ * The key under which the client answers which rows this run wrote: a Set of `<collection>(<id>)`. Every create and change of a form, view or chart passes here, whoever sends it, so it is what this run saved and nothing
+ * else (build/writer/publication.js settleRefusedPublishes). A registered symbol, so it is read through every layer over the client.
+ */
+const WRITTEN_ROWS = Symbol.for('model-apps.written-rows');
+/**
  * `client` with two additions: the table of a form, view or chart that an answer leaves out is filled in where the run knows it, and a PublishXml that would name no table is not sent. Every other request and answer is
  * the client's own, untouched. `known`, a WeakMap of the caller's, keeps what was learned per client, so the sessions a build opens over one client share it.
  * @param {object} client - the SDK's HttpClient
- * @param {WeakMap<object, Map<string, string>>} known
+ * @param {WeakMap<object, { tables: Map<string, string>, written: Set<string> }>} known
  * @param {object} [of] - whose client it is where `client` is already a layer over the caller's
  */
 function nameRowTables(client, known, of = client) {
   if (!client || typeof client.get !== 'function' || typeof client.post !== 'function') return client;
-  if (!known.has(of)) known.set(of, new Map());
-  const tables = known.get(of);
-  const learn = (id, table) => { if (idOf(id) && typeof table === 'string' && !namesNone(table)) tables.set(idOf(id), table.trim().toLowerCase()); };
-  const named = (row, [key, column]) => {
+  if (!known.has(of)) known.set(of, { tables: new Map(), written: new Set() });
+  const { tables, written } = known.get(of);
+  // A row is its collection and its id: two rows of different kinds may have one id.
+  const keyOf = (set, id) => (idOf(id) ? `${set}(${idOf(id)})` : '');
+  const learn = (set, id, table) => { if (keyOf(set, id) && typeof table === 'string' && !namesNone(table)) tables.set(keyOf(set, id), table.trim().toLowerCase()); };
+  const named = (row, set, [key, column]) => {
     if (!Object.hasOwn(row, column)) return row;
-    if (!namesNone(row[column])) { learn(row[key], row[column]); return row; }
-    const table = tables.get(idOf(row[key]));
+    if (!namesNone(row[column])) { learn(set, row[key], row[column]); return row; }
+    const table = tables.get(keyOf(set, row[key]));
     return table ? { ...row, [column]: table } : row;
   };
   const get = async (url, ...rest) => {
@@ -170,8 +182,8 @@ function nameRowTables(client, known, of = client) {
     const columns = ROWS[set];
     const asked = askedTable(url, columns[1]);
     const rows = rowsIn(response.body);
-    if (asked) for (const row of rows) learn(row[columns[0]], asked);
-    const filled = rows.map((row) => named(row, columns));
+    if (asked) for (const row of rows) learn(set, row[columns[0]], asked);
+    const filled = rows.map((row) => named(row, set, columns));
     if (filled.every((row, i) => row === rows[i])) return response;
     return { ...response, body: Array.isArray(response.body.value) ? { ...response.body, value: response.body.value.map((row) => { const i = rows.indexOf(row); return i < 0 ? row : filled[i]; }) } : filled[0] };
   };
@@ -182,21 +194,33 @@ function nameRowTables(client, known, of = client) {
     const [, set] = ROW_PATH.exec(path) || [];
     if (set && !path.includes('(') && isRow(body) && ok(response)) {
       const [key, column] = ROWS[set];
-      learn((isRow(response.body) && response.body[key]) || body[key], body[column]);
+      const id = (isRow(response.body) && response.body[key]) || body[key];
+      learn(set, id, body[column]);
+      if (keyOf(set, id)) written.add(keyOf(set, id));
     }
     return response;
   };
+  // A change of a row: PATCH systemforms(<id>), whichever of the two methods sends it.
+  const change = (method) => async (url, ...rest) => {
+    const response = await client[method](url, ...rest);
+    const [, set, id] = /\/(systemforms|savedqueries|savedqueryvisualizations)\(([^)]+)\)/.exec(String(url).split('?')[0]) || [];
+    if (set && ok(response) && keyOf(set, id)) written.add(keyOf(set, id));
+    return response;
+  };
+  const changes = { patch: change('patch'), patchRaw: change('patchRaw') };
   // A delegating Proxy over an empty target, for the reasons requireCollectionAnswers gives: every other member is the client's own at the moment it is read, and runs with the client as its receiver.
   return new Proxy({}, {
     get: (_, member) => {
       if (member === 'get') return get;
       if (member === 'post') return post;
+      if (member === WRITTEN_ROWS) return written;
       const value = client[member];
+      if (typeof value === 'function' && Object.hasOwn(changes, member)) return changes[member];
       return typeof value === 'function' ? value.bind(client) : value;
     },
-    has: (_, member) => member in client,
+    has: (_, member) => member === WRITTEN_ROWS || member in client,
     getPrototypeOf: () => Object.getPrototypeOf(client),
   });
 }
 
-module.exports = { nameRowTables, requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE, TABLE_LIST_READ, tablesUnreadableMessage };
+module.exports = { nameRowTables, WRITTEN_ROWS, requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE, TABLE_LIST_READ, tablesUnreadableMessage };

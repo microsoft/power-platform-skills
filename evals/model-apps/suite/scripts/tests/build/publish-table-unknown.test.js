@@ -112,6 +112,25 @@ test('what is known is shared by the sessions over one client, and a row the bui
   assert.equal((await views.get(`${BASE}/savedqueries(${ID})`)).body.returnedtypecode, 'none');
 });
 
+test('two rows of different kinds may have one id: what is known of the one says nothing of the other', async () => {
+  const { client } = plain((method, url) => (method === 'POST' ? { status: 201, body: { formid: ID } } : { status: 200, body: { savedqueryid: ID, returnedtypecode: 'none', url } }));
+  const named = nameRowTables(client, new WeakMap());
+  await named.post(`${BASE}/systemforms`, { objecttypecode: 'contoso_log' });
+  assert.equal((await named.get(`${BASE}/savedqueries(${ID})`)).body.returnedtypecode, 'none');
+});
+
+test('a lookup teaches a table only when its whole filter says one: another row can have answered an `or`', async () => {
+  const learns = async (filter) => {
+    const { client } = plain((_, url) => (/\(/.test(url.split('?')[0]) ? { status: 200, body: { formid: ID, objecttypecode: 'none' } } : { status: 200, body: { value: [{ formid: ID }] } }));
+    const named = nameRowTables(client, new WeakMap());
+    await named.get(`${BASE}/systemforms?$select=formid&$filter=${encodeURIComponent(filter)}&$top=2`);
+    return (await named.get(`${BASE}/systemforms(${ID})`)).body.objecttypecode;
+  };
+  for (const filter of ["objecttypecode eq 'contoso_log' and name eq 'A' and type eq 2", "objecttypecode eq 'contoso_log' and name eq 'this or that'", "objecttypecode eq 'contoso_log' and name eq 'it''s' and type eq 2"]) assert.equal(await learns(filter), 'contoso_log', filter);
+  for (const filter of ["objecttypecode eq 'contoso_log' and name eq 'A' or type eq 0", "objecttypecode eq 'contoso_log' and name eq 'A' and (type eq 2 or type eq 0)", "objecttypecode eq 'contoso_log' and name ne 'A'", "objecttypecode eq 'contoso_log' and name eq 'A' and not (type eq 2)",
+    "objecttypecode eq 'contoso_log' and name eq 'A' and objecttypecode eq 'contoso_task'", "objecttypecode eq 'contoso_log' and name eq 'A", "objecttypecode eq 'contoso_log'"]) assert.equal(await learns(filter), 'none', filter);
+});
+
 test('a publish that names no table is never sent, and is answered as the refusal it would get; any other is sent as it is', async () => {
   const { client, sent } = plain(() => ({ status: 204 }));
   const named = nameRowTables(client, new WeakMap());
@@ -144,14 +163,17 @@ test('a table whose publish was refused, with saved changes of this build that a
     if (!PENDING_READ.test(`${req.method} ${pathOf(req)}`)) return refused ? no(req) : null;
     asked += 1;
     const answer = await org.request(req), body = JSON.parse(answer.body);
-    // The form this build saved, and one a colleague has saved there, which is not the build's to report.
-    const row = (name) => ({ formid: ID.replace('5555', name.length + '555'), name, objecttypecode: 'contoso_project', componentstate: 1 });
-    return /^\/systemforms/.test(pathOf(req)) && /contoso_project/.test(pathOf(req)) ? json(200, { ...body, value: [row('Project'), row('Colleague')] }) : answer;
+    if (!/contoso_project/.test(pathOf(req))) return answer;
+    // The form this build saved, renamed since; and a view and a form of the same name a colleague has saved there, which are not the build's to report, default views enriched or not.
+    const mine = org.find('systemforms', (f) => f.objecttypecode === 'contoso_project' && f.name === 'Project' && Number(f.type) === 2)[0];
+    const values = { systemforms: [{ formid: mine.formid, name: 'Project, renamed', objecttypecode: 'contoso_project', componentstate: 1 }, { formid: ID, name: 'Project', objecttypecode: 'contoso_project', componentstate: 1 }],
+      savedqueries: [{ savedqueryid: ID, name: 'Draft of a colleague', returnedtypecode: 'contoso_project', componentstate: 1 }] };
+    const set = pathOf(req).split('/')[1];
+    return json(200, { ...body, value: values[set] || [] });
   });
   const r = await build(kitchenSinkSpec());
   assert.equal(r.result.ok, false);
-  assert.match(r.message, /table contoso_project: its publish was refused \(HTTP 403.*\), so these changes of this build are saved but not live: .*form 'Project'.* Once the cause is cleared, run the same command again\./);
-  assert.doesNotMatch(r.message, /Colleague/);
+  assert.match(r.message, /table contoso_project: its publish was refused \(HTTP 403.*\), so these changes of this build are saved but not live: form 'Project, renamed'\. Once the cause is cleared, run the same command again\./);
   assert.equal(r.result.code, 'TABLE_PUBLISH_REFUSED');
   assert.ok(asked > 0);
   refused = false;
@@ -161,12 +183,17 @@ test('a table whose publish was refused, with saved changes of this build that a
 });
 
 test('a refused publish whose changes a later publish made live ends the build as finished, and says that they are live; an unreadable answer is said too', LIMIT, async () => {
-  for (const [state, words] of [[0, /table contoso_project: its publish was refused above, but everything this build saved there is live now\./], [null, /table contoso_project: its publish was refused above, and whether what this build saved there is live could not be read \(.*\)\. Look at it in the app, or run the same command again\./]]) {
+  const others = (set) => (set === 'systemforms' ? [{ formid: ID, name: 'Project', objecttypecode: 'contoso_project', componentstate: 1 }] : set === 'savedqueries' ? [{ savedqueryid: ID, name: 'Draft', returnedtypecode: 'contoso_project', componentstate: 1 }] : []);
+  for (const [state, words] of [
+    // Only what a colleague saved is not live: a form that is called as the build's is, and a view, though the build enriched the default views of the table.
+    [others, /table contoso_project: its publish was refused above\. What this run saved there is live, but not view 'Draft', form 'Project': an earlier run or somebody else saved that\. The next publish of the table makes it live\./],
+    [0, /table contoso_project: its publish was refused above, but everything this build saved there is live now\./], [null, /table contoso_project: its publish was refused above, and whether what this build saved there is live could not be read \(.*\)\. Look at it in the app, or run the same command again\./]]) {
     const no = refusesPublishOf('contoso_project');
     const { build } = await world(async (req, org) => {
       if (!PENDING_READ.test(`${req.method} ${pathOf(req)}`) || !/contoso_project/.test(pathOf(req))) return no(req);
       if (state === null) return json(403, { error: { code: '0x80040220', message: 'no' } });
       const answer = await org.request(req), body = JSON.parse(answer.body);
+      if (typeof state === 'function') return json(200, { ...body, value: state(pathOf(req).split('/')[1]) });
       return json(200, { ...body, value: body.value.map((row) => ({ ...row, componentstate: state })) });
     });
     const r = await build(kitchenSinkSpec());
