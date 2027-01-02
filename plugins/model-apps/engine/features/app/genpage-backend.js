@@ -950,6 +950,7 @@ function createGenpageBackend(host) {
       // the result, because the caller must still record that the page exists.
       async create(args = {}) {
         // A caller's turn id: the request is normalized and held to the id's record before anything else (turnRequestOf), and the create goes on with the normalized values.
+        const { compiledSent } = args; // the hash of the compiled output an earlier run of this create sent, from the caller's record of it: evidence, taken here because it is no part of the turn's request
         const turnReq = turnRequested(args) ? await turnRequestOf('create', undefined, args) : null;
         if (turnReq) args = turnReq.args;
         const name = args.name === undefined || args.name === null || !String(args.name).trim() ? 'Generative page' : String(args.name);
@@ -1007,16 +1008,19 @@ function createGenpageBackend(host) {
           // A send landed - this create's, or one an earlier build made under the same id - and only its answer was lost. Whose page this is, and whether it holds all of
           // what this create asks for, are decided here, never assumed: an atomic create cannot be partial, so a page that holds neither a name nor a source anyone sent under
           // the id was changed after it was made, or is somebody else's page that came to hold an id nobody else knew.
-          if (!holdsWhatWasSent(sent, page)) {
-            throw genpageError(`generative page ${who} (${id}) exists, but it is not a page any create under this id sent: ${describeDivergence(sent, page)}. It was not adopted, not sent again and not published; read the page before going on.`, { code: 'GENPAGE_CREATE_DIVERGED', outcome: 'unknown', pageId: id });
+          if (!holdsWhatWasSent(sent, page)) { // below, `renamed`: the source is this create's and the name alone is not, so the upload says how to keep it or put it back (page-upload-ways.js changedPageWays)
+            throw genpageError(`generative page ${who} (${id}) exists, but it is not a page any create under this id sent: ${describeDivergence(sent, page)}. It was not adopted, not sent again and not published; read the page before going on.`, { code: 'GENPAGE_CREATE_DIVERGED', outcome: 'unknown', pageId: id, ...(page.source === source ? { renamed: true, differing: ['name'], conflicts: ['name'], sent: { ...finishingPage().contentMarks(fields, sha256Of), runtime: compiledSent || null } } : {}) });
           }
           // A turn binds whether the binding lists are merged into the page's entries or replace them, and that holds here too: an App Spec's lists (spec-merge) are read
           // against the page's entries, so an entry keeps what the spec could not state. Without a turn id, a create plans as it always did.
           const edits = turnReq ? planEdits(fields, page, { specBindings: turnReq.request.specBindings }) : planEdits(fields, page);
           // The page's conversation holds this very turn: the create was applied, so a field that differs is someone's change since, which is not put back (finishing-page.js).
-          if (turnReq && turnReq.held && turnHeldIn(page.conversation, turn)) {
-            const own = turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
-            finishingPage().changedSinceSent(finishingPage().contentMarks({ ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), page, id, sha256Of);
+          // The compiled output is held to what the caller recorded. A page this attempt itself made is never met here: the SDK's answer to a send it cannot account for is final.
+          const applied = turnReq && turnReq.held && turnHeldIn(page.conversation, turn);
+          if (applied || compiledSent) { // the second without a turn too: only a turn that was applied has binding lists of its own to merge
+            const own = applied && turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
+            const wanted = applied ? { ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) } : page;
+            finishingPage().changedSinceSent({ sent: { ...finishingPage().contentMarks(wanted, sha256Of), runtime: compiledSent || null } }, page, id, sha256Of);
           }
           if (gateFirst) await gate();
           if (edits.length) {
@@ -1174,9 +1178,9 @@ function createGenpageBackend(host) {
         // A caller's turn id (see create): normalized and held to its record before the page is read, and bound once its turn is known - after the page is read, before
         // anything is planned or sent. An update a create continues under its own turn was bound by that create.
         const continued = args[TURN_CONTINUATION];
-        // A run that finishes what an earlier upload left (finishing-page.js): `{ sent }`, the marks of what that run sent; `owed: true` when that was an update whose publish is owed, which counts only while this one has nothing to write;
-        // and `replace: true` to write over whatever the page holds instead of stopping. Not part of a turn's request.
-        const { finishing } = args;
+        // A run that finishes what an earlier upload left: what it holds the page to (finishing-page.js heldBy); `owed: true` when that was an update whose publish is owed: with something to write, this one is held to what it writes;
+        // `replace: true` to write over whatever the page holds instead of stopping; and `onSend(marks)`, told what is about to be sent. Not part of a turn's request.
+        const { finishing, known } = args;
         const turnReq = !turnRequested(args) ? null : continued !== undefined ? continuedTurnOf(id, args, continued) : await turnRequestOf('update', id, args);
         if (turnReq) args = turnReq.args;
         const fields = contentFieldsOf(args);
@@ -1205,26 +1209,28 @@ function createGenpageBackend(host) {
         // `newTurn.id` is documented as the SDK's to mint ("do not author it"); what the SDK checks, in the vendored GenPageAdapter's
         // `validate` and `normalize`, is only that it is a GUID - it keeps one it is given, and derives the message ids from its digits.
         const turn = { ...turnOf({ prompt: args.prompt, agentMessage: args.agentMessage }, fields.name || baseline.name), id: turnReq ? turnReq.turnId : String(newTurnId()).toLowerCase() };
+        // The lists a caller gives as an App Spec's (see planEdits) are read against the page's entries; every other caller's replace them.
+        const specBindings = args.specBindings === true, planFor = (page) => planEdits(fields, page, { specBindings });
+        let edits = planFor(baseline);
+        const retried = Boolean(turnReq && turnReq.held), applied = retried && turnHeldIn(baseline.conversation, turn) && (!edits.length || await finishingPage().turnOnRecord(sdk, id, turn)); // by its words alone while there is nothing to write: no answer changes then
+        if (known && !applied) { finishingPage().heldToCompared(known, edits, baseline, id, sha256Of); finishingPage().heldToKnown(known, planEdits(fields, baseline), baseline, id, sha256Of, { ordinary: true, turnOpen: retried }); }
         // A caller's turn id is bound here - before the shortcuts below, so a retry of the same request that finds the page already holding its content answers with the same turn.
         const turnOut = turnReq ? { turn: (await turnReq.bind(id, turn)).turn } : {};
         const warnings = [];
-        // The lists a caller gives as an App Spec's (see planEdits) are read against the page's entries; every other caller's replace them.
-        const specBindings = args.specBindings === true;
-        const planFor = (page) => planEdits(fields, page, { specBindings });
         const fingerprint = fingerprintOf(fields);
-        let edits = planFor(baseline);
-        if (finishing && !finishing.replace && (!finishing.owed || !edits.length)) finishingPage().changedSinceSent(finishing.sent, baseline, id, sha256Of);
+        const held = finishing && finishingPage().heldBy(finishing, fields, retried && !applied, sha256Of);
+        // A draft with nothing to write neither writes nor publishes what someone changed.
+        if (held && !held.replace && (!held.owed || (!edits.length && !draft))) finishingPage().changedSinceSent(held, baseline, id, sha256Of);
         // This very turn was applied (the page's conversation holds it): a field that differs is someone's change since, not this update's to write again.
-        if (edits.length && turnReq && turnReq.held && turnHeldIn(baseline.conversation, turn)) {
-          finishingPage().changedSinceSent(finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), baseline, id, sha256Of);
+        if (edits.length && applied) {
+          finishingPage().changedSinceSent({ sent: finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), applied: true }, baseline, id, sha256Of);
         }
-        // Replacing a page whose compiled output is not what was sent: the SDK keeps the output of a source and tables that are the same, so it is taken out of the copy and made again.
-        const recompile = Boolean(finishing && finishing.replace && finishing.sent.runtime) && ![null, finishing.sent.runtime].includes(finishingPage().contentMarks(baseline, sha256Of).runtime);
+        const recompile = held ? finishingPage().remakes(held, baseline, sha256Of) : false;
         if (!edits.length && !recompile) {
           // A draft of a page that already holds the content saves nothing, and whether the content is live is not known here (see above): not published, and not said to be pending either.
           // It answers as a draft even when the caller also handed in a receipt of a publish - the receipt only ever stops a publish, a draft sends none, and a `fingerprint` in a draft's
           // answer would read as proof of a publish this call never saw.
-          if (draft) return { pageId: id, unchanged: true, publish: draftPublish(), saved: false, pendingPublish: null, draftFingerprint: fingerprint, ...turnOut, warnings: [] };
+          if (draft) return withHeld({ pageId: id, unchanged: true, publish: draftPublish(), saved: false, pendingPublish: null, draftFingerprint: fingerprint, ...turnOut, warnings: [] }, sdk);
           // Already published, by the caller's own record: nothing was written, so there is nothing to publish, and the page is not asked to publish again. A hash from another content,
           // or none, is the answer "not known", and the page is published (see above).
           if (typeof args.publishedFingerprint === 'string' && args.publishedFingerprint === fingerprint) {
@@ -1259,7 +1265,7 @@ function createGenpageBackend(host) {
         };
 
         const apply = async () => {
-          if (recompile) await sdk.removeElement('genPage', id, '/bag/output');
+          if (recompile === 'changed') await sdk.removeElement('genPage', id, '/bag/output');
           for (const { key, value } of edits) {
             // `updateElement` replaces a value the page has; `addElement` adds the key a page does not carry yet (a model, a binding).
             if (key === 'source' || key === 'name' || baseline[key] !== undefined) await sdk.updateElement('genPage', id, `/${key}`, value);
@@ -1278,6 +1284,7 @@ function createGenpageBackend(host) {
         } catch (error) {
           throw genpageError(`the update of generative page ${who()} was refused before anything was written: ${messageOf(error)}`, { code: error && error.code, cause: error, outcome: 'nothing', pageId: id });
         }
+        if (held) await finishingPage().beforeSend(sdk, held, baseline, id, sha256Of, edits, (error) => genpageError(`the update of generative page ${who()} failed and wrote nothing: ${messageOf(nestingRefusalOf(error))}`, { code: nestingRefusalOf(error).code, cause: nestingRefusalOf(error), outcome: 'nothing', pageId: id }));
         // A first send the service refused with a throttle wrote nothing, and is waited out and sent again - the SDK's version check runs again on each push (pushThroughThrottle).
         const waited = [];
         const budget = budgetOf(args);
@@ -1331,7 +1338,7 @@ function createGenpageBackend(host) {
         }
 
         if (draft) {
-          return { pageId: id, publish: draftPublish(), saved: true, pendingPublish: true, draftFingerprint: fingerprint, ...turnOut, warnings: [...warnings, ...warningsOf(pushed, draftPublish(), `page ${who()}`)] };
+          return withHeld({ pageId: id, publish: draftPublish(), saved: true, pendingPublish: true, draftFingerprint: fingerprint, ...turnOut, warnings: [...warnings, ...warningsOf(pushed, draftPublish(), `page ${who()}`)] }, sdk);
         }
         const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
         const published = await publish(sdk, 'genPage', id, { verify: true });

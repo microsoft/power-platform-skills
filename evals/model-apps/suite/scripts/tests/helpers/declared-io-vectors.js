@@ -1,6 +1,6 @@
 'use strict';
-// The inputs the declared read and write-back modules are pinned over (scripts/tests/declared-io-pins.test.js, at their old paths on
-// Node) and proved over in a bare V8 context (scripts/tests/declared-io-bare-v8.test.js, the engine modules themselves): each section
+// The inputs the declared read and write-back modules are pinned over (scripts/tests/download/declared-io-pins.test.js, at their old paths on
+// Node) and proved over in a bare V8 context (scripts/tests/download/declared-io-bare-v8.test.js, the engine modules themselves): each section
 // takes the modules it asks and answers a plain value, so both tests compare it to the one fixture recorded from the code before it
 // moved (fixtures/declared-io-pins.json). Nothing here reads a file, the clock or the environment.
 const path = require('node:path');

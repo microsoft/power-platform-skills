@@ -19,6 +19,13 @@
 // `hasMore` absent (an older bundle, or a test's hand-made SDK that returns a plain array) means the answer did not say;
 // the judgement then rests on the count alone, as it did before the SDK reported it, and says `reported: false`.
 
+/**
+ * Whether the body of a collection read says that it is not the last page, for a caller that sent the request itself: by its link, and in the FetchXML paging annotation:
+ *   { "value": [], "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.2/...?$skiptoken=..." }     { "value": [], "@Microsoft.Dynamics.CRM.morerecords": true }
+ * A page can be empty and still lead to another, so no rows is "none" only when this is false.
+ */
+const goesOn = (body) => body['@odata.nextLink'] !== undefined || ['@Microsoft.Dynamics.CRM.morerecords', 'morerecords'].some((k) => body[k] !== undefined && body[k] !== false);
+
 /** `true` / `false` as the SDK reported it, `undefined` when the answer carries no report. */
 function hasMoreOf(rows) {
   return rows && typeof rows.hasMore === 'boolean' ? rows.hasMore : undefined;
@@ -78,4 +85,4 @@ function requireComplete(rows, idField, what = 'the query') {
   return d.rows;
 }
 
-module.exports = { hasMoreOf, distinctRows, exactOne, requireComplete };
+module.exports = { goesOn, hasMoreOf, distinctRows, exactOne, requireComplete };
