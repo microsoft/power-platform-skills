@@ -114,7 +114,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/charts/` | 5 | 3 | ~550 |
 | `engine/features/commands/` | 5 | 7 | ~2,200 |
 | `engine/features/configuration/` | 5 | 18 | ~11,900 |
-| `engine/features/dashboards/` | 5 | 9 | ~3,400 |
+| `engine/features/dashboards/` | 5 | 9 | ~3,500 |
 | `engine/features/forms/` | 5 | 8 | ~3,700 |
 | `engine/features/pages/` | 5 | 40 | ~16,200 |
 | `engine/features/process-flows/` | 5 | 9 | ~3,600 |

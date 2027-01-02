@@ -2528,7 +2528,7 @@ test('only the attempt of a create that the service refused is released, with it
   }
   // What a build asks: which there are, and whether the record itself says that the create is what was refused.
   const asked = ({ store }) => store.refusedCreates().map((x) => x.exact);
-  assert.deepEqual([sent('a form'), sent('a rule', { family: 'rule' }), sent('a rule and its publish, later on', { family: 'rule', later: 2 }), sent('a rule an older version left', { family: 'rule', counts: [6, 1] }), sent('no answer', { counts: [1, 0] })].map(asked), [[true], [true], [true], [false], []]);
+  assert.deepEqual([sent('a form'), sent('a rule', { family: 'rule' }), sent('a rule and its publish, later on', { family: 'rule', later: 2 }), sent('a rule an older version left', { family: 'rule', counts: [6, 1] }), sent('no answer', { counts: [1, 0] }), sent('a form sent once more, and no answer', { later: 1 })].map(asked), [[true], [true], [true], [false], [], []]);
   // A change of a group that is there is no create.
   const store = open(makeTempDir('mb-refused-group-'));
   settleForm(store, [['name', CTRL_A]]);
@@ -2540,4 +2540,24 @@ test('only the attempt of a create that the service refused is released, with it
   const { attempts, workflowEffects } = store.snapshot().envelope;
   assert.equal(createRefused(attempts.find((x) => x.token === token), workflowEffects), null, 'a build passes it by before it reads anything');
   assert.equal(codeOf(() => store.releaseRefusedCreate({ token })), CODES.pending);
+});
+
+test('a dashboard whose create was refused is not counted again for what the run sends after it, and a create sent once more is', () => {
+  const store = open(makeTempDir('mb-dash-refused-'));
+  const { token, epoch } = receiptedCreate(store);
+  store.noteDashboardCreateDraft(token, { sendEpoch: epoch, ...RECEIPT });
+  const send = () => { store.noteDashboardCreateDispatch(token, { sendEpoch: epoch, bodySha256: RECEIPT.bodySha256 }); store.noteAttemptDispatch(token, epoch); };
+  const counts = () => { const w = store.readGroup('dashboard', 'ops').pending.sendWindow; return [w.possible, w.notStarted]; };
+  const asked = () => store.refusedCreates().map((x) => x.exact);
+  send();
+  assert.deepEqual([counts(), asked()], [[1, 0], []], 'no answer yet');
+  store.noteAttemptNotStarted(token, epoch);
+  store.noteAttemptDispatch(token, epoch);
+  assert.deepEqual([counts(), asked()], [[0, 1], [true]], 'the publish of its tables');
+  send();
+  assert.deepEqual([counts(), asked()], [[1, 1], [false]], 'the create itself, sent again and not answered: what the record of an older version looks like too');
+  store.noteAttemptDispatch(token, epoch);
+  assert.deepEqual(counts(), [2, 1], 'after it everything counts');
+  store.noteDashboardCreateAnswer(token, { sendEpoch: epoch, dispatchToken: store.readGroup('dashboard', 'ops').pending.dashboardCreate.dispatchToken, bodySha256: RECEIPT.bodySha256 });
+  assert.deepEqual(asked(), [], 'an acknowledged create is none that was refused');
 });

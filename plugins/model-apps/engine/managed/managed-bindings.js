@@ -1551,6 +1551,8 @@ function createManagedBindings(port) {
 
     // Whether the create of the rule or flow attempt `token` was answered, or lost its answer, and is not proved.
     const createNoted = (env, token) => env.workflowEffects.some((e) => e.attemptToken === token && e.effect === 'create' && e.state === 'unconfirmed');
+    // A dashboard has no such effect: the attempts whose own create was the last request answered with a refusal. Each send of that create is noted first (noteDashboardCreateDispatch), and takes it out again.
+    const dashboardRefused = new Set();
 
     const handle = {
       get file() { return ctx.full; },
@@ -1767,8 +1769,8 @@ function createManagedBindings(port) {
           const a = requireAttempt(env, disk, token); spend(token);
           if (!a.sendWindow) return;
           if (epoch !== undefined && (epoch === null ? WORKFLOW_FAMILIES.has(a.family) : a.sendWindow.epoch !== epoch)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt was claimed by another run since this send began; the request is not sent`);
-          // The refused create of a rule or flow is never sent again: its table's publish, which follows, is not counted, so the record says what was refused (createRefused).
-          if (a.sendWindow.possible === 0 && a.sendWindow.notStarted > 0 && createNoted(env, token)) return;
+          // The refused create of a rule, flow or dashboard is not sent again: the publish of the tables, which follows, is not counted, so the record says what was refused (createRefused).
+          if (a.sendWindow.possible === 0 && a.sendWindow.notStarted > 0 && (dashboardRefused.has(token) || createNoted(env, token))) return;
           a.sendWindow.possible += 1;
         }, { key });
       },
@@ -1786,7 +1788,7 @@ function createManagedBindings(port) {
           // A rule's or flow's create is answered here before its effect is noted: after that, the refusal is a later request's, and a lost create never reads as a refused one.
           if (createNoted(env, token)) return;
           a.sendWindow.possible -= 1;
-          a.sendWindow.notStarted += 1;
+          a.sendWindow.notStarted += 1; if (a.dashboardCreate) dashboardRefused.add(token);
         }, { key });
       },
       /**
@@ -1830,7 +1832,7 @@ function createManagedBindings(port) {
        * POST. Answers { dispatchToken }. Grants no acknowledgement and lowers no count. A refusal leaves the POST unsent.
        */
       noteDashboardCreateDispatch(token, { sendEpoch, bodySha256 } = {}, key) {
-        let dispatchToken = null;
+        let dispatchToken = null; dashboardRefused.delete(token);
         mutate((env, disk, spend) => {
           const a = requireAttempt(env, disk, token);
           spend(token);
