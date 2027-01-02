@@ -79,13 +79,14 @@ test('build: a healthy build sends each publish once, in the order the cases abo
   assert.deepEqual(run.waits, []);
 });
 
-// The plugin's own HTTP client re-sends a raw publish answered as a deadlock victim - SQL rolled it back, so nothing was applied - within
-// its bound, and nothing else does: the build goes on. The SDK's own publishes report a deadlock without a re-send.
+// The plugin's own HTTP client re-sends a publish answered as a deadlock victim, the plugin's own and the SDK's, within its bound, and
+// nothing else does: the build goes on.
 for (const [which, every, sends, label] of [
   ['plainTables', false, 2, 'the publish of the tables before the app, a deadlock victim once, is re-sent once and the build goes on'],
   ['plainTables', true, 1 + DEADLOCK_RESENDS, 'the publish of the tables before the app, a deadlock victim every time, is sent within the client\u2019s bound and the build goes on'],
   ['pinnedApp', false, 2, 'the app\u2019s publish after its tables are pinned, a deadlock victim once, is re-sent once and the build goes on'],
-  ['sdkApp', false, 1, 'the app\u2019s publish through the SDK, a deadlock victim, is sent once and the build goes on'],
+  ['sdkApp', false, 2, 'the app\u2019s publish through the SDK, a deadlock victim once, is re-sent once and the build goes on'],
+  ['sdkApp', true, 1 + DEADLOCK_RESENDS, 'the app\u2019s publish through the SDK, a deadlock victim every time, is sent within the client\u2019s bound and the build goes on'],
 ]) {
   test(`build control: ${label}`, async () => {
     const env = environment();
@@ -116,16 +117,21 @@ for (const which of ['plainTables', 'pinnedApp']) {
   });
 }
 
-test('build control: an envelope answered as a deadlock victim proved nothing applied, so each of its targets is published on its own', async () => {
-  const env = environment();
-  const mark = env.arm({ at: ORDER.envelope, answer: async () => DEADLOCK() });
-  const run = await build(env);
-  const after = publishesSince(env, mark).slice(ORDER.envelope).map((r) => scopes(r.xml));
-  assert.match(after[0], SHAPES.envelope);
-  assert.deepEqual(after.slice(1), [...RESET_TABLES, '<appmodules><appmodule>G</appmodule></appmodules>']);
-  assert.equal(run.halt, null, run.halt && run.halt.message);
-  assert.equal(run.out.result.ok, true);
-});
+for (const [every, sends, label] of [
+  [false, 2, 'once is re-sent whole'],
+  [true, 1 + DEADLOCK_RESENDS, 'every time may be sent again, so each of its targets is published on its own'],
+]) {
+  test(`build control: an envelope answered as a deadlock victim ${label}`, async () => {
+    const env = environment();
+    const mark = env.arm({ at: ORDER.envelope, every, answer: async () => DEADLOCK() });
+    const run = await build(env);
+    const after = publishesSince(env, mark).slice(ORDER.envelope).map((r) => scopes(r.xml));
+    for (const xml of after.slice(0, sends)) assert.match(xml, SHAPES.envelope);
+    assert.deepEqual(after.slice(sends), every ? [...RESET_TABLES, '<appmodules><appmodule>G</appmodule></appmodules>'] : []);
+    assert.equal(run.halt, null, run.halt && run.halt.message);
+    assert.equal(run.out.result.ok, true);
+  });
+}
 
 const ENVELOPE_ANSWERS = [
   ['403', true, async () => answer(403, '0x80040220', 'Access denied.')],
@@ -173,10 +179,10 @@ test('build: a two-target envelope falls back only after a definite refusal', as
   });
 });
 
-// app.create (scripts/apps.js createApp) publishes the app it made through the SDK when asked: one PublishXml whatever its answer. A
+// app.create (scripts/apps.js createApp) publishes the app it made through the SDK when asked: one PublishXml whatever its answer, but for a deadlock victim's. A
 // failed publish fails the create, which reads back what it left: an app whose publish the service applied before the answer was lost
 // reads published. One whose answer leaves open whether it was applied - a 5xx, a cut answer, the customization lock - is owed: the
-// create says so with `publish-owed` and that it was not sent again. A deadlock victim, which SQL rolled back, keeps the SDK's own code.
+// create says so with `publish-owed` and that it was not sent again.
 const PAGE = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const contradictoryPublish = () => answer(200, '0x80040216', 'An unexpected error occurred.');
 test('app create: a publish answered with an error under HTTP 200 stops owed and is never repeated', async () => {
@@ -186,15 +192,14 @@ test('app create: a publish answered with an error under HTTP 200 stops owed and
   assert.equal(made.code, 'publish-owed', made.error);
   assert.match(made.error, /it was not sent again/);
 });
-for (const [label, fault, published, owed] of [
-  ['answered 503', async () => UNAVAILABLE(), false, true],
-  ['answered 500', async () => answer(500, '0x80040216', 'An unexpected error occurred.'), false, true],
-  ['answered 502', async () => answer(502, '0x80040216', 'Bad gateway.'), false, true],
-  ['its answer cut after it was applied', async (req, sent, forward) => { await forward(req); throw cut(); }, true, true],
-  ['refused by the customization lock', async () => LOCKED(), false, true],
-  ['a deadlock victim reported by the SDK', async () => DEADLOCK(), false, false],
+for (const [label, fault, published] of [
+  ['answered 503', async () => UNAVAILABLE(), false],
+  ['answered 500', async () => answer(500, '0x80040216', 'An unexpected error occurred.'), false],
+  ['answered 502', async () => answer(502, '0x80040216', 'Bad gateway.'), false],
+  ['its answer cut after it was applied', async (req, sent, forward) => { await forward(req); throw cut(); }, true],
+  ['refused by the customization lock', async () => LOCKED(), false],
 ]) {
-  test(`app create --publish: a publish ${label} is sent once, and the create says what it left${owed ? ' and that the publish is owed' : ''}`, async () => {
+  test(`app create --publish: a publish ${label} is sent once, and the create says what it left and that the publish is owed`, async () => {
     const env = environment();
     env.org.pageServer.seedPage(PAGE, { name: 'Overview' });
     env.org.pageServer.publishProject(env.org.pageServer.state, PAGE);
@@ -204,19 +209,15 @@ for (const [label, fault, published, owed] of [
     assert.equal(sent.length, 1, sent.map((r) => scopes(r.xml)).join(' | '));
     assert.equal(made.ok, false, JSON.stringify(made));
     assert.equal(made.published === true, published, `the create reads the app ${published ? '' : 'not '}published: ${JSON.stringify(made).slice(0, 400)}`);
-    if (owed) {
-      assert.equal(made.code, 'publish-owed', made.error);
-      assert.match(made.error, /it was not sent again/);
-      // What to do next is what the read-back shows: an app that reads published with nothing pending is not to be published again.
-      assert.equal(made.unpublishedChanges, !published, JSON.stringify(made).slice(0, 400));
-      assert.equal(/there is nothing left to publish/.test(made.error), published, made.error);
-      assert.equal(/then publish (?:it|them)/.test(made.error), !published, made.error);
-      // The failure is said by its status and code, never the service's own text.
-      assert.match(made.error, /sent and failed \(PublishXml (?:answered HTTP \d{3}, Dataverse error 0x[0-9a-f]{8}|got no usable answer \(ECONNRESET\))/);
-      assert.doesNotMatch(made.error, /An unexpected error occurred|Bad gateway|Cannot start another/);
-    } else {
-      assert.notEqual(made.code, 'publish-owed', made.error);
-    }
+    assert.equal(made.code, 'publish-owed', made.error);
+    assert.match(made.error, /it was not sent again/);
+    // What to do next is what the read-back shows: an app that reads published with nothing pending is not to be published again.
+    assert.equal(made.unpublishedChanges, !published, JSON.stringify(made).slice(0, 400));
+    assert.equal(/there is nothing left to publish/.test(made.error), published, made.error);
+    assert.equal(/then publish (?:it|them)/.test(made.error), !published, made.error);
+    // The failure is said by its status and code, never the service's own text.
+    assert.match(made.error, /sent and failed \(PublishXml (?:answered HTTP \d{3}, Dataverse error 0x[0-9a-f]{8}|got no usable answer \(ECONNRESET\))/);
+    assert.doesNotMatch(made.error, /An unexpected error occurred|Bad gateway|Cannot start another/);
     if (label === 'refused by the customization lock') assert.ok(made.error.includes(LOCK_ADVICE), made.error);
   });
 }
@@ -271,32 +272,41 @@ test('app create --publish: a publish the lock refused is said without the servi
   assert.match(absent.error, /The app was not found when it was read back/);
 });
 
-// Every form of the lock's answer, of the deadlock victim's and of words that only look like it, met by `app create --publish`: one send
-// whatever the answer. The lock is owed with its advice; the victim, which SQL rolled back, keeps the SDK's own code; the rest is owed.
-async function createPublished(fault, clientDeps = null) {
+// Every form of the lock's answer, of the deadlock victim's and of words that only look like it, met by `app create --publish`. The lock's is
+// sent once and owed with its advice; the victim is sent again, and one that never clears keeps the SDK's own code; the rest is sent once and owed.
+async function createPublished(fault, clientDeps = null, every = false) {
   const env = environment(clientDeps ? { observer: { clientDeps } } : {});
   env.org.pageServer.seedPage(PAGE, { name: 'Overview' });
   env.org.pageServer.publishProject(env.org.pageServer.state, PAGE);
-  const mark = env.arm({ at: 0, answer: async () => fault() });
+  const mark = env.arm({ at: 0, every, answer: async () => fault() });
   const made = await createApp({ env: env.org.origin, name: 'Account Metrics', solution: 'Default', pageIds: [PAGE], uniqueName: 'contoso_accountmetrics', publish: true }, env.harness.client);
   return { made, sent: publishesSince(env, mark) };
 }
-for (const [kind, variants, owed] of [['customization lock', LOCK_VARIANTS, 'lock'], ['deadlock victim', DEADLOCK_VARIANTS, null], ['not a deadlock victim', NOT_DEADLOCK, 'owed']]) {
+for (const [kind, variants, owed] of [['customization lock', LOCK_VARIANTS, 'lock'], ['not a deadlock victim', NOT_DEADLOCK, 'owed']]) {
   for (const [label, fault] of Object.entries(variants)) {
-    test(`app create --publish, ${kind} (${label}): the publish is sent once${owed ? ' and is owed' : ' and keeps the SDK\u2019s own code'}`, async () => {
+    test(`app create --publish, ${kind} (${label}): the publish is sent once and is owed`, async () => {
       const { made, sent } = await createPublished(fault);
       assert.equal(sent.length, 1, sent.map((r) => scopes(r.xml)).join(' | '));
       assert.equal(made.ok, false, JSON.stringify(made));
-      if (owed) {
-        assert.equal(made.code, 'publish-owed', made.error);
-        assert.match(made.error, /it was not sent again/);
-        assert.equal(made.error.includes(LOCK_ADVICE), owed === 'lock', made.error);
-      } else {
-        assert.notEqual(made.code, 'publish-owed', made.error);
-      }
+      assert.equal(made.code, 'publish-owed', made.error);
+      assert.match(made.error, /it was not sent again/);
+      assert.equal(made.error.includes(LOCK_ADVICE), owed === 'lock', made.error);
     });
   }
 }
+for (const [label, fault] of Object.entries(DEADLOCK_VARIANTS)) {
+  test(`app create --publish, deadlock victim (${label}): the publish is sent again and the app is published`, async () => {
+    const { made, sent } = await createPublished(fault);
+    assert.equal(sent.length, 2, sent.map((r) => scopes(r.xml)).join(' | '));
+    assert.deepEqual([made.ok, made.published], [true, true], JSON.stringify(made));
+  });
+}
+test('app create --publish, deadlock victim every time: the publish is sent within the client\u2019s bound, and the create keeps the SDK\u2019s own code and says what it left', async () => {
+  const { made, sent } = await createPublished(DEADLOCK, null, true);
+  assert.equal(sent.length, 1 + DEADLOCK_RESENDS);
+  assert.deepEqual([made.ok, made.published === true], [false, false], JSON.stringify(made));
+  assert.notEqual(made.code, 'publish-owed', made.error);
+});
 
 // TEARDOWN. A build, then the teardown of the same spec: it resets the default views of the tables it keeps, deletes what it made, and
 // publishes the reset in ONE envelope. A reset publish whose answer is lost is settled by reading every view the reset saved on that table,
@@ -452,8 +462,8 @@ for (const [label, fault] of Object.entries(LOCK_VARIANTS)) {
   });
 }
 
-// The reset envelope met by a deadlock victim the SDK reports: SQL rolled it back, so each of its tables is published on its own, once,
-// and the teardown goes on. Met by words that only look like one: the envelope is sent once and never per table.
+// The reset envelope met by a deadlock victim is sent again and the teardown goes on; where no send of it clears, each of its tables is
+// published on its own. Met by words that only look like one: the envelope is sent once and never per table.
 const RESET_TABLES = ['<entities><entity>contoso_project</entity></entities>', '<entities><entity>contoso_task</entity></entities>'];
 test('teardown: a two-target reset envelope falls back only after a definite refusal', async (t) => {
   for (const [label, refused, response] of ENVELOPE_ANSWERS) await t.test(label, async () => {
@@ -478,14 +488,20 @@ test('teardown: a two-target reset envelope falls back only after a definite ref
 });
 
 for (const [label, fault] of Object.entries(DEADLOCK_VARIANTS)) {
-  test(`teardown: a reset envelope answered as a deadlock victim (${label}) publishes each of its tables on its own, once, and goes on`, async () => {
+  test(`teardown: a reset envelope answered as a deadlock victim (${label}) is sent again, and the teardown goes on`, async () => {
     const t = await builtThenTornDown({ at: 0, answer: async () => fault() });
     const sent = envelopeOf(t.after).map((r) => scopes(r.xml));
     assert.match(sent[0], /^<entities>(<entity>contoso_[a-z]+<\/entity>){2}<\/entities>$/);
-    assert.deepEqual(sent.slice(1), RESET_TABLES);
+    assert.deepEqual(sent.slice(1), [sent[0]]);
     assert.equal(t.torn.result.ok, true, JSON.stringify(t.torn.result).slice(0, 600));
   });
 }
+test('teardown: a reset envelope that is a deadlock victim every time is sent within the client\u2019s bound, then each of its tables on its own, and the teardown goes on', async () => {
+  const t = await builtThenTornDown({ at: 0, every: true, answer: async () => DEADLOCK() });
+  const sent = envelopeOf(t.after).map((r) => scopes(r.xml));
+  assert.deepEqual([new Set(sent.slice(0, 1 + DEADLOCK_RESENDS)).size, sent.slice(1 + DEADLOCK_RESENDS)], [1, RESET_TABLES]);
+  assert.equal(t.torn.result.ok, true, JSON.stringify(t.torn.result).slice(0, 600));
+});
 for (const [label, fault] of Object.entries(NOT_DEADLOCK)) {
   test(`teardown: a reset envelope answered with words that are not a deadlock victim (${label}) is sent once and never per table`, async () => {
     const t = await builtThenTornDown({ at: 0, answer: async () => fault() });

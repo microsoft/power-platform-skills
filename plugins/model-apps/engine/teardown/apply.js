@@ -117,12 +117,9 @@ const isNotFound = (err) => saysNotFound(err) && !isAnsweredInBetween(err); // a
 function saysNotFound(err) { // whoever says it: only for a step that then asks Dataverse itself (`confirmAbsent`), whose answer decides, for a delete can go through with its own answer lost
   if (!err || httpStatus(err) === 404) return Boolean(err);
   const msg = String((err && err.message) || '').toLowerCase();
-  // "...but 0 were found" is Dataverse's signal that the record targeted for delete (e.g. a
-  // RelationshipDefinitions metadata id that no longer resolves - already cascaded away) does not
-  // exist; treat it as already-gone. Only zero counts (">1 were found" is a genuine ambiguity error).
-  // The delete of an app that is gone is answered 400, with a code many other failures share, so its words decide (measured; alone, or as the one part of its change set):
-  //   {"error":{"code":"0x80040216","message":"There should be at least one entity returned for EntityName: AppModule, Id: 729160a1-8106-f211-b015-000d3a343dd7"}}
-  // The app step then asks whether the app is there (confirmAbsent), as after a 404.
+  // "...but 0 were found" is Dataverse's signal that the record targeted for delete (e.g. a RelationshipDefinitions metadata id that no longer resolves - already cascaded away) does not exist; treat it as
+  // already-gone. Only zero counts (">1 were found" is a genuine ambiguity error). The delete of an app that is gone is answered 400 (measured), with a code many other failures share, so its words decide:
+  //   {"error":{"code":"0x80040216","message":"There should be at least one entity returned for EntityName: AppModule, Id: <id>"}}     after which the app step asks whether the app is there, as after a 404
   return /not found|does not exist|could not find|but 0 were found|should be at least one entity returned for entityname: appmodule\b/.test(msg);
 }
 

@@ -37,7 +37,8 @@ const QUOTES_DEADLOCK = () => answer(500, '0x80040216', 'Error while saving Sql 
 // first publish since `arm()`; `write(where, req)` may answer any other request since then;
 // `shape(where, answer)` may answer any GET since then with a changed copy of the fake's own answer. `createMakerSdk`: the
 // harness's SDK factory, when a case reshapes what an SDK answers.
-function environment({ createMakerSdk, observer } = {}) {
+// The client's own waits are skipped unless a case brings its own `observer`.
+function environment({ createMakerSdk, observer = { clientDeps: { sleep: async () => {} } } } = {}) {
   const org = createLifecycleOrg({ siteMapKeepsToken: true, newAppDefaults: true }); // as the service does: what a build does after a lost publish answer turns on it
   const forward = org.request;
   const wire = [];

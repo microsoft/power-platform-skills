@@ -12,7 +12,8 @@
 //                           binding store is left as it was;
 //   batch-throttled         the app and sitemap change set answered with its first operation 429 (Retry-After: 1), then whole:
 //                           the change set is sent once and the teardown stops with the app kept (below);
-//   batch-deadlock          the same change set answered with its first operation 500, a SQL deadlock, then whole: the same;
+//   batch-deadlock          the same change set answered with its first operation 500, a SQL deadlock, then whole: it is sent
+//                           again after 3 s and the teardown goes on;
 //   paged-read-retry        the app's sitemap link read in two pages (`@odata.nextLink`), the second answered 503 once;
 //   killed-run-workspace    a killed run's temporary workspace is in the temp folder: the run removes it and says so.
 // Until the older apply route was removed, each ran on both routes and the two runs had to be the same; what the engine route
@@ -187,9 +188,9 @@ const scenarios = {
   'batch-deadlock': {
     setup: base.setup,
     argv: TEARDOWN,
-    // Sent once for the same reason: a typed bundle's write that lost a deadlock is not sent again by the client (the rule
-    // sdk-resend-layers.test.js pins for this change set), and the SDK reports it rolled back.
-    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: BATCH, count: 1 }, { kind: 'stdout-json', match: { ok: false, deleted: {} } }],
+    // An app's delete that lost a deadlock is measured to be safe to send again, so the client does, also for a typed bundle
+    // (engine/transport/http-client.js DEADLOCK_WAITS_MS).
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: BATCH, count: 2 }, { kind: 'stdout-json', match: { ok: true, errors: [] } }],
     answer: answering((line, req, shared) => (line === 'POST /$batch' && firstTimes(shared, 'batch') ? refusedChangeSet(1, 500, DEADLOCK) : null)),
   },
   'paged-read-retry': {
