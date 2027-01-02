@@ -1,4 +1,4 @@
-# build: 407 sends, 407 releases, 222 record operations
+# build: 407 sends, 407 releases, 224 record operations
 s1 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
   <- s1 200 #20574a442957
 s2 GET /WhoAmI #-
@@ -172,6 +172,7 @@ s58 GET /webresourceset(<new477>)?$select=content #-
   <- s58 200 #8221b1095533
 s59 POST /AddSolutionComponent #da06249e355f
   <- s59 200 #c6abba8bf33d
+file write app/.maker-workspace/written-web-resources/<hash3>.json #59920761a09e
 log   [32/58] ✓ web resource contoso_project.js (js)
 s60 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #-
   <- s60 200 #c8b78defcc1b
@@ -183,6 +184,7 @@ s63 GET /webresourceset(<new480>)?$select=content #-
   <- s63 200 #b9c32de59fc7
 s64 POST /AddSolutionComponent #1ac336005187
   <- s64 200 #937c8599c268
+file replace app/.maker-workspace/written-web-resources/<hash3>.json #423f294cff0d
 log   [33/58] ✓ web resource contoso_projecticon.svg (svg)
 s65 GET /EntityDefinitions(LogicalName='contoso_project') #-
   <- s65 200 #b7fa3320ea13
