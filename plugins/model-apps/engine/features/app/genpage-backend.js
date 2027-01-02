@@ -1039,10 +1039,10 @@ function createGenpageBackend(host) {
             }
             return {
               pageId: id, name, publish: updated.publish, ...(draft ? { saved: true, pendingPublish: true, draftFingerprint: fingerprint } : { fingerprint }), ...(updated.runtimeSha256 ? { runtimeSha256: updated.runtimeSha256 } : {}), ...turnOut,
-              warnings: [...warnings, `the answer to creating page ${who} was lost (${said}), but reading the id it was created under (${id}) showed a page that an earlier create under this id had written, differing from this create in ${differing.join(', ')} \u2014 so it was not sent again, and was updated to what this create asks for instead of being published as it was`, ...(updated.warnings || [])],
+              warnings: [...warnings, `${gateFirst ? `page ${who} (${id}) was there already, from an earlier create under this id,` : `the answer to creating page ${who} was lost (${said}), but reading the id it was created under (${id}) showed a page that an earlier create under this id had written,`} differing from this create in ${differing.join(', ')} \u2014 so it was not sent again, and was updated to what this create asks for instead of being published as it was`, ...(updated.warnings || [])],
             };
           }
-          warnings.push(`the answer to creating page ${who} was lost (${said}), but reading the id it was created under (${id}) showed that it had been written \u2014 so it was not sent again`);
+          if (!gateFirst) warnings.push(`the answer to creating page ${who} was lost (${said}), but reading the id it was created under (${id}) showed that it had been written \u2014 so it was not sent again`);
           const firstPrompt = firstUserMessage(page);
           if (firstPrompt !== undefined && firstPrompt !== turn.prompt) {
             warnings.push(`page ${who} holds what this create asks for, but its first recorded prompt is that of an earlier create under this id: an update records a prompt only when it changes the page, so this create's prompt is not recorded`);
@@ -1072,9 +1072,9 @@ function createGenpageBackend(host) {
           if (found.kind === 'present') {
             const done = await takeOver(found.page, messageOf(open[0]), warnings, budgetOf(args), true);
             if (done) return done;
-            // Nothing to write: THE RULE (finishing-page.js).
+            // Nothing to write: THE RULE (finishing-page.js). This run sent no create, so it lost no answer, and of a page that is live, or saved as the draft it was to be, there is nothing to say.
             if (!draft && await alreadyLive(sdk, id, found.page)) return withHeld({ pageId: id, name, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings }, sdk);
-            return finish(undefined, warnings);
+            return finish(undefined, draft ? warnings : [...warnings, `page ${who} (${id}) was there already, from an earlier create under this id, and was not live \u2014 so it was not sent again, only published`]);
           }
           try {
             await dropLocalCopy(sdk, id);

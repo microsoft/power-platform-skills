@@ -22,6 +22,10 @@ const placePage = (flags, pageId, end = '') => commandLine('node scripts/genpage
   ['--app-dir', flags['app-dir'], '<app-dir>'], ['--page-id', pageId, '<page-id>'], ...(end ? [] : [['--code-file', flags['code-file'], '<page.tsx>']])], end);
 const joinSolution = (flags, pageId, solution) => commandLine('node scripts/add-page-to-solution.js', [['', flags.env, '<env>'], ['', solution, '<solution>'], ['--page-ids', pageId, '<page-id>']]);
 
+// Said after a way that publishes, or renames, a page in Maker, where this upload made the page and did not finish it (`placeless`): no app may have it yet, and Maker does either only from an app that
+// has the page (live-verified: one of no app is found there with the filter on All). add-to-app then finds the page placed.
+const fromAnApp = (flags, placeless) => (placeless ? ` Maker publishes a page only from an app that has it: open ${flags['app-id'] ? `app ${flags['app-id']}` : 'an app'} in the app designer, add the page there if it is not in it (Add page, Generative page, filter All), and publish it from there.` : '');
+
 // How the page joins the solution (null: none left to join) after a stop before that step. `byRun`: the way given is a run of the upload, which adds the page itself.
 const notInSolution = (flags, pageId, solution, byRun) => (solution ? ` The page is not in solution ${solution} yet: ${byRun ? 'the run that finishes it adds it; after any other way, ' : 'after that, '}run ${joinSolution(flags, pageId, solution)}.` : '');
 
@@ -55,7 +59,7 @@ function uploadWays({ flags, pageId, solution, draft, creating, finishing, recor
       // A page that was just created is in no app's navigation, so run as an update it would be refused for that; the marker is what lets exactly this page through.
       const way = recorded
         ? `To finish it, ${again}: ${marker} records that this upload created the page and did not finish it, so that run publishes it${placing ? ' and places it in the app' : ''} without the check of the app's navigation an ordinary update makes \u2014 for this page only \u2014 and a page that already holds the content is published, not written again.`
-        : `The base marker that would let this tool finish it could not be written, so publish page ${pageId} in Maker${inApp}, or delete it (after asking the user \u2014 it is permanent: ${commandLine('node scripts/genpage.js delete', [['--env', flags.env, '<env>'], ['--page-id', pageId, '<page-id>']], ' --allow-destructive')}) and create it again.`;
+        : `The base marker that would let this tool finish it could not be written, so publish page ${pageId} in Maker${inApp}, or delete it (after asking the user \u2014 it is permanent: ${commandLine('node scripts/genpage.js delete', [['--env', flags.env, '<env>'], ['--page-id', pageId, '<page-id>']], ' --allow-destructive')}) and create it again.${fromAnApp(flags, true)}`;
       const live = placing ? ` If it does, only its placement is left: ${placePage(flags, pageId)}.`
         : reads ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${placePage(flags, pageId, ' --views-only')}, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again.` : '';
       return `page ${pageId} was ${creating ? 'created' : 'saved'}, but ${doubt ? `${unknown}${way}${live}` : `publishing it failed (${detail}) \u2014 it is not live yet. ${way}`}${notJoined(recorded)}`;
@@ -130,7 +134,7 @@ function changedSource({ flags, lines, same, deployedCopy, copyError, held, left
     ? `is not as the base marker recorded it: it holds the very source of ${file}, saved by an earlier run of this command whose answer was lost or by someone else \u2014 refusing to update, because what else was changed with it is not known. `
     : `has changed since the base marker was recorded (${lines.added} lines added, ${lines.removed} removed versus ${file}) \u2014 refusing to update, because this upload would discard those edits. `}`
     + (deployedCopy ? `A copy of the deployed page is at ${deployedCopy}. ` : '') + (copyError ? `The deployed copy could not be written (${copyError}). ` : '')
-    + `To keep it, review the page and publish it in Maker${finish}${same ? `, and then run ${keepCommand(flags, flags['page-id'])}, which lets your next upload start from the page as it is then${out ? `: make that one with ${out}, or it writes over what you kept` : ''}.${held ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.' : ''}` : '.'} To replace ${held
+    + `To keep it, review the page and publish it in Maker${finish}${same ? `, and then run ${keepCommand(flags, flags['page-id'])}, which lets your next upload start from the page as it is then${out ? `: make that one with ${out}, or it writes over what you kept` : ''}.${held ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.' : ''}` : '.'}${fromAnApp(flags, left)} To replace ${held
       ? `it, look at the page's history first (in Maker, or in the prompt.txt that genpage.js download writes). If it holds this edit, run this command again with --overwrite-deployed added and --turn-id left out.${over} If it does not, ${settleTurn()}`
       : `the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added.${over}`}`
     + (same ? ' A compiled output that someone replaced under this same source can stay as it is: uploading this file as it is does not make it again, an upload with a change in it does.' : '');
@@ -153,7 +157,7 @@ function changedSettings(error, { flags, pageId, draft }) {
 }
 // `error.renamed`: a create found its page under another name alone. A run that names the page cannot always write over it (a draft's publishes nothing, and another page's base marker is not
 // replaced), but with the name put back the create itself goes on. A draft is kept by placing it as one.
-function changedPageWays(error, { flags, pageId, solution, placing, replaceable, owed, draft }) {
+function changedPageWays(error, { flags, pageId, solution, placing, replaceable, owed, draft, placeless }) {
   const views = flags['app-id'] && error.readsTables ? `, then run ${placePage(flags, pageId, ' --views-only')} for the default views of the tables it reads` : '';
   const added = [flags['page-id'] ? '' : `--page-id ${pageId}`, '--overwrite-deployed'].filter(Boolean).join(' and ');
   const newTurn = flags['turn-id'] ? ' and --turn-id left out' : '';
@@ -166,12 +170,12 @@ function changedPageWays(error, { flags, pageId, solution, placing, replaceable,
       : ' After that, this command, run again under its turn id, finishes the turn.';
   const without = [...leaveOut, ...(flags['turn-id'] ? ['turn-id'] : [])].map((flag) => `--${flag}`).join(' and ');
   const settable = (error.putBack || error.first) && error.differing.every((name) => name === 'name');
-  const settle = settleTurn(settable && `in Maker, set the name to what ${error.putBack ? 'this command' : 'your last answered upload of the page'} gives, and save it`);
+  const settle = settleTurn(settable && `in Maker${placeless ? ', from an app that has the page,' : ','} set the name to what ${error.putBack ? 'this command' : 'your last answered upload of the page'} gives, and save it`);
   const drafted = draft && error.renamed;
   const live = drafted ? `review it${placing ? `, then run ${placePage(flags, pageId, ' --draft')}` : `: page ${pageId} stays saved as a draft`}` : `review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}`;
-  return `${error.message} To keep ${error.differing.length ? 'that change' : 'what it holds'}, ${live}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}${keep}.${turn}`
+  return `${error.message} To keep ${error.differing.length ? 'that change' : 'what it holds'}, ${live}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}${keep}.${drafted ? '' : fromAnApp(flags, placeless)}${turn}`
     + (error.turnOpen ? ` To replace it, ${settle}` : replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).`
-      : error.renamed ? ` To put the name back, set it in Maker to the one this command gives, save it, and run this same command again, unchanged.` : '')
+      : error.renamed ? ` To put the name back, set it in Maker to the one this command gives, save it, and run this same command again, unchanged. Maker shows the name only in an app that has the page: if none has it, add it there first, and give its entry that title too.` : '')
     + (leaveOut.length && !error.turnOpen ? ` To keep it and still save the rest of this command's edit, review it and run this same command again without ${without}: the page is then ${draft ? 'saved' : 'published'} with the ${error.differing.join(' and the ')} it has now${draft ? ', and the upload that publishes it stops over that once more, for you to keep or to replace' : ''}.` : '');
 }
 

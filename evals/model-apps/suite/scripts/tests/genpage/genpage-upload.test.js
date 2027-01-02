@@ -839,7 +839,7 @@ test('a create whose publish failed AND whose base marker could not be written h
   const r = await run(createArgs(file, NAMED), genpage, { base: { ...realBase, writeMarker() { throw new Error('disk full'); } } });
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.payload.pageId, NEW_ID);
-  assert.match(r.payload.error, new RegExp(`could not be written, so publish page ${NEW_ID} in Maker, or delete it \\(after asking the user — it is permanent: node scripts/genpage\\.js delete --env \\S+ --page-id ${NEW_ID} --allow-destructive\\) and create it again\\.$`));
+  assert.match(r.payload.error, new RegExp(`could not be written, so publish page ${NEW_ID} in Maker, or delete it \\(after asking the user — it is permanent: node scripts/genpage\\.js delete --env \\S+ --page-id ${NEW_ID} --allow-destructive\\) and create it again\\. Maker publishes a page only from an app that has it: `));
 });
 
 test('RUNNING the advice for a create that published nothing — with no app — publishes exactly that page, and the marker no longer says it is unfinished', async () => {

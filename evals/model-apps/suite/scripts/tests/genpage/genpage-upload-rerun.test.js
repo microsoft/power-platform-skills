@@ -490,6 +490,7 @@ for (const ingress of Object.keys(INGRESSES)) {
         assert.match(stop.error, /it does not hold the name that run sent/);
         if (way === 'keep') {
           assert.ok(stop.error.includes(`To keep that change, review it and publish page ${page} in Maker, then run node scripts/genpage.js add-to-app `), stop.error);
+          assert.match(stop.error, / Maker publishes a page only from an app that has it: open app [0-9a-f-]{36} in the app designer, add the page there if it is not in it /);
           env.server.otherWorkspacePublishes(page);
           const [place, ...more] = commandsIn(stop.error);
           assert.deepStrictEqual(more, []);

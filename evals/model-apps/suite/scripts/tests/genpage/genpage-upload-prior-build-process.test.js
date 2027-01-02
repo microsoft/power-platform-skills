@@ -159,6 +159,9 @@ const RESUMED = {
 // A retry publishes nothing before it has read the published copy (page-republish-rule.test.js), which the earlier build did not read: these reads, added in one place each, are
 // taken out of the answer, and everything else has to be the earlier build's, in its order.
 const PUBLISHED_READ = /^GET \/(?:uxagentprojects\([0-9a-f-]{36}\)\?\$select=uxagentprojectid,name$|appmodules\?|appmodulecomponents\?|sitemaps\?)/;
+// The earlier build said of a page it found, sending no create, that its create's answer was lost. This one says that the page was there (genpage-backend.js takeOver).
+const LOST = /the answer to creating page (\S+) was lost \(a create an earlier build sent under id ([0-9a-f-]{36}), whose outcome was never learned\), but reading the id it was created under \(\2\) showed that it had been written \u2014 so it was not sent again/;
+const saidNow = (prior) => ({ ...prior, stdout: prior.stdout.replace(LOST, 'page $1 ($2) was there already, from an earlier create under this id, and was not live \u2014 so it was not sent again, only published') });
 function beforePublishedReads(answer, prior) {
   const sent = [];
   const added = [];
@@ -192,7 +195,7 @@ for (const [name, shape] of Object.entries(RESUMED)) {
   });
 
   test(`a turn the earlier build bound (${name}) resumes as that build's own run when this build lists it as equivalent - but that a retry reads what is published first`, () => {
-    assert.deepStrictEqual(beforePublishedReads(run(name, EQUIVALENT), PRIOR[name]), PRIOR[name]);
+    assert.deepStrictEqual(beforePublishedReads(run(name, EQUIVALENT), PRIOR[name]), saidNow(PRIOR[name]));
   });
 }
 
@@ -371,6 +374,6 @@ test('at the socket: with the same evidence on both sides the alias is equivalen
   const alias = identityAlias(SHIPPED_IDENTITY, provenance.compilerEvidence, provenance.compilerEvidence);
   assert.strictEqual(alias.compileEquivalent, true);
   const { socket, ...answer } = run('retry', planted(alias), { socket: true });
-  assert.deepStrictEqual(beforePublishedReads(answer, PRIOR.retry), PRIOR.retry);
+  assert.deepStrictEqual(beforePublishedReads(answer, PRIOR.retry), saidNow(PRIOR.retry));
   assert.deepStrictEqual(writesOf(socket), writesOf(PRIOR.retry.sent).map((line) => line.replace(/ [0-9a-f]{64}$/, '')));
 });

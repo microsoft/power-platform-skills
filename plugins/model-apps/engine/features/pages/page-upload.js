@@ -573,7 +573,7 @@ async function deploy(context) {
       base.writeMarker(flags['code-file'], { ...known, recordedAt: undefined, ...(sending ? { later: withOne(known.later, sending) } : {}), settingsSent: withOne(known.settingsSent, { source: base.pageHash(checkedText), settings, ...(e.runtimeSent ? { runtime: e.runtimeSent } : {}) }) });
     } catch (w) { unrecorded = notOnRecord(w, flags, id); }
     const changed = e && (e.code === 'deployed-changed' || e.renamed) && Array.isArray(e.differing);
-    const said = { flags, pageId: id, solution: joins, placing, draft, owed: Boolean(owedMarker) };
+    const said = { flags, pageId: id, solution: joins, placing, draft, owed: Boolean(owedMarker), placeless: !!completing || resumesCreate || !flags['page-id'] };
     return done(false, {
       error: changed && e.ordinary ? changedSettings(e, { flags, pageId: id, draft }) : changed ? changedPageWays(e, { ...said, replaceable: updating || !(draft && e.renamed) && leaveUnfinished(base, flags, id, checkedText, { unfinished: placing ? 'place' : 'publish', sent: e.sent }) })
         : e && e.code === 'publish-owed' && e.outcome === 'nothing' ? publishedUnread(e, said) : (e && e.message ? e.message : String(e)) + unrecorded,

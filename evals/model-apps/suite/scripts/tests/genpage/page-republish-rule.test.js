@@ -1869,6 +1869,36 @@ for (const [what, more] of Object.entries({ 'a next link': { '@odata.nextLink': 
   });
 }
 
+// What a maker does in Maker with a page an app may not have yet: Maker lists, renames and publishes it only from an app that has it, so it is added there first, under the name it has then.
+const inTheDesigner = (env, page, { name } = {}) => {
+  const { state } = env.app;
+  const had = state.xml.includes(page);
+  if (!had) state.xml = state.xml.replace('</Group>', `<SubArea Id="SubArea_added" GenPageId="${page}"><Titles><Title LCID="1033" Title="${name || env.server.state.projects.get(page).name}"/></Titles></SubArea></Group>`);
+  if (name) env.server.state.projects.get(page).name = name; // saved alone
+  else { env.server.otherWorkspacePublishes(page); state.publishedXml = state.xml; }
+  return had;
+};
+const FROM_AN_APP = ` Maker publishes a page only from an app that has it: open app ${APP_ID} in the app designer, add the page there if it is not in it (Add page, Generative page, filter All), and publish it from there.`;
+
+// Run again, a turn whose create ended well lost nothing. Off: it warns that the create's answer was lost.
+test('a create under its turn, run again: nothing is said of one that ended, and of one that was not published that the page was there; neither says that an answer was lost', async () => {
+  for (const how of [PLACED, ['--draft'], [...PLACED, '--draft']]) {
+    const env = world();
+    const run = () => env.upload(...how, ...TABLE, '--turn-id', TURN);
+    const first = ok(await run());
+    env.sent = [];
+    const again = ok(await run());
+    assert.deepStrictEqual([again.pageId, env.sent], [first.pageId, []]);
+    assert.doesNotMatch(JSON.stringify(again.warnings || []), /was lost|was there already/, how.join(' '));
+  }
+  const env = world();
+  env.fault = { at: 'page', applied: false };
+  failed(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
+  const again = ok(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
+  assert.match(again.warnings.join('\n'), new RegExp(`page "Overview" \\(${env.page()}\\) was there already, from an earlier create under this id, and was not live \u2014 so it was not sent again, only published`));
+  assert.doesNotMatch(again.warnings.join('\n'), /was lost/);
+});
+
 // A create under its turn whose page someone renamed. Off (`renamed` left out of the stop): it says to read the page and names no way on, and the --page-id the run before it printed stops the same way.
 const RENAMED = {
   'whose answer was lost': { fault: { at: '/$batch', applied: true, then: (e) => { e.unread = (route, plain) => !plain && /^\/uxagentprojects\(/.test(route); } }, marker: false, back: 'command' },
@@ -1896,9 +1926,10 @@ for (const [what, { fault, marker, damage, back }] of Object.entries(RENAMED)) {
       assert.match(out.error, /it is named "Their name", and the create sent "Overview"\./);
       if (way === 'keep') {
         assert.ok(out.error.includes(`To keep that change, review it and publish page ${page} in Maker, then run node scripts/genpage.js add-to-app `), out.error);
-        assert.match(out.error, /That finishes the page, not the turn: this command, run again under its turn id, still stops here\./);
-        env.server.otherWorkspacePublishes(page);
+        assert.ok(out.error.includes(`${FROM_AN_APP} That finishes the page, not the turn: this command, run again under its turn id, still stops here.`), out.error);
+        assert.strictEqual(inTheDesigner(env, page), /app was not|finished/.test(what));
         ok(await commandMain(['add-to-app', ...commandIn(out.error, 'add-to-app')], env.deps));
+        assert.deepStrictEqual([env.app.state.xml.split(page).length, env.app.state.publishedXml.split(page).length], [2, 2], 'one entry: it found the page placed');
         env.sent = [];
         assert.strictEqual(failed(await run()).code, 'GENPAGE_CREATE_DIVERGED', 'as it says');
         assert.deepStrictEqual(env.sent, []);
@@ -1908,8 +1939,8 @@ for (const [what, { fault, marker, damage, back }] of Object.entries(RENAMED)) {
         ok(await env.upload(...PLACED, ...TABLE, '--page-id', page, '--overwrite-deployed'));
       } else {
         assert.doesNotMatch(out.error, /--overwrite-deployed/);
-        assert.match(out.error, / To put the name back, set it in Maker to the one this command gives, save it, and run this same command again, unchanged\.$/);
-        rename('Overview');
+        assert.match(out.error, / To put the name back, set it in Maker to the one this command gives, save it, and run this same command again, unchanged\. Maker shows the name only in an app that has the page: if none has it, add it there first, and give its entry that title too\.$/);
+        inTheDesigner(env, page, { name: 'Overview' });
         ok(await run());
       }
       assert.strictEqual(env.page(), page);
