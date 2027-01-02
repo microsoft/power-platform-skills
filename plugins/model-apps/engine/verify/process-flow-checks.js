@@ -24,8 +24,8 @@ function incompleteDuplicateRead(n) {
 }
 // Presence and state of a bound declared workflow, by a fresh read of its own id (boundWorkflowOf). Fails closed without ever
 // reading by name: no id, a read that failed, or a reader that answered another row than the bound one is unverified, never a pass.
-// `words` = { draft, active } are the kind's own failure details. `notHere`, when given, is asked where an attempt is pending and its row is read
-// as not there: it answers true, and reports it, where the build that left the attempt found that the environment cannot host it.
+// `words` = { draft, active } are the kind's own failure details. `notHere`, when given, is asked where the row is read as not there and the
+// store proves that its create was never carried out (`unsentCreate`): it answers true, and reports it, where a build found that the environment cannot host it.
 async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, unverified }, words, notHere = null) {
   if (bound.open) { unverified.push(`${kind}:${name} (${bound.open})`); return; }
   const pendingNote = bound.pending ? 'an earlier build\'s change of it is still waiting to be proved, and ' : '';
@@ -41,7 +41,7 @@ async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, un
   const list = Array.from(rows || []);
   const row = list.find((w) => w && String(w.workflowid || '').toLowerCase().replace(/^\{|\}$/g, '') === want);
   if (!row && list.length) { unverified.push(`${kind}:${name} (the read of its bound row ${bound.id} answered another row)`); return; }
-  if (!row && bound.pending && notHere && notHere()) return;
+  if (!row && bound.unsentCreate && notHere && notHere()) return;
   if (!row) { add(kind, name, false, `not deployed \u2014 its bound row ${bound.id} is not there${bound.pending ? ' (an earlier build\'s change of it is still waiting to be proved)' : ''}`); return; }
   const isActive = row.statecode === 1;
   add(kind, name, wantActive === isActive, wantActive === isActive ? '' : (wantActive ? words.draft : words.active));
@@ -99,8 +99,8 @@ function registerProcessFlows(ctx) {
       continue;
     }
     // Missing, and this workspace's last build left it out because the environment cannot host business rules (engine/state/unavailable-rules.js). Its own
-    // outcome, as in the build's verify above. A declared rule left out so keeps its create in the store for a later build, so it is asked here too:
-    // the build names it in that record only where its create is proved to have made nothing.
+    // outcome, as in the build's verify above. A declared rule left out so keeps its create in the store for a later build, so it is asked here too,
+    // but only where the store proves that nothing of it was ever carried out: a build goes on where it cannot empty an old record, so the record alone proves nothing.
     const notHere = () => {
       const named = ((opts.managedManifest && opts.managedManifest.unavailableRules) || []).includes(ruleIdentity(rule));
       if (named) environmentSkipped.push(`business-rule:${name}`);

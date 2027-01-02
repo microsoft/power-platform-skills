@@ -696,6 +696,32 @@ test('a declared rule the environment cannot host is "not available here" for th
   });
 });
 
+test('an old record of left-out rules that could not be emptied names no declared rule whose newer create, or what follows it, may have been carried out', async () => {
+  await withRules(true, async () => {
+    const create = (e) => /CreateProcess/.test(e.path);
+    const lost = { error: 'socket hang up', code: 'ECONNRESET', unapplied: true };
+    const { DIRECTORY } = require('../../../../../../plugins/model-apps/engine/state/unavailable-rules.js');
+    for (const [what, match, gone] of [['its create', create, false], ['the switching on of a row that is gone since', (e) => e.method === 'PATCH', true]]) {
+      const wire = createWorkflowWire();
+      const dir = makeTempDir('declared-rule-');
+      const spec = specWith([RULE]);
+      wire.script(create, { statusCode: 400, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, unapplied: true });
+      assert.equal((await build(wire, dir, spec)).err, undefined);
+      assert.equal((await verdictOf(wire, dir, spec)).notHere.length, 1);
+      // The record as a failed clear leaves it: the build warns and goes on.
+      const [name] = fs.readdirSync(path.join(dir, DIRECTORY));
+      const old = fs.readFileSync(path.join(dir, DIRECTORY, name), 'utf8');
+      wire.script(match, lost);
+      assert.ok((await build(wire, dir, spec)).err, what);
+      fs.writeFileSync(path.join(dir, DIRECTORY, name), old);
+      if (gone) wire.rows.clear();
+      const v = await verdictOf(wire, dir, spec);
+      assert.deepEqual([v.notHere, v.red.length], [[], 1], what);
+      assert.match(v.red[0], /^not deployed .* still waiting to be proved\)$/);
+    }
+  });
+});
+
 test('a declared rule whose create may have been carried out stays missing for a verify, whatever an earlier build found', async () => {
   await withRules(true, async () => {
     const wire = createWorkflowWire();

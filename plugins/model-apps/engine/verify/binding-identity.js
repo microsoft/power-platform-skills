@@ -33,7 +33,7 @@ function boundFormAbsent(who) {
 //   null                   the store holds nothing for `key` (or the entry is not declared and nothing of it is pending):
 //                          the name check stands, as it always did;
 //   { id, pending }        the committed group's root, or the pending attempt's root (host/declared-form-io.js readVerifyManifest
-//                          carries it on the pending entry);
+//                          carries it on the pending entry), with `unsentCreate` where all it holds is a create proved never carried out;
 //   { id, pending, appliedStatus }
 //                          a committed group whose declaration names the status its last build proved ('Active'|'Draft';
 //                          a process flow's `declaration.applied.status`). For a flow, an omitted `status` keeps that state
@@ -46,7 +46,7 @@ function boundFormAbsent(who) {
 function boundWorkflowOf(manifest, family, key, declared) {
   if (!manifest) return null;
   const p = (manifest.pending || []).find((x) => x && x.family === family && x.key === key);
-  if (p) return { id: p.root && typeof p.root.id === 'string' && p.root.id ? p.root.id : null, pending: true };
+  if (p) return { id: p.root && typeof p.root.id === 'string' && p.root.id ? p.root.id : null, pending: true, ...(p.unsentCreate === true ? { unsentCreate: true } : {}) };
   if (!declared) return null;
   const open = openBindingIn(manifest.invalid, family, key);
   if (open) return { id: null, pending: false, open: notSettledDetail(key, open) };

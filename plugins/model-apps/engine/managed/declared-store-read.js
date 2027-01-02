@@ -14,6 +14,7 @@
 // The store-file reader and the verify manifest serve every declared family; a family's own read and restore is beside its feature
 // (engine/features/forms/declared-form-io.js, engine/features/dashboards/declared-dashboard-io.js, ...).
 const { takePorts } = require('../support/required-ports.js');
+const { resumableCreate } = require('./binding-facts.js');
 
 const FORM = 'form';
 // engine/features/dashboards/dashboard-reconcile.js KIND; kept as a literal so verify's manifest read does not load the dashboard helper.
@@ -94,16 +95,20 @@ function createDeclaredStoreRead(ports) {
     const view = bindings('managedManifestView')(found.loaded);
     // A pending business rule's or process flow's entry carries the row its attempt holds (`root`, the id reserved before anything
     // was sent; null when the attempt names none), so verify checks that row's presence and state by its id and never lets a
-    // same-named row stand in for it (verify-spec.js boundWorkflowOf). The other families' pending entries are unchanged.
+    // same-named row stand in for it (verify-spec.js boundWorkflowOf). `unsentCreate`: all the attempt holds is a create that is proved never to have been
+    // carried out, as where the environment answered that it cannot host the rule. The other families' pending entries are unchanged.
     const pendingRoots = new Map();
+    const unsentCreates = new Set();
     for (const unit of found.loaded.units()) {
       if ((unit.family === RULE || unit.family === BPF) && unit.attempt && !unit.invalid) {
         pendingRoots.set(`${unit.family}\u0000${unit.key}`, unit.attempt.root || (unit.group && unit.group.root) || null);
+        if ((unit.effects || []).length && resumableCreate(unit.group, unit.attempt, unit.effects)) unsentCreates.add(`${unit.family}\u0000${unit.key}`);
       }
     }
     for (const p of view.pending) {
       const k = `${p.family}\u0000${p.key}`;
       if (pendingRoots.has(k)) p.root = clone(pendingRoots.get(k));
+      if (unsentCreates.has(k)) p.unsentCreate = true;
     }
     const committed = { [FORM]: committedUnits(found.loaded, FORM).groups, [DASHBOARD]: committedUnits(found.loaded, DASHBOARD).groups };
     for (const g of view.groups) {
