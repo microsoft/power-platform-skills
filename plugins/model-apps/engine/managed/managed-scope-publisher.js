@@ -109,7 +109,7 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
         let out;
         let handed = false;
         try {
-          if (visited && visited.has(table)) out = visited.get(table)(); else out = await waitedOut((early) => scoped((publication) => publishManagedScope({
+          const send = (early) => scoped((publication) => publishManagedScope({
             store, barrier, client, path, settle, publication,
             scope: { type: 'table', table },
             groups: owedOn(table),
@@ -124,7 +124,8 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
               const r = await publishTablesXml(client, [table], { facts: true });
               if (!r.ok) throw early(r, withPublishAnswer(Object.assign(new Error((words ? sayRefusal(r) : r.reason) || `the publish of table ${table} was refused`), { code: 'publish-failed' }), r.facts));
             }),
-          }), () => { handed = true; }));
+          }), () => { handed = true; });
+          if (visited && visited.has(table)) out = visited.get(table)(); else { const late = lateOf(); try { out = await send(late.early); } catch (stop) { out = await waitedOut(late.of(stop), send); } }
         } catch (err) {
           const stop = halt(phase, label, (err && err.code) || 'managed-not-settled', { cause: err, findings: [{ key: table, code: (err && err.code) || 'managed-not-settled', message: String((err && err.message) || err) }] });
           if (typeof onHalt === 'function') {
@@ -143,23 +144,24 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
 
   // One publish refused because Dataverse does not know a column or a table yet that this build made a moment ago. That answer is a refusal of the request as it stands, so the dispatch is recorded as not started, which leaves
   // the debt owed, and after the wait the WHOLE protocol runs again under a new token: the coverage, the reads, the drift check. Without this one such answer fenced the table, in every later run too, until the
-  // maker accepted a risk. `run(early)`: `early(outcome, error)` marks the error of such an answer. Any other failure stays what it was.
-  async function waitedOut(run) {
-    const attempt = async () => {
-      let marked = null;
-      const early = (outcome, error) => {
+  // maker accepted a risk. `early(outcome, error)` marks the error of such an answer; `of(stop)`: the answer behind a stop, or the stop thrown on, which stays what it was. Nothing here runs for a publish that is accepted.
+  function lateOf() {
+    let marked = null;
+    return {
+      early(outcome, error) {
         const later = outcome.answered && outcome.answered.status === 400 && sendLater ? sendLater() : null;
         if (!later || !later.names(outcome)) return error;
         marked = { later, outcome, error: Object.assign(error, { definiteNoStart: true, cause: outcome[PUBLISH_RESPONSE].body }) };
         return error;
-      };
-      try { return { out: await run(early) }; } catch (stop) {
+      },
+      of(stop) {
         if (!marked || Object(stop).cause !== marked.error) throw stop; // the record of it failed, or something else did
         return Object.assign(marked.outcome, { stop, later: marked.later });
-      }
+      },
     };
-    let end = await attempt();
-    if (end.stop) end = await end.later.again(end, attempt);
+  }
+  async function waitedOut(first, send) {
+    const end = await first.later.again(first, async () => { const late = lateOf(); try { return { out: await send(late.early) }; } catch (stop) { return late.of(stop); } });
     if (end.stop) throw end.stop;
     return end.out;
   }

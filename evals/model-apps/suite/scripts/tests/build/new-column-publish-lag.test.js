@@ -51,7 +51,7 @@ for (const publish of [false, true]) {
     const run = await w.add({ times: Infinity, how: () => noColumn('contoso_extra') });
     assert.deepEqual([run.halt && run.halt.code, run.halt && run.halt.retry], ['metadata-not-ready', 'never'], run.halt && run.halt.message);
     assert.match(run.halt.message, /^app-shell failed: Dataverse has not caught up with column contoso_extra of table contoso_project, which this build made a moment ago: it refused \d+ request\(s\) in \d+ seconds \(HTTP 400 0x80040303\), so the changes are saved and not published\. Run the same command again in a few minutes/);
-    assert.equal(run.waits.length, 4, 'one table has one budget, and the build does not run again');
+    assert.equal(run.waits.length, 4, 'the publishes of one table have one budget, and the build does not run again');
     assert.deepEqual(run.posts(WRITES_APP), []);
     finished(await w.add());
     assert.deepEqual(w.notLive(), []);
@@ -65,6 +65,35 @@ for (const publish of [false, true]) {
     assert.deepEqual([run.waits, run.posts(WRITES_APP)], [[], []]);
   });
 }
+
+test('a slow publish uses up its own waits and not those of a later save of the same table', LIMIT, async () => {
+  const w = await added(false);
+  const spec = withColumn(without);
+  spec.charts.push({ ...spec.charts[0], name: 'Projects by Extra' });
+  let publishesRefused = 0, savesRefused = 0;
+  const run = await w.run({ when: /^\/(?:PublishXml|savedqueryvisualizations)$/, body: /contoso_project/, times: Infinity, how: (n, forward, req) => {
+    if (/PublishXml/.test(req.url) ? (publishesRefused += 1) <= 4 : (savesRefused += 1) <= 1) return noColumn('contoso_extra', '0x80041103');
+    return forward();
+  } }, { authorize: KITCHEN_SINK_GRANT_KEYS, allowDestructive: true, publish: false, spec });
+  finished(run);
+  assert.equal(run.waits.length, 5, 'four for the publish and one for the save');
+  assert.ok(savesRefused >= 2);
+});
+
+test('two tables refused, one for the new column and one for a column that is gone: the stop says both, with what to do about the one that is gone', LIMIT, async () => {
+  for (const late of ['contoso_project', 'contoso_task']) {
+    const w = await added(true);
+    const gone = late === 'contoso_project' ? 'contoso_task' : 'contoso_project';
+    const spec = withColumn(without);
+    const other = spec.entities.find((e) => e.schemaName.toLowerCase() === 'contoso_task');
+    other.columns.push({ schemaName: 'contoso_more', displayName: 'More', type: 'Integer' });
+    const says = (table, column) => answer(400, '0x80040303', `The column, fetchxml, has invalid fetch.  Error : '${table}' entity doesn't contain attribute with Name = '${column}' and NameMapping = 'Logical' (look up attribute by name is case-sensitive).`);
+    const run = await w.run({ when: PUBLISH.when, body: /<entity>/, times: Infinity, how: (n, forward, req) => (req.body.includes(`<entity>${late}<`) ? says(late, late === 'contoso_project' ? 'contoso_extra' : 'contoso_more') : says(gone, 'contoso_gone')) }, { authorize: KITCHEN_SINK_GRANT_KEYS, allowDestructive: true, publish: true, spec });
+    assert.equal(run.halt && run.halt.code, 'reconciled-publish-failed', run.halt && run.halt.message);
+    assert.match(run.halt.message, new RegExp(`Dataverse has not caught up with column contoso_(?:extra|more) of table ${late}, which this build made a moment ago`));
+    assert.match(run.halt.message, new RegExp(`Dataverse does not know column contoso_gone of table ${gone}: put it back, or take it out of the view, chart or form that uses it\\.`));
+  }
+});
 
 test('without --publish: a publish refused for another reason and accepted later in the run is not said to have failed', LIMIT, async () => {
   const w = await added(false);

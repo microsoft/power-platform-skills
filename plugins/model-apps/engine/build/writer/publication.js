@@ -109,7 +109,8 @@ function stoppedPublishHalt({ phase, owed, createdTables }) {
 // answers OWED when that returns.
 // A publish answered 400 may be one Dataverse refused only because it does not know yet what this build has just made: then it is waited out (`sendLater`, steps.js publishLater), else answered as it came.
 const refused400 = (outcome) => (outcome && outcome.publish && outcome.publish.kind === 'failed' ? Object(outcome.publish.error).statusCode : outcome && outcome.ok === false ? Object(outcome.answered).status : 0) === 400;
-const waitedOut = async (send, sendLater) => { const outcome = await send(), later = refused400(outcome) && sendLater ? sendLater() : null; return later && later.names(outcome) ? later.again(outcome, send) : outcome; };
+// Called only for such an answer, so a publish that is accepted makes no step more.
+const waitedOut = (outcome, send, sendLater) => { const later = sendLater ? sendLater() : null; return later && later.names(outcome) ? later.again(outcome, send) : outcome; };
 const unaccountedFor = (answer) => require('../../managed/publish-answer.js').publishAnswerUnaccounted(answer);
 const sdkPublish = (provision, [type, id]) => (tap) => provision.publishArtifact(type, id, undefined, tap);
 async function publishWitnessed(send, label, stop) {
@@ -174,10 +175,18 @@ async function publishTargets(provision, runner, concurrency, entityTargets, ask
   const labelOf = targetLabel;
   const report = (result, label) => reportTablePush(result, label, warn, checked);
   const stop = owedPublishes({ keepGoing, warn, phase, createdTables });
-  const publishOne = async (target, label) => {
-    let value;
+  // `instead`, of a publish that holds the app: what it is answered with instead of being sent, asked before every send, so also after a wait (waitedOut), in which another maker may have changed the app.
+  const publishOne = async (target, label, instead = null) => {
+    const send = () => publishWitnessed(sdkPublish(provision, target), label, stop);
+    let value = instead ? await instead() : null;
+    const again = async () => {
+      if (instead) earlier = { answer: value };
+      const held = instead ? await instead() : null;
+      return held || (value = await send());
+    };
     try {
-      value = await waitedOut(() => publishWitnessed(sdkPublish(provision, target), label, stop), sendLater);
+      value = value || await send();
+      if (refused400(value)) value = await waitedOut(value, again, sendLater);
     } catch (e) {
       if (!keepGoing) throw e;
       const why = checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e;
@@ -202,10 +211,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, ask
   const heldApp = together ? await appAnswerInstead() : null;
   if (heldApp) report(heldApp, labelOf(askedApp));
   const appTarget = heldApp ? null : askedApp;
-  const publishAppAlone = async () => {
-    const held = await appAnswerInstead();
-    return held ? report(held, labelOf(askedApp)) : publishOne(['app', askedApp[1]], askedApp[2]);
-  };
+  const publishAppAlone = () => publishOne(['app', askedApp[1]], askedApp[2], appAnswerInstead);
   const all = appTarget ? [...entityTargets, appTarget] : entityTargets;
   const isApp = (target) => !!appTarget && target[0] === 'app' && target[1] === appTarget[1];
   const answers = new Map();
@@ -386,11 +392,13 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
       const stop = owedPublishes({ warn, createdTables });
       // `send` is each publish's own: the session keeps by it what it knows of the failure (governed-answer.js leftOpen's owner).
       let send;
-      const outcome = await waitedOut(() => {
+      const publish = () => {
         if (labels.length) stop.before(labels);
         send = () => publishTablesXml(client, tables, { facts: checked });
         return governed(provision, send);
-      }, sendLater);
+      };
+      let outcome = await publish();
+      if (refused400(outcome)) outcome = await waitedOut(outcome, publish, sendLater);
       tell((o) => o.observePlain(tables, outcome, observed));
       if (labels.length && !outcome.ok && outcome.unsent !== true && !(outcome.thrown !== undefined && owe.rawUnstarted(outcome.thrown)) && owe.leftOpen(outcome, send)) {
         stop.owed(labels.map((label) => [label, plainFailure(outcome)]), []);
@@ -444,7 +452,10 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
     async one(type, id, table, label, { observed, phase, keptElsewhere = false } = {}) {
       const keeps = refusals && table && !keptElsewhere, before = keeps && refusals.tables?.target(lc(table));
       const stop = owedPublishes({ warn, createdTables, ...(phase ? { phase } : {}) });
-      const answer = reportTablePush(await thrown(() => waitedOut(() => publishWitnessed(sdkPublish(provision, [type, id]), label || `${type} ${id}`, stop), sendLater)), label, warn, checked, Boolean(keeps));
+      const publish = () => publishWitnessed(sdkPublish(provision, [type, id]), label || `${type} ${id}`, stop);
+      let outcome = await thrown(publish);
+      if (refused400(outcome)) outcome = await thrown(() => waitedOut(outcome, publish, sendLater));
+      const answer = reportTablePush(outcome, label, warn, checked, Boolean(keeps));
       if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
       if (keeps && (refusals.tables || answer?.publish?.kind === 'failed')) (refusals.tables ||= require('./refused-tables.js').createRefusedTables()).note(lc(table), [type, id, label || `${type} ${id}`], answer, before);
       return answer;
@@ -461,15 +472,18 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
 // that decide a retry are the same.
 function reconciledPublishHalt(failed, { checked = false } = {}) {
   const names = failed.map(({ target }) => targetLabel(target)).join('; ');
-  const detail = failed.map(({ error }) => (checked ? serviceAnswerText(publishFailureFacts(error)) : (error && error.message) || 'refused') + lockRefusalText(error)).join('; ');
   const errors = failed.map(({ error }) => error);
+  // The step says only that Dataverse has not caught up (entity-provision.js makeRunner) of a halt whose cause is such a refusal. That is the whole truth
+  // only when every table's is one: with another beside it the cause is that one, and the text names them all.
+  const cause = errors.find((error) => !notReadyOf(error)) || errors[0];
+  const detail = errors.map((error) => (notReadyOf(error) || '').replace(/\.$/, '') || (checked ? serviceAnswerText(publishFailureFacts(error)) : (error && error.message) || 'refused') + lockRefusalText(error)).join('; ');
   // A column somebody removed, or one another maker's view or form names: the same answer as above, for what this build did not make.
   const missing = checked ? [] : [...new Set(errors.filter((error) => !notReadyOf(error)).map(missingAttributeOf).filter(Boolean).map(([table, column]) => `column ${column} of table ${table}`))];
   const final = errors.some((error) => retryPolicyFor(error) === RETRY.NEVER);
   const status = errors.map((error) => error && (error.statusCode || error.status)).find(isTransientStatus);
   const words = errors.map((error) => (error && typeof error === 'object' ? judgeFailure(error).text : '')).filter(Boolean).join('; ');
   return new BuildHalt(`publish ${names} FAILED before the app was written: ${detail} \u2014 the build stopped there, because the app's publish would leave the labels saved on these tables unpublished for good. The changes are saved. ${missing.length ? `Dataverse does not know ${missing.join(', ')}: put it back, or take it out of the view, chart or form that uses it. ` : ''}${require('../../support/publication-withheld-text.js').RUN_AGAIN}: it publishes these tables first, and then the app.`, {
-    phase: 'app-shell', code: 'reconciled-publish-failed', recoverable: true, cause: errors[0], retry: final ? RETRY.NEVER : RETRY.SERVICE, retryText: words, ...(status ? { statusCode: status } : {}),
+    phase: 'app-shell', code: 'reconciled-publish-failed', recoverable: true, cause, retry: final ? RETRY.NEVER : RETRY.SERVICE, retryText: words, ...(status ? { statusCode: status } : {}),
   });
 }
 

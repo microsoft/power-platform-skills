@@ -151,6 +151,20 @@ for (const [what, envelope, definitive] of [
     }
   });
 }
+test('phase 8: an app publish that is sent again after a wait asks again whether the app was changed meanwhile, and is not sent then', async () => {
+  const late = Object.assign(sdkError('CONNECTION_ERROR'), { statusCode: 400, cause: { error: { code: '0x80040303', message: 'not known yet' } } });
+  for (const changed of [true, false]) {
+    const sent = [], told = [];
+    const provision = { publishArtifact: async (type, id) => { sent.push(type); return { type, id, shipped: false, publish: sent.length === 1 ? { kind: 'failed', error: late } : { kind: 'submitted' } }; } };
+    const held = { type: 'app', id: APP, shipped: false, publish: { kind: 'failed', error: sdkError('APP_MAIN_FORM_PUBLISH_WITHHELD') } };
+    const withholdApp = async (earlier) => { told.push(earlier && earlier.answer.publish.error); return changed && sent.length ? held : null; };
+    const warnings = [];
+    const { appResult, appPublished } = await publishTargets(provision, { mapLimit: async () => [] }, 1, [], ['app', APP, 'app Membership'], (line) => warnings.push(line), { withholdApp, sendLater: () => ({ names: () => true, again: (_first, send) => send() }) });
+    assert.deepEqual([sent, told, appPublished], [changed ? ['app'] : ['app', 'app'], [undefined, late], !changed]);
+    assert.equal(appResult.publish.kind, changed ? 'failed' : 'submitted');
+    assert.deepEqual(warnings.length, changed ? 1 : 0, 'the answer that held it is the one reported');
+  }
+});
 const notExact = (port) => port.unsettled().filter((entry) => entry.code === 'APP_MAIN_FORMS_NOT_EXACT');
 
 test('phase 8: an accepted app publish is reported to the port as published', async () => {

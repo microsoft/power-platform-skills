@@ -202,13 +202,13 @@ function publishNotKnownYet(outcome, createdTables) {
 }
 /**
  * A publish refused with `first` because Dataverse does not know a column or a table yet that this invocation made: sent again (`send`, which answers as the first one was answered, and throws the build's own stop for
- * one whose answer leaves it open) after a wait, within the table's own budget, which the writes above share. Measured live: the same publish is taken 0.3 to 5.4 seconds later. Any other refusal is answered as it came.
+ * one whose answer leaves it open) after a wait, within a budget of the table's publishes, as large as the one of its writes above and apart from it: a publish takes seconds itself, and a save that follows it would find nothing left. Measured live: the same publish is taken 0.3 to 5.4 seconds later. Any other refusal is answered as it came.
  */
 async function publishLater(first, send, { createdTables, warn, rules, takeLag }) {
   let lag = null;
   const refused = (outcome) => {
     const made = publishNotKnownYet(outcome, createdTables);
-    return made && { ...made, window: { lag: lag ||= takeLag(), budget: budgetOf(waitsFor(createdTables), made.table) } };
+    return made && { ...made, window: { lag: lag ||= takeLag(), budget: budgetOf(waitsFor(createdTables), `publish of ${made.table}`) } };
   };
   const { outcome, late } = await whileNotKnown({
     first, send, refused, rules,

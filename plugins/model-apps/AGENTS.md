@@ -2728,9 +2728,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   column this run made and the request itself is about. It is asked at the session's own transport (`sdk-session.js` `REFUSED_WRITES`), above every gate, so what
   is sent again passes them anew; requests refused side by side for one table wait together. A misspelt column was never made, so
   it stays final. An edit still refused at the end is taken out of the workspace copy, unless the copy was edited since, so the next run makes it again. A publish of a table so
-  refused is sent again within the same budget too (`publishLater`, asked for in `publication.js`, above what counts the sends of a publish):
-  there it is enough that this run made the column or the table the answer names. Still refused, the build stops before the app
-  (`metadata-not-ready`); for any other column it stops there at once and names it. The journaled publish of a table that a declared view,
+  refused is sent again too, within a budget of its own per table, as large (`publishLater`, asked for in `publication.js`, above what counts the sends of a publish):
+  there it is enough that this run made the column or the table the answer names. A publish that holds the app asks before every send, so after
+  a wait too, whether another maker changed the app. Still refused, the build stops before the app
+  (`metadata-not-ready`, when no other table was refused for another reason); for any other column it stops there at once and names it. The journaled publish of a table that a declared view,
   chart or form publishes in (`managed-scope-publisher.js`) records such an answer as not started, which leaves its debt owed, and after
   the wait runs its whole protocol again; any other failed publish stays unconfirmed there. Not covered:
   change sets, a dashboard's create and business rules (each sealed to one send), and a declared dashboard's own publish. Pinned by `new-column-publish-lag.test.js`,
