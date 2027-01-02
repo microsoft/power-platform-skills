@@ -42,7 +42,7 @@ test('sample data through the engine: the phase\'s own steps, lines, inserts and
   assert.ok(at('seed contoso_customer') < at('$count=true') && at('$count=true') < at('seed contoso_ticket'), 'the table is asked right before its own rows');
   const later = s['a keyless group whose table has rows'];
   assert.deepEqual(later.viaOp.answer, { tables: [{ table: 'contoso_customer', rows: 2 }] });
-  assert.match(later.viaOp.lines.join(''), /^WARNING: the 2 sample row\(s\) for contoso_ticket were not added: the table already has 2 rows, /);
+  assert.match(later.viaOp.lines.join(''), /^WARNING: the 2 sample row\(s\) for contoso_ticket were left out: the table already has 2 rows\. /);
   assert.equal(later.held.viaOp.contoso_ticket.length, 2, 'no row is added a second time');
   assert.deepEqual(vectors.keylessPlan.steps.map((step) => step.label), vectors.plans.alone.viaOp.steps.map((step) => step.label), 'the plan of a keyless group lists its step');
   for (const [answer, withheld] of Object.entries(vectors.withheld)) {

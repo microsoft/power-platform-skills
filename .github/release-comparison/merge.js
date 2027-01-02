@@ -30,7 +30,7 @@ const { reviewed, rowsFor, windowsEntries } = require('./lib/lists.js');
 const { say } = setup;
 const LONGEST_MS = 15 * 60 * 1000;
 
-const cellsOf = (cells) => Object.fromEntries(cells.map((c) => [c.cell, [c.result, c.verdict, c.reviewed ? 'reviewed' : c.sameInProduction ? 'same in production' : '', c.stopped || null]]));
+const cellsOf = (cells) => Object.fromEntries(cells.map((c) => [c.cell, judge.told(c)]));
 
 /** The verdict of three finished runs (their folders), the controls and the App Specs. */
 function verdictOf({ cross, surface, pcf, controls }, specs, expected, mode) {
@@ -48,9 +48,6 @@ function seenOf(s) {
   };
 }
 
-// A cell the version under test has a part in: as the reader, as the writer, or as a leg of a relay or a round trip.
-const involved = (cell) => /^(?:(?:relay|trip) )?\S*T/.test(cell);
-
 /** Every red of a verdict, a line each. What was expected and is not there is red: a check that did nothing found nothing wrong. */
 function redsOf({ expected, cells = {}, cellProblems = [], controls = {}, specs, ...plugins }) {
   const reds = cellProblems.map((p) => `cells: ${p}`);
@@ -61,10 +58,9 @@ function redsOf({ expected, cells = {}, cellProblems = [], controls = {}, specs,
     }
   }
   for (const cell of new Set([...expected.cells, ...Object.keys(cells)])) {
-    const [result, verdict, why, stopped] = cells[cell] || [];
-    if (!result || !expected.cells.includes(cell)) reds.push(`cell ${cell}: ${result ? 'is not expected' : 'not there'}`);
-    else if (result === 'INVALID' || stopped) reds.push(`cell ${cell}: ${stopped ? `${stopped.toUpperCase()}, no refusal` : result}`);
-    else if (involved(cell) && verdict !== 'ok' && !why) reds.push(`cell ${cell}: ${result === 'REFUSES' ? 'refuses cleanly' : result}, and not in the released version`);
+    const is = cells[cell] || [];
+    const red = is[0] && !expected.cells.includes(cell) ? 'is not expected' : judge.redOf(cell, is);
+    if (red) reds.push(`cell ${cell}: ${red}`);
   }
   reds.push(...gapsOf(specs).map((x) => `specs: ${x}`), ...((specs || {}).red || []).map((x) => `specs refused now: ${x}`), ...((specs || {}).problems || []).map((x) => `specs: ${x}`));
   for (const which of ['surface', 'pcf']) {

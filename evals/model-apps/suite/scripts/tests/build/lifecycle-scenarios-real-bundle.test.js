@@ -122,7 +122,7 @@ const DOWNLOADED_REBUILD_WRITES = {
 const VERIFY_READS_WITHOUT = 67;
 const VERIFY_READS_ADDED = [
   "GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-  "GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes",
+  "GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus",
 ];
 
 // ====================================================================================================================================

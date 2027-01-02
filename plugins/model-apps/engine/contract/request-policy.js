@@ -356,13 +356,6 @@ function requestNotices(spec) {
   return notices;
 }
 
-/** Whether the rows of the table at `index` of sampleData, refused by the keyed rule, stop the command line too. Rows with no key do not, but a table with no primary name does. */
-function sampleRowsStop(spec, index) {
-  const [table, rows] = Object.entries(spec.sampleData)[index];
-  const entity = entityByLogical(spec, table);
-  return !(entity.primaryAttribute && entity.primaryAttribute.schemaName) || refusesSampleRows(sampleKey(spec, entity, rows).problem);
-}
-
 const summaryOf = (key) => {
   const feature = SPEC_FEATURES.find((f) => f.key === key);
   return feature ? feature.summary : undefined;
@@ -494,5 +487,5 @@ function decideRequest(profile, request) {
 module.exports = {
   REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, policyOnlyIn, notCallableMessage, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
   MAX_SAMPLE_ROWS_PER_TABLE, decideRequest, decideOperation, decideVariants, refusalMessage, notEnabledMessage, featureDisabledMessage,
-  judgeSpec, refusesPart, sampleRowsStop, KINDS_RULE,
+  judgeSpec, refusesPart, KINDS_RULE,
 };

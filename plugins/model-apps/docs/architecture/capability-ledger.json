@@ -675,7 +675,7 @@
       "servedBy": ["op:page.baseCheck", "script:genpage-base.js"],
       "profile": ["operations.page.baseCheck"],
       "commands": {
-        "check": ["env", "app-id", "page-id", "file"],
+        "check": ["env", "app-id", "page-id", "file", "keep"],
         "record": ["app-id", "page-id", "file", "deployed-sha256"]
       },
       "tests": ["scripts/tests/genpage/genpage-base.test.js", "scripts/tests/golden/cli-genpage-base.json"],
@@ -685,6 +685,7 @@
         "check --app-id": "scripts/tests/genpage/genpage-base.test.js",
         "check --page-id": "scripts/tests/genpage/genpage-base.test.js",
         "check --file": "scripts/tests/genpage/genpage-base.test.js",
+        "check --keep": "scripts/tests/genpage/page-republish-rule.test.js",
         "record": "scripts/tests/genpage/genpage-base.test.js",
         "record --app-id": "scripts/tests/genpage/genpage-base.test.js",
         "record --page-id": "scripts/tests/genpage/genpage-base.test.js",

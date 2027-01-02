@@ -4,7 +4,8 @@
 // wrote must be read safely by this one (managed-bindings.test.js, build-entry-cross-route.test.js, workspace-upgrade-format.test.js).
 // A release's modules are loaded from a folder of their own, so each requires its own siblings and never this release's.
 //
-// RELEASES holds the release this one replaces and one older, newest first: a maker can go back to, or come from, either.
+// RELEASES holds the release this one replaces and two older, newest first: a maker can go back to, or come from, each. 2.27.0 is the
+// last kept with its modules in scripts/lib and no way to complete a value proved unsent.
 //
 // Where a release comes from, in order: the folder `<version>` under the one MODEL_APPS_RELEASES names (CI fetches the release
 // commits by hash and extracts them there: .github/workflows/model-apps-script-tests.yml), else the release commit in this
@@ -13,7 +14,7 @@
 // Where neither is there, the tests skip - except in CI (GITHUB_ACTIONS), where a missing release is a failure: the proof must
 // run there.
 //
-// On the next release, put the release being replaced first, and keep one older (run-tests.test.js holds the workflow's fetch and
+// On the next release, put the release being replaced first, and keep what an older one alone still shows (run-tests.test.js holds the workflow's fetch and
 // extraction to this list).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,6 +26,7 @@ const PLUGIN = 'plugins/model-apps';
 // `modules`: the folder that holds the Node modules the tests load; they were in scripts/lib until the engine split moved them to
 // scripts/host. `paths`: what those modules require, and the manifest.
 const RELEASES = Object.freeze([
+  Object.freeze({ version: '2.31.1', commit: '50849340dded6a3f9d448bd96f615af2ed7942ad', modules: 'scripts/host', paths: Object.freeze(['.plugin/plugin.json', 'feature-flags.json', 'engine', 'scripts']) }),
   Object.freeze({ version: '2.30.0', commit: '91e5124e714a784608f0589fa61571df224e3bcb', modules: 'scripts/host', paths: Object.freeze(['.plugin/plugin.json', 'feature-flags.json', 'engine', 'scripts']) }),
   Object.freeze({ version: '2.27.0', commit: 'cb07d811d384ebec4ef29be589539c08f2db7833', modules: 'scripts/lib', paths: Object.freeze(['.plugin/plugin.json', 'scripts/lib', 'scripts/vendor']) }),
 ]);
@@ -67,6 +69,14 @@ function releaseRoot(release) {
   return found.get(release.version);
 }
 
+// A copy of a plugin folder in a place of the same kind as a release's: a temporary folder, a path of the same length. Where a tree lies moves the
+// moments its garbage is collected, and with them a sampled peak: 2.31.1 itself peaks at 85 MiB in one folder and at 96 in another.
+function placedLikeRelease(plugin) {
+  const at = path.join(makeTempDir('downgrade-release-'), ...PLUGIN.split('/'));
+  fs.cpSync(plugin, at, { recursive: true });
+  return at;
+}
+
 // The `skip` option of a test that needs the release: false where it is available, and in CI (where its absence then fails
 // the test, through requireRelease); the reason elsewhere.
 function skipWithoutRelease(release) {
@@ -82,4 +92,4 @@ function requireRelease(release, file) {
   return require(path.join(root, ...(file.includes('/') ? file : `${release.modules}/${file}`).split('/')));
 }
 
-module.exports = { PLUGIN, RELEASES, releaseRoot, skipWithoutRelease, requireRelease };
+module.exports = { PLUGIN, RELEASES, releaseRoot, placedLikeRelease, skipWithoutRelease, requireRelease };

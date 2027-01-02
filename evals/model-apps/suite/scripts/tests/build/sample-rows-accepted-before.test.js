@@ -32,6 +32,9 @@ async function readBy(id, spec, input = {}) {
 }
 const READERS = [['app-verify'], ['app-teardown'], ['app-teardown-plan'], ['spec-render', { view: 'form' }], ['spec-render', { view: 'app' }]];
 const SHAPES = shapesWithVerdicts();
+// A value its column cannot take (engine/contract/sample-row-values.js; sample-row-values.test.js holds the rule).
+const VALUE = /^sampleData\['contoso_order'\]\[\d\]: contoso_\w+ is a (whole number column \(Integer\)|lookup column), and /;
+const ofKeys = (errors) => errors.filter((e) => !VALUE.test(e));
 
 test('the build plan checks sample rows for loading only when the selected phases and flag both ask for it', async () => {
   const { spec } = SHAPES.find(({ name }) => name === 'key none (distinct), names fold, second key none');
@@ -62,19 +65,19 @@ test('without the sample phase only a finding that both releases refuse is an er
   for (const { name, spec, accepted } of SHAPES) {
     const strict = validateAppSpec(spec, { profile: 'deploy' });
     const without = validateForBuild(spec, { apply: true, sampleData: false });
-    assert.equal(without.ok, accepted || strict.ok, name + ': ' + without.errors.join(' | '));
-    if (!accepted && strict.ok) {
+    assert.equal(without.ok, accepted || !ofKeys(strict.errors).length, name + ': ' + without.errors.join(' | '));
+    if (!accepted && !ofKeys(strict.errors).length) {
       assert.match(name, /^key lookup /);
-      assert.deepEqual(without.warnings, strict.warnings, name);
+      assert.deepEqual(without.warnings, [...strict.warnings, ...strict.errors.map((e) => 'Sample rows were not checked for loading. A full build that loads these rows would stop: ' + e)], name);
       lookupRepeats += 1;
     }
     if (accepted) for (const error of strict.errors) {
       assert.ok(without.warnings.includes('Sample rows were not checked for loading. A full build that loads these rows would stop: ' + error), name + ': ' + error);
-      findings.add(error.includes('in every column of the alternate key') ? 'whole key' : error.includes('one value to Dataverse') ? 'same text' : 'duplicate');
+      if (!VALUE.test(error)) findings.add(error.includes('in every column of the alternate key') ? 'whole key' : error.includes('one value to Dataverse') ? 'same text' : 'duplicate');
     }
   }
   assert.deepEqual([...findings].sort(), ['duplicate', 'same text', 'whole key']);
-  assert.equal(lookupRepeats, 16, 'the repeated lookup keys that a loading build accepts');
+  assert.equal(lookupRepeats, 16, 'the repeated lookup keys that no key rule refuses');
 });
 
 test('no option of a build switches the sample-row check of a build that loads them off', () => {
@@ -99,7 +102,7 @@ for (const [gate, run, lint] of [
     for (const { name, spec, accepted, linted } of SHAPES) {
       const strict = validateAppSpec(spec, { profile: 'deploy' });
       const report = await run(spec);
-      assert.equal(report.ok, lint ? linted : accepted || strict.ok, gate + ': ' + name);
+      assert.equal(report.ok, lint ? linted : accepted || !ofKeys(strict.errors).length, gate + ': ' + name);
       if (accepted) for (const error of strict.errors) {
         assert.ok(report.warnings.includes(prefix + 'Sample rows were not checked for loading. A full build that loads these rows would stop: ' + error), gate + ': ' + name + ': ' + error);
       }
@@ -114,9 +117,9 @@ test('teardown, its preview, verification and the drawn preview accept the sampl
     const build = validateAppSpec(spec, { profile: 'deploy' });
     if (!build.ok) stricter += 1;
     for (const [id, input] of READERS) assert.deepEqual((await readBy(id, spec, input)).refused, null, `${id}: ${name}`);
-    // What a build refuses is said, in its words - but for a repeated whole key, which is only a build's concern.
+    // What a build refuses is said, in its words - but for a repeated whole key and a value its column cannot take, which are only a build's concern.
     const said = (await readBy('app-verify', spec)).warnings;
-    for (const finding of build.errors.filter((e) => !e.includes('in every column of the alternate key'))) assert.ok(said.includes(finding), `${name}: ${finding}`);
+    for (const finding of build.errors.filter((e) => !e.includes('in every column of the alternate key') && !VALUE.test(e))) assert.ok(said.includes(finding), `${name}: ${finding}`);
   }
   // The comparison is not empty: a build refuses many of these since, which is what the readers must not do.
   assert.ok(accepted.length > 1000 && stricter > 300, `${accepted.length} accepted by 2.30.0, ${stricter} of them refused by a build now`);
@@ -128,6 +131,7 @@ const REASONS = [
   ['key values that are one to Dataverse', /contoso_[ks] value .* are one value to Dataverse/],
   ['a repeated whole key', /in every column of the alternate key/],
   ['names that are one to Dataverse, and no key to tell them apart', /contoso_name value .* are one value to Dataverse/],
+  ['a value its column cannot take', VALUE],
 ];
 // Repeated names beside a value Dataverse takes in no key column: an object, blank text in a column of numbers or dates, or a value written into a lookup column.
 const UNUSABLE = /^key (.* \(object\)|(integer|date) \(blank\)|lookup \(.*\)), names exact/;
@@ -139,7 +143,8 @@ test('a build refuses rows a 2.30.0 build took only where one would be lost, dou
     // Repeated names beside such a value are always refused before the first write; another key of the table may still find the rows.
     if (!errors.length) { assert.ok(!(UNUSABLE.test(name) && name.endsWith('second key none')), `${name}: accepted`); continue; }
     const reason = (REASONS.find(([, words]) => words.test(errors[0])) || [])[0] || (UNUSABLE.test(name) && /duplicate contoso_name value/.test(errors[0]) ? 'an unusable key value' : null);
-    assert.ok(errors.length === 1 && reason, `${name}: ${errors.join(' | ')}`);
+    // One finding of the keys, and one of the values.
+    assert.ok(errors.slice(1).every((e) => VALUE.test(e)) && errors.length < 3 && reason, `${name}: ${errors.join(' | ')}`);
     seen.set(reason, (seen.get(reason) || 0) + 1);
   }
   assert.deepEqual([...seen.keys()].sort(), [...REASONS.map(([why]) => why), 'an unusable key value'].sort(), 'each reason is met');

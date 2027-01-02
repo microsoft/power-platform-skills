@@ -83,6 +83,7 @@ test('the business-rules phase takes url.parse once: the switched-off answer is 
   const refusal = Object.assign(new Error(`HTTP 400 from ${MEMBER_URL}: An unexpected error occurred.`), { code: 'CONNECTION_ERROR', statusCode: 400, url: MEMBER_URL, cause: body });
   const pushes = [];
   const provision = {
+    dataverse: { get: async () => ({ status: 200, body: { value: [{ LogicalName: 'new_owner', AttributeType: 'String' }] } }) }, // the type of the rule's column
     queryRecords: async (entity) => (entity === 'workflow' || entity === 'solution' ? [] : [{ publisherid: 'pub-1' }]),
     updateRecord: async () => undefined,
     deleteRecord: async () => undefined,

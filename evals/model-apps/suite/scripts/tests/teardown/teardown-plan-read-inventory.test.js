@@ -90,6 +90,7 @@ const NOT_SENDS = Object.freeze({
   'contract/app-spec.js validateSpecWith chartTables.get': 'the Map entitiesByName builds (a chart name -> its tables)',
   'contract/app-spec.js validateFormFieldOptions entityByLower.get': 'its parameter: the Map validateAppSpec builds (a lower-cased table name -> the table)',
   'contract/app-spec.js validateFormLayoutKeys seen.get': 'a parameter of checkUniqueName: one of the Maps this function builds (seenTabNames among them)',
+  'contract/sample-row-values.js sampleRowValueFindings checks.get': 'the Map checksOf answers (a column name -> the check of its values); the preview only reads the spec, so it asks for no finding',
   'contract/view-reconcile.js compileConditions refs.get': 'its `refs` option: the Map its caller builds (an alias or name -> the joined table)',
   'features/app/sitemap-pages.js sitemapLinkedByName saved.idsByName.get': 'the Map savedSitemaps answers (a sitemap name -> its ids), read in memory',
   'features/app/sitemap-pages.js sitemapLinkedByName saved.byId.get': 'the Map savedSitemaps answers (a sitemap id -> its rows), read in memory',

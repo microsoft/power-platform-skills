@@ -170,9 +170,14 @@ function judgeCell({ reader, steps, problems = [], edits = [] }) {
   const authored = all.filter((c) => matches(AUTHORED, c.rel) && !c.rel.includes('.maker-workspace/') && !(reader.downloads && c.rel.startsWith(`${reader.downloads}/`)));
   for (const c of authored) reasons.push(`a file the maker wrote was ${c.change}: ${c.rel}`);
   if (main.exit !== 0) {
+    const partly = (s, left) => [
+      ...(s.writes.length ? [`${s.id} failed after ${s.writes.length} write(s), the first ${s.writes[0].method} ${withoutIds(s.writes[0].where).slice(0, 160)}`] : []),
+      ...(left.length ? [`${s.id} failed and changed the folder: ${left.slice(0, 6).map((c) => `${c.change} ${c.rel}`).join(', ')}`] : []),
+    ];
     if (!refusal) reasons.push(`${main.id} ended ${main.exit} without saying why`);
-    if (main.writes.length) reasons.push(`${main.id} failed after ${main.writes.length} write(s), the first ${main.writes[0].method} ${withoutIds(main.writes[0].where).slice(0, 160)}`);
-    if (undeclared.length) reasons.push(`${main.id} failed and changed the folder: ${undeclared.slice(0, 6).map((c) => `${c.change} ${c.rel}`).join(', ')}`);
+    reasons.push(...partly(main, undeclared));
+    // The reader goes on after a refusal, as a maker does who runs the command again: one that then stops part-way makes it no clean refusal.
+    if (!reasons.length) for (const s of steps) if (s !== main && s.exit !== 0) reasons.push(...partly(s, undeclaredOf(folderChanges(s.folderBefore, s.folderAfter), mayWrite)));
     return { result: reasons.length ? 'FAILS' : 'REFUSES', reasons, refusal, changes, stopped };
   }
   if (reader.mustRefuse) reasons.push(`${main.id} was accepted, and must be refused`);
@@ -228,9 +233,25 @@ const saysOf = (c) => withoutIds([c.result, ...(c.refusal ? [`${c.refusal.code}:
  * of them are chance; how many there were, and the files the words name, are then not held to each other either.
  */
 function alike(a, b, aside = null) {
-  const words = (c) => (aside ? saysOf(c).replace(/after \d+ write\(s\)|changed the folder: [^|]*/g, '…') : saysOf(c));
-  const did = (c) => JSON.stringify(c.outcome.did.filter((line) => !aside || !aside.test(line)));
+  const words = (c) => (aside ? saysOf(c).replace(/after \d+ write\(s\)|changed the folder: [^|]*/g, '…').replace(aside.says, '…') : saysOf(c));
+  const did = (c) => JSON.stringify(c.outcome.did.filter((line) => !aside || !aside.did.test(line)));
   return Boolean(a.outcome && b.outcome) && words(a) === words(b) && did(a) === did(b);
+}
+
+/** A judged cell as a verdict keeps it: [result, verdict, what explains it, how it stopped]. */
+const told = (c) => [c.result, c.verdict, c.reviewed ? 'reviewed' : c.sameInProduction ? 'same in production' : '', c.stopped || null];
+// A cell the version under test has a part in: as the reader, as the writer, or as a leg of a relay or a round trip.
+const involved = (cell) => /^(?:(?:relay|trip) )?\S*T/.test(cell);
+/** The results of a cell that was measured (judgeCell). `INVALID` is the one of a cell that was not, and anything else is none this tool gives. */
+const MEASURED = Object.freeze(['WORKS', 'REFUSES', 'FAILS']);
+const measured = (result) => MEASURED.includes(result);
+/** Why a cell is red, or null. The one rule for the full verdict (merge.js) and for a run of some cells by itself (cross-version.js). */
+function redOf(cell, [result, verdict, why, stopped]) {
+  // Without a result nothing was measured, whatever else is said of it.
+  if (!result) return 'not there';
+  if (!measured(result) && result !== 'INVALID') return `its result is none this tool gives: ${JSON.stringify(result)}`;
+  if (result === 'INVALID' || stopped) return stopped ? `${stopped.toUpperCase()}, no refusal` : result;
+  return involved(cell) && verdict !== 'ok' && !why ? `${result === 'REFUSES' ? 'refuses cleanly' : result}, and not in the released version` : null;
 }
 
 /**
@@ -260,4 +281,4 @@ function applyReviewed(cells, entries, ran, { whole = false } = {}) {
   return { cells: judged, problems, red: judged.filter((c) => c.verdict !== 'ok' && !c.reviewed) };
 }
 
-module.exports = { judgeCell, outcome, besideControl, besideProduction, saysOf, alike, crashed, applyReviewed, folderChanges, census, refusalOf, withoutIds };
+module.exports = { measured, judgeCell, outcome, besideControl, besideProduction, saysOf, alike, crashed, told, redOf, applyReviewed, folderChanges, census, refusalOf, withoutIds };

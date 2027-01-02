@@ -110,6 +110,12 @@ function tasksOf(v, catalogue) {
   return [...cells, ...chains];
 }
 
+/** The exit code of judged cells, by the rule of the full verdict: 2 where a cell could not be measured, 1 where one is red or the reviewed list is wrong. */
+function codeOf(cells, problems) {
+  if (cells.some((c) => !judge.measured(c.result))) return 2;
+  return problems.length || cells.some((c) => judge.redOf(c.cell, judge.told(c))) ? 1 : 0;
+}
+
 async function main(argv) {
   const o = setup.options(argv, { valued: ['head', 'cells', 'out', 'jobs', 'resume', 'shard'], switches: ['complete'] });
   const v = setup.versions({ head: o.head });
@@ -167,18 +173,18 @@ async function main(argv) {
     ...setup.binding(v), seconds: Math.round((Date.now() - started) / 1000), problems: verdict.problems,
     cells: verdict.cells.map(({ steps, outcome, changes, ...c }) => c),
   });
-  for (const c of verdict.red) {
-    say(`${c.verdict} ${c.cell}: ${c.result}${c.refusal && c.refusal.code ? ` [${c.refusal.code}]` : ''}, control ${c.against}${c.production ? `, production ${c.production}${c.sameInProduction ? ' IN THE SAME WORDS' : ''}` : ''}`);
+  const red = verdict.cells.filter((c) => judge.redOf(c.cell, judge.told(c)));
+  for (const c of new Set([...red, ...verdict.red])) {
+    say(`${red.includes(c) ? '' : 'NOT RED, the released version does so: '}${c.verdict} ${c.cell}: ${c.result}${c.refusal && c.refusal.code ? ` [${c.refusal.code}]` : ''}, control ${c.against}${c.production ? `, production ${c.production}${c.sameInProduction ? ' IN THE SAME WORDS' : ''}` : ''}`);
     say(`    all of it: ${fileOf(c)}`);
     for (const line of [...c.reasons, ...(c.verdict === 'GAP' && c.refusal ? [`it said: ${c.refusal.text}`] : []), ...c.differences].slice(0, 8)) say(`    ${String(line).replace(/\s+/g, ' ').slice(0, 300)}`);
   }
   for (const p of verdict.problems) say(`REVIEWED LIST ${p}`);
-  fs.writeFileSync(path.join(out, 'cell-rows.txt'), verdict.red.filter((c) => c.result === 'REFUSES').map((c) => `    ${JSON.stringify({ cell: c.cell, says: judge.saysOf(c), why: '?' })},\n`).join(''));
+  fs.writeFileSync(path.join(out, 'cell-rows.txt'), red.filter((c) => c.result === 'REFUSES').map((c) => `    ${JSON.stringify({ cell: c.cell, says: judge.saysOf(c), why: '?' })},\n`).join(''));
   const count = (what) => verdict.cells.filter((c) => c.verdict === what && !c.reviewed).length;
-  say(`\n${verdict.cells.length} cells: ${count('ok')} ok, ${count('GAP')} gap, ${count('FAIL')} fail, ${count('INVALID')} invalid, ${verdict.cells.filter((c) => c.reviewed).length} reviewed; ${Math.round((Date.now() - started) / 1000)} s; ${out}`);
-  if (count('INVALID')) return 2;
-  return verdict.red.length || verdict.problems.length ? 1 : 0;
+  say(`\n${verdict.cells.length} cells: ${count('ok')} ok, ${count('GAP')} gap, ${count('FAIL')} fail, ${count('INVALID')} invalid, ${verdict.cells.filter((c) => c.reviewed).length} reviewed; ${red.length} red; ${Math.round((Date.now() - started) / 1000)} s; ${out}`);
+  return codeOf(verdict.cells, verdict.problems);
 }
 
 if (require.main === module) setup.run(main);
-module.exports = { oneCell, oneRelay, tasksOf, controlOf, productionOf, besideOthers, misplaced };
+module.exports = { oneCell, oneRelay, tasksOf, controlOf, productionOf, besideOthers, codeOf, misplaced };

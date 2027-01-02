@@ -6,7 +6,8 @@
 // check of its own, reported like the others — missing, or there but different — by name:
 //   status-reason  <table>.<label>       present when one of the table's status reasons carries the label under the declared state
 //                                        (Active unless the spec says Inactive), with the declared value when the spec pins one
-//   alternate-key  <table>.<schemaName>  present when the table has a key of that name over exactly the declared columns
+//   alternate-key  <table>.<schemaName>  present when the table has a key of that name over exactly the declared columns, and its index is
+//                                        not known to have failed or to be unfinished
 // One read each, for a table that declares any, and none for a table that declares neither (the request pins below).
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -277,15 +278,47 @@ test('readerFor.statusReasons: a readable matching option still proves the state
 
 test('readerFor.alternateKeys sends ONE read of the table\'s keys and answers each with its name and columns', async () => {
   const { sdk, paths } = recordingSdk(() => ({ status: 200, headers: {}, body: { value: [
-    { LogicalName: 'new_emailkey', SchemaName: 'new_EmailKey', KeyAttributes: ['new_email'], MetadataId: '00000000-0000-4000-8000-000000000002' },
+    { LogicalName: 'new_emailkey', SchemaName: 'new_EmailKey', KeyAttributes: ['new_email'], EntityKeyIndexStatus: 'Active', MetadataId: '00000000-0000-4000-8000-000000000002' },
     { LogicalName: 'new_pairkey', SchemaName: 'new_PairKey', KeyAttributes: ['new_b', 'new_a'], MetadataId: '00000000-0000-4000-8000-000000000003' },
   ] } }));
   const got = await readerFor(sdk, 'contoso_app', {}).alternateKeys('NEW_O');
-  assert.deepStrictEqual(paths, ["/EntityDefinitions(LogicalName='new_o')/Keys?$select=LogicalName,SchemaName,KeyAttributes"]);
+  assert.deepStrictEqual(paths, ["/EntityDefinitions(LogicalName='new_o')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus"]);
   assert.deepStrictEqual(got, { state: 'ok', keys: [
-    { logicalName: 'new_emailkey', schemaName: 'new_EmailKey', columns: ['new_email'] },
-    { logicalName: 'new_pairkey', schemaName: 'new_PairKey', columns: ['new_b', 'new_a'] },
+    { logicalName: 'new_emailkey', schemaName: 'new_EmailKey', columns: ['new_email'], indexStatus: 'Active' },
+    { logicalName: 'new_pairkey', schemaName: 'new_PairKey', columns: ['new_b', 'new_a'], indexStatus: null },
   ] });
+});
+
+// A key is enforced by its index, which a background job builds after the create. Seen live: rows that repeat the key's values were added
+// while it was pending, the build and its rerun exited 0, the key ended Failed, and verify passed.
+test('verify fails a key whose index failed, and says one still being built, or one it cannot read, without failing \u2014 over the one read it already made', async () => {
+  const spec = specOf({ alternateKeys: [{ schemaName: 'new_CodeKey', columns: ['new_code', 'new_region'] }] });
+  const over = async (status, columns = ['new_region', 'new_code']) => {
+    const { sdk, paths } = recordingSdk(() => ({ status: 200, headers: {}, body: { value: [{ LogicalName: 'new_codekey', SchemaName: 'new_CodeKey', KeyAttributes: columns, ...(status === undefined ? {} : { EntityKeyIndexStatus: status }) }] } }));
+    const r = await verifySpec(spec, { ...reader(), alternateKeys: readerFor(sdk, 'contoso_app', {}).alternateKeys });
+    assert.strictEqual(paths.length, 1, 'one read');
+    return { ok: r.ok, checks: checksOf(r, 'alternate-key'), unverified: r.unverified };
+  };
+  assert.deepStrictEqual(await over('Active'), { ok: true, checks: [['new_o.new_CodeKey', true, '']], unverified: undefined });
+  const failed = await over('Failed');
+  assert.deepStrictEqual([failed.ok, failed.checks.length, failed.checks[0][1], failed.unverified], [false, 1, false, undefined]);
+  assert.match(failed.checks[0][2], /its index could not be built \(Failed\).* rows of new_o that have the same new_region, new_code: change or remove the repeated rows, then delete the key and run a full build/);
+  // The verify a build ends with: the same words, as a warning on a check that passes.
+  const { sdk } = recordingSdk(() => ({ status: 200, headers: {}, body: { value: [{ LogicalName: 'new_codekey', SchemaName: 'new_CodeKey', KeyAttributes: ['new_region', 'new_code'], EntityKeyIndexStatus: 'Failed' }] } }));
+  const inside = await verifySpec(spec, { ...reader(), alternateKeys: readerFor(sdk, 'contoso_app', {}).alternateKeys }, { insideBuild: true });
+  assert.deepStrictEqual([inside.ok, inside.missing, inside.unverified], [true, [], undefined]);
+  assert.deepStrictEqual(inside.checks.filter((c) => c.kind === 'alternate-key'), [{ kind: 'alternate-key', name: 'new_o.new_CodeKey', present: true, detail: '', warning: failed.checks[0][2] }]);
+  for (const status of ['Pending', 'InProgress']) {
+    const building = await over(status);
+    assert.deepStrictEqual([building.ok, building.checks, building.unverified.length], [true, [], 1], status);
+    assert.ok(building.unverified[0].startsWith(`alternate-key:new_o.new_CodeKey (the key is there, but its index is still being built (${status})`) && building.unverified[0].endsWith('run verify again later)'), building.unverified[0]);
+  }
+  for (const [status, shown] of [[undefined, 'none was answered'], [null, 'none was answered'], [3, 'none was answered'], ['Odd', 'Odd']]) {
+    const unread = await over(status);
+    assert.deepStrictEqual([unread.ok, unread.checks, unread.unverified], [true, [], [`alternate-key:new_o.new_CodeKey (the key is there, but the state of its index could not be read (${shown}))`]], String(status));
+  }
+  // A key over other columns is not the declared one, whatever its index: that is said first.
+  assert.deepStrictEqual((await over('Failed', ['new_code'])).checks, [['new_o.new_CodeKey', false, 'its columns are new_code; the spec declares new_code, new_region']]);
 });
 
 test('readerFor: a read that fails, or answers no list, is an error with the reason — never an empty answer', async () => {

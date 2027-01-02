@@ -992,7 +992,7 @@ s347 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedt
   <- s344 200 #1f7f9e4f9eb4
 s348 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
   <- s348 200 #fa0364580232
-s349 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #-
+s349 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus #-
   <- s347 200 #980186431835
 s350 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
 s351 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
@@ -1005,7 +1005,7 @@ s355 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedt
 s356 GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #-
   <- s352 200 #9e7bd5a335cc
   <- s350 200 #c48bda858a00
-  <- s349 200 #32ea019ff3b8
+  <- s349 200 #41566e1eda7c
 s357 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,primaryentitytypecode,name,description,datadescription,presentationdescription&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #-
   <- s355 200 #9b1851bf4a1e
 s358 GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' #-

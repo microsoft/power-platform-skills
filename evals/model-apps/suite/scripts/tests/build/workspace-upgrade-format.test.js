@@ -296,10 +296,10 @@ test('a rebuild of the app folder an older release left finishes: it updates tha
 
 // last-applied.json is what tells a designer's change from the spec's own: a title that differs from the environment's while the
 // baseline equals the spec is the maker's. One an older release wrote lacks the keys added since, and must still be read.
-test('a rebuild over the baseline 2.30.0 wrote keeps the navigation title a maker changed in the designer', { skip: skipWithoutRelease(RELEASES[0]) }, async (t) => {
+const WROTE_BASELINE = RELEASES.find((release) => release.version === '2.30.0');
+test('a rebuild over the baseline 2.30.0 wrote keeps the navigation title a maker changed in the designer', { skip: skipWithoutRelease(WROTE_BASELINE) }, async (t) => {
   const app = await formatOneFolder({ own: true });
-  assert.strictEqual(RELEASES[0].version, '2.30.0');
-  requireRelease(RELEASES[0], 'deployed-baseline.js').writeBaseline(app.workspace, JSON.parse(fs.readFileSync(app.spec, 'utf8')), { appDir: app.dir, environment: app.origin, appUniqueName: OWN });
+  requireRelease(WROTE_BASELINE, 'deployed-baseline.js').writeBaseline(app.workspace, JSON.parse(fs.readFileSync(app.spec, 'utf8')), { appDir: app.dir, environment: app.origin, appUniqueName: OWN });
   const navigation = () => app.org.find('sitemaps', (r) => r.sitemapnameunique === OWN)[0];
   const { sitemapid, sitemapxml } = navigation();
   const edited = sitemapxml.replace('Title="Tasks"', 'Title="My to-dos"');

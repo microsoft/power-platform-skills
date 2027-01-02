@@ -11,18 +11,18 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1345 stamped files.
+1352 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 56 | 4 | 0 | 62 |
-| build | 313 | 63 | 10 | 39 | 1 | 426 |
+| build | 315 | 63 | 10 | 39 | 1 | 428 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 120 | 11 | 8 | 5 | 0 | 144 |
-| features | 120 | 5 | 2 | 10 | 0 | 137 |
+| features | 124 | 5 | 2 | 10 | 0 | 141 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
-| genpage | 99 | 3 | 0 | 10 | 0 | 112 |
+| genpage | 100 | 3 | 0 | 10 | 0 | 113 |
 | hosts | 135 | 4 | 16 | 8 | 0 | 163 |
 | support | 51 | 4 | 8 | 1 | 0 | 64 |
 | teardown | 34 | 7 | 5 | 2 | 0 | 48 |
@@ -477,11 +477,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/grant-cli-handoff.test.js`
     - `scripts/tests/build/managed-bindings.test.js`
     - `scripts/tests/build/managed-create-batch.test.js`
+    - `scripts/tests/build/missing-app-parts.test.js`
     - `scripts/tests/build/pages-check-route.test.js`
     - `scripts/tests/build/publish-halt-warning.test.js`
     - `scripts/tests/build/sample-key-pass.test.js`
     - `scripts/tests/build/sample-key-repeats.test.js`
     - `scripts/tests/build/sample-row-keys.test.js`
+    - `scripts/tests/build/sample-row-values.test.js`
     - `scripts/tests/build/sample-rows-accepted-before.test.js`
     - `scripts/tests/build/sample-rows-once.test.js`
     - `scripts/tests/build/sdk-build-declared.test.js`
@@ -949,6 +951,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/features/app-roles.test.js`
     - `scripts/tests/features/app-theme-port-lock.test.js`
     - `scripts/tests/features/app-theme-real-bundle.test.js`
+    - `scripts/tests/features/business-rule-deployed-types.test.js`
+    - `scripts/tests/features/business-rule-recorded-creates.test.js`
+    - `scripts/tests/features/business-rule-value-types.test.js`
+    - `scripts/tests/features/business-rule-values-unwritten.test.js`
     - `scripts/tests/features/chart-reconcile-real-bundle.test.js`
     - `scripts/tests/features/check-create-answers-live.test.js`
     - `scripts/tests/features/command-reconcile-real-bundle.test.js`
@@ -1164,6 +1170,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/genpage/command-state-run-refusals.test.js`
     - `scripts/tests/genpage/dataverse-operations-real-bundle.test.js`
+    - `scripts/tests/genpage/finishing-page-states.test.js`
     - `scripts/tests/genpage/genpage-compiler-refresh-upload.test.js`
     - `scripts/tests/genpage/genpage-draft-lease-real-bundle.test.js`
     - `scripts/tests/genpage/genpage-edit-contract.test.js`

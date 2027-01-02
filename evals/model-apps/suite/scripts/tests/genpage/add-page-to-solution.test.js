@@ -302,6 +302,45 @@ test('a failing AddSolutionComponent surfaces as a failure, not a silent partial
   );
 });
 
+// The solution keeps the parts added before the one that failed, and the maker was told only of that one.
+test('a run that stops part-way names the parts already added, in the text and in the JSON answer', async () => {
+  const real = require('../../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const all = [{ type: 'appmodule', id: APP }, { type: 'uxagentproject', id: P1 }, { type: 'uxagentproject', id: P2 }, { type: 'connectionreference', logicalName: 'new_sp', id: CR1 }];
+  const lookup = connectionReferenceLookup((p) => (p.includes("'new_sql'") ? CR9 : CR1));
+  const words = [`app ${APP}`, `page ${P1}`, `page ${P2}`, `connection reference new_sp (${CR1})`];
+  for (const [failing, answer, why] of [
+    [1, () => { throw new Error('add 1 refused'); }, 'add 1 refused'],
+    [2, () => ({ status: 403, data: { error: { message: 'no right' } } }), `Add component ${P1} (type 10372) to sol failed: 403`],
+    [3, () => { throw new Error('socket hang up'); }, 'socket hang up'],
+    [4, () => ({ status: 400, data: {} }), `Add component ${CR1} (type 10158) to sol failed: 400`],
+    [5, () => ({ status: 400, data: {} }), `Add component ${CR9} (type 10158) to sol failed: 400`],
+  ]) {
+    const emitted = [];
+    let adds = 0;
+    const authStub = {
+      parseArgs: real.parseArgs, validateFlags: real.validateFlags,
+      ensureOk: (res, what) => { if (!res || res.status < 200 || res.status >= 300) throw new Error(`${what} failed: ${res && res.status}`); },
+      emitResult: (ok, payload) => { emitted.push({ ok, payload }); },
+      dataverseRequest: async (envUrl, method, p) => {
+        if (method === 'GET') return lookup(p);
+        adds += 1;
+        return adds === failing ? answer() : { status: 204, data: {} };
+      },
+    };
+    await loadCli(scriptPath, { requires: { './host/dataverse-auth': authStub }, argv: [ENV, 'sol', APP, '--page-ids', `${P1},${P2}`, '--connection-refs', 'new_sp,new_sql'] }).main();
+    assert.deepEqual([emitted.length, emitted[0].ok, adds], [1, false, failing], 'nothing is sent after the part that failed');
+    const { payload } = emitted[0];
+    if (failing === 1) {
+      // Nothing was added before it: the error itself, as it always was.
+      assert.ok(payload instanceof Error);
+      assert.equal(payload.message, why);
+      continue;
+    }
+    assert.deepEqual(payload, { ok: false, added: all.slice(0, failing - 1),
+      error: `${why}\nAlready added to sol: ${words.slice(0, failing - 1).join(', ')}. The solution keeps them. Once the error is resolved, run the same command again to add the rest: adding a part that is already there changes nothing.` });
+  }
+});
+
 // Ids are checked as GUIDs before ANYTHING is read or written. A malformed page id used to reach
 // Dataverse only at its own AddSolutionComponent — after the app had been added — leaving the solution
 // holding the app without its page.

@@ -1302,7 +1302,7 @@ function denseRule(name, applies) {
     name, entity: 'account', reconcile: 'declared', status: 'Active',
     conditions: [{ key: 'c', field: 'name', operator: 'Equals', value: 'A' }],
     actions: Array.from({ length: 100 }, (_, i) => ({
-      key: `a${i}`.padEnd(64, 'k'), type: 'Recommendation', field: 'name', recommendationTitle: 'Hint', messageText: 'Check',
+      key: `a${i}`.padEnd(64, 'k'), type: 'Recommendation', field: 'name', recommendationTitle: 'Hint', messageText: 'Check', acceptanceText: 'Go',
       applyActions: Array.from({ length: applies }, (_, j) => ({ key: `p${(i * applies + j).toString(36)}`, field: 'fax', value: 0 })),
     })),
   };

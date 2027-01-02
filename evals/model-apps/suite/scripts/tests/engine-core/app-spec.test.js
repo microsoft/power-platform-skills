@@ -516,23 +516,13 @@ test('validateAppSpec rejects two dashboards whose names Dataverse would treat a
 // Dataverse answered. The key must agree, except where it deliberately folds MORE (a false rejection
 // is loud and fixed by a rename; a missed collision silently drops a dashboard).
 test('dashboardNameKey folds exactly what the server was measured to ignore', () => {
-  const MEASURED = [
-    ['Alpha', 'ALPHA', true], ['Café', 'Cafe', true], ['Résumé', 'Re\u0301sume\u0301', true],
-    ['Bravo', 'Bravo ', true], ['Charlie ', 'Charlie', true], [' Delta', 'Delta', false],
-    ['Echo\u00a0', 'Echo', false], ['Foxtrot\t', 'Foxtrot', false], ['कार', 'कर', false], ['กิน', 'กน', false],
-    ['ばす', 'はす', true], ['مُحَمَّد', 'محمد', false], ['йод', 'иод', false], ['ёж', 'еж', true], ['Жук', 'ЖУК', true],
-    ['Straße', 'Strasse', true], ['Ｇolf', 'Golf', true], ['Æther', 'AEther', true], ['ﬁle', 'file', true],
-    ['Άλφα', 'Αλφα', true], ['Việt', 'Viet', true], ['שָׁלוֹם', 'שלום', true], ['Tăng', 'Tang', true],
-    ['Øre', 'Ore', true], ['Łódź', 'Lodz', true], ['Đà', 'Da', true], ['Œuvre', 'Oeuvre', true],
-    ['İstanbul', 'Istanbul', true], ['ｶﾅ', 'カナ', true], ['カナ', 'かな', true], ['λόγος', 'λόγοσ', true],
-    ['عـلم', 'علم', true], ['क़', 'क', true],
-  ];
+  const { MEASURED, KEPT_APART } = require('../helpers/measured-names.js');
   for (const [a, b, server] of MEASURED) {
     assert.strictEqual(dashboardNameKey(a) === dashboardNameKey(b), server, `${JSON.stringify(a)} vs ${JSON.stringify(b)}: the server says ${server ? 'equal' : 'distinct'}`);
   }
   // The one accepted over-fold: the server keeps a decomposed Hangul syllable distinct from its
   // precomposed form, which no keyboard produces for a dashboard name.
-  assert.strictEqual(dashboardNameKey('한'), dashboardNameKey('\u1112\u1161\u11ab'));
+  assert.strictEqual(dashboardNameKey(KEPT_APART[0]), dashboardNameKey(KEPT_APART[1]));
   assert.notStrictEqual(dashboardNameKey('Sales Overview'), dashboardNameKey('SalesOverview'), 'inner space still counts');
   assert.strictEqual(dashboardNameKey(undefined), '');
 });

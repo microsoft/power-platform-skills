@@ -647,6 +647,9 @@ function buildSpec(dir) {
   fs.writeFileSync(specPath, JSON.stringify({
     solution: { uniqueName: 'ContosoSupport', publisherPrefix: 'new' },
     app: { name: 'Support Desk', uniqueName: 'contoso_support' },
+    // A spec a build takes: one it refuses stops before anything these tests are about.
+    entities: [{ schemaName: 'new_ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'new_name', displayName: 'Name' } }],
+    appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'new_ticket', title: 'Tickets' }] }] }] },
   }));
   return specPath;
 }

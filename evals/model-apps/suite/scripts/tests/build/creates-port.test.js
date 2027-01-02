@@ -431,7 +431,18 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // and this user's own account of it, first-build-account.js, over the private records of create-intent-store.js (with private-folder.js, its
 // parts and the system tools it asks, and config-root.js) - no stable-identity module.
 // The ids sample rows without a key are sent with moved out of unkeyed-sample-rows.js (already on the route) into sample-row-ids.js - no stable-identity module.
-const TODAYS_ROUTE = { modules: 809, sha256: 'cb2927115d194834eb3d6bc883060235c24b49342c04e5fd16e0a167435d4a4d' };
+// 810 with engine/contract/sample-row-values.js, the values a sample row's column cannot take: a lazy edge, taken only for a spec that has
+// sample rows - no stable-identity module.
+// 811 with engine/features/tables/keyed-sample-rows.js, the ids of sample rows with a key below rows without one: a lazy edge, taken only when such rows are
+// added - no stable-identity module.
+// 812 with engine/features/tables/sample-row-reads.js, the reads it shares with unkeyed-sample-rows.js (already on the route), moved out of that - no stable-identity module.
+// 816 with engine/features/process-flows/rule-column-types.js, which reads the column types a business rule's values need and the spec does
+// not say, engine/contract/rule-settlement.js, the pure contract that types those values, engine/build/writer/business-rule-values.js, which
+// leaves out a rule whose values cannot be written right, and engine/features/process-flows/declared-rule-io.js, its read of one that is
+// there - no stable-identity module.
+// 817 with engine/build/writer/workflow-row-gone.js, which lets go of what the store holds of a rule or flow whose row is gone, moved out of run-artifacts.js:
+// a lazy edge there - no stable-identity module.
+const TODAYS_ROUTE = { modules: 817, sha256: '1d5c025a222a28de56c86e67bf17ee2d72d5fe0a7dc6c6000348c4f8c13f39fe' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

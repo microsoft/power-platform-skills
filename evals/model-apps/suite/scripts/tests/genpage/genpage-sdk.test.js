@@ -205,6 +205,24 @@ test('create: an answer that is LOST is settled by READING the minted id — the
   assert.match(out.warnings.join('\n'), /answer to creating page "P" was lost.*showed that it had been written/s);
 });
 
+test('create: a page met under the id is held to the recorded compiled output', async () => {
+  const turnBindings = { get: async () => null, bind: async (id, record) => record };
+  const found = seeded({ name: 'P', source: 'src' });
+  await assert.rejects(backend(found, { turnBindings, turnCompilerIdentity: 'test compiler' }).create({ name: 'P', source: 'src', prompt: 'p', pageId: ID, turnId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', compiledSent: 'a'.repeat(64) }),
+    (e) => e.code === 'deployed-changed' && e.differing.join() === 'compiled output');
+  assert.deepStrictEqual([found.count('pushArtifact'), found.count('publishArtifact')], [0, 0]);
+});
+
+test('create: a page met under the id without a turn is held to the recorded compiled output too, by a caller that gives it', async () => {
+  const landed = () => new FakeSdk().script('push', { lose: reset() });
+  const differs = landed();
+  await assert.rejects(backend(differs).create({ name: 'P', source: 'src', compiledSent: 'a'.repeat(64) }), (e) => e.code === 'deployed-changed' && e.differing.join() === 'compiled output');
+  assert.strictEqual(differs.count('publishArtifact'), 0);
+  const plain = landed();
+  assert.strictEqual((await backend(plain).create({ name: 'P', source: 'src' })).pageId, ID);
+  assert.strictEqual(plain.count('publishArtifact'), 1, 'without it nothing is compared');
+});
+
 test('create: a send that NEVER ARRIVED leaves no page, so it is sent ONCE more — under the SAME id, from the same working copy', async () => {
   const sdk = new FakeSdk().script('push', { drop: reset() }, 'commit');
   const out = await backend(sdk).create({ name: 'P', source: 'src' });

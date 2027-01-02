@@ -240,6 +240,31 @@ test('an unreadable receipt is quarantined only with --acknowledge-unknown-dispa
   assert.ok(after.payload.nextSteps.some((s) => s.includes(`--acknowledge-quarantined-configuration ${done.payload.quarantineId}`)));
 });
 
+test('a spec that lacks its app or its solution cannot name the app a receipt is for: refused with what is missing, the workspace as it was', async () => {
+  const app = appWithUnit(spec(), 'connection-reference', 'contoso_c1');
+  const named = { ...spec(), solution: undefined, app: { name: 'Recovery Test', uniqueName: appUniqueName(spec()) } };
+  const commands = [
+    ['inspect', '--app-dir', app.appDir, '--env', ENV],
+    ['prepare', '--app-dir', app.appDir, '--env', ENV, '--unit', app.unitId, '--resolution', 'defer'],
+    ['resolve', '--app-dir', app.appDir, '--resolution', 'quarantine-unreadable', '--acknowledge-unknown-dispatch'],
+  ];
+  const before = fs.readdirSync(app.workspaceDir).sort();
+  for (const [lacks, words] of [[{ app: undefined }, 'app is missing'], [{ solution: undefined }, 'solution is missing'], [{ app: undefined, solution: undefined }, 'solution and app are missing']]) {
+    fs.writeFileSync(path.join(app.appDir, 'app-spec.json'), JSON.stringify({ ...spec(), ...lacks }));
+    for (const argv of commands) {
+      const r = await run(argv, { httpClient: noClient });
+      assert.equal(r.ok, false);
+      assert.ok(r.payload.error.startsWith(`the App Spec does not say which app this is: ${words}\n`), `${argv[0]}: ${r.payload.error}`);
+    }
+    assert.deepEqual(fs.readdirSync(app.workspaceDir).sort(), before);
+  }
+  // A spec that names its app is enough to put an unreadable receipt aside, with no solution in it: as before.
+  fs.writeFileSync(path.join(app.appDir, 'app-spec.json'), JSON.stringify(named));
+  fs.writeFileSync(path.join(app.workspaceDir, 'configuration-create-state.v1.json'), 'unreadable');
+  const aside = await run(commands[2], { httpClient: noClient });
+  assert.equal(aside.payload.code, 'configuration-create-reconciled', JSON.stringify(aside.payload));
+});
+
 test('defer is refused while another declaration still depends on the deferred root', async () => {
   const both = {
     ...spec({ apis: false }),

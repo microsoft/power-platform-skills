@@ -8,8 +8,8 @@
       "modulesInCycles": 17
     },
     "closureSize": {
-      "engine/contract/spec-lint.js": 42,
-      "scripts/host/app-spec.js": 38
+      "engine/contract/spec-lint.js": 43,
+      "scripts/host/app-spec.js": 39
     },
     "hardIoKinds": {
       "engine/bindings.js": 0,
@@ -64,6 +64,7 @@
       "engine/build/writer/app-shell.js": 0,
       "engine/build/writer/binding-groups.js": 0,
       "engine/build/writer/business-process-flows.js": 0,
+      "engine/build/writer/business-rule-values.js": 0,
       "engine/build/writer/business-rules.js": 0,
       "engine/build/writer/call-inputs.js": 0,
       "engine/build/writer/charts.js": 0,
@@ -112,6 +113,7 @@
       "engine/build/writer/web-resource-writes.js": 0,
       "engine/build/writer/web-resources.js": 0,
       "engine/build/writer/when-used.js": 0,
+      "engine/build/writer/workflow-row-gone.js": 0,
       "engine/capability-object.js": 0,
       "engine/codec/batch.js": 0,
       "engine/codec/inflate.js": 0,
@@ -206,6 +208,7 @@
       "engine/contract/row-version.js": 0,
       "engine/contract/rule-settlement.js": 0,
       "engine/contract/sample-row-key.js": 0,
+      "engine/contract/sample-row-values.js": 0,
       "engine/contract/schema-feature-contract.js": 0,
       "engine/contract/solution-component-types.js": 0,
       "engine/contract/solution-inventory-kinds.js": 0,
@@ -365,6 +368,8 @@
       "engine/features/process-flows/business-rule-filter.js": 0,
       "engine/features/process-flows/declared-bpf-io.js": 0,
       "engine/features/process-flows/declared-rule-io.js": 0,
+      "engine/features/process-flows/rule-availability.js": 0,
+      "engine/features/process-flows/rule-column-types.js": 0,
       "engine/features/process-flows/rule-settlement.js": 0,
       "engine/features/process-flows/stages.js": 0,
       "engine/features/process-flows/workflow-drive.js": 0,
@@ -386,6 +391,7 @@
       "engine/features/tables/entity-provision.js": 0,
       "engine/features/tables/field-security.js": 0,
       "engine/features/tables/filter-labels.js": 0,
+      "engine/features/tables/keyed-sample-rows.js": 0,
       "engine/features/tables/language-code.js": 0,
       "engine/features/tables/lookup-labels.js": 0,
       "engine/features/tables/lookup-tables.js": 0,
@@ -397,6 +403,7 @@
       "engine/features/tables/relationship-metadata.js": 0,
       "engine/features/tables/sample-key-answers.js": 0,
       "engine/features/tables/sample-row-ids.js": 0,
+      "engine/features/tables/sample-row-reads.js": 0,
       "engine/features/tables/schema-facts.js": 0,
       "engine/features/tables/schema-feature-contract.js": 0,
       "engine/features/tables/schema-metadata.js": 0,
@@ -760,6 +767,7 @@
       "engine/verify/managed-checks.js": 0,
       "engine/verify/page-checks.js": 0,
       "engine/verify/process-flow-checks.js": 0,
+      "engine/verify/rule-value-checks.js": 0,
       "engine/verify/security-checks.js": 0,
       "engine/verify/single-flight-reads.js": 0,
       "engine/verify/subgrid-checks.js": 0,

@@ -83,10 +83,12 @@ its one refusal; only a clean refusal can be explained. A rule that refuses spec
 
 Three things are told and not red, without an entry:
 
-- **A hand-over that fails in the same way in the released version**: the same words, requests and files. It is a known fault, not a new one.
+- **A hand-over that fails in the same way in the released version**: the same words, requests and files. It is a known fault, not a new one. The short check
+  holds to this too, and prints it as `NOT RED`.
 - **A crash on an App Spec that both versions have**: the same command, spec, class and words. The verdict counts them for each command.
-- **The forms written side by side** when a build meets a form that an earlier, stopped build left unsettled (state `cut-form`): which of them it finishes is
-  chance. Only those creates and their files in the workspace are left out; every other request and file must match the released version's.
+- **The forms written side by side** when a build meets a form that an earlier, stopped build left unsettled (state `cut-form`): which of them it finishes,
+  and which of the two quick forms it names, is chance. Only those creates, their files in the workspace and that name are left out; every other request, file
+  and word must match the released version's.
 
 ## After a release
 

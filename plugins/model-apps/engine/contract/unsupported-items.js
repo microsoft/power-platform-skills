@@ -9,10 +9,13 @@
 // or rule is listed without a change to this file (with the general options below), and an empty list means the spec would be
 // admitted. Nothing is ever taken out of the spec: each option is the author's to choose.
 
-const { judgeSpec, sampleRowsStop, KINDS_RULE, RULES, RULE_CODES, KIND_CODE, MAX_SAMPLE_ROWS_PER_TABLE } = require('./request-policy.js');
+const { judgeSpec, KINDS_RULE, RULES, RULE_CODES, KIND_CODE, MAX_SAMPLE_ROWS_PER_TABLE } = require('./request-policy.js');
 const { ID_MEASURES, isDeclaredChart } = require('./chart-reconcile.js');
 const { SPEC_FEATURES } = require('./spec-features.js');
 const { R } = require('./result-schema.js');
+const { lazyFunctions } = require('../support/lazy-functions.js');
+const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('./app-spec.js'));
+const { lintAppSpec } = lazyFunctions(() => require('./spec-lint.js'));
 
 // The list as an answer declares it (bindings.js answerSchema). `code` is the code a build is refused with; `id` the feature, the rule or,
 // for a part of the wrong shape, what is wrong with it; `path` where it is in the App Spec as it was given, and `item` the name the spec
@@ -85,8 +88,35 @@ const KEYED = 'Give every row its own primary name, under the column the table\'
   + `Let no two rows share an alternate key's value. Values that differ only in letter case, accents or trailing spaces count as the same. ${FEWER}`;
 const NO_ROWS = 'Leave this table\'s sample rows out.';
 // A chart's series is its table's primary id, of which only a count has a meaning. The command line refuses any other measure of a managed
-// chart; one of a chart that is not managed it sends unchecked, so it is not offered as a way to build that either.
-const localTakes = (chart) => ID_MEASURES.includes(isDeclaredChart(chart) && typeof chart.measure === 'string' ? chart.measure.toLowerCase() : chart.measure);
+// chart (chart-reconcile.js, in any letter case); one of a chart that is not managed it sends unchecked, so it is not offered as a way to build that either.
+function localTakesChart(chart) {
+  if (!isDeclaredChart(chart)) return ID_MEASURES.includes((chart && chart.measure) || 'count');
+  return chart.measure === undefined || (typeof chart.measure === 'string' && ID_MEASURES.includes(chart.measure.toLowerCase()));
+}
+// The tables whose sample rows the command line refuses, by its own words for them: the validator's a build is held to, and the lint's, which also finds
+// what stops the step that adds the rows (a status reason no build makes). Every line about a table's rows starts with the key sampleData has them under:
+//   sampleData['contoso_task']: value 'Hihg' for choice column 'contoso_level' is not a declared option label
+//   sampleData['contoso_task'][0]: contoso_number is a whole number column (Integer), and 'lots' is not a number. ...
+//   sampleData references unknown entity 'contoso_gone'
+// Asked of what those lines are made from and no more: the rest of the spec has its own findings. A table with no primary name is one it does not make.
+const ROWS_READ = Object.freeze(['schemaVersion', 'languageCode', 'solution', 'app', 'entities', 'relationships', 'globalChoices', 'sampleData']);
+function tablesLocalRefuses(given) {
+  const all = Object.keys(isObject(given.sampleData) ? given.sampleData : {});
+  try {
+    const whole = migrateAppSpec(given);
+    const spec = Object.fromEntries(ROWS_READ.filter((key) => own(whole, key) !== undefined).map((key) => [key, whole[key]]));
+    const said = [...validateAppSpec(spec, { profile: 'plan' }).errors, ...lintAppSpec(spec).errors];
+    const unnamed = new Set(spec.entities.filter((e) => !(e.primaryAttribute && e.primaryAttribute.schemaName)).map((e) => e.schemaName.toLowerCase()));
+    return new Set(all.filter((t) => unnamed.has(t.toLowerCase()) || said.some((line) => line.startsWith(`sampleData['${t}']`) || line === `sampleData references unknown entity '${t}'`)));
+  } catch {
+    return new Set(all); // a part these checks cannot read (a column's type that is no text), which the command line refuses as well
+  }
+}
+// What the command line refuses in an entry it refuses whatever the item about it is: its section, a managed part of it, or a rule.
+const LOCAL_TAKES = Object.freeze({
+  charts: ({ spec }, index) => localTakesChart(spec.charts[index]),
+  sampleData: ({ refusedRows }, table) => !refusedRows().has(table),
+});
 const entryAt = (leaf) => (spec, d) => [d.section, d.index, leaf];
 const tableAt = (spec, d) => ['sampleData', Object.keys(spec.sampleData)[d.index]];
 const RULE_ITEMS = Object.freeze({
@@ -96,10 +126,10 @@ const RULE_ITEMS = Object.freeze({
     options: (d) => ({ remove: TABLE_ASPECTS[d.aspect].remove }),
   },
   inlineContent: { at: entryAt('contentPath'), options: () => ({ change: 'Give the file\'s content in the App Spec in place of "contentPath": as content (text) or contentBase64 (binary).' }) },
-  sampleDataKeyed: { at: tableAt, options: (d, spec) => ({ change: KEYED, remove: NO_ROWS, local: !sampleRowsStop(spec, d.index) }) },
+  sampleDataKeyed: { at: tableAt, options: (d, { spec, refusedRows }) => ({ change: KEYED, remove: NO_ROWS, local: !refusedRows().has(Object.keys(spec.sampleData)[d.index]) }) },
   sampleDataBounded: { at: tableAt, options: () => ({ change: FEWER, remove: NO_ROWS, local: false }) },
   noAssignment: { at: entryAt('assignTo'), options: () => ({ remove: 'Take out "assignTo", and have an administrator of the environment assign it.' }) },
-  chartMeasurePrimaryCount: { at: entryAt('measure'), options: (d, spec) => ({ change: 'Take out "measure", or set it to "count".', local: localTakes(spec.charts[d.index]) }) },
+  chartMeasurePrimaryCount: { at: entryAt('measure'), options: (d, { spec }) => ({ change: 'Take out "measure", or set it to "count".', local: localTakesChart(spec.charts[d.index]) }) },
 });
 const SHAPE_OPTIONS = Object.freeze({ change: 'Correct this part of the App Spec first; what else it holds is then checked in full.', local: false });
 
@@ -109,11 +139,17 @@ const optionsOf = ({ change, remove, local = true }) => [
   ...(local ? [{ action: 'local', text: LOCAL }] : []),
 ];
 
-// Where a feature is used and what can be done about it: for one the profile or a flag refuses, and for a kind the server has not enabled.
-function featureUse(key, { code }, profile, { spec, enabledKinds }) {
+// Where a feature is used and what can be done about it at each place: for one the profile or a flag refuses, and for a kind the server has not
+// enabled. A kind is judged only of a spec whose parts all have their shape; sample rows are read by that shape, so they are looked at only then.
+function featureUse(key, { code, rule }, profile, request) {
+  const { spec, enabledKinds } = request;
   const { change, needs = [], remove = REMOVE } = own(FEATURE_OPTIONS, key) || {};
   const offered = needs.every((need) => profile.features[need] === 'on' && (enabledKinds === undefined || enabledKinds.includes(need)));
-  return { places: FEATURES.get(key).places(spec), options: optionsOf({ remove, change: offered ? change : undefined, local: code !== 'FEATURE_DISABLED' }) };
+  const optionsAt = ([section, at]) => optionsOf({
+    remove, change: offered ? change : undefined,
+    local: code !== 'FEATURE_DISABLED' && (section === 'charts' || (section === 'sampleData' && rule === KINDS_RULE) ? LOCAL_TAKES[section](request, at) : true),
+  });
+  return { places: FEATURES.get(key).places(spec).map((path) => ({ path, options: optionsAt(path) })) };
 }
 
 function itemOf(refusal, profile, request) {
@@ -122,11 +158,11 @@ function itemOf(refusal, profile, request) {
   if (refusal.rule === KINDS_RULE) return { kind: 'rule', id: KINDS_RULE, ...featureUse(d.kind, refusal, profile, request) };
   // A rule this file has no row for is still listed, at the entry its refusal names.
   const { at = () => (d.section === undefined ? [] : [d.section, d.index]), options = () => ({ remove: REMOVE }) } = own(RULE_ITEMS, refusal.rule) || {};
-  return { kind: 'rule', id: refusal.rule, places: [at(request.spec, d)], options: optionsOf(options(d, request.spec)) };
+  return { kind: 'rule', id: refusal.rule, places: [{ path: at(request.spec, d), options: optionsOf(options(d, request)) }] };
 }
 
 const shapeItems = ({ details }) => (details.findings || [{ code: 'not-an-object', path: [] }])
-  .map((f) => ({ kind: 'shape', id: f.code, places: [f.path], options: optionsOf(SHAPE_OPTIONS) }));
+  .map((f) => ({ kind: 'shape', id: f.code, places: [{ path: f.path, options: optionsOf(SHAPE_OPTIONS) }] }));
 
 // The name the spec gives what is at a path: that of the innermost thing on the way to it that has one. Labels may be maps by language,
 // so only text counts.
@@ -153,9 +189,11 @@ function nameAt(spec, path) {
  *   which is what a build's admission reads: a legacy spec is migrated only after it
  * @returns {object[]} [] when a build would be admitted
  */
-function unsupportedIn(profile, request) {
-  const { spec } = request;
-  const { malformed, refusals } = judgeSpec(profile, request);
+function unsupportedIn(profile, asked) {
+  const { spec } = asked;
+  let refused = null;
+  const request = { ...asked, refusedRows: () => (refused = refused || tablesLocalRefuses(spec)) }; // asked once a check, and only where rows are listed
+  const { malformed, refusals } = judgeSpec(profile, asked);
   const judged = [
     ...(malformed ? shapeItems(malformed).map((item) => ({ code: malformed.code, message: malformed.message, ...item })) : []),
     ...refusals.map((r) => ({ code: r.code, message: r.message, ...itemOf(r, profile, request) })),
@@ -163,11 +201,11 @@ function unsupportedIn(profile, request) {
   // A rule is refused once per place and a feature once per spec, so the places of one kind of item are brought together before they
   // are counted: those in one section of the spec, which one item can name. That item offers what can be done about every one of them.
   const groups = new Map();
-  for (const { places, options, ...item } of judged) {
-    for (const path of places) {
-      const key = JSON.stringify([item.id, item.message, path[0]]);
+  for (const { places, ...item } of judged) {
+    for (const place of places) {
+      const key = JSON.stringify([item.id, item.message, place.path[0]]);
       if (!groups.has(key)) groups.set(key, { item, places: [] });
-      groups.get(key).places.push({ path, options });
+      groups.get(key).places.push(place);
     }
   }
   return [...groups.values()].flatMap(({ item: { code, kind, id, message }, places }) => {

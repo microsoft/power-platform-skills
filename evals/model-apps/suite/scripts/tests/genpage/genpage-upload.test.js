@@ -1112,7 +1112,7 @@ test('publish it in Maker is never the last step for a page that still has to be
     const file = codeFile();
     seedBase(file);
     const { error } = (await run(updateArgs(file), environment({ onUpdate: () => { throw changed(readsTables); } }))).payload;
-    assert.match(error, new RegExp(`To keep that change, publish page ${PAGE} ${readsTables ? 'in Maker, ' : ''}${said}`));
+    assert.match(error, new RegExp(`To keep that change, review it and publish page ${PAGE} ${readsTables ? 'in Maker, ' : ''}${said}`));
   }
 });
 

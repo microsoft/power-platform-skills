@@ -50,7 +50,13 @@ const dryRun = (sampleData) => async (spec) => {
   try { return (await plan.run({ input, ports: { files: new Proxy(files, { get: (target, name) => target[name] || reached }) }, copy: Object.assign((value) => value, { owned: (value) => value }), facts, stockBuildCliPlan: true })).payload.errors; } catch (error) { if (error === REACHED) return []; throw error; }
 };
 const errorsOf = (report) => (report.ok ? [] : report.errors);
-const asked = (op) => async (spec) => { const answer = await engine.run({ op, input: { spec } }); return answer.ok ? errorsOf(answer.result) : [`${op} did not answer: ${JSON.stringify(answer.error || answer)}`]; };
+const asked = (op) => async (spec) => {
+  const answer = await engine.run({ op, input: { spec } });
+  if (answer.ok) return errorsOf(answer.result);
+  // What the operation threw comes back as the cause of its error, and only that does: a command of the plugin throws it again (engine-node-core.js rethrow).
+  if (answer.error && answer.error.cause !== undefined) throw answer.error.cause;
+  return [`${op} did not answer: ${JSON.stringify(answer.error || answer)}`];
+};
 const validate = (profile) => (spec) => { const v = validateAppSpec(migrateAppSpec(spec), { profile }); return v.ok ? [] : v.errors; };
 const PROFILES = {
   build: apply(false), 'build with sample data': apply(true), 'build dry run': dryRun(false), 'build dry run with sample data': dryRun(true),

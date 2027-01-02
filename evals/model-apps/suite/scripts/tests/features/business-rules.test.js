@@ -543,11 +543,18 @@ function ruleOnlySpec() {
 }
 
 // Minimal provision double: only the workflow surface the business-rules phase touches.
+// The build asks what the columns of a new rule hold in the environment.
+//   GET /EntityDefinitions(LogicalName='new_ticket')/Attributes?$select=LogicalName,AttributeType&$filter=LogicalName eq 'new_status'
+const COLUMN_TYPES = { new_status: 'Picklist', new_owner: 'String' };
+const columnTypes = {
+  get: async (url) => ({ status: 200, body: { value: [...url.matchAll(/LogicalName eq '([^']+)'/g)].filter(([, n]) => COLUMN_TYPES[n]).map(([, n]) => ({ LogicalName: n, AttributeType: COLUMN_TYPES[n] })) } }),
+};
 function provisionWithRules(rows) {
   const calls = [];
   return {
     calls,
     provision: {
+      dataverse: columnTypes,
       queryRecords: async (entity, opts) => {
         if (entity === 'workflow') { calls.push(['queryRecords', entity, opts]); return rows; }
         return entity === 'solution' ? [] : [{ publisherid: 'pub-1' }];
@@ -859,6 +866,7 @@ function provisionThatCannotAuthorRules(rows = []) {
   return {
     calls,
     provision: {
+      dataverse: columnTypes,
       queryRecords: async (entity, opts) => {
         if (entity === 'workflow') { calls.push(['queryRecords', entity, opts]); return rows; }
         return entity === 'solution' ? [] : [{ publisherid: 'pub-1' }];
@@ -1614,6 +1622,8 @@ async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRo
         memberPosts.push(String(url));
         return answerMember(memberPosts.length);
       }
+      const asked = decodeURIComponent(String(url));
+      if (/\/Attributes\?\$select=LogicalName,AttributeType&/.test(asked)) return { statusCode: 200, headers: {}, body: JSON.stringify((await columnTypes.get(asked)).body) };
       return { statusCode: method === 'GET' ? 200 : 204, headers: {}, body: JSON.stringify({ value: [] }) };
     },
   });
