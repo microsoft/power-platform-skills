@@ -301,6 +301,39 @@ test('a run that was ended while it asks for the kind of a date column ends ther
   assert.match((await over(new Error('socket hang up')))(due.conditions[0]).cannot, /could not be read \(the read failed\)/);
 });
 
+for (const [name, shape] of PATHS) {
+  test(`${name} that is on, with a value for a column whose type the environment did not say, is not passed over in silence by verify`, async () => {
+    const rule = shape(ruleOf(when('new_rate', '12.5'), { conditions: [when('new_rate', '12.5'), when('new_Count', 5), when('new_owner', 'x')] }));
+    const { wire, dir } = await green(specWith([rule]));
+    const over = (more) => verifyOver(wire, specWith([rule]), { dir, ...more });
+    const healthy = await over();
+    assert.deepEqual([healthy.checks.every((c) => c.present && !c.warning), healthy.unverified], [true, []], 'a healthy app reads as it did');
+    const unknown = (...names) => (rows) => rows.map((r) => (names.includes(r.logicalName) ? { ...r, attributeType: 'Unknown' } : r));
+    const said = (what) => [`${healthy.checks.at(-1).kind}:${healthy.checks.at(-1).name} (the environment does not say what ${what}, so whether the values of the rule fit is not known: create a record of new_ticket to see that it can be saved)`];
+    for (const [rowsOf, what] of [
+      [unknown('new_rate'), "the column 'new_rate' holds"],
+      [unknown('new_rate', 'new_count'), "the columns 'new_rate', 'new_count' hold"],
+      [(rows) => rows.map((r) => r.logicalName), "the columns 'new_rate', 'new_count', 'new_owner' hold"], // a reader that answers names alone
+    ]) {
+      const v = await over({ rowsOf });
+      assert.deepEqual([v.checks, v.unverified.filter((u) => /rule:/.test(u)), v.log.length], [healthy.checks, said(what), healthy.log.length], 'one line, no failed check, no request more');
+    }
+    // Off, its state is what counts.
+    const draft = shape(ruleOf(when('new_rate', '12.5'), { status: 'Draft' }));
+    const off = await green(specWith([draft]));
+    assert.deepEqual((await verifyOver(off.wire, specWith([draft]), { dir: off.dir, rowsOf: unknown('new_rate') })).unverified.filter((u) => /rule:/.test(u)), []);
+  });
+  test(`${name} that is on: where verify has a fault or a doubt to name, an unknown type adds no second line`, async () => {
+    const rule = shape(ruleOf(when('new_Count', 42), { conditions: [when('new_Count', 42), when('new_rate', '12.5')] }));
+    const { wire, dir } = await madeBefore(rule);
+    const over = async (names) => { const v = await verifyOver(wire, specWith([rule]), { dir, rowsOf: (rows) => rows.map((r) => (names.includes(r.logicalName) ? { ...r, attributeType: 'Unknown' } : r)) }); return [v.checks.filter((c) => !c.present).length, v.unverified.filter((u) => /rule:/.test(u))]; };
+    const [failed, lines] = await over(['new_rate']);
+    assert.deepEqual([failed, lines.filter((l) => /does not say what/.test(l))], [1, []], 'a fault');
+    const [none, doubts] = await over(['new_rate', 'new_count']);
+    assert.deepEqual([none, doubts.length, doubts.filter((l) => /does not say what/.test(l))], [0, 2, []], 'two doubts, as before');
+  });
+}
+
 // --- the options of a choice -----------------------------------------------------------------------------------------------------------
 
 const option = (Value, Label) => ({ Value, Label: { LocalizedLabels: [{ Label, LanguageCode: 1033 }], UserLocalizedLabel: { Label, LanguageCode: 1033 } } });

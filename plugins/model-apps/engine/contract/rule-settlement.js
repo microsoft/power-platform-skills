@@ -486,14 +486,15 @@ function valuesOfStored(wfomJson) {
   return found;
 }
 /**
- * What is wrong with them: { faults, unsure, unread }, `unread` true when the deployed type of a column one is for is not `known`, `unsure` naming the values whose type is not the column's in a way nobody measured, or may
+ * What is wrong with them: { faults, unsure, unread, unseen }, `unseen` naming the columns whose deployed type is not `known`, `unread` true when the deployed type of a column one is for is not `known`, `unsure` naming the values whose type is not the column's in a way nobody measured, or may
  * not be because the deployed type is not `known`. `columns` and `known` as deployedColumnTypes gives them: a rule is never called
  * harmful by what the spec says of a column.
  */
 function storedRuleFaults(stored, { columns, known }) {
-  const found = { faults: [], unsure: [], unread: false };
+  const found = { faults: [], unsure: [], unread: false, unseen: [] };
   for (const { field, type, operator, action } of stored) {
     if (!known.has(field) || operator === '') found.unread = true;
+    if (!known.has(field) && !found.unseen.includes(field)) found.unseen.push(field);
     const values = columns.has(field) && columnValuesOf(columns.get(field).type);
     if (!values || type === values.code || (operator !== null && !keepsType(values.code, operator))) continue;
     const what = operator !== null ? `the condition on '${field}'` : action === 'Recommendation' ? `the recommendation's change of '${field}'` : `the action ${action} on '${field}'`;

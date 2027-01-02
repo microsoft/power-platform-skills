@@ -44,6 +44,11 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
   // `fail(why)` is the caller's: it adds the failed check under its own kind.
   function report(found, { rule, kind, name, isActive, wantActive, fail }, { checks, unverified }) {
     for (const text of found.unsure) unverified.push(`${kind}:${name} (${text}: whether records of ${lower(rule.entity)} can be saved while it is on is not known; create one to see)`);
+    // Values that fit what the spec says, for a column whose deployed type nobody saw: neither passed nor failed, and said once.
+    const { unseen } = found;
+    if (isActive && wantActive && unseen.length && !found.unsure.length && !found.faults.length) {
+      unverified.push(`${kind}:${name} (the environment does not say what the column${unseen.length > 1 ? 's' : ''} ${unseen.map((c) => `'${c}'`).join(', ')} hold${unseen.length > 1 ? '' : 's'}, so whether the values of the rule fit is not known: create a record of ${lower(rule.entity)} to see that it can be saved)`);
+    }
     // A rule the spec wants off is judged by its state alone: off, it harms nothing.
     if (!found.faults.length || !wantActive) return false;
     const breaks = found.faults.some((f) => f.effect === 'breaks');

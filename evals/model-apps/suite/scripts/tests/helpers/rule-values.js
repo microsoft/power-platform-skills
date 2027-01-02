@@ -120,10 +120,11 @@ const setTo = (field, value, type = 'SetFieldValue') => ruleOf(when('new_owner',
 const madeBefore = (rule, opts) => green(specWith([rule], { columns: COLUMNS.map((c) => (/Count|rate|price/.test(c.schemaName) ? { ...c, type: 'Text' } : c)) }), opts);
 
 // verify of the rules alone, through the command line's own reader: what it says, and the requests it makes for a rule.
-async function verifyOver(wire, spec, { dir, insideBuild, environmentSkipped, deployed } = {}) {
+// `rowsOf` changes what the column reader answers; its rows are the SDK's (findColumns), which says 'Unknown' of a column the server gave no type.
+async function verifyOver(wire, spec, { dir, insideBuild, environmentSkipped, deployed, rowsOf = (rows) => rows } = {}) {
   const { sdk } = await sdkOver(wire);
   const cli = readerFor(sdk, 'new_brapp', { isolatedReader: isolatedReaderFor(ORIGIN, { httpClient: clientOver(wire) }) });
-  const read = { findTable: async () => ({ logicalName: 'new_ticket' }), findColumns: async () => Object.entries({ ...columnsOf(spec), ...deployed }).map(([logicalName, attributeType]) => ({ logicalName, attributeType })), queryRecords: cli.queryRecords, sitemapXml: async () => '', declaredRule: cli.declaredRule, ruleValues: cli.ruleValues, choiceAttributes: cli.choiceAttributes };
+  const read = { findTable: async () => ({ logicalName: 'new_ticket' }), findColumns: async () => rowsOf(Object.entries({ ...columnsOf(spec), ...deployed }).map(([logicalName, attributeType]) => ({ logicalName, attributeType }))), queryRecords: cli.queryRecords, sitemapXml: async () => '', declaredRule: cli.declaredRule, ruleValues: cli.ruleValues, choiceAttributes: cli.choiceAttributes };
   const mark = wire.log.length;
   const managedManifest = dir && readVerifyManifest({ workspaceDir: dir, environment: ORIGIN, appUniqueName: 'new_brapp', solutionUniqueName: 'BR' });
   const v = await verifySpec(spec, read, { managedManifest, insideBuild, environmentSkipped });
