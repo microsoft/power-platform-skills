@@ -336,6 +336,9 @@ function reportTablePush(result, label, warn, checked) {
 //            settled before it (`onHalt`)
 //   sdk      publishTargets: one artifact per table, in one envelope when the SDK offers it, and the app
 //   one      the SDK's publish of one artifact (a reconcile, the app publication's table scope, when no publish phase follows)
+// `waits(table)`: whether a view or a form of the table that this build still comes to has a change somebody made, which has to be settled or asked about first
+// (run-save-conflicts.js isPending). A publish of the table sends every view and form of it, so `one` and `managed`, the two that publish before the forms are done, leave such a table to a
+// later publish, whoever asks; what is left is in `heldBack`, and `sendHeldBack`, asked after the views and after the forms, sends what none covered. The other two come after the forms.
 // Only a publication whose request named the table confirms it (the design: a real publication of the table after its latest row write).
 // For the SDK that is an answer of a kind that proves the request was sent and answered (engine/managed/publish-answer.js
 // publishAnswerProvesPublication) whose `publishScope` is the table's own entity envelope. The vendored SDK, run over a fake transport,
@@ -348,7 +351,7 @@ function reportTablePush(result, label, warn, checked) {
 // publication is said by its checked facts (host/command-state-contract.js
 // serviceAnswerText), never the service's text. `observed` names the call site in the observer's snapshot (`path`). The observer only
 // records; what it does or throws never changes a publication or a halt.
-function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn, createdTables } = {}) {
+function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn, createdTables, waits = () => false, heldBack = new Map() } = {}) {
   const tell = (fn) => {
     if (!observer) return;
     try { fn(observer); } catch { /* told only */ }
@@ -391,11 +394,16 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
       return outcome;
     },
     async managed(tables, { phase, path, observed = 'managed-before-app' } = {}) {
-      const flushed = await managedTables.flush(tables, {
+      const back = (tables || []).map(lc).filter((table) => waits(table));
+      for (const table of back) heldBack.set(table, () => this.managed([table], { phase, path, observed }));
+      const now = back.length ? tables.filter((table) => !back.includes(lc(table))) : tables;
+      if (back.length && !now.length) return { published: [], withheld: back };
+      for (const table of now || []) heldBack.delete(lc(table));
+      const flushed = await managedTables.flush(now, {
         phase, path, ...(checked ? { onHalt: (partial) => tell((o) => o.observeManaged(partial, observed)), sayRefusal } : {}),
       });
       tell((o) => o.observeManaged(flushed, observed));
-      return flushed;
+      return back.length ? { ...flushed, withheld: [...flushed.withheld, ...back] } : flushed;
     },
     async sdk(targets, appTarget, { tableOf = () => null, observed = 'sdk-before-app', keepGoing = false, phase, withholdApp = null } = {}) {
       // Each table is told as its answer proves it (publishTargets' onProven), not once the call returns: a later target that throws
@@ -435,10 +443,18 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
     },
     // One artifact's publish, witnessed as publishTargets' are: one sent and left open by its answer stops the build owed.
     async one(type, id, table, label, { observed, phase } = {}) {
+      if (waits(lc(table))) {
+        heldBack.set(lc(table), () => this.one(type, id, table, label, { observed, phase }));
+        return { type, id, shipped: false, publish: { kind: 'failed', error: { code: 'publication-withheld', message: `the publish of table ${table} is left until what somebody changed there is settled` } } };
+      }
+      heldBack.delete(lc(table));
       const stop = owedPublishes({ warn, createdTables, ...(phase ? { phase } : {}) });
       const answer = reportTablePush(await thrown(() => publishWitnessed(sdkPublish(provision, [type, id]), label || `${type} ${id}`, stop)), label, warn, checked);
       if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
       return answer;
+    },
+    async sendHeldBack() {
+      for (const send of [...heldBack.values()]) await send();
     },
   };
 }
@@ -496,7 +512,7 @@ function reconciledPublishHalt(failed, { checked = false } = {}) {
 // `checked`: the halted build declared commandStates (build-model-app.js passes it when the run made the feature's observer), so a failed
 // publish here is said by its checked facts too (createTablePublication), and so is a failed read of what is still saved and not published
 // (describeSavedNotPublished `checked`); nothing is observed, since the build's proof is over.
-async function settleOwedPublishes(provision, owed, warn, { tables, checked = false } = {}) {
+async function settleOwedPublishes(provision, owed, warn, { tables, checked = false, waiting } = {}) {
   const targets = Array.isArray(owed) ? owed.filter((target) => Array.isArray(target) && target[0] && target[1]) : [];
   const say = (message) => { if (typeof warn === 'function') warn(`the build stopped before its publish phase; ${message}`); };
   if (provision && targets.length) {
@@ -511,9 +527,11 @@ async function settleOwedPublishes(provision, owed, warn, { tables, checked = fa
   const client = provision && requestClientOf(provision);
   if (typeof warn !== 'function' || !Array.isArray(tables) || !tables.length || !client || typeof client.get !== 'function') return;
   try {
-    const text = checked
-      ? describeSavedNotPublished(await readSavedNotPublished(client, tables, { facts: true }), tables, { checked: true })
-      : describeSavedNotPublished(await readSavedNotPublished(client, tables), tables);
+    const read = await (checked ? readSavedNotPublished(client, tables, { facts: true }) : readSavedNotPublished(client, tables));
+    // A table that is withheld for a view or a form somebody changed is said on its own (describeWithheld): published by hand, it would put that change live.
+    const held = typeof waiting === 'function' && (!read.ok || read.byTable.size) ? waiting().map(({ table }) => table) : [];
+    for (const table of held) if (read.byTable) read.byTable.delete(table);
+    const text = describeSavedNotPublished(read, held.length ? tables.filter((table) => !held.includes(String(table).toLowerCase())) : tables, ...(checked ? [{ checked: true }] : []));
     if (text) say(text);
   } catch { /* the halt is what the operator must see; a report on what else is not live never hides it */ }
 }

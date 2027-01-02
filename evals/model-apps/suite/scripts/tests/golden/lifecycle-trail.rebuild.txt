@@ -1,4 +1,4 @@
-# 327 requests, 4 publishes
+# 307 requests, 4 publishes
 ## up to publish 1: importexportxml(entities(entity=contoso_project))
   1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project') -> 200
@@ -50,13 +50,13 @@
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 60 -> 200
   1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> -> 200
   1x GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
- 11x GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200
- 11x GET /savedqueries(<id>)?$select=savedqueryid -> 200
+  3x GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200
+  3x GET /savedqueries(<id>)?$select=savedqueryid -> 200
+  1x GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name,canbedeleted,fetchxml,layoutxml,createdon,componentstate&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 -> 200
+  1x GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid,name,canbedeleted,fetchxml,layoutxml,createdon,componentstate&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 -> 200
   1x GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=2 -> 200
   1x GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=2 -> 200
   1x GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=2 -> 200
-  1x GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 -> 200
-  1x GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 -> 200
   1x GET /savedqueryvisualizations(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,primaryentitytypecode,datadescription,presentationdescription,charttype,type,isdefault -> 200
   1x GET /savedqueryvisualizations(<id>)?$select=savedqueryvisualizationid -> 200
   1x GET /savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid,primaryentitytypecode&$filter=savedqueryvisualizationid eq <id> -> 200
@@ -75,7 +75,6 @@
   1x GET /systemforms?$select=formid,name&$filter=name eq 'Kitchen Overview' and type eq 0 -> 200
   1x GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2 and formactivationstate eq 1&$top=250 -> 200
   1x GET /webresourceset?$select=webresourceid&$filter=name eq 'contoso_kitchensink_icon'&$top=1 -> 200
-  4x PATCH /savedqueries(<id>)?$select=savedqueryid #97e1522c -> 200
   2x PATCH /systemforms(<id>) #9bb0a025 -> 204
   1x POST /PublishXml #1b71745d -> 204
 ## up to publish 3: importexportxml(appmodules(appmodule=#id))
@@ -157,7 +156,7 @@
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 200
   2x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute -> 200
-  1x GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges -> 200
@@ -211,7 +210,6 @@
 #2fc48a34 {@odata.type:string,ChangeTrackingEnabled:boolean,CollectionSchemaName:string,Description:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},DisplayCollectionName:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},DisplayName:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},EntitySetName:string,HasActivities:boolean,HasNotes:boolean,IconLargeName:null,IconMediumName:null,IconSmallName:null,IconVectorName:string,IsActivity:boolean,IsBPFEntity:boolean,IsCustomEntity:boolean,IsIntersect:boolean,IsManaged:boolean,IsQuickCreateEnabled:boolean,LogicalCollectionName:string,LogicalName:string,MetadataId:string,ObjectTypeCode:number,OwnershipType:string,PrimaryIdAttribute:string,PrimaryImageAttribute:string,PrimaryNameAttribute:string,Privileges:[8x{CanBeBasic:boolean,CanBeDeep:boolean,CanBeEntityReference:boolean,CanBeGlobal:boolean,CanBeLocal:boolean,CanBeParentEntityReference:boolean,Name:string,PrivilegeId:string,PrivilegeType:string}],SchemaName:string,TableType:string}
 #55bd8832 {AppId:string,Components:[3x{@odata.id:string}|6x{@odata.type:string,formid:string}|9x{@odata.type:string,savedqueryid:string}|1x{@odata.type:string,savedqueryvisualizationid:string}]}
 #61dedffe {@odata.type:string,ChangeTrackingEnabled:boolean,CollectionSchemaName:string,Description:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},DisplayCollectionName:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},DisplayName:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},EntitySetName:string,HasActivities:boolean,HasNotes:boolean,IconLargeName:null,IconMediumName:null,IconSmallName:null,IconVectorName:null,IsActivity:boolean,IsBPFEntity:boolean,IsCustomEntity:boolean,IsIntersect:boolean,IsManaged:boolean,IsQuickCreateEnabled:boolean,LogicalCollectionName:string,LogicalName:string,MetadataId:string,ObjectTypeCode:number,OwnershipType:string,PrimaryIdAttribute:string,PrimaryImageAttribute:null,PrimaryNameAttribute:string,Privileges:[8x{CanBeBasic:boolean,CanBeDeep:boolean,CanBeEntityReference:boolean,CanBeGlobal:boolean,CanBeLocal:boolean,CanBeParentEntityReference:boolean,Name:string,PrivilegeId:string,PrivilegeType:string}],SchemaName:string,TableType:string}
-#97e1522c {description:string,fetchxml:string,layoutxml:string,name:string,returnedtypecode:string}
 #9bb0a025 {isdefault:boolean}
 #9bbb6c67 {AppUniqueName:string,SettingName:string,SolutionUniqueName:string,Value:string}
 #a48e6542 {sitemapname:string,sitemapxml:string}

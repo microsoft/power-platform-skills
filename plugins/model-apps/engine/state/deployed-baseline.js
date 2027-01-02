@@ -178,7 +178,7 @@ function readBaseline(workspaceDir, { environment, appUniqueName }, ports) {
 // sitemap-merge.js chromeByTargetKey, for the sitemap rewrite and the inline verify), each page's recorded source hash (`pages`,
 // through content-hash.js recordedContentSha, for the pages phase and the baseline the apply writes) and the deployed ids
 // (`__deployedIds`, read by both), the authored schema text (for the table phase), and the identity and description of each form
-// (view-defs.js appliedFormDescription). Keep only those fields, not form layouts, sample rows or resource contents. A missing snapshot stays null.
+// (view-defs.js appliedFormDescription), and what each table declared for its default views (features/views/default-view-additions.js). Keep only those fields, not form layouts, sample rows or resource contents. A missing snapshot stays null.
 const BUILD_READS = Object.freeze(['appShell', 'pages', IDS_KEY, FORM_DESCRIPTIONS]);
 function baselineForBuild(baseline) {
   if (!baseline) return baseline;
@@ -193,6 +193,10 @@ function baselineForBuild(baseline) {
       .map((c) => [c.schemaName.toLowerCase(), c.displayName ?? ''])),
   }]);
   if (schemaText.length) held.schemaText = Object.fromEntries(schemaText);
+  held.defaultViews = {
+    entities: tables.map(({ schemaName, existing, enrichDefaultViews, primaryAttribute, columns }) => ({ schemaName, existing, enrichDefaultViews, primaryAttribute: { schemaName: String(primaryAttribute?.schemaName ?? '') }, columns: (Array.isArray(columns) ? columns : []).filter((c) => typeof c?.schemaName === 'string').map(({ schemaName: name, type }) => ({ schemaName: name, type })) })),
+    relationships: (Array.isArray(baseline.relationships) ? baseline.relationships : []).filter((r) => r && typeof r === 'object').map(({ type, referencing, referenced, lookup }) => ({ type, referencing, referenced, lookup: lookup && { schemaName: lookup.schemaName } })),
+  };
   if (Array.isArray(baseline.forms)) held.forms = baseline.forms.filter((f) => f && typeof f === 'object').map(({ entity, name, formType, formId, description }) => ({ entity, name, formType, formId, description }));
   return held;
 }

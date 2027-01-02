@@ -18,7 +18,17 @@ async function dataModelPhase(callInputs, attemptState) {
     const lengthReceipts = apply && spec.entities.length && callInputs.ports.primaryLengths?.open({ workspaceDir: callInputs.ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution.uniqueName, app: appUniqueName(spec), hasExplicitLength: spec.entities.some((e) => e.primaryAttribute?.maxLength !== undefined), warn: opts.warn });
     // The workspace's record of the tables this app's first build makes, opened at the first create of a spec that grants.
     const firstBuildTables = apply && callInputs.ports.firstBuildTables && (() => callInputs.ports.firstBuildTables.open({ workspaceDir: callInputs.ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution.uniqueName, app: appUniqueName(spec), solutionId: attemptState.solutionId, create: true }));
-    attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, now, sleep, random, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly, lengthReceipts, priorSchemaText: opts.baselineSpec?.schemaText, firstBuildTables });
+    // Told the columns a table that is there gets, before they are made: what its default views are to show of them is written down (features/views/default-view-holds.js).
+    const columnsToCome = (logical, columns) => {
+      const { PHASES } = require('../../support/stages.js');
+      const { defaultViewColumns, enrichesDefaultViews } = require('../../features/views/default-view-enrichment.js');
+      const entity = (spec.entities || []).find((one) => String(one.schemaName).toLowerCase() === logical);
+      const holds = entity && apply && opts.env && (opts.phases || PHASES).includes('views') && callInputs.ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: callInputs.ports.leases.workspaceOf(opts), environment: opts.env, apply });
+      if (!holds || !holds.owe || !enrichesDefaultViews(spec, entity)) return;
+      const shown = defaultViewColumns(spec, entity).map((c) => c.name).filter((name) => columns.includes(name));
+      if (shown.length) holds.owe(logical, shown);
+    };
+    attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, now, sleep, random, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly, lengthReceipts, priorSchemaText: opts.baselineSpec?.schemaText, firstBuildTables, columnsToCome });
     Object.assign(result.created.entities, attemptState.dataModel.entities);
   }
 }

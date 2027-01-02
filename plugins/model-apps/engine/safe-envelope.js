@@ -119,7 +119,9 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
   // A LIST of descriptors is held as it was handed: each one's input names and result schema as they stand now, when the projector
   // is made - read in the order a list always was: every input's names, every admission's, then every result schema. Only the
   // lookup an engine hands is read later (and it hands the schema a run was admitted with, and the names).
-  const listedNames = listed && !generated ? [...operations.flatMap((o) => Object.keys(o.input.properties)), ...operations.flatMap((o) => (o.admitTokens || []))] : null;
+  // A name only a hosted engine takes (`hostedInputs`) is, on the command line, any unknown one, so it is no token there.
+  const inputNames = (o) => Object.keys(o.input.properties).filter((name) => profile.name !== 'local' || !(o.hostedInputs || []).includes(name));
+  const listedNames = listed && !generated ? [...operations.flatMap(inputNames), ...operations.flatMap((o) => (o.admitTokens || []))] : null;
   const resultOf = listed ? new Map(operations.map((o) => [o.id, o.result])) : null;
   // Path tokens a finding may name: what the engine itself calls the parts of a request and of a spec. The input names of EVERY
   // callable operation are among them: the generated list when the engine hands it, else the names a list of descriptors held when
@@ -131,7 +133,7 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
       const all = generated || listedNames ? [] : opIds.map(descriptorOf);
       tokens = new Set([
         'spec', 'input', 'op', 'enabledKinds', ...TOP_LEVEL_KEYS,
-        ...(generated || listedNames || [...all.flatMap((o) => Object.keys(o.input.properties)), ...all.flatMap((o) => (o.admitTokens || []))]),
+        ...(generated || listedNames || [...all.flatMap(inputNames), ...all.flatMap((o) => (o.admitTokens || []))]),
         'uniqueName', 'schemaName', 'columns', 'alternateKeys', 'primaryAttribute', 'name',
       ]);
     }

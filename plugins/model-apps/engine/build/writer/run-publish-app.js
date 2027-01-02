@@ -194,8 +194,8 @@ function setupPublishAndApp(run) {
   // before it writes the app; a view description the reconcile writes is a label too and goes out with them. Every
   // reconcile has run by then, and nothing before that step publishes the app: the command and dashboard steps publish
   // nothing, and the app icon publishes only its web resource. Phase 8 still publishes these tables with everything
-  // else. The default views the enrichment (4b) saved stay owed to phase 8 alone as far as THIS publish goes: it re-saves
-  // their columns on every build, never a label, so their table waits for phase 8 (and is published earlier only if the app holds, or this build's
+  // else. The default views the enrichment (4b) saved stay owed to phase 8 alone as far as THIS publish goes: it saves
+  // their columns, never a label, so their table waits for phase 8 (and is published earlier only if the app holds, or this build's
   // write of it adds, a form or chart of it: publishTablesBeforeApp), not here.
   // This is the SDK's publish of the reconciled tables: publishTablesBeforeApp sends them by name, with the other tables it publishes before the
   // app, when it can, and comes here when that request is refused and when there is no raw client.
@@ -454,10 +454,10 @@ function setupPublishAndApp(run) {
       });
       const declared = spec.app && spec.app.pinDeclaredArtifacts === true ? declaredAppPins(result.created) : undefined;
       let intent;
+      const taken = unfinished; unfinished = null; const finishing = !!taken && taken.id === String(appId).toLowerCase();
       const send = () => pushAppHeader(provision, appId, name, headerChanged, mainFormsByTable, opts.warn,
-        { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; } });
-      const taken = unfinished; unfinished = null;
-      const pushed = await (taken && taken.id === String(appId).toLowerCase() ? taken.guarded(send) : send());
+        { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; }, conflict: run.saveConflicts.app(appId, name, finishing) });
+      const pushed = await (finishing ? taken.guarded(send) : send());
       // The saved exact list is owed a publication until one is accepted (the caller's publishApp, or the final flush once
       // more when that one was withheld); recordExact pays it at once when the push itself published the proven layer.
       if (mainFormsOnUpdate === 'exact' && pushed && pushed.saved !== false) {

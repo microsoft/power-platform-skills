@@ -207,7 +207,7 @@ const PAGE_PATH = /^\/(uxagentprojects|uxagentprojectfiles|agentconversationmess
 // would match.
 // `privilegeobjecttypecodeses` is declared UNSERVED: it is answered 404, as a live environment answers it (see `dispatch`).
 const ROUTES = declareRoutes({
-  served: ['WhoAmI', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
+  served: ['WhoAmI', 'RetrieveLocLabels', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
     'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch',
     'CreateCustomerRelationships', 'EntityDefinitions', 'RelationshipDefinitions', 'GlobalOptionSetDefinitions',
     ...[SYSTEM_TABLES, FIELD_SECURITY_TABLES, CONFIGURATION_TABLES].flatMap((tables) => Object.values(tables).map((t) => t.set)), 'fileattachments', 'imagedescriptors'],
@@ -398,6 +398,18 @@ function createLifecycleOrg(options = {}) {
   const publishedStamp = () => new Date(Date.UTC(2026, 9, 1, 1) + (publishedClock += 1) * 1000).toISOString().replace('.000Z', 'Z');
   const legacyForms = !!options.formCreateUnpublished;
   const isTableForm = (row) => row.set === 'systemforms' && Number(row.data.type) !== 0;
+  // `asMeasured: true`: five answers of the service the older model does not give, each live-verified. It is an option because the recordings made before hold the older answers.
+  //   - an empty text is stored as none;
+  //   - RetrieveUnpublished leaves a column that holds nothing out of its answer (a view's description saved as ""), where a plain read answers null;
+  //   - a form's XML is stored rewritten: white space between elements is dropped, <x></x> becomes <x />, and &apos; comes back as ';
+  //   - every save of a view moves the version of its published row too, to one below the saved row's, with the published content as it was. A plain read by id answers that row, and a
+  //     PATCH is checked against its version: the saved one is refused with 412, as is every earlier one;
+  //   - that plain read of a view answers a column that is empty in the published row with the SAVED value (a first description, saved and not published, reads as if it were live). What is
+  //     live of a text only RetrieveLocLabels says, with IncludeUnpublished=false.
+  const measured = options.asMeasured === true;
+  const ownToken = (row) => measured && row.set === 'savedqueries' && !!row.published;
+  const storedXml = (data) => (typeof data.formxml === 'string' ? { ...data, formxml: data.formxml.replace(/>\s+</g, '><').replace(/<([\w:.-]+)((?:\s+[\w:.-]+="[^"]*")*)\s*><\/\1>/g, '<$1$2 />').replace(/&apos;/g, "'") } : data);
+  const asStored = (set, data) => (!measured ? data : Object.fromEntries(Object.entries(set === 'systemforms' ? storedXml(data) : data).map(([name, value]) => [name, value === '' ? null : value])));
   function publishRow(row) {
     const info = infoOfSet(row.set);
     if (!info || !info.layered) return;
@@ -838,6 +850,10 @@ function createLifecycleOrg(options = {}) {
       delete own[name];
     }
     const data = { ...(CREATE_DEFAULTS[set] ? CREATE_DEFAULTS[set]() : {}), ...coerce(bindLookups(set, own)) };
+    // A Main form created through the Web API returns ClassicForm (0) when
+    // presentation is omitted; the platform-generated Information form is AirForm (1).
+    // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform#BKMK_FormPresentation
+    if (set === 'systemforms' && data.type === 2 && data.formpresentation === undefined) data.formpresentation = 0;
     // A dashboard is a form of no table: the platform stores `objecttypecode` "none" for it.
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
@@ -855,7 +871,7 @@ function createLifecycleOrg(options = {}) {
       if (data.statecode === undefined) data.statecode = 0;
       if (data.statuscode === undefined) data.statuscode = 1;
     }
-    const row = insertRow(set, { ...data, [info.id]: id, createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z' });
+    const row = insertRow(set, { ...asStored(set, data), [info.id]: id, createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z' });
     if (set === 'appmodules' && options.newAppDefaults) {
       associations.push({ set, id, nav: 'appmoduleroles_association', toSet: 'roles', toId: IDS.systemCustomizer });
       insertRow('appsettings', { _parentappmoduleid_value: id, _settingdefinitionid_value: [...rowsOf('settingdefinitions').values()].find((s) => s.data.uniquename === 'AppChannel').id, value: '1' });
@@ -927,14 +943,15 @@ function createLifecycleOrg(options = {}) {
     // neither layer. Before the first saved edit the two tokens are one, so either spelling is accepted there. The older model
     // (formCreateUnpublished) answers the saved token on the plain read, so its precondition stays the saved token.
     const formToken = set === 'systemforms' && isTableForm(row) && !legacyForms && row.published ? row.publishedVersion : null;
-    const current = (tag) => tag === etagOf(formToken || (dashboard ? row.publishedVersion : row.version));
+    const current = (tag) => tag === etagOf(formToken || (dashboard || ownToken(row) ? row.publishedVersion : row.version));
     if (ifMatch && ifMatch[1] !== '*' && !current(ifMatch[1])) return failure(412, '0x80060882', "The version of the existing record doesn't match the RowVersion property provided.");
     // The window after a create closes with the next save (modelled; see the header).
     if (dashboard && row.createdContent) { row.published = row.createdContent; delete row.createdContent; }
-    Object.assign(row.data, coerce(bindLookups(set, body)), { modifiedon: '2026-10-01T00:00:01Z' });
+    Object.assign(row.data, coerce(bindLookups(set, asStored(set, body))), { modifiedon: '2026-10-01T00:00:01Z' });
     // Activating a flow that was a draft makes its backing table too (see createRow).
     if (set === 'workflows' && options.processFlowTables && body.statecode === 1 && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     if (set === 'roles') row.data._modifiedby_value = IDS.user;
+    if (ownToken(row)) row.publishedVersion = nextVersion();
     row.version = nextVersion();
     row.data.versionnumber = row.version;
     // A table has ONE default form of each type: making a form the default takes the flag off the one that had it (the teardown's
@@ -949,7 +966,7 @@ function createLifecycleOrg(options = {}) {
     }
     // The representation of a form of a table answers its plain read's token, which a saved edit does not move (live-verified). The
     // ETag header of the 204 was not measured, so it keeps the saved token.
-    const representedTag = etagOf(formToken || row.version);
+    const representedTag = etagOf(formToken || (ownToken(row) ? row.publishedVersion : row.version));
     const representation = () => ({ ...shape(row, row.data, query, info, { saved: true }), '@odata.etag': representedTag });
     if (/return=representation/i.test(preferOf(headers)) && serviceRepresentation) return represented(200, set, query, [], representation(), representedTag);
     if (/return=representation/i.test(preferOf(headers))) return json(200, representation(), { etag: representedTag });
@@ -1230,6 +1247,16 @@ function createLifecycleOrg(options = {}) {
       }
       return noContent();
     }
+    //   GET /RetrieveLocLabels(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=false)?@e={'@odata.id':'savedqueries(<id>)'}&@a='description'
+    const labels = method === 'GET' && /^\/RetrieveLocLabels\(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=(true|false)\)$/.exec(p);
+    if (labels) {
+      const [, of_] = /^\{'@odata\.id':'savedqueries\(([0-9a-f-]+)\)'\}$/.exec(query['@e']) || [];
+      const row = of_ && rowsOf('savedqueries').get(of_);
+      const column = (/^'(name|description)'$/.exec(query['@a']) || [])[1];
+      if (!row || !column) throw new Unmodelled(`RetrieveLocLabels of ${query['@e']}`);
+      const text = ((labels[1] === 'true' ? row.data : row.published) || {})[column];
+      return json(200, { Label: { LocalizedLabels: text ? [{ Label: text, LanguageCode: baseLanguage }] : [], UserLocalizedLabel: null } });
+    }
     const unpublished = /^\/([A-Za-z_]\w*)\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)$/.exec(p);
     if (method === 'GET' && unpublished) {
       const { info } = checkRead(unpublished[1], query, 'unpublished', p).schema;
@@ -1239,6 +1266,7 @@ function createLifecycleOrg(options = {}) {
       const row = rowsOf(unpublished[1]).get(idOf(unpublished[2], p));
       if (!row) return failure(404, '0x80040217', `${unpublished[1]} With Id = ${unpublished[2]} Does Not Exist`);
       const shaped = shape(row, row.data, query, info, { saved: true });
+      if (measured) for (const name of Object.keys(shaped)) if (shaped[name] === null) delete shaped[name];
       return json(200, shaped, { etag: shaped['@odata.etag'] });
     }
     const unpublishedMany = /^\/([A-Za-z_]\w*)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)$/.exec(p);
@@ -1427,8 +1455,9 @@ function createLifecycleOrg(options = {}) {
         // published layer the plain collection read answers. The older model (`formCreateUnpublished`) keeps the saved row it answered.
         const dashboardPublished = set === 'systemforms' && Number(row.data.type) === 0 && !!row.published;
         const formPublished = set === 'systemforms' && isTableForm(row) && !legacyForms && !!row.published;
-        const data = set === 'appmodules' || dashboardPublished || formPublished ? row.published : row.data;
-        const shaped = shape(row, data, query, info, { saved: !dashboardPublished && !formPublished });
+        const ofView = ownToken(row) ? { ...row.data, ...Object.fromEntries(Object.entries(row.published).filter(([, value]) => value !== null && value !== undefined)) } : null;
+        const data = ofView || (set === 'appmodules' || dashboardPublished || formPublished ? row.published : row.data);
+        const shaped = shape(row, data, query, info, { saved: !dashboardPublished && !formPublished && !ownToken(row) });
         if (info.layered && !listOf(query.$select || '').includes('componentstate')) delete shaped.componentstate;
         // `dashboardCaptionWindowReads`: the window after a create closes by itself once that many plain reads have answered it.
         if (dashboardPublished && row.createdContent && options.dashboardCaptionWindowReads) {

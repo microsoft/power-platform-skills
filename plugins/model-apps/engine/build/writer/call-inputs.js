@@ -260,6 +260,36 @@ function checkSdkBuild(spec, opts, givenPorts, givenDefaults) {
   refuseWhatTheBuildWillCall(spec, opts, true, ports, defaults, { atInvocationStart: true });
 }
 
+// The workspace's held default views, to be let go or to stop the build before its first phase (features/views/default-view-release.js);
+// null, with nothing more loaded, when there is none.
+function heldViewsOf(spec, opts, ports) {
+  const provision = opts.provisionSdk || opts.sdk;
+  if (!opts.apply || !opts.env || !(opts.phases || PHASES).includes('views') || !typedOutcomesOf(provision)) return null;
+  require('../../managed/final-outcome-veto.js'); // the run loads both of these next, in this order (createCallInputs, which blocks the tables that are still held then)
+  const holds = ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, apply: true });
+  const views = typeof holds.held === 'function' ? holds.held() : [];
+  if (!views.length) return null;
+  return () => {
+    const run = { spec, opts, provision, ports };
+    require('./run-save-conflicts.js').setupSaveConflicts(run);
+    return require('../../features/views/default-view-release.js').releaseHeldViews(provision, views, {
+      environment: String(opts.env), approved: opts.authorizedOverwrite, sha256Hex: ports.hash.sha256Hex, flags: opts.allowDestructive === true ? '--allow-destructive ' : '', conflicts: run.saveConflicts, release: holds.release, owe: holds.owe,
+      saves: (logical) => (spec.entities || []).some((entity) => String(entity.schemaName).toLowerCase() === logical && require('../../features/views/default-view-enrichment.js').enrichesDefaultViews(spec, entity)),
+    });
+  };
+}
+
+// The tables one of whose views or forms waits to be settled (run-save-conflicts.js tablesWaiting), asked when a build has stopped; none, with nothing more loaded,
+// when the folder holds no conflict.
+function tablesWaitingOf(opts, ports, passed) {
+  const port = opts.apply && opts.env ? ports.saveConflicts : undefined;
+  if (!port) return [];
+  try {
+    const workspaceDir = ports.leases.workspaceOf(opts);
+    return workspaceDir && port.any(workspaceDir) ? require('./run-save-conflicts.js').tablesWaiting(port, workspaceDir, opts, passed) : [];
+  } catch { return []; } // a folder that can not be read is the build's own stop
+}
+
 // One attempt; the phases run in runSdkBuildPhases. This wrapper only carries what an attempt
 // still owes out of a halt, for the caller that retries:
 //  - the deferred publishes (default-view enrichment, reconciled views and forms): `owedPublishes`, and
@@ -277,6 +307,8 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
   // (oweTablePublish). lengths: table logical -> { table, column, asked, tried, tableId, columnId? } of a name column whose
   // length is owed.
   const owed = { tables: new Map(), paid: false, lengths: new Map(), barrier: opts.publicationBarrier || defaults.publicationBarrier(), buildLease, debtsSettled: false };
+  // heldBack: the tables whose publish waits for a view or a form of theirs (publication.js). passed: the views and forms this attempt checked against a change somebody made; tablesWaiting: the tables one of which still waits to be (run-save-conflicts.js).
+  Object.assign(owed, { heldBack: new Map(), passed: new Set(), tablesWaiting: () => tablesWaitingOf(opts, ports, owed.passed) });
   // commandStates (host/command-state-run.js): whether this invocation's table publication covered each table a command row was written on is
   // recorded by one observer for the whole invocation - build-model-app.js hands every attempt the same one; a direct caller's attempt has one made by the composition's maker.
   owed.commandStateObserver = commandStateModeOf(spec, opts).mode === 'apply' ? (opts.commandStateObserver || defaults.commandStateObserver()) : null;
@@ -288,6 +320,8 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
     owed.carriedIn += 1;
   }
   try {
+    const held = heldViewsOf(spec, opts, ports);
+    if (held) await held();
     return await runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults, pageCheck === 'streaming');
   } catch (err) {
     // A step's failure had its debts settled by the driver (driveBuildSteps) once that step's promise settled, and keeps them; a failure

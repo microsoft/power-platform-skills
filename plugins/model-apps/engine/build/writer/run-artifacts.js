@@ -153,7 +153,7 @@ function setupArtifacts(run) {
       // (readFresh); any other failure - the same answer for a table that was there before, another table's, another code - stops
       // the step with the service's answer, and nothing is created.
       const existingId = await readFresh(def.entityLogicalName, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' }));
-      if (existingId) return await reconcileForm(existingId, def);
+      if (existingId) return await reconcileForm(existingId, def, meta && meta.specForm);
     } else if (type === 'view') {
       if (meta && meta.declared) {
         // A declared view (views[].reconcile "declared", engine/managed/view-reconcile.js) is resolved, created through the creation port and
@@ -244,9 +244,9 @@ function setupArtifacts(run) {
   //
   // The saved default views are named in the table's owed record, whether the enrichment makes the record or
   // joins one an authored view's reconcile already made (oweTablePublish): the SDK reports a view as pending only
-  // when its push SAVED, so the name is there whenever the enrichment saved, which the SDK does on every build (an
-  // unchanged rebuild re-sends both generated views with identical content), and a failed publish then says that the
-  // generated Active/Inactive pair is not live either.
+  // when its push SAVED, so the name is there whenever the enrichment saved (a first build's pair, and a view a rebuild
+  // adds a column to; an unchanged rebuild saves neither), and a failed publish then says that the generated
+  // Active/Inactive pair is not live either.
   const deferDefaultViewPublish = publishInPhase8;
   const recordOwed = (logical, record) => {
     for (const pending of (record && record.pendingPublish) || []) {
@@ -461,7 +461,7 @@ function setupArtifacts(run) {
   // appWasExisting, createAppWithPages, appPublishedByPublishPhase). They are private allocations that send nothing and read nothing
   // the old positions did not, but a build that stops early has made them all, where it used to have made only those before its stop.
   const attemptState = createAttemptState({
-    publication: ops ? ops.publication : undefined, workflow: ops ? ops.workflow : undefined, sol, managedArtifacts, owed, runner, bindingReadsOfAttempt, checkLabelLanguagesEarly, result, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, bindingGroups, managedStop, stable: run.stable, stableCtx, managedTables, tablePublication, isRouted, settleStableResult, planStable, configurationRun, commandStateRun, unconfirmedWebResources, sayViewLabel, preflightResolved: run.preflightResolved, solutionMembers, ensureInSolution, declaredWorkflowStop, settleManagedResult, publishInPhase8, publishReconciled, commitSettledPublishes, publishTablesBeforeApp, appWriters, appPublication, markIncomplete, ensureThemeApplied, savedOnTable, noteSaved, noteDescribed, viewAsksForTable, readFresh, planFresh, throwFreshLag, fieldSecurityIds, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, applyMainFormOrder, buildArtifact, deferDefaultViewPublish, recordOwed, chartsToPublish, holdRemovedWorkflowAttempts, resolvedMainForms, pendingAiReconfirm,
+    publication: ops ? ops.publication : undefined, workflow: ops ? ops.workflow : undefined, sol, managedArtifacts, owed, runner, bindingReadsOfAttempt, checkLabelLanguagesEarly, result, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, bindingGroups, managedStop, stable: run.stable, stableCtx, managedTables, tablePublication, isRouted, settleStableResult, planStable, configurationRun, commandStateRun, unconfirmedWebResources, sayViewLabel, preflightResolved: run.preflightResolved, solutionMembers, ensureInSolution, declaredWorkflowStop, settleManagedResult, publishInPhase8, publishReconciled, commitSettledPublishes, publishTablesBeforeApp, appWriters, appPublication, saveConflicts: run.saveConflicts, markIncomplete, ensureThemeApplied, savedOnTable, noteSaved, noteDescribed, viewAsksForTable, readFresh, planFresh, throwFreshLag, fieldSecurityIds, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, applyMainFormOrder, buildArtifact, deferDefaultViewPublish, recordOwed, chartsToPublish, holdRemovedWorkflowAttempts, resolvedMainForms, pendingAiReconfirm,
     // 2. Data model - idempotent. Discover existing tables/columns/relationships via the SDK
     //    (find*/fetch*), then create only what's missing. Captures entitySetName for every
     //    entity (fresh -> createTable result, existing -> findTables hit).
