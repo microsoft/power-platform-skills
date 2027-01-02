@@ -1246,7 +1246,7 @@ function createGenpageBackend(host) {
             return { pageId: id, unchanged: true, publish: { kind: 'skipped', detail: 'the page already holds this content, the caller recorded that this content was published before its binding lists were stated, and the published copy holds them' }, fingerprint, receiptUpgraded: true, ...turnOut, warnings: [] };
           }
           // Undone by an earlier run, and nothing to write: THE RULE (finishing-page.js).
-          if ((finishing || (turnReq && turnReq.held)) && await alreadyLive(sdk, id, baseline)) {
+          if ((finishing || (known && known.arrived) || (turnReq && turnReq.held)) && await alreadyLive(sdk, id, baseline)) {
             return withHeld({ pageId: id, unchanged: true, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings: [] }, sdk);
           }
           const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);

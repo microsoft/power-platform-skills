@@ -2037,3 +2037,64 @@ test('add-to-app records a page as finished only when it is seen live in the app
   assert.strictEqual(new Set(counts).size, 1, counts.join());
   for (const other of ['--draft', '--views-only']) await assert.rejects(commandMain(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', env.page(), '--code-file', env.file, other], { ...env.deps, usageError: (message) => { throw new Error(message); } }), /finish no page: leave it out/);
 });
+
+// An ordinary update that arrived and whose answer was lost. Off (the write on record not looked at): the page is taken for someone else's, and the edit stays unpublished until it is uploaded over it.
+const ARRIVED = { at: '/$batch', applied: true, then: (e) => { e.unread = (route, plain) => !plain && /^\/uxagentprojects\(/.test(route); } };
+const lostUpdate = async (turn = []) => {
+  const env = world();
+  ok(await env.upload(...PLACED, ...TABLE));
+  env.prompt = 'the edit';
+  env.again = () => env.upload('--page-id', env.page(), '--data-sources', 'account', '--model', 'our-next-model', ...turn);
+  env.fault = { ...ARRIVED };
+  const out = failed(await env.edit().again());
+  assert.strictEqual(out.outcome, 'unknown');
+  env.unread = null;
+  env.sent = [];
+  env.reads = [];
+  return env;
+};
+const liveSource = (env) => layersOf(env, env.page())[1]['src/pages/page.tsx'];
+for (const turn of [[], ['--turn-id', TURN]]) {
+  test(`an update whose answer was lost and that arrived${turn.length ? ', under a turn' : ''}, run again: it is this maker's own, and is published once`, async () => {
+    const env = await lostUpdate(turn);
+    const out = ok(await env.again());
+    assert.deepStrictEqual([out.unchanged, env.sent], [true, ['publish page']]);
+    assert.match(liveSource(env), /Stock, edited/);
+    assert.strictEqual(liveConfig(env).model, 'our-next-model');
+    env.sent = [];
+    ok(await edits(env.edit('Stock, next'), '--model', 'our-last-model'));
+    assert.deepStrictEqual([liveConfig(env).model, /Stock, next/.test(liveSource(env))], ['our-last-model', true], 'what that write gave is what this maker knows');
+  });
+}
+test('the next edit after an update whose answer was lost goes on from it; what is live already is not published again, and what cannot be read is not guessed', async () => {
+  const env = await lostUpdate();
+  ok(await edits(env.edit('Stock, next')));
+  assert.deepStrictEqual([liveConfig(env).model, /Stock, next/.test(liveSource(env))], ['our-next-model', true]);
+  const live = await lostUpdate();
+  live.server.otherWorkspacePublishes(live.page());
+  live.unread = unreadPage;
+  const unread = failed(await live.again());
+  assert.deepStrictEqual([unread.code, live.sent], ['publish-owed', []]);
+  live.unread = null;
+  ok(await live.again());
+  assert.deepStrictEqual(live.sent, []);
+});
+for (const [what, change] of Object.entries({
+  'a setting': (env) => THEIR_MODEL.make(env, env.page()),
+  'the code': (env) => env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs')),
+})) {
+  test(`after an update whose answer was lost, ${what} someone changed since still stops the same command and the next edit`, async () => {
+    for (const run of [(env) => env.again(), (env) => edits(env.edit('Stock, next'))]) {
+      const env = await lostUpdate();
+      change(env);
+      assert.deepStrictEqual([failed(await run(env)).code, env.sent], ['deployed-changed', []]);
+    }
+  });
+}
+test('the same code saved by someone without such a write on record is not taken for this maker\'s', async () => {
+  const env = world();
+  ok(await env.upload(...PLACED, ...TABLE));
+  env.edit();
+  env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', fs.readFileSync(env.file, 'utf8'));
+  assert.strictEqual(failed(await env.upload('--page-id', env.page(), ...TABLE)).code, 'deployed-changed');
+});

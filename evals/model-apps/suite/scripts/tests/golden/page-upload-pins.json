@@ -6436,15 +6436,22 @@
     ],
     [
      "call",
-     "host/genpage-base.js:lineDelta",
+     "host/genpage-base.js:pageHash",
      "run+47",
+     "module",
+     1
+    ],
+    [
+     "call",
+     "host/genpage-base.js:lineDelta",
+     "run+48",
      "module",
      2
     ],
     [
      "call",
      "host/genpage-base.js:deployedCopyPath",
-     "run+48",
+     "run+49",
      "module",
      1
     ],
@@ -6474,14 +6481,14 @@
     [
      "call",
      "host/genpage-base.js:pageHash",
-     "run+52",
+     "run+53",
      "module",
      1
     ],
     [
      "call",
      "host/genpage-base.js:pageHash",
-     "run+53",
+     "run+54",
      "module",
      1
     ],
@@ -6580,7 +6587,7 @@
     [
      "call",
      "host/output-redaction.js:makeWritesBlocking",
-     "run+63",
+     "run+64",
      "module",
      2
     ]

@@ -12,7 +12,7 @@
 const { takePorts } = require('../../support/required-ports.js');
 const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
 const { dataSourcesOf, createdFieldsOf, contentFieldsOf } = require('./content.js');
-const { contentMarks, settingsMarks, SETTINGS, withOne } = require('../../state/page-content-marks.js');
+const { contentMarks, settingsMarks, SETTINGS, withOne, ownLostWrite } = require('../../state/page-content-marks.js');
 const { uploadWays, changedPageWays, changedSource, changedSettings, publishedUnread, notOnRecord } = require('./page-upload-ways.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
@@ -326,8 +326,9 @@ async function deploy(context) {
             + 'Record a base with genpage-base.js record, or pass --overwrite-deployed to replace the deployed page deliberately.',
         });
       }
-      const own = ((completing || owedMarker || {}).later || []).some((marks) => marks.source === base.pageHash(probe.deployedText)); // of this maker's write whose answer was lost
-      if (cmp.deployed === 'changed' && !own) {
+      // Of this maker's write whose answer was lost: one over an unfinished page or an owed publish, and that of an ordinary update, which this one then goes on from.
+      const own = completing || owedMarker ? ((completing || owedMarker).later || []).some((marks) => marks.source === base.pageHash(probe.deployedText)) : cmp.deployed === 'changed' && ownLostWrite(marker, deployed, base.pageHash(probe.deployedText));
+      if (own && own.arrived) known = own; else if (cmp.deployed === 'changed' && !own) {
         return done(false, sourceChanged(deployed));
       }
     }
