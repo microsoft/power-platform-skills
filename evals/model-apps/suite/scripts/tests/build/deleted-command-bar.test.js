@@ -23,7 +23,7 @@ function appSpec() {
 }
 const bar = (org) => [...org.rowsOf('appactions').values()];
 const calls = (org) => bar(org).map((row) => row.data.onclickeventjavascriptfunctionname).sort();
-const SAID = new RegExp(`the command bar that an earlier build made for ${TABLE} is gone: its buttons were deleted outside the build\\. It is made again as the App Spec has it\\. To leave it out, take its entries out of commands\\[\\]`);
+const SAID = new RegExp(`the command bar that an earlier build made for ${TABLE} is gone: its buttons were deleted outside the build\\. It is made again as the App Spec has it\\. If you do not want it: 1\\. take its entries out of commands\\[\\]; 2\\. then delete its buttons in Power Apps, because a build removes none\\.`);
 
 async function builtApp(spec) {
   const org = createLifecycleOrg();
@@ -60,6 +60,22 @@ test('the only button was deleted: the next build makes it again and says so, an
   assert.match(next.said[0], SAID);
   const after = await build();
   assert.deepEqual([after.ok, after.writes, after.said, calls(org)], [true, [], [], [FUNCTION]]);
+});
+
+// What the message says to do, step by step. The bar is there again when it is read, so the App Spec alone is not enough; and deleted first, it would be made again.
+test('the maker does not want the bar: its entries out of the App Spec, then its buttons deleted, and it stays away', { timeout: 120000 }, async () => {
+  const spec = appSpec();
+  const { org, build, clear } = await builtApp(spec);
+  clear();
+  assert.match((await build()).said[0], SAID);
+  const { commands, ...without } = spec;
+  const first = await build(without);
+  assert.deepEqual([first.ok, first.said, first.writes, calls(org)], [true, [], [], [FUNCTION]], 'step 1 alone: a build removes none');
+  clear();
+  for (const time of [1, 2]) {
+    const then = await build(without);
+    assert.deepEqual([then.ok, then.said, then.writes, calls(org)], [true, [], [], []], `after step 2, build ${time}`);
+  }
 });
 
 test('what a released build left when it failed on this, the new bar over the rows that are gone, is no trap either', { timeout: 120000 }, async () => {

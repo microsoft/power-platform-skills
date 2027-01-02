@@ -120,8 +120,8 @@ Reference from a column via `"globalChoice": "new_priority"` (built before the c
   in the browser console, and the build, the deployed rows and `--verify` all still look correct.
 - **Button edits in `commands[]` are not applied on rebuild.** The command phase is discover-then-skip: it creates a
   bar only when none exists. To change a deployed button's label, script or other properties, delete the entity's commands (or tear down)
-  and rebuild. When all buttons of a table were deleted, the next build makes the spec's bar again and says so; to leave
-  it out, take the table's entries out of `commands[]`. While any button is there, yours or somebody else's, it adds and
+  and rebuild. When all buttons of a table were deleted, the next build makes the spec's bar again and says so. To be rid
+  of it, first take the table's entries out of `commands[]`, then delete its buttons in Power Apps. While any button is there, yours or somebody else's, it adds and
   removes none. To only show, hide, enable or disable an existing button, use `commandStates[]` (below).
 - **`location`** is `MainTab` (default — the entity form/grid command bar), `HomeTab`, or `ContextualTab`.
 - **`hidden`** / **`disabled`** set *static* visibility/enablement. A modern button with `disabled: true`

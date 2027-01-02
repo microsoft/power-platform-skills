@@ -107,7 +107,7 @@ async function forgetGoneBar(provision, table, warn) {
   const held = (await familiesOf(provision).session.listArtifacts?.('command') || []).some((c) => c && String(c.id).toLowerCase() === table.toLowerCase());
   if (!held || (await unconfirmedWork(provision, 'command', table)).draft) return;
   await provision.deleteArtifact('command', table);
-  if (typeof warn === 'function') warn(`the command bar that an earlier build made for ${table} is gone: its buttons were deleted outside the build. It is made again as the App Spec has it. To leave it out, take its entries out of commands[].`);
+  if (typeof warn === 'function') warn(`the command bar that an earlier build made for ${table} is gone: its buttons were deleted outside the build. It is made again as the App Spec has it. If you do not want it: 1. take its entries out of commands[]; 2. then delete its buttons in Power Apps, because a build removes none.`);
 }
 
 // The commands phase.
