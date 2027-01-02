@@ -86,8 +86,8 @@ function workspace() {
 }
 
 // One build of the app `appName` from the workspace `ws`. `makes`: a step for each thing it creates, `[kind, id, name, more]`; `app`: the app it creates (`made`) or finds;
-// `fails`: what its last step stops with; `killed`: it is gone after its last publish, before the record's first request; `answered`: when the service answered its creates.
-function build(env, ws, { appName = 'contoso_tasks', makes = [], app = null, made = false, fails, killed = false, answered, warn, now = () => Date.UTC(2026, 9, 1), sleep = async () => undefined, more = {}, ...rest } = {}) {
+// `fails`: what its last step stops with; `killed`: it is gone after its last publish, before the record's first request; `answered`: when the service answered its creates; `answer`: what it answered.
+function build(env, ws, { appName = 'contoso_tasks', makes = [], app = null, made = false, fails, killed = false, answered, answer, warn, now = () => Date.UTC(2026, 9, 1), sleep = async () => undefined, more = {}, ...rest } = {}) {
   const solutionId = 'solutionId' in rest ? rest.solutionId : SOLUTION;
   const warnings = [];
   const waits = [];
@@ -101,6 +101,7 @@ function build(env, ws, { appName = 'contoso_tasks', makes = [], app = null, mad
   const steps = [
     ...makes.map((what) => ({ run: async () => {
       if (answered) await noteAnswer(state.createdTables, { status: 204, headers: { 'odata-entityid': `https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(${what[1]})`, date: new Date(answered).toUTCString() } });
+      if (answer) await noteAnswer(state.createdTables, answer);
       noteCreation(state.createdTables, ...what);
     } })),
     ...(app ? [{ run: () => { if (made) noteCreation(state.createdTables, 'app', app, appName); state.result.created.app = app; } }] : []),
@@ -198,6 +199,23 @@ test('a build that is killed between its last publish and the record leaves it t
   assert.deepEqual(env.entries(), { 'table contoso_task': APP.app, 'app contoso_tasks': APP.app });
   assert.deepEqual(env.live().length, 2, 'its create is in the published content too: no publish of its own');
   assert.deepEqual((await build(env, ws, APP)).sent, []);
+});
+
+test('a process flow has its time from the answer that names its row, and from no other: not another row, not a write that was no create, not one without a time', async () => {
+  const [id, other] = [guid(41), guid(42)];
+  const date = 'Tue, 05 Jan 2027 12:00:01 GMT';
+  for (const [answer, want] of [
+    [{ status: 201, headers: { date }, body: { workflowid: id.toUpperCase() } }, '2027-01-05T12:00:01.000Z'],
+    [{ status: 201, headers: { date }, body: { workflowid: other } }, null],
+    [{ status: 200, headers: { date }, body: { workflowid: id } }, null],
+    [{ status: 201, headers: {}, body: { workflowid: id } }, null],
+    [{ status: 201, headers: { date }, body: null }, null],
+    [{ status: 201, headers: { date }, body: { workflowid: 7 } }, null],
+  ]) {
+    const env = environment();
+    await build(env, workspace(), { makes: [['flow', id, 'contoso_flow']], ...APP, answer });
+    assert.deepEqual(env.record().entries.map((e) => [e.kind, e.answeredAt]), [['flow', want]], JSON.stringify(answer));
+  }
 });
 
 test('an app name is no proof: what an abandoned build made stays without an app when another workspace makes an app of that name', async () => {

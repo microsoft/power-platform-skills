@@ -130,7 +130,8 @@ test('a download and a teardown neither read, name nor change the list: the one 
 });
 
 test('each entry has the time the service answered its create with, on the service\u2019s clock: of a table, a lookup, a link of two tables, a process flow and an app', async () => {
-  const plain = createLifecycleOrg({ webResourceLayers: true });
+  // A process flow's create asks for the row: the service answers it 201 with the row and no OData-EntityId (`serviceRepresentation`, as measured live).
+  const plain = createLifecycleOrg({ webResourceLayers: true, serviceRepresentation: true });
   const answers = new Map(); // what was created -> the second its create was answered
   let second = Date.UTC(2031, 0, 1);
   const org = { ...plain, request: async (sent) => {

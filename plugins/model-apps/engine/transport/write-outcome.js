@@ -230,10 +230,12 @@ const creationsKept = keptOn('creations', () => ({ created: [] }));
 const creationsOf = (createdTables) => creationsKept(invocationClaims(createdTables));
 // When the service answered a create, by the id its answer names, on the service's own clock:
 //   HTTP 204  OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(70816501-edb9-4740-a16c-6a5efbc05d84)   Date: Tue, 05 Jan 2027 12:00:01 GMT
-// An answer without the two - a part of a batch - says nothing.
+// A process flow's create asks for the row (Prefer: return=representation), and that answer has no OData-EntityId: the row names it (measured).
+//   HTTP 201  { "@odata.etag": "...", "workflowid": "70816501-edb9-4740-a16c-6a5efbc05d84", ... }   Date: Tue, 05 Jan 2027 12:00:01 GMT
+// An answer without an id or a time - a part of a batch - says nothing. The time is kept by that id, so only the entry of the create this run made under it has it.
 const noteAnswer = (createdTables, sent) => Promise.resolve(sent).then((answer) => {
   const { 'odata-entityid': made, date } = Object((answer || {}).headers);
-  const [, id] = /\(([0-9a-f-]{36})\)$/i.exec(String(made)) || [];
+  const [, id] = /\(([0-9a-f-]{36})\)$/i.exec(String(made)) || (answer.status === 201 && /^([0-9a-f-]{36})$/i.exec(Object(answer.body).workflowid)) || [];
   const at = Date.parse(String(date));
   if (id && answer.status < 300 && !Number.isNaN(at)) (creationsOf(createdTables).answered ||= new Map()).set(id.toLowerCase(), new Date(at).toISOString());
 }).catch(() => undefined);
