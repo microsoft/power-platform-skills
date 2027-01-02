@@ -2500,14 +2500,15 @@ the role, so it prints every key.
 
 **What the build says of a role that was there before the run.** None of this asks for a key or stops a build.
 - It gets more rights: how many people and teams hold it, in the refusal that asks for the key and again right before the build gives
-  them. People in business units below are counted. Each count stops at 5000. One that cannot be read is said as that, and the build
+  them, with the role's business unit. People in business units below are counted. Each count stops at 5000. One that cannot be read is said as that, and the build
   goes on.
 - It is not in the app's solution, where a build puts the roles it makes: the build takes it over. Your account made it and it has this
   plugin's description, or the build refuses it. A copy of such a role looks like that, and so does a role of a build that stopped right
   after making it. A copy made inside the solution cannot be told from the build's own.
 - Rights are taken out that the spec does not give: their names. An earlier App Spec had them, or somebody added them by hand.
 
-With `--json`, `created.roles` and `created.roleGrants` have the same as `heldBy`, `rightsAdded`, `rightsRemoved` and `takenOver`.
+With `--json`, `created.roles` and `created.roleGrants` have the same as `heldBy`, `rightsAdded`, `rightsRemoved` and `takenOver`. A value
+that could not be read is `null`.
 
 One small window remains. A persona's privileges are replaced as a set, and Dataverse offers no condition for that write. If someone
 takes access away from the role between the build's last read and a replacement that drops or narrows something else, the replacement

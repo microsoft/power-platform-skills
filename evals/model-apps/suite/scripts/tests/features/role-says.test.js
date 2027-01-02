@@ -7,6 +7,8 @@ const { directWriterRoute, writesOf } = require('../helpers/direct-writer-route.
 const { setRoleAccess, roleAccess, privilegeIdOf } = require('../helpers/role-access.js');
 const { holdersPath, isHoldersPath, readHolders, approvalLine, givenLine } = require('../../../../../../plugins/model-apps/engine/features/security/role-holders.js');
 
+const { forwardedHeaders } = require('../../../../../../plugins/model-apps/engine/build/privilege-map.js');
+const { createRoleChanges } = require('../../../../../../plugins/model-apps/engine/build/writer/grant-changes.js');
 const { SDK_ROLE_MARKER } = require('../../../../../../plugins/model-apps/engine/contract/app-spec.js');
 
 const PM = '33333333-3333-3333-3333-333333333333';
@@ -46,6 +48,7 @@ async function built(spec = appSpec()) {
 const roleOf = (org, name = 'Dispatcher') => org.find('roles', (x) => x.name === name)[0];
 const counts = (run) => run.sent.filter((r) => COUNTS.test(decodeURIComponent(r.path))).map((r) => decodeURIComponent(r.path).split('?')[0]);
 const succeeded = (run) => assert.equal(run.result && run.result.ok, true, String((run.error || run.refusal || {}).message));
+const setRoleAccessOf = (org, roleid) => { for (const [key, r] of [...org.rowsOf('roleprivilegescollection')]) if (r.data.roleid === roleid) org.rowsOf('roleprivilegescollection').delete(key); };
 /** People and teams given the role by hand. The service keeps a copy of it in each business unit below; `below` of the people hold that one. */
 async function giveTo(org, roleid, { people = 0, teams = 0, below = 0 }) {
   const copy = id(900);
@@ -63,12 +66,12 @@ test('a role that gets more rights: the approval and the build say how many peop
   await giveTo(org, roleOf(org).roleid, { people: 3, teams: 1, below: 1 });
   const asked = await run(appSpec(WIDER));
   assert.deepEqual(writesOf(asked.sent), []);
-  assert.match(asked.refusal.message, /\nPersona role 'Dispatcher' is there already, and 3 people and 1 team hold it: this gives them the access too, and everyone in such a team\.\n/);
+  assert.match(asked.refusal.message, /\nPersona role 'Dispatcher' in the root business unit is there already, and 3 people and 1 team hold it: this gives them the access too, and everyone in such a team\.\n/);
   assert.match(asked.refusal.message.split('\n').pop(), /^Once you approve every grant above/, 'the keys stay last');
   assert.deepEqual(counts(asked), ['/systemusers', '/teams']);
   const keyed = await run(appSpec(WIDER), { authorize: [WIDER_KEY] });
   succeeded(keyed);
-  assert.deepEqual(keyed.said, ["This build gives persona role 'Dispatcher' more rights: delete on new_note (user). Held by 3 people and 1 team, who get them too."]);
+  assert.deepEqual(keyed.said, ["This build gives persona role 'Dispatcher' in the root business unit more rights: delete on new_note (user). Held by 3 people and 1 team, who get them too."]);
   const { heldBy, rightsAdded, rightsRemoved } = keyed.result.created.roles.Dispatcher;
   assert.deepEqual([heldBy, rightsAdded, rightsRemoved], [{ people: 3, teams: 1 }, ['delete on new_note (user)'], undefined]);
   assert.deepEqual(counts(keyed), ['/systemusers', '/teams']);
@@ -89,23 +92,71 @@ test('a role of somebody else that is given more rights is counted in the same w
   const more = (s) => { s.roleGrants[0].privileges[0].scope = 'organization'; };
   const key = 'grant:role:pm@root/new_ticket/read=organization';
   const { org, run } = await built();
-  assert.match((await run(appSpec(more))).refusal.message, /\nRole 'PM' is there already\. Nobody holds it now\.\n/);
+  assert.match((await run(appSpec(more))).refusal.message, /\nRole 'PM' in the root business unit is there already\. Nobody holds it now\.\n/);
   await giveTo(org, PM, { people: 1 });
-  assert.match((await run(appSpec(more))).refusal.message, /\nRole 'PM' is there already, and 1 person holds it: this gives them the access too\.\n/);
+  assert.match((await run(appSpec(more))).refusal.message, /\nRole 'PM' in the root business unit is there already, and 1 person holds it: this gives them the access too\.\n/);
   const keyed = await run(appSpec(more), { authorize: [key] });
   succeeded(keyed);
-  assert.deepEqual(keyed.said, ["This build gives role 'PM' more rights: read on new_ticket (organization). Held by 1 person, who gets them too."]);
+  assert.deepEqual(keyed.said, ["This build gives role 'PM' in the root business unit more rights: read on new_ticket (organization). Held by 1 person, who gets them too."]);
   assert.deepEqual(keyed.result.created.roleGrants[PM].heldBy, { people: 1, teams: 0 });
+});
+
+// The platform's copy of a role in a business unit below, named by its id. Its holders name the role it comes from: asked for the copy's own id, the count was 0, and "Nobody holds it" was said.
+test('a copy of a role in a business unit below: everybody who holds the role it comes from is counted; where that cannot be read, no number is given', async () => {
+  const copy = id(900);
+  const pinned = (s) => { s.roleGrants = [{ roleId: copy, privileges: [{ entity: 'new_note', access: ['read'] }] }]; };
+  const { org, run, state } = await built();
+  await giveTo(org, PM, { people: 3, below: 2 });
+  const asked = await run(appSpec(pinned));
+  assert.match(asked.refusal.message, new RegExp(`\\nRole id ${copy} is there already, and 3 people hold it: `));
+  const root = (one) => one.sent.filter((r) => r.path.startsWith(`/roles(${copy})?`) && decodeURIComponent(r.path).includes('_parentrootroleid_value')).length;
+  assert.equal(root(asked), 1);
+  const keyed = await run(appSpec(pinned), { authorize: [`grant:role:id:${copy}/new_note/read=user`] });
+  succeeded(keyed);
+  assert.deepEqual(keyed.said, [`This build gives role 'PM' in business unit ${id(901)} more rights: read on new_note (user). Held by 3 people, who get them too.`]);
+  await setRoleAccessOf(org, copy);
+  state.answer = (req, res) => (req.url.includes(`/roles(${copy})?`) && decodeURIComponent(req.url).includes('_parentrootroleid_value') ? { ...res, statusCode: 403, body: '{}' } : undefined);
+  const unread = (await run(appSpec(pinned))).refusal.message;
+  assert.match(unread, new RegExp(`\\nRole id ${copy} is there already\\. How many people and teams hold it could not be read`));
+  assert.doesNotMatch(unread, /Nobody/);
+});
+
+test('two roles of one name in two business units: each count names its own', async () => {
+  const unit = id(901);
+  const other = id(910);
+  const both = (s) => { s.roleGrants = [{ role: 'PM', privileges: [{ entity: 'new_note', access: ['read'] }] }, { role: 'PM', businessUnitId: unit, privileges: [{ entity: 'new_note', access: ['read'] }] }]; };
+  const { org, run } = await built();
+  org.seedRow('roles', { ...org.rowsOf('roles').get(PM).data, roleid: other, _businessunitid_value: unit, _parentrootroleid_value: other });
+  await giveTo(org, PM, { people: 2 });
+  await giveTo(org, other, { teams: 1 });
+  const { message } = (await run(appSpec(both))).refusal;
+  assert.match(message, /\nRole 'PM' in the root business unit is there already, and 2 people hold it: /);
+  assert.match(message, new RegExp(`\\nRole 'PM' in business unit ${unit} is there already, and 1 team holds it: `));
+  const keyed = await run(appSpec(both), { authorize: ['grant:role:pm@root/new_note/read=user', `grant:role:pm@${unit}/new_note/read=user`] });
+  succeeded(keyed);
+  assert.deepEqual(keyed.said, [
+    "This build gives role 'PM' in the root business unit more rights: read on new_note (user). Held by 2 people, who get them too.",
+    `This build gives role 'PM' in business unit ${unit} more rights: read on new_note (user). Held by 1 team, who gets them too.`,
+  ]);
+});
+
+test('only the app read the build adds itself is called opening the app: a write on apps the spec asks for is named as that', async () => {
+  const writes = (s) => { s.personas[0].jobs[0].privileges.push({ entity: 'appmodule', access: ['write'], scope: 'organization' }); };
+  const { org, run } = await built(appSpec((s) => { s.personas[0].appAccess = false; }));
+  await giveTo(org, roleOf(org).roleid, { people: 1 });
+  const keyed = await run(appSpec(writes), { authorize: ['grant:role:dispatcher@root/appmodule/write=organization'] });
+  succeeded(keyed);
+  assert.deepEqual(keyed.result.created.roles.Dispatcher.rightsAdded.sort(), ['opening the app', 'write on appmodule (organization)']);
 });
 
 test('a count that cannot be read is said as that, and the build goes on', async () => {
   const { org, run, state } = await built();
   await giveTo(org, roleOf(org).roleid, { people: 2 });
   state.answer = (req, res) => (COUNTS.test(decodeURIComponent(req.url)) && req.url.includes('/teams?') ? { ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) } : undefined);
-  assert.match((await run(appSpec(WIDER))).refusal.message, /\nPersona role 'Dispatcher' is there already\. How many people and teams hold it could not be read\./);
+  assert.match((await run(appSpec(WIDER))).refusal.message, /\nPersona role 'Dispatcher' in the root business unit is there already\. How many people and teams hold it could not be read\./);
   const keyed = await run(appSpec(WIDER), { authorize: [WIDER_KEY] });
   succeeded(keyed);
-  assert.match(keyed.said.join('\n'), /^This build gives persona role 'Dispatcher' more rights: .* could not be read\. Whoever does gets them too\.$/);
+  assert.match(keyed.said.join('\n'), /^This build gives persona role 'Dispatcher' in the root business unit more rights: .* could not be read\. Whoever does gets them too\.$/);
   assert.deepEqual(keyed.result.created.roles.Dispatcher.heldBy, { people: 2, teams: null });
   assert.equal(roleAccess(org, 'Dispatcher', ['new_note'])['new_note/delete'], 1);
 });
@@ -123,10 +174,10 @@ test('a role made another way, with the description and by this account, is name
   const { org, run } = await built();
   await copied(org, []);
   const asked = await run(appSpec());
-  assert.match(asked.refusal.message, /\nPersona role 'Dispatcher' was there before this run\..* not in the solution 'GA'.*\. If you approve, the build takes it over: it gets the rights of the App Spec and loses all others\.\n/);
+  assert.match(asked.refusal.message, /\nPersona role 'Dispatcher' in the root business unit was there before this run\..* not in the solution 'GA'.*\. If you approve, the build takes it over: it gets the rights of the App Spec and loses all others\.\n/);
   const keyed = await run(appSpec(), { authorize: ['grant:role:dispatcher@root/new_ticket/read=businessUnit,write=businessUnit', 'grant:role:dispatcher@root/new_note/read=user'] });
   succeeded(keyed);
-  assert.match(keyed.said.join('\n'), /Persona role 'Dispatcher' was there before this run\..* This build took it over/);
+  assert.match(keyed.said.join('\n'), /Persona role 'Dispatcher' in the root business unit was there before this run\..* This build took it over/);
   assert.equal(keyed.result.created.roles.Dispatcher.takenOver, true);
   // Of the app's own from then on.
   const again = await run(appSpec());
@@ -152,7 +203,7 @@ test('a role that is there before the app\'s first build, with the description a
   r.org.seedRow('roles', { roleid: id(500), name: 'Dispatcher', description: SDK_ROLE_MARKER, _businessunitid_value: r.org.IDS.businessUnit, _parentrootroleid_value: id(500), _parentroleid_value: null, _roletemplateid_value: null, ismanaged: false, iscustomizable: { Value: true }, _createdby_value: r.org.IDS.user, _modifiedby_value: r.org.IDS.user });
   const spec = appSpec((s) => { s.roleGrants = []; s.entities[1].existing = true; s.personas[0].jobs[0].privileges = [{ entity: 'contact', access: ['read'] }]; s.entities.push({ schemaName: 'contact', existing: true, primaryAttribute: { schemaName: 'fullname' } }); });
   const { refusal, error } = await r.apply(spec, { phases: ['solution', 'data-model', 'app-shell', 'security'], emit: () => {}, warn: () => {} });
-  assert.match(String((refusal || error).message), /\nPersona role 'Dispatcher' was there before this run\..* not in the solution 'GA'/);
+  assert.match(String((refusal || error).message), /\nPersona role 'Dispatcher' in the root business unit was there before this run\..* not in the solution 'GA'/);
 });
 
 test('a role in a solution that could not be read is not called taken over', async () => {
@@ -171,10 +222,57 @@ test('rights added to the role by hand, which the build takes out, are named, th
   const again = await run(appSpec());
   succeeded(again);
   assert.equal(again.said.length, 1, again.said.join('\n'));
-  assert.match(again.said[0], /^This build took rights out of persona role 'Dispatcher' that the App Spec does not give it: .*prvDeletenew_note/i);
+  assert.match(again.said[0], /^This build took rights out of persona role 'Dispatcher' in the root business unit that the App Spec does not give it: .*prvDeletenew_note/i);
   assert.ok(again.result.created.roles.Dispatcher.rightsRemoved.some((name) => /prvDeletenew_note/i.test(name)));
   assert.deepEqual(roleAccess(org, 'Dispatcher', ['new_note']), { 'new_note/read': 1 });
   assert.deepEqual(counts(again), [], 'nothing was given, so nobody is counted');
+});
+
+// A read the messages make never decides anything: failed in any way, it is said as one that could not be read, and the build writes what it writes without it and ends well (2.32.0 made none
+// of these reads). `only`: the persona is given a table this run makes, so what its role holds is read for what is said alone.
+const LOST = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+const TABLE_OF_THIS_RUN = (s) => { s.entities.push(table('new_visit', 'Visit')); s.personas[0].jobs[0].privileges = [{ entity: 'new_visit', access: ['read'] }]; };
+for (const [what, path, change, authorize, line] of [
+  ['the people who hold the role', /\/systemusers\?/, WIDER, [WIDER_KEY], /How many people and teams hold it could not be read/],
+  ['the teams that hold the role', /\/teams\?/, WIDER, [WIDER_KEY], /How many people and teams hold it could not be read/],
+  ['the names of the rights', /\/privileges\?/, WIDER, [WIDER_KEY], /^Which rights this build took out of persona role 'Dispatcher' in the root business unit, if any, could not be read\.$/m],
+  ['what the role holds', /\/roleprivilegescollection\?/, TABLE_OF_THIS_RUN, [], /What it held before could not be read[^]*Which rights this build took out .* could not be read\./],
+  ['what the solution holds', /\/solutioncomponents\?/, WIDER, [WIDER_KEY], null],
+]) {
+  for (const [how, fail] of [['throws', () => { throw LOST; }], ['is answered 403', (res) => ({ ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) })]]) {
+    test(`the read of ${what} ${how}: the same rights are written, and the build ends well`, async () => {
+      const [plain, broken] = [await built(), await built()];
+      const spec = (s) => { if (change === TABLE_OF_THIS_RUN) s.roleGrants = []; change(s); };
+      let failing = false;
+      let failed = 0;
+      broken.state.answer = (req, res) => (failing && path.test(req.url) ? (failed += 1, fail(res)) : undefined);
+      for (const one of [plain, broken]) await giveTo(one.org, roleOf(one.org).roleid, { people: 1 });
+      const before = await plain.run(appSpec(spec), { authorize });
+      succeeded(before);
+      // From the writer on: admission's own reads are the approval's, and not these.
+      const after = await broken.run(appSpec(spec), { authorize, emit: () => { failing = true; } });
+      succeeded(after);
+      assert.ok(failed > 0, 'the read was made and failed');
+      const rights = (run) => run.sent.filter((r) => /PrivilegesRole$/.test(r.path)).map((r) => r.body);
+      assert.deepEqual([rights(after).length, rights(after)[0].Privileges.length], [rights(before).length, rights(before)[0].Privileges.length]);
+      assert.deepEqual(roleAccess(broken.org, 'Dispatcher', ['new_ticket', 'new_note']), roleAccess(plain.org, 'Dispatcher', ['new_ticket', 'new_note']));
+      if (line) assert.match(after.said.join('\n'), line);
+    });
+  }
+}
+
+test('nothing thrown leaves what is said at the write: a read, a listing of the role or a warning that throws', async () => {
+  const [role, one, other] = [id(1), id(2), id(3)];
+  const exp = { live: new Map([[other, 'Basic']]), vector: new Map([[one, 'Basic']]), words: [[one, 'read on new_note (user)']], names: new Map() };
+  const thrown = async () => { throw LOST; };
+  for (const warn of [() => {}, () => { throw LOST; }]) {
+    for (const live of [exp.live, null]) {
+      const changes = createRoleChanges({ warn, serviceKept: new Map() });
+      await changes.adding({ id: role, label: "role 'X'" }, { ...exp, live }, live, new Set([one]), thrown);
+      changes.replaced(await changes.replacing({ id: role, label: "role 'X'" }, { ...exp, live }, { ofFlows: new Map(), missed: new Set() }, thrown));
+      assert.deepEqual(changes.of(role), { heldBy: { people: null, teams: null }, rightsAdded: live ? ['read on new_note (user)'] : null, rightsRemoved: null });
+    }
+  }
 });
 
 test('names that cannot be read: no right is said to be gone that the service may have kept, and the others are counted', async () => {
@@ -182,11 +280,11 @@ test('names that cannot be read: no right is said to be gone that the service ma
   state.answer = (req, res) => (/\/privileges\?/.test(req.url) ? { ...res, statusCode: 403, body: '{}' } : undefined);
   const same = await run(appSpec());
   succeeded(same);
-  assert.deepEqual(same.said, [], 'it holds its set and what the service keeps in every role');
+  assert.deepEqual(same.said, ["Which rights this build took out of persona role 'Dispatcher' in the root business unit, if any, could not be read."], 'it holds its set and what the service keeps in every role');
   for (const n of [701, 702]) org.seedRow('roleprivilegescollection', { roleid: roleOf(org).roleid, privilegeid: id(n), privilegedepthmask: 1 });
   const more = await run(appSpec());
   succeeded(more);
-  assert.match(more.said.join('\n'), /^This build took rights out of persona role 'Dispatcher' .*: at least \d+ whose names could not be read\./);
+  assert.match(more.said.join('\n'), /^This build took rights out of persona role 'Dispatcher' in the root business unit .*: at least \d+ whose names could not be read\./);
 });
 
 test('a right made narrower is named with both depths, from what the build read already', async () => {
@@ -209,7 +307,13 @@ test('the count: its address, and what an answer says', async () => {
   const path = holdersPath('people', PM);
   assert.equal(decodeURIComponent(path), `systemusers?$select=systemuserid&$filter=systemuserroles_association/any(r:r/_parentrootroleid_value eq ${PM})&$count=true`);
   assert.ok(isHoldersPath(path) && isHoldersPath(holdersPath('teams', PM)) && !isHoldersPath('systemusers?$select=systemuserid'));
-  const over = (data, status = 200) => readHolders(async () => ({ status, data }), PM);
+  // The page size goes out with these two counts alone, whole: not with another question that starts like one.
+  for (const other of [`${path}&$top=1`, path.replace('_parentrootroleid_value', 'name'), path.replace('&$count=true', ''), path.replace(encodeURIComponent(')'), encodeURIComponent(' or true)')), `${path}/x`]) {
+    assert.ok(!isHoldersPath(other), other);
+    assert.equal(forwardedHeaders(other, { headers: { Prefer: 'odata.maxpagesize=1' } }), undefined);
+  }
+  assert.deepEqual(forwardedHeaders(path, { headers: { Prefer: 'odata.maxpagesize=1', MSCRMCallerID: PM } }), { Prefer: 'odata.maxpagesize=1' });
+  const over = (data, status = 200) => readHolders(async () => ({ status, data }), PM, true);
   assert.deepEqual(await over({ '@odata.count': 5000, value: [{}] }), { people: 5000, teams: 5000 });
   for (const data of [{ value: [] }, { '@odata.count': '3', value: [] }, { '@odata.count': 0, value: [{}] }, null]) assert.deepEqual(await over(data), { people: null, teams: null });
   assert.match(approvalLine('Role X', { people: 5000, teams: 0 }), /5000 or more people hold it/);

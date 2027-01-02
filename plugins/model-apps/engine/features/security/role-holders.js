@@ -11,15 +11,32 @@ const SETS = Object.freeze({ people: ['systemusers', 'systemuserid', 'systemuser
 //   -> { "@odata.count": 3, "value": [ { "systemuserid": "<guid>" } ], "@odata.nextLink": "..." }
 // The count stops at 5000. https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/count-rows
 const holdersPath = (kind, roleId) => { const [set, id, link] = SETS[kind]; return `${set}${query([['$select', id], ['$filter', `${link}/any(r:r/_parentrootroleid_value eq ${odataGuid(roleId)})`], ['$count', 'true']])}`; };
-const isHoldersPath = (path) => Object.values(SETS).some(([set, id, link]) => String(path).startsWith(`${set}?$select=${id}&$filter=${encodeURIComponent(`${link}/any(`)}`));
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** Whether `path` is one of these two counts, whole: the page size below goes out with nothing else. */
+const isHoldersPath = (path) => { const [id] = GUID.exec(String(path)) || []; return Boolean(id) && Object.keys(SETS).some((kind) => holdersPath(kind, id) === path); };
 const COUNT_LIMIT = 5000;
 const ONE_ROW = Object.freeze({ Prefer: 'odata.maxpagesize=1' });
 
-/** `{ people, teams }`: how many hold the role now, each a number or null when it could not be read. Two reads over `read` (a GET of a Web API path). */
-async function readHolders(read, roleId) {
+// A role in a business unit below may be such a copy itself (one named by its id, or by a name there), and then its holders name the role it comes from, not it. Its own row says which:
+//   GET roles(<id>)?$select=roleid,_parentrootroleid_value  ->  { "roleid": "<id>", "_parentrootroleid_value": "<the role it comes from, or its own id>" }
+async function rootOf(read, roleId) {
+  try {
+    const answer = await read(`roles(${odataGuid(roleId)})${query([['$select', 'roleid,_parentrootroleid_value']])}`);
+    const root = answer && answer.status === 200 && answer.data && answer.data._parentrootroleid_value;
+    return typeof root === 'string' && GUID.test(root) ? root.toLowerCase() : null;
+  } catch { return null; }
+}
+
+/**
+ * `{ people, teams }`: how many hold the role now, each a number or null when it could not be read. Two reads over `read` (a GET of a Web API path), and one before them unless the role is
+ * `inRoot`, in the root business unit, where no role is a copy.
+ */
+async function readHolders(read, roleId, inRoot = false) {
+  const root = inRoot ? roleId : await rootOf(read, roleId);
+  if (!root) return { people: null, teams: null };
   const count = async (kind) => {
     try {
-      const answer = await read(holdersPath(kind, roleId), { headers: { ...ONE_ROW } });
+      const answer = await read(holdersPath(kind, root), { headers: { ...ONE_ROW } });
       const { '@odata.count': n, value } = (answer && answer.status === 200 && answer.data) || {};
       return Number.isSafeInteger(n) && Array.isArray(value) && n >= value.length ? n : null;
     } catch { return null; }
@@ -63,8 +80,9 @@ function givenLine(label, given, holders) {
   return `${what} ${who ? `Held by ${who}, who get${/^1 \S+$/.test(who) ? 's' : ''} them too.` : 'How many people and teams hold it could not be read. Whoever does gets them too.'}`;
 }
 
-/** What a replacement took out of a role. `names`: those read; `unnamed`: how many more there are at least. */
-function takenLine(label, names, unnamed) {
+/** What a replacement took out of a role. `names`: those read; `unnamed`: how many more there are at least; `unclear`: some could not be read, and may be what the service keeps in every role. */
+function takenLine(label, { names, unnamed }) {
+  if (!names.length && !unnamed) return `Which rights this build took out of ${label}, if any, could not be read.`;
   const what = names.length ? `${listed(names)}${unnamed ? `, and at least ${unnamed} more whose names were not read` : ''}` : `at least ${unnamed} whose names could not be read`;
   return `This build took rights out of ${label} that the App Spec does not give it: ${what}. An earlier App Spec had them, or somebody added them by hand.`;
 }

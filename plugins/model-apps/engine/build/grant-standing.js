@@ -26,6 +26,9 @@ function roleIdOfGrant(g, facts) {
   return f && (f.state === 'reuse' || f.state === 'resolved') ? f.roleId : undefined;
 }
 
+/** Where a role is, in words. A name alone does not tell two roles apart: each business unit can have one of that name. */
+const buPhrase = (bu, root) => (bu === undefined || bu === root ? 'in the root business unit' : `in business unit ${bu}`);
+
 // More pages of one role's privileges than any role has (the platform defines some thousands of privileges; a page holds 5000 rows).
 const MAX_ROLE_PRIVILEGE_PAGES = 20;
 /**
@@ -212,4 +215,4 @@ function grantsNothingNew(spec, facts, grants) {
   });
 }
 
-module.exports = { APP_READ, query, rowsOf, readPersonaRoles, readSameNameRoles, personaRowsSay, businessUnitState, roleIdOfGrant, readRolePrivileges, holdsExactly, grantStanding, wholePersonas, grantsNothingNew };
+module.exports = { buPhrase, APP_READ, query, rowsOf, readPersonaRoles, readSameNameRoles, personaRowsSay, businessUnitState, roleIdOfGrant, readRolePrivileges, holdsExactly, grantStanding, wholePersonas, grantsNothingNew };

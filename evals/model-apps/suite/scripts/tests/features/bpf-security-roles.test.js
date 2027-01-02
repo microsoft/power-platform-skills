@@ -720,7 +720,7 @@ test('a role that holds the persona\'s set but not its flow\'s access is only gi
   const again = await app.run();
   assert.deepStrictEqual(await heldAfter(app, again), before);
   assert.deepStrictEqual(privilegeWrites(again), ['AddPrivilegesRole']);
-  assert.ok(app.said.includes("This build gives persona role 'Dispatcher' more rights: create, read, write, delete on contoso_ticketprocess (organization). Held by 1 person, who gets them too."), app.said.join('\n'));
+  assert.ok(app.said.includes("This build gives persona role 'Dispatcher' in the root business unit more rights: create, read, write, delete on contoso_ticketprocess (organization). Held by 1 person, who gets them too."), app.said.join('\n'));
 });
 
 test('a role that holds anything beyond the persona\'s set and its flow\'s access is replaced once, with the flow\'s access in the replacement', async () => {

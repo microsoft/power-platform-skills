@@ -227,11 +227,11 @@ async function securitySteps(callInputs, attemptState, boundary) {
           if (rr.reused) {
             // A role a build of this app finished with is in the app's solution, and no id of it is kept anywhere else. One that is proved not to be there may be somebody's copy of such a
             // role (made by this account, or it had been refused): that is said, from the read the next line makes anyway.
-            const outside = typeof warn === 'function' && solutionMembers && typeof solutionMembers.status === 'function' && await solutionMembers.status(rr.roleId, COMPONENT_TYPE.role) === 'absent';
+            const outside = typeof warn === 'function' && solutionMembers && typeof solutionMembers.status === 'function' && await solutionMembers.status(rr.roleId, COMPONENT_TYPE.role).catch(() => 'unknown') === 'absent';
             await ensureInSolution(rr.roleId, COMPONENT_TYPE.role);
             if (outside) {
               rr.takenOver = true;
-              warn(require('../../features/security/role-holders.js').takenOverLine(`persona role '${roleName}'`, sol.uniqueName, false));
+              warn(require('../../features/security/role-holders.js').takenOverLine(`persona role '${roleName}' ${persona.businessUnitId ? `in business unit ${persona.businessUnitId}` : 'in the root business unit'}`, sol.uniqueName, false));
             }
           }
           else await provision.addSolutionComponent({ componentId: rr.roleId, componentType: COMPONENT_TYPE.role, solutionUniqueName: sol.uniqueName });

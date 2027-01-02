@@ -33,7 +33,7 @@ const { grantsInBuild } = require('../support/stages.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { readTablesFacts, readTablesAlone, makesTable, exposesNoPrivileges } = require('./grant-tables.js');
 // Which role each persona has, what each existing role holds now, and how each declared grant stands against it.
-const { APP_READ, query, rowsOf, readPersonaRoles, readSameNameRoles, personaRowsSay, businessUnitState, roleIdOfGrant, readRolePrivileges, grantStanding, grantsNothingNew } = require('./grant-standing.js');
+const { buPhrase, APP_READ, query, rowsOf, readPersonaRoles, readSameNameRoles, personaRowsSay, businessUnitState, roleIdOfGrant, readRolePrivileges, grantStanding, grantsNothingNew } = require('./grant-standing.js');
 // Loaded only for a persona's grant on a table that is there and that its role does not hold.
 const { firstBuildTables } = lazyFunctions(() => require('./grant-first-build.js'));
 // This module resolves its map helpers lazily. A grant-free run sends no privilege-map request.
@@ -213,8 +213,6 @@ function refusalOf(code, lines, brand) {
 const HEADLINE = 'This build would grant access to tables it cannot confirm it created in this run. Each grant changes who can reach data that already exists, so it needs your approval. No Dataverse changes were sent; trusted workspace state was not changed.';
 const GUARD_HEADLINE = 'This build stopped before it changed anything: No Dataverse changes were sent; trusted workspace state was not changed.';
 
-const buPhrase = (bu, root) => (bu === undefined || bu === root ? 'in the root business unit' : `in business unit ${bu}`);
-
 /**
  * The decision (pure): a refusal, or a verdict. Order: an unknown or refused identity (whatever keys were given), the overlap and
  * duplicate guards, a privilege that would reach a table no approval covers, then every missing key at once.
@@ -320,6 +318,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     personas: deepFreeze(declaredPersonas(spec)),
     // Who admission was asked by: every same-name role was judged against this caller.
     caller: facts.caller,
+    rootUnit: facts.rootBu, // where known: no role there is a copy of another (features/security/role-holders.js)
     approved: readOnlySet(new Set(approved)),
     conditional: readOnlySet(new Set(conditional)),
     firstBuild: readOnlyMap(firstBuild),
@@ -519,7 +518,7 @@ async function admitSecurity(spec, { read, callerId, approved, brand, environmen
     const recorded = firstBuild ? firstBuild() : null; // read first: the facts then hold where these tables' rows are
     const facts = await readGrantFacts(spec, { ...ports, keyed: !!(approved && approved.size), rows: !!recorded });
     const { verdict, refusal, asked, facts: settled } = await settleGrantDecision(spec, facts, ports, { approved, brand, environment, made: recorded ? await firstBuildTables(spec, facts, { read: ports.read, approved, recorded }) : undefined });
-    return !refusal ? { verdict } : { refusal: asked ? refusalOf(refusal.code, await require('./grant-reach.js').withReach(refusal.lines, asked, spec, settled, ports.read), brand) : refusal };
+    return !refusal ? { verdict } : { refusal: asked ? refusalOf(refusal.code, await require('./grant-reach.js').withReach(refusal.lines, asked, spec, settled, ports.read).catch(() => refusal.lines), brand) : refusal };
   } catch (e) {
     return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, [GUARD_HEADLINE, `The roles and tables this build grants on could not be read: ${e && e.message ? e.message : e}`], brand) };
   }
